@@ -4,8 +4,8 @@ body { user-select: none; }
 .page-r, input, .hit, .path { user-select: text; }
 
 /* window caps: the mock's three dots are minimize, maximize, close */
-.title-bar-end .caps { gap: 0; padding: 0; height: 100%; align-self: start; }
-.caps .cap { width: 46px; height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text); font: 10px / 1 "Segoe Fluent Icons", "Segoe MDL2 Assets"; cursor: default; }
+.title-bar-end .caps { gap: 0; padding: 0; height: 100%; }
+.caps .cap { width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text); font: 10px / 1 "Segoe Fluent Icons", "Segoe MDL2 Assets"; cursor: default; }
 .caps .cap:hover { background: color-mix(in srgb, var(--color-text) 9%, transparent); }
 .caps .cap:active { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
 .caps .cap.close:hover { background: #c42b1c; color: #fff; }
