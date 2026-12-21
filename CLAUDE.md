@@ -13,5 +13,6 @@ Conventions and build/run: `CONTRIBUTING.md`. Plan and decisions: vault `02 - Pr
 ## Docs (read only the one a task touches)
 
 - `docs/README.md` — index.
+- `docs/transcription.md` — transcription engine and prototype results.
 
 Inbox: C:\Claude\Vault Claude\02 - Projetos\Fonema\Notas para Claude.md ("the file"); Board.md + History.md in the same folder.
