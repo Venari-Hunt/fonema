@@ -39,7 +39,7 @@ pub fn update_book(app: &AppHandle, s: &Shared, id: &str, f: impl FnOnce(&mut Bo
     Ok(b)
 }
 
-fn load_prints(dir: &Path) -> Vec<VoicePrint> {
+pub fn load_prints(dir: &Path) -> Vec<VoicePrint> {
     std::fs::read_to_string(dir.join("voices.prints.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())

@@ -47,6 +47,8 @@ export const api = {
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),
+  /** Voices that sound alike (one reader split in two): [smaller, larger, likeness 0-1]. */
+  alikeVoices: (id: string) => invoke<[number, number, number][]>('alike_voices', { id }),
   removeBook: (id: string) => invoke<void>('remove_book', { id }),
   setBookText: (id: string, path: string) => invoke<Book>('set_book_text', { id, path }),
   now: () => invoke<Now>('now'),

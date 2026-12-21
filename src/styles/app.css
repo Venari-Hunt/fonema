@@ -145,3 +145,9 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 /* a long chapter is shown in 30-minute parts; in Read mode these move to the part before or after */
 .part-nav { margin: var(--space-xl) 0 0 72px; }
 .ch-label + .part-nav { margin: 0 0 var(--space-lg); }
+/* names the text gives the voice, and voices that sound like it (one reader split in two) */
+.ve-names { display: flex; flex-direction: column; gap: var(--space-xs); margin-bottom: var(--space-sm); }
+.ve-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.ve-chips .btn { gap: var(--space-xs); }
+.ve-alike { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); padding-top: var(--space-sm); border-top: var(--comp-border-hair) solid var(--color-rule); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.ve-alike > span { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap; }
