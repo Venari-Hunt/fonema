@@ -16,6 +16,8 @@ pub struct Voice {
     pub secs: f64,
     /// First word spoken by this voice, for "Hear".
     pub sample: f64,
+    /// Set when the owner merged this voice into another: its words now carry that index.
+    pub merged_into: Option<usize>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

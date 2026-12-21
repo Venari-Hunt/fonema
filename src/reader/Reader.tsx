@@ -49,7 +49,8 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     };
     pull();
     const un = on.words((id) => { if (id === book.id) pull(); });
-    return () => { live = false; un.then((f) => f()); };
+    const unReset = on.wordsReset((id) => { if (id === book.id) { count.current = 0; setRaw([]); pull(); } });
+    return () => { live = false; un.then((f) => f()); unReset.then((f) => f()); };
   }, [book.id]);
 
   const hasAudio = !!book.audio;

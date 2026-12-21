@@ -192,6 +192,34 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
     })
 }
 
+/// Moves every word of voice `from` to voice `into` (a narrator split in two by mistake).
+#[tauri::command]
+fn merge_voices(app: AppHandle, s: S, id: String, from: usize, into: usize) -> Result<Book, String> {
+    if from == into {
+        return Err("Pick two different voices.".into());
+    }
+    let books = s.books_dir();
+    let mut words = library::load_words(&books, &id);
+    let _g = s.book_lock.lock().unwrap();
+    for w in words.iter_mut().filter(|w| w.3 == from) {
+        w.3 = into;
+    }
+    library::save_words(&books, &id, &words)?;
+    drop(_g);
+    let secs: f64 = words.iter().filter(|w| w.3 == into).map(|w| w.2 - w.1).sum();
+    let b = jobs::update_book(&app, &s, &id, |b| {
+        if let Some(v) = b.voices.get_mut(from) {
+            v.merged_into = Some(into);
+            v.secs = 0.0;
+        }
+        if let Some(v) = b.voices.get_mut(into) {
+            v.secs = secs;
+        }
+    })?;
+    let _ = tauri::Emitter::emit(&app, "words-reset", id.clone());
+    Ok(b)
+}
+
 #[tauri::command]
 fn now(s: S) -> jobs::Now {
     s.now.lock().unwrap().clone()
@@ -243,6 +271,7 @@ pub fn run() {
             gpu_name,
             add_book,
             update_book,
+            merge_voices,
             now,
             set_paused
         ])
