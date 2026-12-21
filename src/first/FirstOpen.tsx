@@ -56,7 +56,9 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
       <div className="dlg" role="dialog" aria-label="Before you start" aria-modal="true">
         <div className="dialog-head"><h2>Before you start</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => save(true)}><Icon n="x" /></button></div>
         <div className="dlg-body thin-scroll">
-          <p className="muted intro-p">{shown.length > 1 ? `Fonema found ${shown.length} voices so far. Name them so the text shows who is talking.` : 'Fonema found one voice so far. Name it, or keep “Narrator”.'}</p>
+          <p className="muted intro-p">{shown.length > 1
+            ? `Fonema found ${shown.length} voices${book.status === 'ready' ? '' : ' so far'}. Name them so the text shows who is talking.`
+            : `Fonema found one voice${book.status === 'ready' ? '' : ' so far'}. Name it, or keep “Narrator”.`}</p>
           <div className="list voices">
             {shown.map(([v, i]) => (
               <div className="list-row" key={i}>
