@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+export const Icon = ({ n, c = '' }: { n: string; c?: string }) => (
+  <svg className={`icon ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>
+);
+
+export function Segmented<T extends string>(p: {
+  label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={p.label}>
+      {p.options.map(([v, n]) => (
+        <button key={v} aria-pressed={v === p.value} onClick={() => p.onChange(v)}>{n}</button>
+      ))}
+    </div>
+  );
+}
+
+export const Toggle = (p: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) => (
+  <label className="toggle">
+    <input type="checkbox" role="switch" checked={p.on} disabled={p.disabled} aria-label={p.label}
+      onChange={(e) => p.onChange(e.target.checked)} />
+    <span className="track"></span>
+  </label>
+);
+
+export const Range = (p: { label: string; min: number; max: number; value: number; onChange: (v: number) => void }) => (
+  <input className="range" type="range" min={p.min} max={p.max} value={p.value} aria-label={p.label}
+    onChange={(e) => p.onChange(+e.target.value)} />
+);
+
+export const Row = (p: { title: ReactNode; sub?: ReactNode; children?: ReactNode; lead?: ReactNode }) => (
+  <div className={`list-row${p.lead ? '' : ' no-lead'}`}>
+    {p.lead}
+    <span className="list-main"><span className="list-title">{p.title}</span>{p.sub ? <span className="list-sub">{p.sub}</span> : null}</span>
+    <span className="list-trail">{p.children}</span>
+  </div>
+);
+
+export const Arc = ({ sm }: { sm?: boolean }) => <span className={`arc${sm ? ' sm' : ''}`}></span>;
+
+/** The window's own title bar (the app draws it: decorations are off). The three caps are minimize, maximize, close. */
+export function TitleBar() {
+  const w = getCurrentWindow();
+  return (
+    <div className="title-bar" data-tauri-drag-region>
+      <div className="title-bar-start" data-tauri-drag-region><Icon n="file-text" c="title-bar-icon" /><span className="title-bar-name" data-tauri-drag-region>Fonema</span></div>
+      <span data-tauri-drag-region></span>
+      <div className="title-bar-end">
+        <span className="caps">
+          <button className="cap" aria-label="Minimize" onClick={() => w.minimize()}></button>
+          <button className="cap" aria-label="Maximize" onClick={() => w.toggleMaximize()}></button>
+          <button className="cap close" aria-label="Close" onClick={() => w.close()}></button>
+        </span>
+      </div>
+    </div>
+  );
+}

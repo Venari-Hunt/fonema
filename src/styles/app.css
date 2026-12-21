@@ -1,0 +1,66 @@
+/* What the app adds to the mock's CSS: real window caps, long books, popovers the mock drew as buttons only. */
+html, body, #root { height: 100%; overflow: hidden; }
+body { user-select: none; }
+.page-r, input, .hit, .path { user-select: text; }
+
+/* window caps: the mock's three dots are minimize, maximize, close */
+.caps .cap { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--color-raised); cursor: pointer; }
+.caps .cap:hover { background: var(--color-text-muted); }
+.caps .cap.close:hover { background: var(--color-negative); }
+.caps .cap:focus-visible { outline: 2px solid var(--color-accent-ink); outline-offset: 2px; }
+
+/* dialogs over the whole window */
+.overlay { position: fixed; inset: 0; z-index: 50; }
+.overlay .dlg { max-height: calc(100vh - 128px); display: flex; flex-direction: column; }
+.overlay .dlg-body { overflow: auto; }
+
+/* long books: line blocks off screen skip layout and paint */
+.blk { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
+.blk:first-child > .voice:first-child { margin-top: 0; }
+
+/* Book layout: the same words as plain paragraphs (Settings › Text layout) */
+html[data-layout="book"] .lines .ln { display: inline; }
+html[data-layout="book"] .lines .gut, html[data-layout="book"] .lines .voice { display: none; }
+html[data-layout="book"] .lines .txt { display: inline; padding: 0; border: 0; }
+
+/* states before the text exists */
+.catch.start { margin-left: 72px; color: var(--color-text-muted); }
+.catch.start .arc { flex: none; margin-top: 4px; }
+.catch[hidden] { display: none; }
+
+/* find and bookmarks: the Reading look popover's shell */
+.look.find { width: 400px; }
+.hits { display: flex; flex-direction: column; gap: var(--space-xs); max-height: 360px; overflow: auto; }
+.hit { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-md); padding: var(--space-sm) var(--space-md); border: 0; border-radius: var(--radius-control); background: none; color: var(--color-text); text-align: left; cursor: pointer; font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.hit:hover { background: color-mix(in srgb, var(--color-text) 8%, transparent); }
+.hit span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.hit-none { margin: var(--space-sm) var(--space-md); font-size: var(--type-caption-size); }
+.add-mark { align-self: flex-start; }
+
+/* library rows */
+.badge { max-width: 360px; }
+.badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-gap { width: 32px; }
+.list-row[role="button"] { cursor: pointer; }
+.cover.look-up { background: var(--color-raised); }
+
+/* add book: the drop zones are buttons */
+button.drop { width: 100%; font: inherit; text-align: left; background: none; cursor: pointer; }
+button.drop:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
+button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
+
+/* settings */
+.set-err { margin: var(--space-md) 0 0; color: var(--color-negative); font-size: var(--type-caption-size); }
+.color-pick { position: relative; width: 136px; display: inline-flex; align-items: center; }
+.color-pick > .vdot { position: absolute; left: 12px; pointer-events: none; }
+.color-pick select { padding-inline-start: 28px; }
+.set-col .list-trail .color-pick { width: 136px; }
+.set-col .list-sub .path { font-size: inherit; }
+
+/* screens without a player use the full height (the mock's 4th row is the reader's player) */
+.app:not([data-screen]) { grid-template-rows: var(--title-bar-h) 64px minmax(0, 1fr); }
+
+/* Read mode has no voice to follow: no glow, no current line */
+[data-screen="read"] .w { text-shadow: none; animation: none; }
+[data-screen="read"] .ln.cur .gut { color: var(--color-text-muted); }

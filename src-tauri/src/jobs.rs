@@ -1,0 +1,213 @@
+use crate::library::{self, Book, Voice};
+use crate::transcribe::{self, VoicePrint, Worker};
+use crate::{media, Shared};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
+
+/// What the queue is doing, for the rail's "Transcribing ahead" card.
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Now {
+    pub book: String,
+    /// idle | downloading | loading | transcribing | paused | game
+    pub phase: String,
+    pub note: String,
+}
+
+fn set_now(app: &AppHandle, s: &Shared, now: Now) {
+    let mut cur = s.now.lock().unwrap();
+    if cur.phase != now.phase || cur.book != now.book || cur.note != now.note {
+        *cur = now.clone();
+        let _ = app.emit("now", now);
+    }
+}
+
+pub fn update_book(app: &AppHandle, s: &Shared, id: &str, f: impl FnOnce(&mut Book)) -> Result<Book, String> {
+    let _g = s.book_lock.lock().unwrap();
+    let books = s.books_dir();
+    let mut b = library::load_book(&books, id)?;
+    f(&mut b);
+    library::save_book(&books, &b)?;
+    let _ = app.emit("book", b.clone());
+    Ok(b)
+}
+
+fn load_prints(dir: &Path) -> Vec<VoicePrint> {
+    std::fs::read_to_string(dir.join("voices.prints.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn next_job(books: &Path) -> Option<Book> {
+    let mut all = library::list_books(books);
+    all.sort_by_key(|b| b.created_at);
+    all.into_iter().find(|b| matches!(b.status.as_str(), "downloading" | "waiting" | "transcribing"))
+}
+
+fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<(), String> {
+    let dir = library::book_dir(&s.books_dir(), &b.id);
+    set_now(app, s, Now { book: b.id.clone(), phase: "downloading".into(), note: String::new() });
+    let audio = if b.source.starts_with("http://") || b.source.starts_with("https://") {
+        let mut last = Instant::now();
+        let id = b.id.clone();
+        let cookies = s.settings.lock().unwrap().cookies_from.clone();
+        media::download(&b.source, &dir, &cookies, &mut |p| {
+            if last.elapsed() > Duration::from_millis(700) {
+                last = Instant::now();
+                let _ = update_book(app, s, &id, |x| x.progress = p);
+            }
+        })?
+    } else {
+        let src = PathBuf::from(&b.source);
+        let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "m4a".into());
+        let name = format!("audio.{ext}");
+        std::fs::copy(&src, dir.join(&name)).map_err(|e| format!("Couldn’t copy the file: {e}"))?;
+        name
+    };
+    let found = media::probe_file(&dir.join(&audio))?;
+    update_book(app, s, &b.id, |x| {
+        x.audio = audio;
+        x.progress = 1.0;
+        if found.duration > 0.0 {
+            x.duration = found.duration;
+        }
+        if x.chapters.len() < 2 && found.chapters.len() > 1 {
+            x.chapters = found.chapters;
+        }
+        x.status = "transcribing".into();
+    })?;
+    Ok(())
+}
+
+fn lang_code(l: &str) -> Option<&'static str> {
+    match l {
+        "en" => Some("en"),
+        "pt" => Some("pt"),
+        _ => None,
+    }
+}
+
+fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) -> Result<(), String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, &b.id);
+    let start = b.transcribed_to;
+    let len = transcribe::piece_len(start).min((b.duration - start).max(0.5));
+    let wav = std::env::temp_dir().join(format!("fonema-{}.wav", b.id));
+    media::cut_wav(&dir.join(&b.audio), start, len, &wav)?;
+    let piece = worker.run(&wav, lang_code(&b.language), b.find_speakers);
+    let _ = std::fs::remove_file(&wav);
+    let piece = piece?;
+
+    let mut prints = load_prints(&dir);
+    let map = if b.find_speakers {
+        transcribe::match_voices(&mut prints, &piece.speakers)
+    } else {
+        vec![]
+    };
+    let voice_of = |label: &str| map.iter().find(|(l, _)| l == label).map(|(_, g)| *g).unwrap_or(0);
+    let (kept, next) = transcribe::keep_piece(&piece.words, &voice_of, start, len, b.duration);
+
+    let mut words = library::load_words(&books, &b.id);
+    words.extend(kept);
+    library::save_words(&books, &b.id, &words)?;
+    if b.find_speakers {
+        let json = serde_json::to_string(&prints).map_err(|e| e.to_string())?;
+        library::write_atomic(&dir.join("voices.prints.json"), &json)?;
+    }
+    let n_voices = if b.find_speakers { prints.len().max(1) } else { 1 };
+    let secs: Vec<f64> = (0..n_voices)
+        .map(|i| words.iter().filter(|w| w.3 == i).map(|w| w.2 - w.1).sum())
+        .collect();
+    let done = next >= b.duration - 0.5;
+    update_book(app, s, &b.id, |x| {
+        while x.voices.len() < n_voices {
+            let i = x.voices.len();
+            x.voices.push(Voice { name: String::new(), color: library::voice_tone(i), secs: 0.0, sample: -1.0 });
+        }
+        for (i, v) in x.voices.iter_mut().enumerate() {
+            v.secs = secs.get(i).copied().unwrap_or(0.0);
+            if v.sample < 0.0 {
+                v.sample = words.iter().find(|w| w.3 == i).map(|w| w.1).unwrap_or(-1.0);
+            }
+        }
+        x.transcribed_to = next.min(x.duration);
+        x.status = if done { "ready".into() } else { "transcribing".into() };
+    })?;
+    let _ = app.emit("words", b.id.clone());
+    Ok(())
+}
+
+/// The one background queue: downloads, then transcribes piece by piece, oldest book first.
+pub fn run(app: AppHandle, s: Arc<Shared>) {
+    let script = s.worker_script.clone();
+    let mut worker: Option<Worker> = None;
+    let mut idle_since = Instant::now();
+    let mut fails = 0;
+    loop {
+        let settings = s.settings.lock().unwrap().clone();
+        let books = s.books_dir();
+        let job = next_job(&books);
+        let paused = s.paused.load(Ordering::SeqCst);
+        let game = if job.is_some() && settings.pause_for_games { crate::busy::game_running() } else { None };
+
+        let Some(b) = job.filter(|_| !paused && game.is_none()) else {
+            let (phase, note) = if paused {
+                ("paused", String::new())
+            } else if let Some(g) = &game {
+                ("game", format!("Paused while {g} runs"))
+            } else {
+                ("idle", String::new())
+            };
+            set_now(&app, &s, Now { book: String::new(), phase: phase.into(), note });
+            // free the graphics memory for the game, or after a minute with nothing to do
+            if game.is_some() || idle_since.elapsed() > Duration::from_secs(60) {
+                worker = None;
+            }
+            std::thread::sleep(Duration::from_secs(if game.is_some() { 10 } else { 1 }));
+            continue;
+        };
+        idle_since = Instant::now();
+
+        let r = if b.status == "downloading" {
+            fetch(&app, &s, &b)
+        } else {
+            if worker.is_none() {
+                set_now(&app, &s, Now { book: b.id.clone(), phase: "loading".into(), note: String::new() });
+                worker = match Worker::start(&settings.python, &script) {
+                    Ok(w) => Some(w),
+                    Err(e) => {
+                        let _ = update_book(&app, &s, &b.id, |x| {
+                            x.status = "failed".into();
+                            x.error = e.clone();
+                        });
+                        continue;
+                    }
+                };
+            }
+            set_now(&app, &s, Now { book: b.id.clone(), phase: "transcribing".into(), note: String::new() });
+            let r = transcribe_piece(&app, &s, &b, worker.as_mut().unwrap());
+            if r.is_err() {
+                worker = None;
+            }
+            r
+        };
+        match r {
+            Ok(()) => fails = 0,
+            Err(e) => {
+                fails += 1;
+                if fails >= 2 || b.status == "downloading" {
+                    fails = 0;
+                    let _ = update_book(&app, &s, &b.id, |x| {
+                        x.status = "failed".into();
+                        x.error = e.clone();
+                    });
+                }
+            }
+        }
+    }
+}
