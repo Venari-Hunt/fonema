@@ -13,6 +13,7 @@ Newest first.
 - Time left is measured: each book records its real transcription speed (289× real time on the 3 h 42 min test book), and Add book estimates from the books before it, instead of a fixed 10× guess that said 22 min for a 1-min job.
 - Add book: the link field turns red on an error and every error says what to do next; direct audio-file links skip yt-dlp (about 7 s faster) and get one retry; a slow site shows "still looking".
 - Library: a More menu on each book with Remove book (asks first; the files go to the Recycle Bin).
+- YouTube links: the browser login (Settings › Sources) is used only when YouTube asks for one. Sent on every link, it made YouTube offer fewer formats and failed with "video isn't available" on videos that download fine signed out; that error now says to update yt-dlp.
 - Library search: the magnifier opens a field that filters by title, author or site; Esc closes it and puts focus back on the magnifier.
 - Transcribing paused for a game: the library and the chapters rail name the game and offer Start anyway.
 - Every slider shows its value in its unit (%, px, s, words), in a fixed-width slot so the tracks line up; Settings drops the one-option Engine dropdown.

@@ -56,6 +56,8 @@ pub fn ytdlp_error(stderr: &str) -> String {
         "This video is private. Try another link, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("unsupported url") {
         "This site isn’t supported. Download the audio yourself and pick it as a file.".into()
+    } else if low.contains("requested format") {
+        "YouTube offered no audio Fonema can take. Update yt-dlp (winget upgrade yt-dlp), or download the audio yourself and pick it as a file.".into()
     } else if low.contains("unavailable") || low.contains("not available") {
         "This video isn’t available. Try another link, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("not a bot") {
@@ -75,6 +77,14 @@ fn cookie_args(cookies: &str) -> Vec<String> {
     }
 }
 
+/// The browser login goes only to links that ask for one: a signed-in YouTube request is
+/// offered fewer formats and fails with "Requested format is not available" on videos that
+/// download fine signed out (2026-12-21, yt-dlp 2026.10.26).
+fn wants_login(stderr: &str) -> bool {
+    let low = stderr.to_lowercase();
+    low.contains("not a bot") || low.contains("sign in") || (low.contains("age") && low.contains("confirm"))
+}
+
 pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
     if is_audio_file_link(url) {
         // a plain audio file: its own tags say it all, yt-dlp would only add a slow round trip
@@ -87,11 +97,17 @@ pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
         f.site = url.split('/').nth(2).unwrap_or("").trim_start_matches("www.").to_string();
         return Ok(f);
     }
-    let out = cmd("yt-dlp")
-        .args(["-J", "--no-playlist", "--no-warnings", url])
-        .args(cookie_args(cookies))
-        .output()
-        .map_err(|_| "yt-dlp is missing. Install it, then try again.".to_string())?;
+    let probe = |login: &str| {
+        cmd("yt-dlp")
+            .args(["-J", "--no-playlist", "--no-warnings", url])
+            .args(cookie_args(login))
+            .output()
+            .map_err(|_| "yt-dlp is missing. Install it, then try again.".to_string())
+    };
+    let mut out = probe("")?;
+    if !out.status.success() && !cookies.is_empty() && wants_login(&String::from_utf8_lossy(&out.stderr)) {
+        out = probe(cookies)?;
+    }
     if !out.status.success() {
         return Err(ytdlp_error(&String::from_utf8_lossy(&out.stderr)));
     }
@@ -133,6 +149,21 @@ pub fn is_audio_file_link(url: &str) -> bool {
 
 /// Downloads the best audio to `dir/audio.<ext>`; returns the file name.
 pub fn download(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
+    match fetch(url, dir, "", on_progress) {
+        Err(stderr) if !cookies.is_empty() && wants_login(&stderr) => fetch(url, dir, cookies, on_progress),
+        r => r,
+    }
+    .map_err(|stderr| ytdlp_error(&stderr))?;
+    std::fs::read_dir(dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n.starts_with("audio.") && !n.ends_with(".part") && !n.ends_with(".ytdl"))
+        .ok_or_else(|| "The download finished but no audio file was saved.".into())
+}
+
+/// One yt-dlp run; the error is yt-dlp's own stderr.
+fn fetch(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMut(f64)) -> Result<(), String> {
     let mut child = cmd("yt-dlp")
         .args([
             "-f",
@@ -161,15 +192,11 @@ pub fn download(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMu
         }
     }
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(ytdlp_error(&String::from_utf8_lossy(&out.stderr)));
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).into_owned())
     }
-    std::fs::read_dir(dir)
-        .map_err(|e| e.to_string())?
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .find(|n| n.starts_with("audio.") && !n.ends_with(".part") && !n.ends_with(".ytdl"))
-        .ok_or_else(|| "The download finished but no audio file was saved.".into())
 }
 
 /// Duration, chapters and tags of a local file (M4B chapters included).
@@ -239,6 +266,15 @@ mod tests {
         let e = ytdlp_error("WARNING: x\nERROR: [youtube] abc: Private video. Sign in if you've been granted access");
         assert!(e.starts_with("This video is private."));
         assert_eq!(ytdlp_error("ERROR: Unsupported URL: https://x.y"), "This site isn’t supported. Download the audio yourself and pick it as a file.");
+        assert!(ytdlp_error("ERROR: [youtube] abc: Requested format is not available. Use --list-formats").starts_with("YouTube offered no audio"));
+    }
+
+    #[test]
+    fn login_only_when_asked() {
+        assert!(wants_login("ERROR: [youtube] abc: Sign in to confirm you’re not a bot"));
+        assert!(wants_login("ERROR: [youtube] abc: Sign in to confirm your age"));
+        assert!(!wants_login("ERROR: [youtube] abc: Requested format is not available"));
+        assert!(!wants_login("ERROR: [youtube] abc: Video unavailable"));
     }
 
     #[test]
