@@ -121,3 +121,23 @@ html:not([data-neg="off"])[data-bright="spoken"] [data-screen="listen"] .w.neg.s
 /* the engine fades the trail with an inline --gl; the current word stays fully lit over it */
 html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 .w.cw { --gl: 1 !important; }
+
+/* Voice names are buttons (owner, 2026-12-21: rename and recolor where the name shows): same look, a pencil on hover */
+:is(.vname, .now-voice, .wvoice) { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: var(--radius-control); }
+.vname { justify-self: start; padding-block: 0; padding-inline-end: var(--space-sm); }
+.now-voice, .wvoice { padding: 0 var(--space-xs); margin-inline-start: calc(var(--space-xs) * -1); }
+:is(.vname, .now-voice, .wvoice):hover { background: color-mix(in srgb, var(--color-text) 8%, transparent); }
+:is(.vname, .now-voice, .wvoice):focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.ve-pen { opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-out); }
+:is(.vname, .now-voice, .wvoice):is(:hover, :focus-visible) .ve-pen { opacity: 1; }
+
+/* the voice editor: name, then one swatch per color */
+.voice-edit { gap: var(--space-xs); width: 304px; padding: var(--space-md); }
+.ve-k { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.voice-edit .input { margin-bottom: var(--space-sm); }
+.ve-colors { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-sm); }
+.ve-colors .btn[aria-pressed="true"] { outline: var(--size-focus-ring) solid var(--color-accent); outline-offset: -2px; }
+.ve-foot { display: flex; align-items: center; gap: var(--space-xs); margin: 0; font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+
+/* a short note after an action from a menu (book text added); sits above the player */
+.lib-toast { position: fixed; z-index: 65; left: 50%; bottom: 112px; translate: -50% 0; }

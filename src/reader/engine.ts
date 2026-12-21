@@ -176,6 +176,7 @@ export class Engine {
         const [vn, tone] = this.voices(v);
         const nv = this.app.querySelector('[data-voice]');
         if (nv) nv.textContent = vn;
+        this.app.querySelector('.now-voice')?.setAttribute('data-vi', String(v));
         this.app.querySelector<HTMLElement>('.now-voice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
         if (this.follow && !this.glide()) this.center(li, jump);
       }
@@ -267,6 +268,7 @@ export class Engine {
     const [vn, tone] = this.voices(this.words[j].v);
     const wv = this.app.querySelector('[data-wvoice]');
     if (wv) wv.textContent = vn;
+    this.app.querySelector('.wvoice')?.setAttribute('data-vi', String(this.words[j].v));
     this.app.querySelector<HTMLElement>('.wvoice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
   }
 
