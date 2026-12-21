@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Book, type Now } from '../shared/api';
 import { clock, initials, span } from '../shared/format';
+import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { Arc, Icon, TitleBar } from '../shared/ui';
 
 const tone = (t: string) => ({ '--tone': `var(--color-${t})` }) as React.CSSProperties;
@@ -31,13 +32,24 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const { books, now } = p;
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
   const lastChap = last ? [...last.chapters].reverse().find((c) => c.start <= last.position) : undefined;
-  const [menu, setMenu] = useState<{ book: Book; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ book: Book; x: number; y: number; right: boolean } | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
   const [removing, setRemoving] = useState<Book | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const [find, setFind] = useState<string | null>(null);
   const findBtn = useRef<HTMLButtonElement>(null);
   const q = (find ?? '').trim().toLowerCase();
   const shown = q ? books.filter((b) => [b.title, b.author, b.site].some((x) => x.toLowerCase().includes(q))) : books;
+  const bookItems = (b: Book): MenuItem[] => [
+    { icon: 'file-text', label: 'Open', onClick: () => p.onOpen(b.id) },
+    { icon: 'upload', label: b.textFile ? 'Change book text…' : 'Add book text (EPUB, PDF, TXT)…', onClick: async () => {
+      const f = await pickBookText();
+      if (f) api.setBookText(b.id, f).then(() => setNote(`Book text added to ${b.title}. Names and spelling get fixed once it is matched to the transcript.`), (e) => setNote(String(e)));
+    } },
+    'sep',
+    { icon: 'trash-2', label: 'Remove book…', danger: true, onClick: () => setRemoving(b) },
+  ];
   return (
     <div className="app">
       <TitleBar />
@@ -89,7 +101,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                 const s = statusOf(b, now, books);
                 const by = [b.author, b.site].filter(Boolean).join(' · ');
                 return (
-                  <div key={b.id} className="list-row interactive" role="button" tabIndex={0} onClick={() => p.onOpen(b.id)} onKeyDown={(e) => { if (e.key === 'Enter') p.onOpen(b.id); }}>
+                  <div key={b.id} className="list-row interactive" role="button" tabIndex={0} onClick={() => p.onOpen(b.id)} onKeyDown={(e) => { if (e.key === 'Enter') p.onOpen(b.id); }}
+                    onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
                     <span className="cover" style={tone(b.tone)}>{initials(b.title)}</span>
                     <span className="list-main"><span className="list-title">{b.title}</span><span className="list-sub">{by}</span></span>
                     <span className="list-trail">
@@ -97,7 +110,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                       <span className="len tnum">{b.duration ? span(b.duration) : ''}</span>
                       {s.kind === 'fail' && <button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); api.updateBook(b.id, { retry: true }); }}><Icon n="refresh-cw" c="icon-sm" /> Try again</button>}
                       <button className="btn btn-ghost btn-sm btn-icon" aria-label={`More for ${b.title}`} aria-haspopup="menu"
-                        onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ book: b, x: r.right, y: r.bottom + 4 }); }}
+                        onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ book: b, x: r.right, y: r.bottom + 4, right: true }); }}
                         onKeyDown={(e) => e.stopPropagation()}><Icon n="ellipsis" /></button>
                     </span>
                   </div>
@@ -108,34 +121,9 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
           </>
         )}
       </div>
-      {menu && <RowMenu {...menu} onClose={closeMenu} onRemove={() => { setRemoving(menu.book); setMenu(null); }} />}
+      {menu && <Menu x={menu.x} y={menu.y} alignRight={menu.right} label={menu.book.title} onClose={closeMenu} items={bookItems(menu.book)} />}
+      {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
-    </div>
-  );
-}
-
-/** The More menu of a library row. Opens under its button, right-aligned; Esc or a click outside closes it. */
-function RowMenu(p: { book: Book; x: number; y: number; onClose: () => void; onRemove: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { onClose } = p;
-  useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('.menu-item')?.focus();
-    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('pointerdown', down, true);
-    window.addEventListener('keydown', key);
-    window.addEventListener('resize', onClose);
-    return () => {
-      window.removeEventListener('pointerdown', down, true);
-      window.removeEventListener('keydown', key);
-      window.removeEventListener('resize', onClose);
-    };
-  }, [onClose]);
-  const right = window.innerWidth - p.x;
-  const up = p.y + 60 > window.innerHeight;
-  return (
-    <div ref={ref} className="menu floating" role="menu" style={up ? { right, bottom: window.innerHeight - p.y + 44 } : { right, top: p.y }}>
-      <button className="menu-item danger" role="menuitem" onClick={p.onRemove}><Icon n="trash-2" c="icon-sm" /><span className="menu-label">Remove book…</span></button>
     </div>
   );
 }

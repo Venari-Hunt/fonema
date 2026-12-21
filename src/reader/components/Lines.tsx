@@ -26,7 +26,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
               <Fragment key={li}>
                 {label ? (
                   <div className="voice" style={{ '--tone': `var(--color-${tone})` } as React.CSSProperties}>
-                    <span></span><span className="vname"><Icon n="user" c="icon-sm" />{vName}</span>
+                    <span></span><button className="vname" data-vi={L.v} title="Rename or recolor this voice"><Icon n="user" c="icon-sm" />{vName}<Icon n="pencil" c="icon-sm ve-pen" /></button>
                   </div>
                 ) : null}
                 <div className="ln" data-l={li} data-t={L.t0} style={{ '--tone': `var(--color-${tone})`, '--ind': L.ind } as React.CSSProperties}>

@@ -8,6 +8,8 @@ import { shape } from './domain/shape';
 import { Lines } from './components/Lines';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap } from './components/Rail';
+import { VoiceEdit } from './components/VoiceEdit';
+import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 
 type Props = {
   book: Book; now: Now; ahead?: Book;
@@ -29,6 +31,12 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   const [savedAgo, setSavedAgo] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState(0);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [vEdit, setVEdit] = useState<{ v: number; x: number; y: number } | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const closeVEdit = useCallback(() => setVEdit(null), []);
 
   const appRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -138,8 +146,15 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     if (best) setPlace(+best.dataset.l!);
   };
 
+  const editVoiceAt = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setVEdit({ v: +(el.dataset.vi ?? 0), x: r.left, y: r.bottom });
+  };
+
   const pageClick = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
+    const vn = t.closest<HTMLElement>('[data-vi]');
+    if (vn) { editVoiceAt(vn); return; }
     const w = t.closest<HTMLElement>('.w[data-i]');
     const g = t.closest<HTMLElement>('.gut');
     const x = w ? shaped.words[+w.dataset.i!]?.t : g ? +(g.closest<HTMLElement>('.ln')!.dataset.t!) : null;
@@ -169,12 +184,50 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
   };
 
-  const addMark = () => {
-    const t = audioRef.current?.currentTime ?? 0;
-    const li = shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0;
-    const L = shaped.lines[li];
-    const text = L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : clock(t);
+  const lineText = (li: number) => { const L = shaped.lines[li]; return L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : ''; };
+  const addMark = (at?: { t: number; li: number }) => {
+    const t = at?.t ?? audioRef.current?.currentTime ?? 0;
+    const li = at?.li ?? shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0;
+    const text = lineText(li) || clock(t);
     api.updateBook(book.id, { bookmarks: [...book.bookmarks, { t, text }].sort((a, b) => a.t - b.t) });
+  };
+
+  const addBookText = async () => {
+    const f = await pickBookText();
+    if (f) api.setBookText(book.id, f).then(() => setNote('Book text added. Names and spelling are fixed as soon as it is matched to the transcript.'), (e) => setNote(String(e)));
+  };
+
+  // Right-click menu (owner, 2026-12-21): what you can do with the word, line and voice under the pointer, then the book
+  const contextMenu = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('input, textarea, .menu, .look, .sleep-pop')) return;
+    e.preventDefault();
+    const sel = window.getSelection()?.toString().trim() ?? '';
+    const wEl = t.closest<HTMLElement>('.w[data-i]');
+    const lnEl = t.closest<HTMLElement>('.ln[data-l]');
+    const vEl = t.closest<HTMLElement>('[data-vi]');
+    const wi = wEl ? +wEl.dataset.i! : -1;
+    const li = lnEl ? +lnEl.dataset.l! : wi >= 0 ? shaped.words[wi]?.line ?? -1 : -1;
+    const L = li >= 0 ? shaped.lines[li] : undefined;
+    const v = vEl ? +(vEl.dataset.vi ?? 0) : L ? L.v : -1;
+    const items: MenuItem[] = [];
+    if (wi >= 0) items.push({ icon: 'play', label: 'Play from this word', onClick: () => listenFrom(shaped.words[wi].t) });
+    else if (L) items.push({ icon: 'play', label: 'Play from this line', onClick: () => listenFrom(L.t0) });
+    if (L) items.push({ icon: 'bookmark', label: 'Bookmark this line', onClick: () => addMark({ t: L.t0, li }) });
+    if (sel) items.push({ icon: 'copy', label: 'Copy', onClick: () => navigator.clipboard.writeText(sel) });
+    else if (L) items.push({ icon: 'copy', label: 'Copy this line', onClick: () => navigator.clipboard.writeText(lineText(li)) });
+    if (wi >= 0 || sel) {
+      const q = sel || shaped.words[wi].w.replace(/[^\p{L}\p{N}'’-]/gu, '');
+      items.push({ icon: 'search', label: <>Find “{q.length > 24 ? q.slice(0, 24) + '…' : q}”</>, onClick: () => { setQuery(q); setPop('find'); } });
+    }
+    if (v >= 0 && book.voices[v]) {
+      if (items.length) items.push('sep');
+      items.push({ icon: 'user', label: <>Rename or recolor {voiceName(book.voices[v].name, v)}…</>, onClick: () => setVEdit({ v, x: e.clientX, y: e.clientY }) });
+    }
+    if (items.length) items.push('sep');
+    items.push({ icon: 'upload', label: book.textFile ? 'Change book text…' : 'Add book text (EPUB, PDF, TXT)…', onClick: addBookText });
+    items.push({ icon: 'sliders-horizontal', label: 'Reading look…', onClick: () => setPop('look') });
+    setMenu({ x: e.clientX, y: e.clientY, items });
   };
 
   const hits = useMemo(() => {
@@ -213,7 +266,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   useEffect(() => { if (!book.firstOpened && book.voices.length && raw.length && !waitingAll) onFirstOpen(); }, [book.firstOpened, book.voices.length, raw.length, waitingAll, onFirstOpen]);
 
   return (
-    <div className="app" data-screen={mode} ref={appRef}>
+    <div className="app" data-screen={mode} ref={appRef} onContextMenu={contextMenu}>
       <TitleBar />
       <header className="bar">
         <button className="btn btn-ghost btn-sm" onClick={onLibrary}><Icon n="arrow-left" /> Library</button>
@@ -248,7 +301,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
               <div className="sleep-pop look find" role="dialog" aria-label="Bookmarks">
                 <h3>Bookmarks</h3>
                 <div className="look-body">
-                  <button className="btn btn-sm add-mark" onClick={addMark} disabled={!raw.length}><Icon n="plus" c="icon-sm" /> Bookmark this line</button>
+                  <button className="btn btn-sm add-mark" onClick={() => addMark()} disabled={!raw.length}><Icon n="plus" c="icon-sm" /> Bookmark this line</button>
                   <div className="hits thin-scroll">
                     {!book.bookmarks.length && <p className="muted hit-none">No bookmarks yet.</p>}
                     {book.bookmarks.map((b, i) => (
@@ -297,13 +350,16 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
           <div className="rsvp" aria-live="off">
             <div className="rsvp-top"><div className="recap" hidden><p className="recap-k">Just said</p><div className="recap-lines"></div><div className="recap-foot"><span className="muted"><span data-foot>Starts again in </span><b className="tnum" data-left>3 s</b></span><button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); eng.current?.stayPaused(); }}><Icon n="pause" c="icon-sm" /> Stay paused</button></div><div className="drain"><span data-drain></span></div></div></div>
             <div className="rsvp-word"><span className="pre"></span><span className="piv"></span><span className="post"></span></div>
-            <div className="rsvp-bot"><span className="wvoice"><span className="vdot"></span><span data-wvoice></span></span></div>
+            <div className="rsvp-bot"><button className="wvoice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => { e.stopPropagation(); editVoiceAt(e.currentTarget); }}><span className="vdot"></span><span data-wvoice></span></button></div>
           </div>
           {left && mode === 'listen' && <button className="btn btn-sm back-now" onClick={() => eng.current?.backToNow()}><Icon n="play" c="icon-sm" /> Back to now</button>}
         </div>
       </div>
 
       <audio ref={audioRef} src={src || undefined} preload="auto" />
+      {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label="Reader" />}
+      {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} onClose={closeVEdit} />}
+      {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {mode === 'read' ? (
         <footer className="player read-foot">
           <div className="pl-side"><small><Icon n="bookmark" c="icon-sm" /> Your place: line {place + 1}{placeText ? ` · “${placeText}”` : ''}</small></div>
@@ -312,7 +368,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
         </footer>
       ) : (
         <footer className="player">
-          <div className="pl-side"><span className="now-voice"><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b></span><small>{chaps.length > 1 ? `Chapter ${chap + 1} · ` : ''}{ch.title}</small></div>
+          <div className="pl-side"><button className="now-voice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b><Icon n="pencil" c="icon-sm ve-pen" /></button><small>{chaps.length > 1 ? `Chapter ${chap + 1} · ` : ''}{ch.title}</small></div>
           <div className="pl-mid">
             <div className="pl-keys">
               <button className="btn btn-ghost btn-sm btn-icon" aria-label="Back 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) - 15)}><Icon n="undo-2" /></button>
