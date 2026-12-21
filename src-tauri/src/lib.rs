@@ -195,6 +195,16 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
     })
 }
 
+/// Voices of a book that sound alike (likely one reader split in two): [smaller, larger, likeness 0-1], merged ones left out.
+#[tauri::command]
+fn alike_voices(s: S, id: String) -> Result<Vec<(usize, usize, f32)>, String> {
+    let books = s.books_dir();
+    let b = library::load_book(&books, &id)?;
+    let prints = jobs::load_prints(&library::book_dir(&books, &id));
+    let live = |i: usize| b.voices.get(i).is_some_and(|v| v.merged_into.is_none() && v.secs > 0.0);
+    Ok(transcribe::alike_voices(&prints).into_iter().filter(|&(a, c, _)| live(a) && live(c)).collect())
+}
+
 /// Moves every word of voice `from` to voice `into` (a narrator split in two by mistake).
 #[tauri::command]
 fn merge_voices(app: AppHandle, s: S, id: String, from: usize, into: usize) -> Result<Book, String> {
@@ -342,6 +352,7 @@ pub fn run() {
             add_book,
             update_book,
             merge_voices,
+            alike_voices,
             remove_book,
             set_book_text,
             now,

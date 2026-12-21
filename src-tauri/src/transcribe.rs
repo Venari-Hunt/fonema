@@ -106,6 +106,26 @@ fn unit(v: &mut [f32]) {
 
 /// Same-voice threshold on the dot product of unit centroids (pyannote embeddings: same voice ~0.6+, others ~0.2).
 const SAME: f32 = 0.45;
+/// Two labels of one piece may both be one book voice when this alike (different readers measured 0.04-0.44 in Dune).
+const SHARE: f32 = 0.6;
+/// Book voices this alike are offered as a merge (Dune: narrator twins at 0.62-0.94; different readers up to 0.44).
+pub const ALIKE: f32 = 0.6;
+
+/// Pairs of book voices that sound alike: (smaller, larger, likeness), most alike first.
+pub fn alike_voices(prints: &[VoicePrint]) -> Vec<(usize, usize, f32)> {
+    let mut out = vec![];
+    for i in 0..prints.len() {
+        for j in i + 1..prints.len() {
+            let s = dot(&prints[i].emb, &prints[j].emb);
+            if s >= ALIKE {
+                let (a, b) = if prints[i].secs <= prints[j].secs { (i, j) } else { (j, i) };
+                out.push((a, b, s));
+            }
+        }
+    }
+    out.sort_by(|a, b| b.2.total_cmp(&a.2));
+    out
+}
 /// A voice heard for less than this in a piece is folded into the closest known voice: short noises are not new people.
 const MIN_NEW_SECS: f64 = 4.0;
 
@@ -129,6 +149,13 @@ pub fn match_voices(prints: &mut Vec<VoicePrint>, local: &[LocalSpeaker]) -> Vec
         }
     }
     let mut out = vec![];
+    // The diarizer often splits one reader into two labels inside a piece. One-to-one matching then made the second label a
+    // new voice even at 0.94 alike (Dune: the narrator became "voice 5"); a strong match may share a book voice.
+    for &(s, li, gi) in &pairs {
+        if s >= SHARE && map[li].is_none() {
+            map[li] = Some(gi);
+        }
+    }
     for (li, l) in local.iter().enumerate() {
         let gi = match map[li] {
             Some(g) => g,
@@ -212,6 +239,25 @@ mod tests {
         assert_eq!(prints.len(), 2);
         assert_eq!(m[0].1, 1);
         assert!(m[1].1 < 2);
+    }
+
+    #[test]
+    fn one_reader_split_in_a_piece_stays_one_voice() {
+        let mut prints = vec![];
+        match_voices(&mut prints, &[sp("A", &[1.0, 0.0, 0.0], 600.0), sp("B", &[0.0, 1.0, 0.0], 100.0)]);
+        // the diarizer gives the narrator two labels; both are near voice 0, a real second reader stays voice 1
+        let m = match_voices(&mut prints, &[sp("X", &[0.95, 0.1, 0.0], 400.0), sp("Y", &[0.9, 0.0, 0.2], 300.0), sp("Z", &[0.1, 1.0, 0.0], 50.0)]);
+        assert_eq!(m.iter().map(|x| x.1).collect::<Vec<_>>(), vec![0, 0, 1]);
+        assert_eq!(prints.len(), 2);
+    }
+
+    #[test]
+    fn alike_voices_are_offered_smaller_first() {
+        let p = |e: &[f32], secs: f64| VoicePrint { emb: e.to_vec(), secs };
+        let prints = vec![p(&[1.0, 0.0], 5000.0), p(&[0.0, 1.0], 900.0), p(&[0.94, 0.34], 2000.0)];
+        let a = alike_voices(&prints);
+        assert_eq!(a.len(), 1);
+        assert_eq!((a[0].0, a[0].1), (2, 0));
     }
 
     #[test]

@@ -9,6 +9,7 @@ import { Lines } from './components/Lines';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
+import { namesFor, suggestNames } from './domain/names';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 
 type Props = {
@@ -66,6 +67,8 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   useEffect(() => { if (hasAudio) api.audioUrl(book.id).then(setSrc); }, [book.id, hasAudio]);
 
   const shaped = useMemo(() => shape(raw), [raw]);
+  // names read from "said X" in the text, offered in the voice editor (only worked out while it is open)
+  const suggested = useMemo(() => (vEdit ? suggestNames(shaped.words) : new Map()), [shaped, !!vEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   const chaps: Chap[] = useMemo(() => {
     const list = book.chapters.length ? book.chapters : [{ title: book.title, start: 0 }];
     return list.map((c, i) => ({ title: c.title || `Chapter ${i + 1}`, start: c.start, end: list[i + 1]?.start ?? book.duration }));
@@ -376,7 +379,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
 
       <audio ref={audioRef} src={src || undefined} preload="auto" />
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label="Reader" />}
-      {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} onClose={closeVEdit} />}
+      {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
       {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {mode === 'read' ? (
         <footer className="player read-foot">
