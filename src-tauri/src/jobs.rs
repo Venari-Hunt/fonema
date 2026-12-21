@@ -215,13 +215,18 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         let books = s.books_dir();
         let job = next_job(&books);
         let paused = s.paused.load(Ordering::SeqCst);
-        let game = if job.is_some() && settings.pause_for_games { crate::busy::game_running() } else { None };
+        let running = if job.is_some() && settings.pause_for_games { crate::busy::game_running() } else { None };
+        // "Start anyway" holds until no game runs
+        if running.is_none() {
+            s.game_ok.store(false, Ordering::SeqCst);
+        }
+        let game = running.filter(|_| !s.game_ok.load(Ordering::SeqCst));
 
         let Some(b) = job.filter(|_| !paused && game.is_none()) else {
             let (phase, note) = if paused {
                 ("paused", String::new())
             } else if let Some(g) = &game {
-                ("game", format!("Paused while {g} runs"))
+                ("game", g.clone())
             } else {
                 ("idle", String::new())
             };

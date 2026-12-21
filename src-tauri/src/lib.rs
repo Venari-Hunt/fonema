@@ -19,6 +19,8 @@ pub struct Shared {
     pub worker_script: PathBuf,
     pub settings: Mutex<Settings>,
     pub paused: AtomicBool,
+    /// "Start anyway" while a game runs: ignore games until none is running.
+    pub game_ok: AtomicBool,
     pub now: Mutex<jobs::Now>,
     pub book_lock: Mutex<()>,
     pub gpu: Mutex<Option<String>>,
@@ -286,6 +288,11 @@ fn set_paused(s: S, paused: bool) {
     s.paused.store(paused, Ordering::SeqCst);
 }
 
+#[tauri::command]
+fn start_despite_game(s: S) {
+    s.game_ok.store(true, Ordering::SeqCst);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -306,6 +313,7 @@ pub fn run() {
                 worker_script,
                 settings: Mutex::new(settings),
                 paused: AtomicBool::new(false),
+                game_ok: AtomicBool::new(false),
                 now: Mutex::new(jobs::Now { phase: "idle".into(), ..Default::default() }),
                 book_lock: Mutex::new(()),
                 gpu: Mutex::new(None),
@@ -337,7 +345,8 @@ pub fn run() {
             remove_book,
             set_book_text,
             now,
-            set_paused
+            set_paused,
+            start_despite_game
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fonema");

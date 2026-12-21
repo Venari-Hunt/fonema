@@ -19,6 +19,7 @@ export type Book = {
 /** text, start, end, voice index */
 export type RawWord = [string, number, number, number];
 export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[] };
+/** In phase 'game', note is the game's name. */
 export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game'; note: string };
 export type Settings = {
   booksDir: string; python: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
@@ -50,6 +51,8 @@ export const api = {
   setBookText: (id: string, path: string) => invoke<Book>('set_book_text', { id, path }),
   now: () => invoke<Now>('now'),
   setPaused: (paused: boolean) => invoke<void>('set_paused', { paused }),
+  /** Transcribe even though a game runs; holds until no game is running. */
+  startDespiteGame: () => invoke<void>('start_despite_game'),
 };
 
 export const on = {

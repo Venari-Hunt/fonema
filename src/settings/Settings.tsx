@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
-import { setLook, useLook } from '../shared/look';
+import { setLook, useLook, SHOW } from '../shared/look';
 import { voiceName } from '../shared/format';
 import { Icon, Range, Row, Segmented, TitleBar, Toggle } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
@@ -34,36 +34,34 @@ export function Settings(p: { settings: S; book?: Book; onSettings: (s: S) => vo
         <div className="list">
           <Row title="Text layout" sub="Lines: one idea per line. Book: plain paragraphs. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Book'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></Row>
           <Row title="One word: words before" sub="Already said, dimmed, left of the word"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></Row>
-          <Row title="One word: how many before"><Range label="How many words before" min={1} max={5} value={l.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
+          <Row title="One word: how many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
           <Row title="One word: words after" sub="Coming next, dimmed, right of the word"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></Row>
-          <Row title="One word: how many after"><Range label="How many words after" min={1} max={5} value={l.nextn} onChange={(v) => setLook('nextn', v)} /></Row>
-          <Row title="One word: their brightness"><Range label="Brightness of words before and after" min={10} max={100} value={l.side} onChange={(v) => setLook('side', v)} /></Row>
+          <Row title="One word: how many after"><Range label="How many words after" min={1} max={5} value={l.nextn} show={SHOW.nextn} onChange={(v) => setLook('nextn', v)} /></Row>
+          <Row title="One word: their brightness"><Range label="Brightness of words before and after" min={10} max={100} value={l.side} show={SHOW.side} onChange={(v) => setLook('side', v)} /></Row>
           <Row title="One word: pause on mouse" sub="Moving the mouse pauses and shows what was just said"><Toggle label="Pause when the mouse moves" on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></Row>
-          <Row title="One word: resume after" sub="Seconds without mouse movement"><Range label="Resume after seconds" min={1} max={10} value={l.resume} onChange={(v) => setLook('resume', v)} /></Row>
+          <Row title="One word: resume after" sub="Seconds without mouse movement"><Range label="Resume after seconds" min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>
           <Row title="Bright words" sub="The rest stay muted while you listen"><Segmented label="Bright words" value={l.bright} options={[['line', 'Line'], ['sentence', 'Sentence'], ['spoken', 'Spoken so far'], ['all', 'All']]} onChange={(v) => setLook('bright', v)} /></Row>
-          <Row title="Other words" sub="How bright the words outside the bright set stay"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} onChange={(v) => setLook('dim', v)} /></Row>
+          <Row title="Other words" sub="How bright the words outside the bright set stay"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} show={SHOW.dim} onChange={(v) => setLook('dim', v)} /></Row>
           <Row title="Glow" sub="How the spoken word lights up"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word only']]} onChange={(v) => setLook('v', v)} /></Row>
-          <Row title="Glow strength" sub="Drawn behind the letters"><Range label="Glow strength" min={0} max={150} value={l.glow} onChange={(v) => setLook('glow', v)} /></Row>
-          <Row title="Trail" sub="How long a spoken word keeps its glow"><Range label="Trail" min={2} max={40} value={l.trail} onChange={(v) => setLook('trail', v)} /></Row>
-          <Row title="Text size"><Range label="Text size" min={16} max={28} value={l.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title="Glow strength" sub="Drawn behind the letters"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></Row>
+          <Row title="Trail" sub="How long a spoken word keeps its glow"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></Row>
+          <Row title="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
           <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
           <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
           <Row title="Focus mode" sub="Keeps your eye on the spoken line: each part below has its own switch"><Toggle label="Focus mode" on={l.focus} onChange={(v) => setLook('focus', v)} /></Row>
           <Row title="Hide edges while playing" sub="Rail, player and time stamps fade out; the mouse brings them back"><Toggle label="Hide edges while playing" on={l.chrome} onChange={(v) => setLook('chrome', v)} /></Row>
           <Row title="Glide with the voice" sub="The text moves up slowly and evenly instead of a step per line"><Toggle label="Glide with the voice" on={l.glide} onChange={(v) => setLook('glide', v)} /></Row>
           <Row title="Focus band" sub="Lines fade the farther they are from the center"><Toggle label="Focus band" on={l.band} onChange={(v) => setLook('band', v)} /></Row>
-          <Row title="Band height"><Range label="Focus band height" min={64} max={480} value={l.bandH} onChange={(v) => setLook('bandH', v)} /></Row>
+          <Row title="Band height"><Range label="Focus band height" min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></Row>
           <Row title="Follow the voice" sub="Keeps the spoken line at the center"><Toggle label="Follow the voice" on={l.follow} onChange={(v) => setLook('follow', v)} /></Row>
         </div>
         {p.book && <Speakers book={p.book} />}
         <h3 className="sec-h">Transcribing</h3>
         <div className="list">
           <Row title="When to start" sub="Default for new books"><Segmented label="When to start" value={p.settings.startDefault} options={[['stream', 'Play while it transcribes'], ['all', 'Wait for all']]} onChange={(v) => set({ startDefault: v })} /></Row>
-          <Row title="Engine" sub="Parakeet v3 with speakers, on the graphics card. Whisper comes later as a second engine.">
-            <span className="select-wrap"><select className="input" value="parakeet" aria-label="Engine" onChange={() => {}}><option value="parakeet">Parakeet</option></select><Icon n="chevron-down" c="icon-sm" /></span>
-          </Row>
+          <Row title="Engine" sub={`Parakeet v3 with speakers, on ${gpu || 'the graphics card'}`} />
           <Row title="Engine program" sub={<span className="path">{p.settings.python}</span>}><button className="btn btn-sm" onClick={pickPython}><Icon n="folder" c="icon-sm" /> Change</button></Row>
-          <Row title="Graphics card" sub={`${gpu || 'NVIDIA card'} · pauses while a game is running`}><Toggle label="Pause while a game is running" on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
+          <Row title="Pause while a game runs" sub="Frees the graphics card for the game; the library offers Start anyway"><Toggle label="Pause while a game runs" on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
         </div>
         <h3 className="sec-h">Sources</h3>
         <div className="list">

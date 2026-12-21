@@ -71,3 +71,20 @@ button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 .set-col .list-trail .voice-pick { width: 160px; }
 /* a field in error keeps its red edge while focused */
 .input[aria-invalid="true"]:focus-visible { outline-color: var(--color-negative); }
+
+/* sliders write their value next to them (owner, 2026-12-21: "nothing has numbers") */
+.range-row { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.range-row input.range { flex: 1; min-width: 0; }
+.range-val { flex: none; width: 7ch; text-align: end; color: var(--color-text); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.look-row .range-row { width: 100%; }
+
+/* library search: the bar's magnifier opens a field in place of the title tools */
+.lib-find { width: min(320px, 40vw); }
+.lib-none { padding: var(--space-xl) 0; text-align: center; }
+
+/* transcribing paused for a game: says so, and can start anyway */
+.game-note { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-lg); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-control); background: var(--color-surface); }
+.game-note .grow { flex: 1; min-width: 0; }
+.game-note b { display: block; }
+.game-note small { color: var(--color-text-muted); }
+.tx-row .btn-sm.tx-anyway { margin-inline-start: auto; white-space: nowrap; }
