@@ -4,6 +4,13 @@ import { orp, wordAt, type Line, type W } from './domain/shape';
 
 export type Voices = (v: number) => [name: string, tone: string];
 
+/** Top of an element inside the page: line blocks (content-visibility) are offset parents too. */
+export function topIn(el: HTMLElement, page: HTMLElement) {
+  let y = 0;
+  for (let e: HTMLElement | null = el; e && e !== page; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+  return y;
+}
+
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /**
@@ -180,7 +187,7 @@ export class Engine {
 
   private lineCenter(li: number) {
     const el = this.lineEls[li];
-    return el ? el.offsetTop + el.offsetHeight / 2 : null;
+    return el ? topIn(el, this.page) + el.offsetHeight / 2 : null;
   }
 
   center(li: number, jump: boolean) {

@@ -166,6 +166,12 @@ pub fn new_id(books: &Path, title: &str) -> String {
 }
 
 const TONES: [&str; 6] = ["violet", "teal", "info", "warning", "positive", "accent"];
+/// Voice colors in the mock's order: narrator blue, then violet, teal.
+pub fn voice_tone(n: usize) -> String {
+    const V: [&str; 6] = ["info", "violet", "teal", "warning", "positive", "negative"];
+    V[n % V.len()].to_string()
+}
+
 pub fn tone_for(n: usize) -> String {
     TONES[n % TONES.len()].to_string()
 }

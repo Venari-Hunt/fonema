@@ -31,7 +31,7 @@ fn chapters_from(v: &serde_json::Value, start_key: &str, title_key: &str) -> Vec
         .map(|a| {
             a.iter()
                 .map(|c| Chapter {
-                    title: c[title_key].as_str().unwrap_or("").trim().to_string(),
+                    title: c[title_key].as_str().or_else(|| c["tags"][title_key].as_str()).unwrap_or("").trim().to_string(),
                     start: c[start_key]
                         .as_f64()
                         .or_else(|| c[start_key].as_str().and_then(|s| s.parse().ok()))
@@ -175,17 +175,7 @@ pub fn probe_file(path: &Path) -> Result<Found, String> {
             .to_string()
     };
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut chapters = chapters_from(&v["chapters"], "start_time", "title");
-    if chapters.is_empty() {
-        let raw = v["chapters"].as_array().cloned().unwrap_or_default();
-        chapters = raw
-            .iter()
-            .map(|c| Chapter {
-                title: c["tags"]["title"].as_str().unwrap_or("").to_string(),
-                start: c["start_time"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0.0),
-            })
-            .collect();
-    }
+    let chapters = chapters_from(&v["chapters"], "start_time", "title");
     let title = tag("title");
     Ok(Found {
         title: if title.is_empty() { stem } else { title },
@@ -236,9 +226,10 @@ mod tests {
 
     #[test]
     fn chapters_parse_numbers_and_strings() {
-        let v = serde_json::json!([{"title": " One ", "start_time": 0.0}, {"title": "Two", "start_time": "12.5"}]);
+        let v = serde_json::json!([{"title": " One ", "start_time": 0.0}, {"title": "Two", "start_time": "12.5"}, {"tags": {"title": "Three"}, "start_time": "20"}]);
         let c = chapters_from(&v, "start_time", "title");
         assert_eq!(c[0].title, "One");
+        assert_eq!(c[2].title, "Three");
         assert_eq!(c[1].start, 12.5);
     }
 }

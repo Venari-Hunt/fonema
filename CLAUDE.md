@@ -6,13 +6,14 @@ Conventions and build/run: `CONTRIBUTING.md`. Plan and decisions: vault `02 - Pr
 
 ## Architecture
 
-- `src/` — web UI (Vite + React, inside Tauri): reader, Focus mode, One word, Library, Add book, First open, Settings. Not created yet.
-- `src-tauri/` — Rust core: yt-dlp download, transcription (Parakeet via sherpa-onnx, Whisper second engine, speakrs speakers, CUDA), playback, sidecar JSON. Not created yet.
+- `src/` — web UI (Vite + React, inside Tauri): `library/`, `add/`, `first/` (first open), `reader/` (`domain/shape.ts` line layout, `engine.ts` playback on the DOM), `settings/`, `shared/` (api, look store, controls). `styles/mock.css` is the approved mock's CSS as is.
+- `src-tauri/` — Rust core: `library.rs` (books folder sidecars), `media.rs` (yt-dlp, ffprobe, ffmpeg), `transcribe.rs` (GPU worker, voice matching, pieces), `jobs.rs` (the one queue), `busy.rs` (games). `worker/worker.py` runs dialogrs.
 - `docs/` — topic docs, one per area.
 
 ## Docs (read only the one a task touches)
 
 - `docs/README.md` — index.
-- `docs/transcription.md` — transcription engine and prototype results.
+- `docs/transcription.md` — transcription engine, speed, Brazilian Portuguese result.
+- `docs/app.md` — the PC app: books folder, queue, reader engine, how to check it (always muted).
 
 Inbox: C:\Claude\Vault Claude\02 - Projetos\Fonema\Notas para Claude.md ("the file"); Board.md + History.md in the same folder.

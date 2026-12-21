@@ -1,0 +1,35 @@
+# The PC app
+
+Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mock is the design: `src/styles/mock.css` is its CSS, lifted as is; `src/styles/app.css` holds only what the app adds.
+
+## Books folder
+
+Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder per book, named from the title:
+
+- `book.json`: title, source, chapters, state (`downloading`, `transcribing`, `ready`, `failed`), how far it is transcribed, voices (name, color, share, first word for "Hear"), place, bookmarks, show-names choice.
+- `audio.<ext>`: the downloaded or copied audio; the reader plays it through Tauri's asset protocol.
+- `words.json`: every word as `[text, start, end, voice]`, times in seconds from the start of the book.
+- `voices.prints.json`: one centroid per voice, to keep voices the same across pieces.
+- `book.<ext>`: the book text, if added (saved only; alignment is not built yet).
+
+Every write to `book.json` goes through `jobs::update_book` (one lock, read fresh, write atomically, emit a `book` event), so the queue and the UI never overwrite each other.
+
+## Transcription queue
+
+`jobs::run` is one background thread. Oldest book first: download (yt-dlp) or copy the file, probe it (ffprobe: length, M4B chapters), then pieces: 4 min first, 20 min after. Each piece is cut to a 16 kHz mono WAV by FFmpeg and sent to the Python worker, which stays loaded and is dropped after a minute idle or while a game runs (frees ~7 GB of graphics memory). Words that start in the last 1.5 s of a piece are dropped and the next piece starts after the last kept word, so no word is cut in half. Two failures in a row mark the book failed; "Try again" in the Library resumes it.
+
+The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › Graphics card).
+
+## Reader
+
+- `reader/domain/shape.ts`: lays words out like code (sentence per statement, clauses stepped in, voice changes start a line), flags words that flip the meaning, bolds names. Tested in `shape.test.ts`.
+- `reader/engine.ts`: drives playback on the DOM directly, touching only the words that change (glow, bright set, follow, glide, One word, pause on mouse). React renders one chapter at a time; lines are grouped in blocks with `content-visibility: auto`, so positions use `topIn()` (the blocks are offset parents).
+- Reading look (`shared/look.ts`) is one store: the reader's panel and Settings › Reading edit the same values, saved in `settings.json`.
+
+## YouTube
+
+YouTube sometimes asks a PC to sign in ("not a bot"). Settings › Sources › YouTube login lets yt-dlp borrow a browser's login (`--cookies-from-browser`); it is off until the owner picks a browser.
+
+## Checking the app (Claude)
+
+Always muted: see CONTRIBUTING, "Driving the app for checks". `window.__TAURI_INTERNALS__.invoke` reaches the Rust commands from CDP, for adding test books without the file dialog.

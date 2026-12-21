@@ -127,7 +127,7 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     update_book(app, s, &b.id, |x| {
         while x.voices.len() < n_voices {
             let i = x.voices.len();
-            x.voices.push(Voice { name: String::new(), color: library::tone_for(i + 2), secs: 0.0, sample: -1.0 });
+            x.voices.push(Voice { name: String::new(), color: library::voice_tone(i), secs: 0.0, sample: -1.0 });
         }
         for (i, v) in x.voices.iter_mut().enumerate() {
             v.secs = secs.get(i).copied().unwrap_or(0.0);

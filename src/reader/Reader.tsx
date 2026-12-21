@@ -3,7 +3,7 @@ import { api, on, type Book, type Now, type RawWord } from '../shared/api';
 import { clock, span, SPEED, voiceName } from '../shared/format';
 import { useLook } from '../shared/look';
 import { Arc, Icon, TitleBar } from '../shared/ui';
-import { Engine } from './engine';
+import { Engine, topIn } from './engine';
 import { shape } from './domain/shape';
 import { Lines } from './components/Lines';
 import { LookPanel } from './components/LookPanel';
@@ -133,7 +133,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     const page = pageRef.current, top = page.scrollTop + page.clientHeight * 0.3;
     const lns = page.querySelectorAll<HTMLElement>('.ln[data-l]');
     let best = lns[0];
-    for (const l of lns) { if (l.offsetTop <= top) best = l; else break; }
+    for (const l of lns) { if (topIn(l, page) <= top) best = l; else break; }
     if (best) setPlace(+best.dataset.l!);
   };
 

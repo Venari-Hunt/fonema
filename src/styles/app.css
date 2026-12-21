@@ -57,3 +57,10 @@ button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 .color-pick select { padding-inline-start: 28px; }
 .set-col .list-trail .color-pick { width: 136px; }
 .set-col .list-sub .path { font-size: inherit; }
+
+/* screens without a player use the full height (the mock's 4th row is the reader's player) */
+.app:not([data-screen]) { grid-template-rows: var(--title-bar-h) 64px minmax(0, 1fr); }
+
+/* Read mode has no voice to follow: no glow, no current line */
+[data-screen="read"] .w { text-shadow: none; animation: none; }
+[data-screen="read"] .ln.cur .gut { color: var(--color-text-muted); }
