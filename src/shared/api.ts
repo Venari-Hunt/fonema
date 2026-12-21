@@ -11,6 +11,8 @@ export type Book = {
   status: Status; error: string; progress: number; transcribedTo: number; voices: Voice[];
   showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
   bookmarks: Bookmark[]; openedAt: number; createdAt: number; tone: string;
+  /** cover image file name in the book's folder, empty when the book text had none */
+  cover: string;
   /** book text match: share of its words heard (0 = not matched yet), or why it didn't match */
   textShare: number; textNote: string;
   /** measured seconds of audio per second of work, 0 until the first piece */
@@ -33,6 +35,8 @@ export type BookPatch = Partial<{
   voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number;
   bookmarks: Bookmark[]; opened: boolean; retry: boolean;
 }>;
+
+export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';
 
 export const api = {
   settings: () => invoke<Settings>('get_settings'),

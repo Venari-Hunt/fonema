@@ -109,6 +109,40 @@ struct NewBook {
     wait_all: bool,
 }
 
+/// Title, author and cover from a book file (an EPUB has them), read as soon as it is added; its chapters come once it
+/// is matched to the transcript. The cover is saved beside the book as cover.<ext>.
+struct TextMeta {
+    title: String,
+    author: String,
+    cover: String,
+}
+
+impl TextMeta {
+    fn apply(&self, b: &mut Book) {
+        if !self.title.is_empty() {
+            b.title = self.title.clone();
+        }
+        if !self.author.is_empty() {
+            b.author = self.author.clone();
+        }
+        if !self.cover.is_empty() {
+            b.cover = self.cover.clone();
+        }
+    }
+}
+
+fn text_meta(dir: &std::path::Path, name: &str) -> TextMeta {
+    let t = align::book_text(&dir.join(name)).unwrap_or_default();
+    let cover = match &t.cover {
+        Some((bytes, ext)) => {
+            let f = format!("cover.{ext}");
+            std::fs::write(dir.join(&f), bytes).map(|_| f).unwrap_or_default()
+        }
+        None => String::new(),
+    };
+    TextMeta { title: t.title, author: t.author, cover }
+}
+
 #[tauri::command]
 fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
     let books = s.books_dir();
@@ -125,7 +159,7 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         std::fs::copy(&src, dir.join(&text_file)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
     }
     let n = library::list_books(&books).len();
-    let b = Book {
+    let mut b = Book {
         id,
         title: book.title,
         author: book.author,
@@ -141,6 +175,9 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         tone: library::tone_for(n),
         ..Default::default()
     };
+    if !b.text_file.is_empty() {
+        text_meta(&dir, &b.text_file).apply(&mut b);
+    }
     library::save_book(&books, &b)?;
     drop(_g);
     let _ = tauri::Emitter::emit(&app, "book", b.clone());
@@ -251,11 +288,17 @@ fn set_book_text(app: AppHandle, s: S, id: String, path: String) -> Result<Book,
     let src = PathBuf::from(&path);
     let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "txt".into());
     let name = format!("book.{ext}");
-    std::fs::copy(&src, dir.join(&name)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
+    // the same file picked again (to match it again) is not copied onto itself
+    let same = std::fs::canonicalize(&src).ok() == std::fs::canonicalize(dir.join(&name)).ok();
+    if !same {
+        std::fs::copy(&src, dir.join(&name)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
+    }
+    let meta = text_meta(&dir, &name);
     let b = jobs::update_book(&app, &s, &id, |b| {
         b.text_file = name;
         b.text_share = 0.0;
         b.text_note = String::new();
+        meta.apply(b);
     })?;
     if b.status == "ready" {
         let shared = s.inner().clone();

@@ -3,7 +3,7 @@
 //! match; the stretches between anchors are matched word by word (longest common
 //! subsequence); book words the transcript missed share the time around them.
 
-use crate::library::Word;
+use crate::library::{Chapter, Word};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
@@ -13,24 +13,40 @@ pub struct Matched {
     pub words: Vec<Word>,
     /// Share of the book's words in the spoken stretch that the transcript heard (0 to 1).
     pub share: f64,
+    /// The book's own chapters, timed where their first words are heard.
+    pub chapters: Vec<Chapter>,
+}
+
+/// Everything a book file gives besides its words (owner, 2026-12-21: "getting the data out of the epub").
+#[derive(Default)]
+pub struct BookText {
+    pub words: Vec<String>,
+    /// Table of contents: (index of the entry's first word, title), in reading order.
+    pub marks: Vec<(usize, String)>,
+    pub title: String,
+    pub author: String,
+    /// Cover image bytes and the file extension to save them with.
+    pub cover: Option<(Vec<u8>, String)>,
 }
 
 // ---------- reading the book ----------
 
-/// The book's words in reading order. TXT and EPUB; PDF is not read yet.
-pub fn book_words(path: &Path) -> Result<Vec<String>, String> {
+/// The book's words, and from an EPUB its title, author, cover and table of contents.
+pub fn book_text(path: &Path) -> Result<BookText, String> {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if ext == "epub" {
+        return epub_book(path);
+    }
     let text = match ext.as_str() {
         "txt" => {
             let bytes = std::fs::read(path).map_err(|e| format!("Couldn’t read the book text: {e}"))?;
             // plain-text books mark italics as _word_
             decode_text(&bytes).replace('_', "")
         }
-        "epub" => epub_text(path)?,
         "pdf" => pdf_text(path)?,
         _ => return Err("This book text format isn’t supported.".into()),
     };
-    Ok(tokens(&text))
+    Ok(BookText { words: tokens(&text), ..Default::default() })
 }
 
 /// UTF-8 (with or without BOM), else Windows-1252 as most old TXT books are.
@@ -89,40 +105,148 @@ fn pdf_clean(text: &str) -> String {
     out
 }
 
-fn epub_text(path: &Path) -> Result<String, String> {
+fn epub_book(path: &Path) -> Result<BookText, String> {
     let f = std::fs::File::open(path).map_err(|e| format!("Couldn’t open the EPUB: {e}"))?;
     let mut zip = zip::ZipArchive::new(f).map_err(|_| "This EPUB couldn’t be opened.".to_string())?;
-    let mut read = |name: &str| -> Option<String> {
-        let mut s = String::new();
-        zip.by_name(name).ok()?.read_to_string(&mut s).ok()?;
-        Some(s)
+    let mut bytes = |name: &str| -> Option<Vec<u8>> {
+        let mut v = Vec::new();
+        zip.by_name(name).ok()?.read_to_end(&mut v).ok()?;
+        Some(v)
     };
+    let mut read = |name: &str| bytes(name).map(|v| String::from_utf8_lossy(&v).into_owned());
     let container = read("META-INF/container.xml").ok_or("This EPUB has no container.")?;
     let opf_path = attr_of(&container, "rootfile", "full-path").ok_or("This EPUB has no package file.")?;
     let opf = read(&opf_path).ok_or("This EPUB’s package file is missing.")?;
-    let base = match opf_path.rfind('/') {
-        Some(i) => opf_path[..=i].to_string(),
-        None => String::new(),
-    };
-    let mut hrefs = HashMap::new();
+    let base = dir_of(&opf_path);
+    // manifest: id -> (full path, properties)
+    let mut items: HashMap<String, (String, String)> = HashMap::new();
     for tag in tags(&opf, "item") {
         if let (Some(id), Some(href)) = (attr(tag, "id"), attr(tag, "href")) {
-            hrefs.insert(id, href);
+            items.insert(id, (resolve(&base, &href), attr(tag, "properties").unwrap_or_default()));
         }
     }
-    let mut text = String::new();
+    let mut book = BookText { title: inner(&opf, "dc:title"), author: inner(&opf, "dc:creator"), ..Default::default() };
+    // the words, page by page, remembering where each page starts
+    let mut pages: Vec<(String, usize, String)> = vec![];
     for tag in tags(&opf, "itemref") {
-        let Some(href) = attr(tag, "idref").and_then(|id| hrefs.get(&id).cloned()) else { continue };
-        let href = href.split('#').next().unwrap_or("").replace("%20", " ");
-        if let Some(page) = read(&format!("{base}{href}")) {
-            text.push_str(&html_text(&page));
-            text.push('\n');
-        }
+        let Some((full, _)) = attr(tag, "idref").and_then(|id| items.get(&id).cloned()) else { continue };
+        let Some(page) = read(&full) else { continue };
+        let start = book.words.len();
+        push_tokens(&mut book.words, &html_text(&page));
+        pages.push((full, start, page));
     }
-    if text.trim().is_empty() {
+    if book.words.is_empty() {
         return Err("No text was found in this EPUB.".into());
     }
-    Ok(text)
+    // table of contents: EPUB 3 nav, else the EPUB 2 NCX
+    let nav = items.values().find(|(_, props)| props.split_whitespace().any(|x| x == "nav")).map(|(f, _)| f.clone());
+    let ncx = attr_of(&opf, "spine", "toc").and_then(|id| items.get(&id).map(|(f, _)| f.clone()));
+    let entries: Vec<(String, String)> = match (nav.and_then(|f| read(&f).map(|t| (f, t))), ncx.and_then(|f| read(&f).map(|t| (f, t)))) {
+        (Some((f, t)), _) => toc_links(&t).into_iter().map(|(href, title)| (resolve(&dir_of(&f), &href), title)).collect(),
+        (None, Some((f, t))) => ncx_points(&t).into_iter().map(|(href, title)| (resolve(&dir_of(&f), &href), title)).collect(),
+        _ => vec![],
+    };
+    for (target, title) in entries {
+        let (file, frag) = target.split_once('#').map(|(a, b)| (a.to_string(), Some(b.to_string()))).unwrap_or((target.clone(), None));
+        let Some((_, start, page)) = pages.iter().find(|p| p.0 == file) else { continue };
+        let at = match frag.and_then(|id| page.find(&format!("id=\"{id}\"")).or_else(|| page.find(&format!("id='{id}'")))) {
+            Some(pos) => start + tokens(&html_text(&page[..page[..pos].rfind('<').unwrap_or(pos)])).len(),
+            None => *start,
+        };
+        let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !title.is_empty() {
+            book.marks.push((at, title));
+        }
+    }
+    book.marks.sort_by_key(|m| m.0);
+    // cover: the item marked cover-image (EPUB 3), else the one the "cover" meta names (EPUB 2)
+    let cover = items.values().find(|(_, props)| props.split_whitespace().any(|x| x == "cover-image")).map(|(f, _)| f.clone()).or_else(|| {
+        tags(&opf, "meta").into_iter().find(|t| attr(t, "name").as_deref() == Some("cover")).and_then(|t| attr(t, "content")).and_then(|id| items.get(&id).map(|(f, _)| f.clone()))
+    });
+    if let Some(f) = cover {
+        let ext = f.rsplit('.').next().unwrap_or("jpg").to_lowercase();
+        if ["jpg", "jpeg", "png", "webp", "gif"].contains(&ext.as_str()) {
+            book.cover = bytes(&f).map(|v| (v, ext));
+        }
+    }
+    Ok(book)
+}
+
+/// Adds a page's tokens; a page that opens on a lone mark (a quote, a dash) gives it to the word before, as tokens() does.
+fn push_tokens(words: &mut Vec<String>, text: &str) {
+    for t in tokens(text) {
+        if norm(&t).is_empty() {
+            if let Some(last) = words.last_mut() {
+                last.push_str(&t);
+                continue;
+            }
+        }
+        words.push(t);
+    }
+}
+
+fn dir_of(path: &str) -> String {
+    path.rfind('/').map(|i| path[..=i].to_string()).unwrap_or_default()
+}
+
+/// A link's target as a path inside the EPUB: relative to its file's folder, "../" folded, "%20" decoded.
+fn resolve(dir: &str, href: &str) -> String {
+    let href = href.replace("%20", " ");
+    let mut parts: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
+    for p in href.split('/') {
+        match p {
+            ".." => { parts.pop(); }
+            "." | "" => {}
+            _ => parts.push(p),
+        }
+    }
+    parts.join("/")
+}
+
+/// Text inside the first <name ...>…</name>, entities decoded.
+fn inner(s: &str, name: &str) -> String {
+    let Some(i) = s.find(&format!("<{name}")) else { return String::new() };
+    let Some(open) = s[i..].find('>') else { return String::new() };
+    let from = i + open + 1;
+    let Some(len) = s[from..].find(&format!("</{name}>")) else { return String::new() };
+    entities(s[from..from + len].trim()).trim().to_string()
+}
+
+/// (href, text) of each link in the nav's table of contents.
+fn toc_links(nav: &str) -> Vec<(String, String)> {
+    let lower = nav.to_lowercase();
+    let toc = lower.find("toc").and_then(|i| lower[..i].rfind("<nav")).unwrap_or(0);
+    let end = lower[toc..].find("</nav>").map(|e| toc + e).unwrap_or(nav.len());
+    let part = &nav[toc..end];
+    let mut out = vec![];
+    let mut rest = part;
+    while let Some(i) = rest.find("<a") {
+        let after = &rest[i..];
+        let Some(gt) = after.find('>') else { break };
+        let href = attr(&after[2..gt], "href");
+        let close = after.find("</a>").unwrap_or(after.len());
+        if let Some(h) = href {
+            out.push((h, html_text(&format!("<body>{}</body>", &after[gt + 1..close.max(gt + 1)])).trim().to_string()));
+        }
+        rest = &after[close.min(after.len())..];
+        if rest.len() == after.len() { break; }
+    }
+    out
+}
+
+/// (src, label) of each navPoint of an NCX, in document order.
+fn ncx_points(ncx: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut rest = ncx;
+    while let Some(i) = rest.find("<navPoint") {
+        rest = &rest[i + 9..];
+        let label = inner(rest, "text");
+        let src = attr_of(rest, "content", "src");
+        if let Some(src) = src {
+            out.push((src, label));
+        }
+    }
+    out
 }
 
 /// Every `<name ...>` tag's inside, in order.
@@ -383,10 +507,12 @@ fn lcs(a: &[String], b: &[String], a0: usize, a1: usize, b0: usize, b1: usize, o
     }
 }
 
-/// The part of the chain where the two texts move together: a book that holds more than
-/// the audio (a whole book for one chapter) keeps only the spoken stretch.
-fn densest(pairs: &[(usize, usize)]) -> &[(usize, usize)] {
-    let mut best = (0, 0);
+/// The parts of the chain where the two texts move together: a book that holds more than the audio (a whole book for one
+/// chapter) keeps only the spoken stretches. Every solid stretch is kept, not only the longest (owner, 2026-12-21: Dune's
+/// audio skips 455 words of the book at 1:15:08, and keeping the longest stretch threw away the whole first hour).
+fn dense(pairs: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    const MIN_PAIRS: usize = 100;
+    let mut segs: Vec<(usize, usize)> = vec![];
     let mut start = 0;
     for i in 1..=pairs.len() {
         let breaks = i == pairs.len() || {
@@ -394,13 +520,17 @@ fn densest(pairs: &[(usize, usize)]) -> &[(usize, usize)] {
             db > 5 * da + 200 || da > 5 * db + 200
         };
         if breaks {
-            if i - start > best.1 - best.0 {
-                best = (start, i);
-            }
+            segs.push((start, i));
             start = i;
         }
     }
-    &pairs[best.0..best.1]
+    let longest = segs.iter().map(|s| s.1 - s.0).max().unwrap_or(0);
+    let solid = |&(s, e): &(usize, usize)| {
+        let n = e - s;
+        let span = pairs[e - 1].1 - pairs[s].1 + 1;
+        n == longest || (n >= MIN_PAIRS && n as f64 / span as f64 >= 0.5)
+    };
+    segs.iter().filter(|s| solid(s)).flat_map(|&(s, e)| pairs[s..e].iter().copied()).collect()
 }
 
 /// Starts and ends the match on five words heard in a row exactly as written: scattered
@@ -417,12 +547,13 @@ fn solid_edges(pairs: &[(usize, usize)]) -> &[(usize, usize)] {
 }
 
 /// The book's words with the transcript's timing. None when too little matched to trust.
-pub fn align(heard: &[Word], book: &[String]) -> Option<Matched> {
+pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Option<Matched> {
     let a: Vec<String> = heard.iter().map(|w| norm(&w.0)).collect();
     let b: Vec<String> = book.iter().map(|w| norm(w)).collect();
     let mut pairs = Vec::new();
     match_ranges(&a, &b, 0, a.len(), 0, b.len(), &mut pairs);
-    let pairs = solid_edges(densest(&pairs));
+    let pairs = dense(&pairs);
+    let pairs = solid_edges(&pairs);
     let (first, last) = (*pairs.first()?, *pairs.last()?);
     let span = last.1 - first.1 + 1;
     let share = pairs.len() as f64 / span as f64;
@@ -467,7 +598,44 @@ pub fn align(heard: &[Word], book: &[String]) -> Option<Matched> {
         }
     }
     out.extend_from_slice(&heard[last.0 + 1..]);
-    Some(Matched { words: out, share })
+    let chapters = chapters_at(heard, pairs, marks);
+    Some(Matched { words: out, share, chapters })
+}
+
+/// Each table-of-contents entry, timed where its first words are heard. Entries the audio skips (a cover, a copyright page)
+/// are left out; entries heard within 20 s of each other ("Book One", then "Chapter 1") make one chapter; what comes before
+/// the first one (the audiobook's opening) becomes "Intro".
+fn chapters_at(heard: &[Word], pairs: &[(usize, usize)], marks: &[(usize, String)]) -> Vec<Chapter> {
+    const SKIP: [&str; 13] = ["cover", "title page", "copyright", "dedication", "contents", "table of contents", "also by", "about the author", "praise", "acknowledg", "next reads", "newsletter", "epigraph"];
+    let mut out: Vec<Chapter> = vec![];
+    for (k, (at, title)) in marks.iter().enumerate() {
+        let low = title.to_lowercase();
+        if SKIP.iter().any(|x| low.starts_with(x)) {
+            continue;
+        }
+        let next = marks.get(k + 1).map(|m| m.0).unwrap_or(usize::MAX);
+        let i = pairs.partition_point(|p| p.1 < *at);
+        let Some(&(x, y)) = pairs.get(i) else { continue };
+        // the entry's first words must be heard before the next entry starts, and near its heading
+        if y >= next.max(*at + 1) || y > at + 300 {
+            continue;
+        }
+        let t = heard[x].1;
+        if let Some(last) = out.last_mut() {
+            if t < last.start + 20.0 {
+                last.title = format!("{} · {}", last.title, title);
+                continue;
+            }
+        }
+        out.push(Chapter { title: title.clone(), start: t });
+    }
+    if out.len() < 2 {
+        return vec![];
+    }
+    if out[0].start > 1.0 {
+        out.insert(0, Chapter { title: "Intro".into(), start: 0.0 });
+    }
+    out
 }
 
 #[cfg(test)]
@@ -483,7 +651,7 @@ mod tests {
         let book = tokens(&"Sherlock Holmes took his bottle from the corner of the mantelpiece, and his hypodermic syringe from its neat morocco case. ".repeat(3));
         let mut h = heard(&"sherlock holmes took his bottle from the corner of the mantel piece and his hypodermic syringe from its neat morocco case".repeat(3).replace("casesherlock", "case sherlock"));
         h[3].3 = 1;
-        let m = align(&h, &book).expect("matched");
+        let m = align(&h, &book, &[]).expect("matched");
         assert_eq!(m.words[0].0, "Sherlock");
         assert_eq!(m.words[3], ("his".to_string(), 3.0, 3.5, 1));
         assert!(m.words.iter().any(|w| w.0 == "mantelpiece,"));
@@ -497,7 +665,7 @@ mod tests {
         let story = "it was the best of times it was the worst of times it was the age of wisdom it was the age of foolishness it was the epoch of belief";
         let book = tokens(&format!("This eBook is for the use of anyone. {filler}{story} {filler}"));
         let h = heard(&format!("this is a librivox recording {story}"));
-        let m = align(&h, &book).expect("matched");
+        let m = align(&h, &book, &[]).expect("matched");
         assert_eq!(m.words[0].0, "this");
         assert_eq!(m.words.len(), h.len());
     }
@@ -507,7 +675,7 @@ mod tests {
         let text: String = (0..40).map(|i| format!("w{i} ")).collect();
         let h: Vec<Word> = text.split_whitespace().enumerate().map(|(i, w)| (w.to_string(), i as f64, i as f64 + 1.3, 0)).collect();
         let book = tokens(&text.replace("w10 ", "w10 extra words "));
-        let m = align(&h, &book).expect("matched");
+        let m = align(&h, &book, &[]).expect("matched");
         assert_eq!(m.words.len(), 42);
         assert!(m.words.windows(2).all(|p| p[1].1 >= p[0].1));
     }
@@ -515,7 +683,7 @@ mod tests {
     #[test]
     fn too_little_in_common_keeps_the_transcript() {
         let book = tokens("completely different words here that never appear");
-        assert!(align(&heard("hello there my friend how are you"), &book).is_none());
+        assert!(align(&heard("hello there my friend how are you"), &book, &[]).is_none());
     }
 
     #[test]
@@ -530,5 +698,27 @@ mod tests {
         let t = tokens(&html_text(page));
         assert_eq!(t, vec!["“Which", "is", "it", "today,”", "I", "asked,—", "morphine…"]);
         assert_eq!(norm("Ação,"), "acao");
+    }
+}
+
+#[cfg(test)]
+mod real_book_full {
+    use super::*;
+    /// FONEMA_BOOK=<book folder> cargo test real_book_full -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn epub_data_of_a_real_book() {
+        let dir = std::path::PathBuf::from(std::env::var("FONEMA_BOOK").unwrap());
+        let heard: Vec<Word> = serde_json::from_str(&std::fs::read_to_string(dir.join("words.heard.json")).unwrap()).unwrap();
+        let t = book_text(&dir.join("book.epub")).unwrap();
+        println!("title {:?} author {:?} cover {:?} marks {}", t.title, t.author, t.cover.as_ref().map(|c| (c.0.len(), c.1.clone())), t.marks.len());
+        for m in t.marks.iter().take(8) { println!("  mark {} {:?}", m.0, m.1); }
+        let m = align(&heard, &t.words, &t.marks).unwrap();
+        println!("share {:.3} chapters {}", m.share, m.chapters.len());
+        for c in m.chapters.iter().take(6) { println!("  {:>8.1}s {}", c.start, c.title); }
+        for c in m.chapters.iter().rev().take(3) { println!("  {:>8.1}s {}", c.start, c.title); }
+        let same = m.words.iter().zip(&heard).take_while(|(a, b)| a.0 == b.0).count();
+        println!("first words left as heard: {same}");
+        println!("{}", m.words[60..120].iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" "));
     }
 }
