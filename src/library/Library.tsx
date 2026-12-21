@@ -35,6 +35,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const [removing, setRemoving] = useState<Book | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const [find, setFind] = useState<string | null>(null);
+  const findBtn = useRef<HTMLButtonElement>(null);
   const q = (find ?? '').trim().toLowerCase();
   const shown = q ? books.filter((b) => [b.title, b.author, b.site].some((x) => x.toLowerCase().includes(q))) : books;
   return (
@@ -44,9 +45,9 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
         <h1 className="lib-title">Library</h1><span className="grow"></span>
         <div className="bar-tools">
           {find === null
-            ? books.length > 0 && <button className="btn btn-ghost btn-sm btn-icon" aria-label="Find a book" onClick={() => setFind('')}><Icon n="search" /></button>
+            ? books.length > 0 && <button ref={findBtn} className="btn btn-ghost btn-sm btn-icon" aria-label="Find a book" onClick={() => setFind('')}><Icon n="search" /></button>
             : <input className="input lib-find" autoFocus placeholder="Title or author" aria-label="Find a book" value={find}
-                onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFind(null); }}
+                onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setFind(null); requestAnimationFrame(() => findBtn.current?.focus()); } }}
                 onBlur={() => { if (!find.trim()) setFind(null); }} />}
           <button className="btn btn-ghost btn-sm btn-icon" aria-label="Settings" onClick={p.onSettings}><Icon n="settings" /></button>
         </div>
