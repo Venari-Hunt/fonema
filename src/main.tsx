@@ -1,0 +1,10 @@
+import { createRoot } from 'react-dom/client';
+import './styles/tokens.css';
+import './styles/components.css';
+import './styles/mock.css';
+import './styles/app.css';
+import sprite from './styles/sprite.svg?raw';
+import { App } from './App';
+
+document.body.insertAdjacentHTML('afterbegin', sprite);
+createRoot(document.getElementById('root')!).render(<App />);

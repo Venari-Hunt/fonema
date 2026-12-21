@@ -1,0 +1,244 @@
+use crate::library::Chapter;
+use serde::Serialize;
+use std::io::{BufRead, BufReader};
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+/// A command that never flashes a console window over the app.
+pub fn cmd(program: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut c = Command::new(program);
+    #[cfg(windows)]
+    c.creation_flags(0x0800_0000);
+    c
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub title: String,
+    pub author: String,
+    pub site: String,
+    pub duration: f64,
+    pub chapters: Vec<Chapter>,
+}
+
+fn chapters_from(v: &serde_json::Value, start_key: &str, title_key: &str) -> Vec<Chapter> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .map(|c| Chapter {
+                    title: c[title_key].as_str().unwrap_or("").trim().to_string(),
+                    start: c[start_key]
+                        .as_f64()
+                        .or_else(|| c[start_key].as_str().and_then(|s| s.parse().ok()))
+                        .unwrap_or(0.0),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The last ERROR line yt-dlp printed, in words a person can act on.
+pub fn ytdlp_error(stderr: &str) -> String {
+    let line = stderr
+        .lines()
+        .rev()
+        .find(|l| l.starts_with("ERROR"))
+        .unwrap_or("The link could not be read")
+        .trim_start_matches("ERROR:")
+        .trim();
+    let low = line.to_lowercase();
+    if low.contains("private video") {
+        "This video is private. Try another link, or download the audio yourself and pick it as a file.".into()
+    } else if low.contains("unsupported url") {
+        "This site isn’t supported. Download the audio yourself and pick it as a file.".into()
+    } else if low.contains("video unavailable") || low.contains("not available") {
+        "This video isn’t available. Try another link.".into()
+    } else if low.contains("not a bot") {
+        "YouTube wants a signed-in account from this PC. In Settings › Sources, let Fonema use your browser’s YouTube login, or pick the audio as a file.".into()
+    } else if low.contains("sign in") || (low.contains("age") && low.contains("confirm")) {
+        "This video needs a signed-in account. Download the audio yourself and pick it as a file.".into()
+    } else {
+        line.split(": ").last().unwrap_or(line).to_string()
+    }
+}
+
+fn cookie_args(cookies: &str) -> Vec<String> {
+    if cookies.is_empty() {
+        vec![]
+    } else {
+        vec!["--cookies-from-browser".into(), cookies.into()]
+    }
+}
+
+pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
+    let out = cmd("yt-dlp")
+        .args(["-J", "--no-playlist", "--no-warnings", url])
+        .args(cookie_args(cookies))
+        .output()
+        .map_err(|_| "yt-dlp is missing. Install it, then try again.".to_string())?;
+    if !out.status.success() {
+        return Err(ytdlp_error(&String::from_utf8_lossy(&out.stderr)));
+    }
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
+    let mut f = Found {
+        title: s("title"),
+        author: [s("channel"), s("uploader")].into_iter().find(|x| !x.is_empty()).unwrap_or_default(),
+        site: s("extractor_key").replace("Youtube", "YouTube"),
+        duration: v["duration"].as_f64().unwrap_or(0.0),
+        chapters: chapters_from(&v["chapters"], "start_time", "title"),
+    };
+    // plain file links (archive.org, podcasts): yt-dlp knows only the file name, the file's own tags know more
+    if f.duration <= 0.0 || f.site == "Generic" {
+        if let Ok(tags) = probe_file(Path::new(url)) {
+            if !tags.title.is_empty() && tags.title != Path::new(url).file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default() {
+                f.title = tags.title;
+            }
+            if f.author.is_empty() {
+                f.author = tags.author;
+            }
+            f.duration = tags.duration;
+            if f.chapters.len() < 2 {
+                f.chapters = tags.chapters;
+            }
+        }
+        if f.site == "Generic" {
+            f.site = url.split('/').nth(2).unwrap_or("").trim_start_matches("www.").to_string();
+        }
+    }
+    Ok(f)
+}
+
+/// Downloads the best audio to `dir/audio.<ext>`; returns the file name.
+pub fn download(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
+    let mut child = cmd("yt-dlp")
+        .args([
+            "-f",
+            "bestaudio[ext=m4a]/bestaudio",
+            "--no-playlist",
+            "--newline",
+            "--no-warnings",
+            "--progress-template",
+            "download:P %(progress._percent_str)s",
+            "-o",
+            "audio.%(ext)s",
+            url,
+        ])
+        .args(cookie_args(cookies))
+        .current_dir(dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|_| "yt-dlp is missing. Install it, then try again.".to_string())?;
+    let stdout = child.stdout.take().unwrap();
+    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+        if let Some(p) = line.strip_prefix("P ") {
+            if let Ok(x) = p.trim().trim_end_matches('%').parse::<f64>() {
+                on_progress(x / 100.0);
+            }
+        }
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(ytdlp_error(&String::from_utf8_lossy(&out.stderr)));
+    }
+    std::fs::read_dir(dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n.starts_with("audio.") && !n.ends_with(".part") && !n.ends_with(".ytdl"))
+        .ok_or_else(|| "The download finished but no audio file was saved.".into())
+}
+
+/// Duration, chapters and tags of a local file (M4B chapters included).
+pub fn probe_file(path: &Path) -> Result<Found, String> {
+    let out = cmd("ffprobe")
+        .args(["-v", "error", "-print_format", "json", "-show_format", "-show_chapters"])
+        .arg(path)
+        .output()
+        .map_err(|_| "ffprobe is missing. Install FFmpeg, then try again.".to_string())?;
+    if !out.status.success() {
+        return Err("This file has no audio Fonema can read.".into());
+    }
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let tags = &v["format"]["tags"];
+    let tag = |k: &str| {
+        tags.as_object()
+            .and_then(|o| o.iter().find(|(key, _)| key.eq_ignore_ascii_case(k)))
+            .and_then(|(_, v)| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut chapters = chapters_from(&v["chapters"], "start_time", "title");
+    if chapters.is_empty() {
+        let raw = v["chapters"].as_array().cloned().unwrap_or_default();
+        chapters = raw
+            .iter()
+            .map(|c| Chapter {
+                title: c["tags"]["title"].as_str().unwrap_or("").to_string(),
+                start: c["start_time"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0.0),
+            })
+            .collect();
+    }
+    let title = tag("title");
+    Ok(Found {
+        title: if title.is_empty() { stem } else { title },
+        author: [tag("artist"), tag("album_artist"), tag("author")].into_iter().find(|x| !x.is_empty()).unwrap_or_default(),
+        site: "Local file".into(),
+        duration: v["format"]["duration"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0.0),
+        chapters,
+    })
+}
+
+/// Cuts [start, start+len) to a 16 kHz mono WAV for the worker.
+pub fn cut_wav(audio: &Path, start: f64, len: f64, out: &Path) -> Result<(), String> {
+    let st = cmd("ffmpeg")
+        .args(["-v", "error", "-y", "-ss", &format!("{start:.3}"), "-t", &format!("{len:.3}"), "-i"])
+        .arg(audio)
+        .args(["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"])
+        .arg(out)
+        .status()
+        .map_err(|_| "FFmpeg is missing. Install it, then try again.".to_string())?;
+    if st.success() {
+        Ok(())
+    } else {
+        Err("FFmpeg could not read this audio.".into())
+    }
+}
+
+pub fn gpu_name() -> String {
+    cmd("nvidia-smi")
+        .args(["--query-gpu=name", "--format=csv,noheader"])
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|s| s.lines().next().map(|l| l.trim().replace("NVIDIA ", "")))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ytdlp_errors_read_like_the_mock() {
+        let e = ytdlp_error("WARNING: x\nERROR: [youtube] abc: Private video. Sign in if you've been granted access");
+        assert!(e.starts_with("This video is private."));
+        assert_eq!(ytdlp_error("ERROR: Unsupported URL: https://x.y"), "This site isn’t supported. Download the audio yourself and pick it as a file.");
+    }
+
+    #[test]
+    fn chapters_parse_numbers_and_strings() {
+        let v = serde_json::json!([{"title": " One ", "start_time": 0.0}, {"title": "Two", "start_time": "12.5"}]);
+        let c = chapters_from(&v, "start_time", "title");
+        assert_eq!(c[0].title, "One");
+        assert_eq!(c[1].start, 12.5);
+    }
+}

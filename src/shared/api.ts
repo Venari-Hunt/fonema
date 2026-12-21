@@ -1,0 +1,52 @@
+import { invoke, convertFileSrc } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+
+export type Chapter = { title: string; start: number };
+export type Bookmark = { t: number; text: string };
+export type Voice = { name: string; color: string; secs: number; sample: number };
+export type Status = 'downloading' | 'waiting' | 'transcribing' | 'ready' | 'failed';
+export type Book = {
+  id: string; title: string; author: string; site: string; source: string; audio: string; textFile: string;
+  duration: number; chapters: Chapter[]; language: string; findSpeakers: boolean; waitAll: boolean;
+  status: Status; error: string; progress: number; transcribedTo: number; voices: Voice[];
+  showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
+  bookmarks: Bookmark[]; openedAt: number; createdAt: number; tone: string;
+};
+/** text, start, end, voice index */
+export type RawWord = [string, number, number, number];
+export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[] };
+export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game'; note: string };
+export type Settings = {
+  booksDir: string; python: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
+  wifiSync: boolean; cookiesFrom: string; look: Record<string, unknown>;
+};
+export type NewBook = {
+  source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];
+  textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
+};
+export type BookPatch = Partial<{
+  voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number;
+  bookmarks: Bookmark[]; opened: boolean; retry: boolean;
+}>;
+
+export const api = {
+  settings: () => invoke<Settings>('get_settings'),
+  saveSettings: (settings: Settings) => invoke<void>('set_settings', { settings }),
+  books: () => invoke<Book[]>('list_books'),
+  book: (id: string) => invoke<Book>('get_book', { id }),
+  words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),
+  audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
+  probeLink: (url: string) => invoke<Found>('probe_link', { url }),
+  probeFile: (path: string) => invoke<Found>('probe_file', { path }),
+  gpu: () => invoke<string>('gpu_name'),
+  addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
+  updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
+  now: () => invoke<Now>('now'),
+  setPaused: (paused: boolean) => invoke<void>('set_paused', { paused }),
+};
+
+export const on = {
+  book: (f: (b: Book) => void): Promise<UnlistenFn> => listen<Book>('book', (e) => f(e.payload)),
+  words: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words', (e) => f(e.payload)),
+  now: (f: (n: Now) => void): Promise<UnlistenFn> => listen<Now>('now', (e) => f(e.payload)),
+};

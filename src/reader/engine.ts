@@ -1,0 +1,306 @@
+import { clock } from '../shared/format';
+import { getLook } from '../shared/look';
+import { orp, wordAt, type Line, type W } from './domain/shape';
+
+export type Voices = (v: number) => [name: string, tone: string];
+
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+/**
+ * Drives the reader while it plays: glow, bright set, follow and glide, player numbers, One word, pause on mouse.
+ * Works on the DOM directly (a book has ~90k words; React re-rendering them per word would stutter), and only touches
+ * the words that change, as the mock's paint() did for the whole page.
+ */
+export class Engine {
+  words: W[] = [];
+  lines: Line[] = [];
+  sentStart: number[] = [];
+  els: (HTMLElement | null)[] = [];
+  lineEls: (HTMLElement | null)[] = [];
+  cur = -1;
+  sent = -1;
+  curLine = -1;
+  follow = true;
+  lit: number[] = [];
+  raf = 0;
+  autoP = false;
+  resumeAt = 0;
+  graceUntil = 0;
+  hold = false;
+  sleepT: ReturnType<typeof setTimeout> | undefined;
+  saveT = 0;
+  duration = 0;
+  readyTo = 0;
+  voices: Voices = () => ['', 'info'];
+  onChapterNeeded: (t: number) => void = () => {};
+  onSave: (t: number) => void = () => {};
+  onPlaying: (on: boolean) => void = () => {};
+  onLeave: (left: boolean) => void = () => {};
+  private off: (() => void)[] = [];
+
+  constructor(public app: HTMLElement, public page: HTMLElement, public audio: HTMLAudioElement) {
+    const on = <K extends keyof HTMLElementEventMap>(el: EventTarget, ev: K | string, f: (e: Event) => void, opt?: AddEventListenerOptions) => {
+      el.addEventListener(ev, f, opt);
+      this.off.push(() => el.removeEventListener(ev, f));
+    };
+    const leave = () => { if (this.follow) { this.follow = false; this.onLeave(true); } };
+    on(page, 'wheel', leave, { passive: true });
+    on(page, 'touchstart', leave, { passive: true });
+    on(page, 'keydown', (e) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes((e as KeyboardEvent).key)) leave(); });
+    on(page, 'pointerdown', (e) => { if (e.target === page) leave(); });
+    on(app, 'pointermove', () => {
+      app.classList.add('awake');
+      clearTimeout(this.sleepT);
+      this.sleepT = setTimeout(() => app.classList.remove('awake'), 1500);
+      this.mouseForWord();
+    });
+    on(audio, 'play', () => { app.classList.add('playing'); this.onPlaying(true); this.loop(); });
+    on(audio, 'pause', () => { app.classList.remove('playing'); this.onPlaying(false); this.onSave(audio.currentTime); });
+    on(audio, 'seeked', () => this.paint(true));
+    const recap = app.querySelector('.recap');
+    if (recap) {
+      on(recap, 'pointerenter', () => { this.hold = true; });
+      on(recap, 'pointerleave', () => { this.hold = false; if (this.autoP) this.resumeAt = performance.now() + this.delay(); });
+    }
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.sleepT);
+    this.off.forEach((f) => f());
+  }
+
+  setData(words: W[], lines: Line[]) {
+    this.words = words;
+    this.lines = lines;
+    this.sentStart = [];
+    words.forEach((w, i) => { if (this.sentStart[w.s] === undefined) this.sentStart[w.s] = i; });
+  }
+
+  /** Collects the word and line elements React rendered (one chapter at a time) and repaints. */
+  bind() {
+    this.els = new Array(this.words.length).fill(null);
+    this.lineEls = new Array(this.lines.length).fill(null);
+    this.page.querySelectorAll<HTMLElement>('.w[data-i]').forEach((el) => { this.els[+el.dataset.i!] = el; });
+    this.page.querySelectorAll<HTMLElement>('.ln[data-l]').forEach((el) => { this.lineEls[+el.dataset.l!] = el; });
+    this.cur = -1;
+    this.sent = -1;
+    this.curLine = -1;
+    this.lit = [];
+    this.paint(true);
+  }
+
+  get t() { return this.audio.currentTime; }
+
+  private loop = () => {
+    cancelAnimationFrame(this.raf);
+    const step = () => {
+      this.paint(false);
+      if (!this.audio.paused) {
+        if (performance.now() - this.saveT > 5000) { this.saveT = performance.now(); this.onSave(this.t); }
+        this.raf = requestAnimationFrame(step);
+      }
+    };
+    this.raf = requestAnimationFrame(step);
+  };
+
+  private cls(i: number, c: string, on: boolean) {
+    const el = this.els[i];
+    if (el) el.classList.toggle(c, on);
+  }
+
+  private sentenceRange(s: number): [number, number] {
+    const a = this.sentStart[s] ?? 0;
+    let b = a;
+    while (b < this.words.length && this.words[b].s === s) b++;
+    return [a, b];
+  }
+
+  paint(jump: boolean) {
+    const t = this.t, words = this.words;
+    const i = wordAt(words, t);
+    if (i !== this.cur || jump) {
+      const prev = this.cur;
+      if (prev >= 0) this.cls(prev, 'cw', false);
+      if (i >= 0) this.cls(i, 'cw', true);
+      // spoken so far
+      if (jump) {
+        for (let k = 0; k < words.length; k++) { const el = this.els[k]; if (el) el.classList.toggle('sp', k <= i); }
+      } else if (i > prev) {
+        for (let k = Math.max(0, prev + 1); k <= i; k++) this.cls(k, 'sp', true);
+      } else {
+        for (let k = i + 1; k <= prev; k++) this.cls(k, 'sp', false);
+      }
+      // current sentence
+      const s = i >= 0 ? words[i].s : 0;
+      if (s !== this.sent || jump) {
+        if (this.sent >= 0) { const [a, b] = this.sentenceRange(this.sent); for (let k = a; k < b; k++) this.cls(k, 'cs', false); }
+        const [a, b] = this.sentenceRange(s);
+        for (let k = a; k < b; k++) this.cls(k, 'cs', true);
+        this.sent = s;
+      }
+      // glow trail: words just passed fade over the trail (Fades); Current word only keeps none
+      const fades = document.documentElement.dataset.v !== 'C';
+      if (jump || !fades) {
+        this.lit.forEach((k) => this.cls(k, 'lit', false));
+        this.lit = [];
+      }
+      if (!jump && fades && i > prev && prev >= 0 && i - prev < 60) {
+        for (let k = prev; k < i; k++) {
+          const el = this.els[k];
+          if (!el) continue;
+          el.classList.remove('lit');
+          void el.offsetWidth;
+          el.classList.add('lit');
+          this.lit.push(k);
+        }
+        if (this.lit.length > 80) this.lit.splice(0, this.lit.length - 80).forEach((k) => this.cls(k, 'lit', false));
+      }
+      this.cur = i;
+      const li = i >= 0 ? words[i].line : 0;
+      if (li !== this.curLine || jump) {
+        this.lineEls[this.curLine]?.classList.remove('cur');
+        this.lineEls[li]?.classList.add('cur');
+        this.curLine = li;
+        if (!this.lineEls[li] && this.lines.length) this.onChapterNeeded(t);
+        const v = this.lines[li]?.v ?? 0;
+        const [vn, tone] = this.voices(v);
+        const nv = this.app.querySelector('[data-voice]');
+        if (nv) nv.textContent = vn;
+        this.app.querySelector<HTMLElement>('.now-voice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
+        if (this.follow && !this.glide()) this.center(li, jump);
+      }
+      this.showWord(i);
+    }
+    if (this.follow && this.glide()) this.glideTo(t);
+    this.player(t);
+  }
+
+  glide() { const l = getLook(); return l.focus && l.glide; }
+
+  private lineCenter(li: number) {
+    const el = this.lineEls[li];
+    return el ? el.offsetTop + el.offsetHeight / 2 : null;
+  }
+
+  center(li: number, jump: boolean) {
+    const c = this.lineCenter(li);
+    if (c === null) return;
+    this.page.scrollTo({ top: c - this.page.clientHeight / 2, behavior: jump ? 'auto' : 'smooth' });
+  }
+
+  private glideTo(t: number) {
+    const li = this.curLine;
+    const ln = this.lines[li], nx = this.lines[li + 1];
+    if (!ln) return;
+    const t0 = ln.t0, t1 = nx ? nx.t0 : this.words[this.words.length - 1]?.e ?? t0 + 1;
+    const f = Math.min(1, Math.max(0, (t - t0) / Math.max(0.01, t1 - t0)));
+    const c0 = this.lineCenter(li);
+    if (c0 === null) return;
+    const c1 = nx ? this.lineCenter(li + 1) ?? c0 : c0;
+    this.page.scrollTop = c0 + f * (c1 - c0) - this.page.clientHeight / 2;
+  }
+
+  private player(t: number) {
+    const pos = this.app.querySelector('[data-pos]');
+    if (pos) pos.textContent = clock(t);
+    const p = this.duration ? (t / this.duration) * 100 : 0;
+    const done = this.app.querySelector<HTMLElement>('[data-done]'), head = this.app.querySelector<HTMLElement>('[data-head]');
+    if (done) done.style.width = p + '%';
+    if (head) head.style.left = p + '%';
+    const caught = this.app.querySelector<HTMLElement>('[data-caught]');
+    if (caught) caught.hidden = !(this.readyTo < this.duration - 1 && t > this.readyTo - 2);
+  }
+
+  backToNow() {
+    this.follow = true;
+    this.onLeave(false);
+    this.paint(true);
+  }
+
+  seek(x: number) {
+    this.audio.currentTime = Math.max(0, Math.min(this.duration || x, x));
+    this.follow = true;
+    this.onLeave(false);
+    this.paint(true);
+  }
+
+  // One word (RSVP): the key letter stays in the center column; words before and after are cut so it never moves.
+  showWord(i: number) {
+    const pre = this.app.querySelector('.rsvp .pre'), piv = this.app.querySelector('.rsvp .piv'), post = this.app.querySelector('.rsvp .post');
+    if (!pre || !piv || !post || !this.words.length) return;
+    const j = Math.max(0, i), w = this.words[j].w, k = orp(w);
+    const l = getLook();
+    piv.textContent = w[k] || '';
+    pre.innerHTML = '<span class="past">' + esc(this.words.slice(Math.max(0, j - l.pastn), j).map((x) => x.w).join(' ')) + '  </span><span>' + esc(w.slice(0, k)) + '</span>';
+    post.innerHTML = '<span>' + esc(w.slice(k + 1)) + '</span><span class="next">  ' + esc(this.words.slice(j + 1, j + 1 + l.nextn).map((x) => x.w).join(' ')) + '</span>';
+    const [vn, tone] = this.voices(this.words[j].v);
+    const wv = this.app.querySelector('[data-wvoice]');
+    if (wv) wv.textContent = vn;
+    this.app.querySelector<HTMLElement>('.wvoice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
+  }
+
+  // Pause on mouse (owner, 2026-12-21): in One word, moving the mouse pauses and shows the last lines; with no movement
+  // for "Resume after" seconds it hides them and plays on. Each movement restarts the count; "Stay paused" stops it.
+  private delay() { return getLook().resume * 1000; }
+  private wordMode() { const l = getLook(); return l.layout === 'word' && l.hoverpause && this.app.dataset.screen === 'listen'; }
+
+  private mouseForWord() {
+    if (!this.wordMode() || performance.now() < this.graceUntil) return;
+    if (!this.audio.paused) {
+      this.audio.pause();
+      this.autoP = true;
+      this.fillRecap();
+      const recap = this.app.querySelector<HTMLElement>('.recap');
+      if (recap) recap.hidden = false;
+      requestAnimationFrame(this.count);
+    }
+    if (this.autoP) this.resumeAt = performance.now() + this.delay();
+  }
+
+  private fillRecap() {
+    const box = this.app.querySelector('.recap-lines');
+    if (!box) return;
+    const li = this.curLine;
+    const nodes: Node[] = [];
+    for (let k = Math.max(0, li - 2); k <= li; k++) {
+      const txt = this.lineEls[k]?.querySelector('.txt');
+      if (txt) nodes.push(txt.cloneNode(true));
+    }
+    box.replaceChildren(...nodes);
+  }
+
+  private count = () => {
+    if (!this.autoP) return;
+    if (this.hold) this.resumeAt = performance.now() + this.delay();
+    const foot = this.app.querySelector('[data-foot]'), left = this.app.querySelector('[data-left]'), drain = this.app.querySelector<HTMLElement>('[data-drain]');
+    if (foot) foot.textContent = this.hold ? 'Held while the mouse is here' : 'Starts again in ';
+    const ms = this.resumeAt - performance.now();
+    if (ms <= 0) {
+      this.autoP = false;
+      const recap = this.app.querySelector<HTMLElement>('.recap');
+      if (recap) recap.hidden = true;
+      this.audio.play();
+      return;
+    }
+    if (left) left.textContent = this.hold ? '' : Math.ceil(ms / 1000) + ' s';
+    if (drain) drain.style.transform = `scaleX(${ms / this.delay()})`;
+    requestAnimationFrame(this.count);
+  };
+
+  stayPaused() {
+    this.autoP = false;
+    const left = this.app.querySelector('[data-left]'), drain = this.app.querySelector<HTMLElement>('[data-drain]');
+    if (left) left.textContent = '–';
+    if (drain) drain.style.transform = 'scaleX(0)';
+  }
+
+  togglePlay() {
+    const resume = this.audio.paused || this.autoP;
+    this.autoP = false;
+    const recap = this.app.querySelector<HTMLElement>('.recap');
+    if (recap) recap.hidden = true;
+    this.graceUntil = performance.now() + 1000;
+    if (resume) this.audio.play(); else this.audio.pause();
+  }
+}
