@@ -9,6 +9,7 @@ Newest first.
 - Brazilian Portuguese tested: good (docs/transcription.md).
 - Settings › Speakers: Merge two voices, when one reader was split in two (words move, the reader reloads, later pieces follow).
 - Book text matching: an EPUB or TXT (added with the book, or later in Settings › Book text) replaces the heard words with the book's own spelling, names and punctuation, keeping the timing and voices. Holmes stories 1-4 (3 h 42 min) matched 92% of its words in under a second; intros the book lacks stay as heard.
+- PDF book text: PDFs with real text are matched too (lines rejoined, page numbers dropped); a scanned PDF says so and keeps the transcript. Sign of the Four chapter 2 from a PDF: 96% matched.
 - Time left is measured: each book records its real transcription speed (289× real time on the 3 h 42 min test book), and Add book estimates from the books before it, instead of a fixed 10× guess that said 22 min for a 1-min job.
 - Add book: the link field turns red on an error and every error says what to do next; direct audio-file links skip yt-dlp (about 7 s faster) and get one retry; a slow site shows "still looking".
 - Library: a More menu on each book with Remove book (asks first; the files go to the Recycle Bin).
