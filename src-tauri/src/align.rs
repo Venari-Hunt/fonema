@@ -598,8 +598,70 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Opti
         }
     }
     out.extend_from_slice(&heard[last.0 + 1..]);
+    fix_names(&mut out, book);
     let chapters = chapters_at(heard, pairs, marks);
     Some(Matched { words: out, share, chapters })
+}
+
+/// Heard words left in (an intro, a stretch the matcher couldn't place) still carry the transcriber's guesses at names
+/// ("Harkonans", "Sardakar"). A word the book never uses takes the spelling of a name the book uses at least 3 times when
+/// they differ by about a letter in four: 20 right spellings make the 21st one wrong (owner, 2026-12-21).
+fn fix_names(words: &mut [Word], book: &[String]) {
+    let mut seen: HashMap<String, HashMap<&str, usize>> = HashMap::new();
+    for w in book {
+        let n = norm(w);
+        if !n.is_empty() {
+            *seen.entry(n).or_default().entry(w.trim_matches(|c: char| !c.is_alphanumeric())).or_default() += 1;
+        }
+    }
+    let names: Vec<(Vec<char>, String)> = seen
+        .iter()
+        .filter(|(n, forms)| forms.values().sum::<usize>() >= 3 && n.chars().count() >= 4)
+        .filter_map(|(n, forms)| name_form(forms).map(|f| (n.chars().collect(), f)))
+        .collect();
+    for w in words.iter_mut() {
+        let n = norm(&w.0);
+        if n.chars().count() < 4 || seen.contains_key(&n) {
+            continue;
+        }
+        let h: Vec<char> = n.chars().collect();
+        let best = names
+            .iter()
+            .filter(|(c, _)| c.len().abs_diff(h.len()) <= h.len() / 4 + 1)
+            .map(|(c, form)| (edits(&h, c), form))
+            .min_by_key(|(d, _)| *d);
+        if let Some((d, form)) = best {
+            if d * 4 <= h.len().max(4) {
+                let lead: String = w.0.chars().take_while(|c| !c.is_alphanumeric()).collect();
+                let tail: String = w.0.chars().rev().take_while(|c| !c.is_alphanumeric()).collect::<Vec<_>>().into_iter().rev().collect();
+                w.0 = format!("{lead}{form}{tail}");
+            }
+        }
+    }
+}
+
+/// The book's usual spelling of a name (a word capitalized nine times in ten), never a heading's all-caps.
+fn name_form(forms: &HashMap<&str, usize>) -> Option<String> {
+    let caps = |f: &str| f.chars().any(|c| c.is_lowercase());
+    let (f, _) = forms.iter().filter(|(f, _)| caps(f)).max_by_key(|(f, k)| (**k, std::cmp::Reverse(**f)))?;
+    let upper = |f: &str| f.chars().next().is_some_and(|c| c.is_uppercase());
+    let capped: usize = forms.iter().filter(|(f, _)| upper(f)).map(|(_, k)| k).sum();
+    // a name is capitalized nearly everywhere; "It'll" is only at the start of sentences
+    (upper(f) && capped * 10 >= forms.values().sum::<usize>() * 9).then(|| f.to_string())
+}
+
+fn edits(a: &[char], b: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut prev = row[0];
+        row[0] = i;
+        for j in 1..=b.len() {
+            let cur = row[j];
+            row[j] = (prev + (a[i - 1] != b[j - 1]) as usize).min(row[j] + 1).min(row[j - 1] + 1);
+            prev = cur;
+        }
+    }
+    row[b.len()]
 }
 
 /// Each table-of-contents entry, timed where its first words are heard. Entries the audio skips (a cover, a copyright page)
@@ -687,6 +749,15 @@ mod tests {
     }
 
     #[test]
+    fn misheard_names_take_the_book_spelling() {
+        let book = tokens("The Harkonnens came. The Harkonnens left. Ask the Harkonnens, said Paul, and the Sardaukar. Sardaukar! Sardaukar.");
+        let mut w: Vec<Word> = heard("harkonans and sardakar, said paul, than the hearth");
+        fix_names(&mut w, &book);
+        let t: Vec<&str> = w.iter().map(|w| w.0.as_str()).collect();
+        assert_eq!(t, vec!["Harkonnens", "and", "Sardaukar,", "said", "paul,", "than", "the", "hearth"]);
+    }
+
+    #[test]
     fn pdf_lines_rejoin() {
         let t = tokens(&pdf_clean("the extra-\nordinary case of the\n12\nred-headed league"));
         assert_eq!(t, vec!["the", "extraordinary", "case", "of", "the", "red-headed", "league"]);
@@ -722,3 +793,4 @@ mod real_book_full {
         println!("{}", m.words[60..120].iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" "));
     }
 }
+

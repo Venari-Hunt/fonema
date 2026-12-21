@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-21
 
+- Misheard names left outside the book match take the book's spelling when the book uses that name at least 3 times (Harkonans → Harkonnens, Irolan → Irulan, Muadib → Muad’Dib; 9 fixes on Dune, where only 127 of 175,109 shown words were still as heard).
 - Window buttons are the Windows ones: minimize line, maximize square (restore when maximized), close X with the red hover, full bar height so they line up with the app name.
 - EPUB book text now gives the book its title, author, cover (in the library) and table of contents (chapters timed on the audio). Matching keeps every solid stretch, not only the longest, so audio that skips a page no longer leaves the opening as heard. Dune (21 h): 90% matched, 49 chapters, only the first 71 words stay as heard (was 10,116). Re-adding the book's own EPUB works.
 - PC app v1 (Tauri 2) to the approved mock: Library with Continue, Add book (link or audio file, book text, language, voices, when to start), First open (name and color voices, hear them, start past an intro chapter), Reader (codeshape lines, glow, bright words, Focus mode, One word with pause on mouse, Read mode, find, bookmarks, chapters rail with transcription progress), Settings (Reading look, speakers, transcribing, YouTube login, books folder).
