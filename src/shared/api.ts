@@ -3,7 +3,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 export type Chapter = { title: string; start: number };
 export type Bookmark = { t: number; text: string };
-export type Voice = { name: string; color: string; secs: number; sample: number };
+export type Voice = { name: string; color: string; secs: number; sample: number; mergedInto: number | null };
 export type Status = 'downloading' | 'waiting' | 'transcribing' | 'ready' | 'failed';
 export type Book = {
   id: string; title: string; author: string; site: string; source: string; audio: string; textFile: string;
@@ -41,6 +41,7 @@ export const api = {
   gpu: () => invoke<string>('gpu_name'),
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
+  mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),
   now: () => invoke<Now>('now'),
   setPaused: (paused: boolean) => invoke<void>('set_paused', { paused }),
 };
@@ -48,5 +49,6 @@ export const api = {
 export const on = {
   book: (f: (b: Book) => void): Promise<UnlistenFn> => listen<Book>('book', (e) => f(e.payload)),
   words: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words', (e) => f(e.payload)),
+  wordsReset: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words-reset', (e) => f(e.payload)),
   now: (f: (n: Now) => void): Promise<UnlistenFn> => listen<Now>('now', (e) => f(e.payload)),
 };

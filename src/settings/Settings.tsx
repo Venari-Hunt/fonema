@@ -87,6 +87,10 @@ function Speakers({ book }: { book: Book }) {
   const total = book.voices.reduce((s, v) => s + v.secs, 0) || 1;
   const [names, setNames] = useState(book.voices.map((v) => v.name));
   useEffect(() => { setNames(book.voices.map((v) => v.name)); }, [book.id, book.voices.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = book.voices.map((v, i) => [v, i] as const).filter(([v]) => v.secs > 0).map(([, i]) => i);
+  const [merging, setMerging] = useState(false);
+  const [from, setFrom] = useState(0);
+  const [into, setInto] = useState(0);
   const saveVoices = (voices = book.voices.map((v, i) => ({ ...v, name: names[i] ?? v.name }))) => api.updateBook(book.id, { voices });
   return (
     <>
@@ -109,7 +113,26 @@ function Speakers({ book }: { book: Book }) {
             </span>
           </div>
         ))}
+        {live.length > 1 && (merging ? (
+          <Row title="Merge two voices" sub="Every word of the first voice goes to the second">
+            <VoicePick label="Voice to merge" value={from} onChange={setFrom} options={live} name={(i) => voiceName(names[i] ?? '', i)} />
+            <span className="muted">into</span>
+            <VoicePick label="Voice that keeps the words" value={into} onChange={setInto} options={live} name={(i) => voiceName(names[i] ?? '', i)} />
+            <button className="btn btn-sm" onClick={() => setMerging(false)}>Cancel</button>
+            <button className="btn btn-primary btn-sm" disabled={from === into} onClick={() => api.mergeVoices(book.id, from, into).then(() => setMerging(false))}>Merge</button>
+          </Row>
+        ) : (
+          <Row title="Merge two voices" sub="When one narrator was split by mistake"><button className="btn btn-sm" onClick={() => { setFrom(live[live.length - 1]); setInto(live[0]); setMerging(true); }}><Icon n="user" c="icon-sm" /> Merge…</button></Row>
+        ))}
       </div>
     </>
   );
 }
+
+const VoicePick = (p: { label: string; value: number; options: number[]; name: (i: number) => string; onChange: (i: number) => void }) => (
+  <span className="select-wrap voice-pick">
+    <select className="input" aria-label={p.label} value={p.value} onChange={(e) => p.onChange(+e.target.value)}>
+      {p.options.map((i) => <option key={i} value={i}>{p.name(i)}</option>)}
+    </select><Icon n="chevron-down" c="icon-sm" />
+  </span>
+);

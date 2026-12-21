@@ -109,12 +109,25 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     } else {
         vec![]
     };
-    let voice_of = |label: &str| map.iter().find(|(l, _)| l == label).map(|(_, g)| *g).unwrap_or(0);
+    let alias = |mut g: usize| {
+        for _ in 0..8 {
+            match b.voices.get(g).and_then(|v| v.merged_into) {
+                Some(to) => g = to,
+                None => break,
+            }
+        }
+        g
+    };
+    let voice_of = |label: &str| alias(map.iter().find(|(l, _)| l == label).map(|(_, g)| *g).unwrap_or(0));
     let (kept, next) = transcribe::keep_piece(&piece.words, &voice_of, start, len, b.duration);
 
-    let mut words = library::load_words(&books, &b.id);
-    words.extend(kept);
-    library::save_words(&books, &b.id, &words)?;
+    let words = {
+        let _g = s.book_lock.lock().unwrap();
+        let mut words = library::load_words(&books, &b.id);
+        words.extend(kept);
+        library::save_words(&books, &b.id, &words)?;
+        words
+    };
     if b.find_speakers {
         let json = serde_json::to_string(&prints).map_err(|e| e.to_string())?;
         library::write_atomic(&dir.join("voices.prints.json"), &json)?;
@@ -127,7 +140,7 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     update_book(app, s, &b.id, |x| {
         while x.voices.len() < n_voices {
             let i = x.voices.len();
-            x.voices.push(Voice { name: String::new(), color: library::voice_tone(i), secs: 0.0, sample: -1.0 });
+            x.voices.push(Voice { name: String::new(), color: library::voice_tone(i), secs: 0.0, sample: -1.0, merged_into: None });
         }
         for (i, v) in x.voices.iter_mut().enumerate() {
             v.secs = secs.get(i).copied().unwrap_or(0.0);

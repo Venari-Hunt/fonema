@@ -69,3 +69,4 @@ button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 .lib > * { flex-shrink: 0; }
 .overlay .dlg { top: clamp(24px, 10vh, 96px); max-height: calc(100vh - 2 * clamp(24px, 10vh, 96px)); }
 @media (max-width: 1100px) { .work { grid-template-columns: 240px minmax(0, 1fr); } }
+.set-col .list-trail .voice-pick { width: 160px; }
