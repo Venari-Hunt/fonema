@@ -130,9 +130,41 @@ pub fn list_books(books: &Path) -> Vec<Book> {
         .flatten()
         .flatten()
         .filter_map(|e| load_book(books, &e.file_name().to_string_lossy()).ok())
+        .filter(|b| b.status != "removed")
         .collect();
     out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     out
+}
+
+/// Books marked removed whose folder is still there (a file was busy when they were removed).
+pub fn removed_books(books: &Path) -> Vec<String> {
+    std::fs::read_dir(books)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| load_book(books, &e.file_name().to_string_lossy()).ok())
+        .filter(|b| b.status == "removed")
+        .map(|b| b.id)
+        .collect()
+}
+
+/// Sends a book's folder to the Recycle Bin, so a removed book can still be brought back.
+pub fn recycle(dir: &Path) -> Result<(), String> {
+    if !dir.exists() {
+        return Ok(());
+    }
+    let ok = crate::media::cmd("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg("Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:FONEMA_RECYCLE, 'OnlyErrorDialogs', 'SendToRecycleBin')")
+        .env("FONEMA_RECYCLE", dir)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if ok && !dir.exists() {
+        Ok(())
+    } else {
+        Err("A file of this book is busy.".into())
+    }
 }
 
 pub fn load_words(books: &Path, id: &str) -> Vec<Word> {

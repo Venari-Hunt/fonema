@@ -32,6 +32,7 @@ export function App() {
         next[i] = b;
         return next;
       })),
+      on.bookRemoved((id) => setBooks((all) => all.filter((x) => x.id !== id))),
       on.now(setNow),
     ];
     return () => { un.forEach((p) => p.then((f) => f())); };
