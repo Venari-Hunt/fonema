@@ -124,8 +124,27 @@ function Speakers({ book }: { book: Book }) {
         ) : (
           <Row title="Merge two voices" sub="When one narrator was split by mistake"><button className="btn btn-sm" onClick={() => { setFrom(live[live.length - 1]); setInto(live[0]); setMerging(true); }}><Icon n="user" c="icon-sm" /> Merge…</button></Row>
         ))}
+        <BookText book={book} />
       </div>
     </>
+  );
+}
+
+/** The book's own text: its words replace the transcript's, keeping the timing. */
+function BookText({ book }: { book: Book }) {
+  const [err, setErr] = useState('');
+  const pick = async () => {
+    const f = await open({ multiple: false, filters: [{ name: 'Book text', extensions: ['epub', 'txt'] }] });
+    if (typeof f === 'string') api.setBookText(book.id, f).then(() => setErr(''), (e) => setErr(String(e)));
+  };
+  const sub = err || (!book.textFile ? 'An EPUB or TXT of the book fixes spelling, names and punctuation'
+    : book.textShare > 0 ? `Matched · ${Math.round(book.textShare * 100)}% of its words heard`
+    : book.textNote ? book.textNote
+    : book.status === 'ready' ? 'Matching…' : 'Matched when the transcript is done');
+  return (
+    <Row title="Book text" sub={sub}>
+      <button className="btn btn-sm" onClick={pick}><Icon n="file-text" c="icon-sm" /> {book.textFile ? 'Change' : 'Add…'}</button>
+    </Row>
   );
 }
 

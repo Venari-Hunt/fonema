@@ -57,6 +57,9 @@ pub struct Book {
     pub opened_at: u64,
     pub created_at: u64,
     pub tone: String,
+    /// Book text match: share of its words heard (0 = not matched), or why it wasn't.
+    pub text_share: f64,
+    pub text_note: String,
 }
 
 impl Default for Book {
@@ -87,6 +90,8 @@ impl Default for Book {
             bookmarks: vec![],
             opened_at: 0,
             created_at: 0,
+            text_share: 0.0,
+            text_note: String::new(),
             tone: "violet".into(),
         }
     }

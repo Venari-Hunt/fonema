@@ -155,7 +155,50 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
         x.status = if done { "ready".into() } else { "transcribing".into() };
     })?;
     let _ = app.emit("words", b.id.clone());
+    if done && !b.text_file.is_empty() {
+        match_book_text(app, s, &b.id);
+    }
     Ok(())
+}
+
+/// Swaps the transcript's words for the book's own (spelling, names, punctuation), keeping
+/// the timing. The transcript stays in words.heard.json, so this can run again.
+pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, id);
+    let Ok(b) = library::load_book(&books, id) else { return };
+    let heard_file = dir.join("words.heard.json");
+    let heard: Vec<library::Word> = match std::fs::read_to_string(&heard_file) {
+        Ok(t) => serde_json::from_str(&t).unwrap_or_default(),
+        Err(_) => library::load_words(&books, id),
+    };
+    let result = crate::align::book_words(&dir.join(&b.text_file)).and_then(|book| {
+        crate::align::align(&heard, &book).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())
+    });
+    let (share, note) = match result {
+        Ok(m) => {
+            let _g = s.book_lock.lock().unwrap();
+            let saved = (|| {
+                if !heard_file.exists() {
+                    let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
+                    library::write_atomic(&heard_file, &json)?;
+                }
+                library::save_words(&books, id, &m.words)
+            })();
+            match saved {
+                Ok(()) => (m.share, String::new()),
+                Err(e) => (0.0, e),
+            }
+        }
+        Err(e) => (0.0, e),
+    };
+    let _ = update_book(app, s, id, |x| {
+        x.text_share = share;
+        x.text_note = note;
+    });
+    if share > 0.0 {
+        let _ = app.emit("words-reset", id.to_string());
+    }
 }
 
 /// The one background queue: downloads, then transcribes piece by piece, oldest book first.

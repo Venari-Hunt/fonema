@@ -11,6 +11,8 @@ export type Book = {
   status: Status; error: string; progress: number; transcribedTo: number; voices: Voice[];
   showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
   bookmarks: Bookmark[]; openedAt: number; createdAt: number; tone: string;
+  /** book text match: share of its words heard (0 = not matched yet), or why it didn't match */
+  textShare: number; textNote: string;
 };
 /** text, start, end, voice index */
 export type RawWord = [string, number, number, number];
@@ -43,6 +45,7 @@ export const api = {
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),
   removeBook: (id: string) => invoke<void>('remove_book', { id }),
+  setBookText: (id: string, path: string) => invoke<Book>('set_book_text', { id, path }),
   now: () => invoke<Now>('now'),
   setPaused: (paused: boolean) => invoke<void>('set_paused', { paused }),
 };
