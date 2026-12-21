@@ -134,10 +134,10 @@ function Speakers({ book }: { book: Book }) {
 function BookText({ book }: { book: Book }) {
   const [err, setErr] = useState('');
   const pick = async () => {
-    const f = await open({ multiple: false, filters: [{ name: 'Book text', extensions: ['epub', 'txt'] }] });
+    const f = await open({ multiple: false, filters: [{ name: 'Book text', extensions: ['epub', 'pdf', 'txt'] }] });
     if (typeof f === 'string') api.setBookText(book.id, f).then(() => setErr(''), (e) => setErr(String(e)));
   };
-  const sub = err || (!book.textFile ? 'An EPUB or TXT of the book fixes spelling, names and punctuation'
+  const sub = err || (!book.textFile ? 'An EPUB, PDF or TXT of the book fixes spelling, names and punctuation'
     : book.textShare > 0 ? `Matched · ${Math.round(book.textShare * 100)}% of its words heard`
     : book.textNote ? book.textNote
     : book.status === 'ready' ? 'Matching…' : 'Matched when the transcript is done');

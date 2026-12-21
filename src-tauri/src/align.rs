@@ -27,7 +27,7 @@ pub fn book_words(path: &Path) -> Result<Vec<String>, String> {
             decode_text(&bytes).replace('_', "")
         }
         "epub" => epub_text(path)?,
-        "pdf" => return Err("PDF book text isn’t matched yet; the transcript is kept.".into()),
+        "pdf" => pdf_text(path)?,
         _ => return Err("This book text format isn’t supported.".into()),
     };
     Ok(tokens(&text))
@@ -53,6 +53,38 @@ fn tokens(text: &str) -> Vec<String> {
             }
         }
         out.push(t.to_string());
+    }
+    out
+}
+
+fn pdf_text(path: &Path) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("Couldn’t read the PDF: {e}"))?;
+    // the PDF reader panics on some broken files: treat that as "no text"
+    let text = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(&bytes))
+        .map_err(|_| "This PDF couldn’t be read; the transcript is kept.".to_string())?
+        .map_err(|_| "This PDF couldn’t be read; the transcript is kept.".to_string())?;
+    if text.split_whitespace().count() < 50 {
+        return Err("This PDF has no text to read (it may be scanned pages); the transcript is kept.".into());
+    }
+    Ok(pdf_clean(&text))
+}
+
+/// Page text joined back into running text: words split at a line end are rejoined,
+/// and lines that are only a page number are dropped.
+fn pdf_clean(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.lines() {
+        let l = line.trim();
+        if l.is_empty() || l.chars().all(|c| c.is_ascii_digit()) {
+            out.push('\n');
+            continue;
+        }
+        if out.ends_with('-') && l.starts_with(|c: char| c.is_lowercase()) {
+            out.pop();
+        } else {
+            out.push('\n');
+        }
+        out.push_str(l);
     }
     out
 }
@@ -484,6 +516,12 @@ mod tests {
     fn too_little_in_common_keeps_the_transcript() {
         let book = tokens("completely different words here that never appear");
         assert!(align(&heard("hello there my friend how are you"), &book).is_none());
+    }
+
+    #[test]
+    fn pdf_lines_rejoin() {
+        let t = tokens(&pdf_clean("the extra-\nordinary case of the\n12\nred-headed league"));
+        assert_eq!(t, vec!["the", "extraordinary", "case", "of", "the", "red-headed", "league"]);
     }
 
     #[test]
