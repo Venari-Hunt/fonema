@@ -42,6 +42,7 @@ export const api = {
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),
+  removeBook: (id: string) => invoke<void>('remove_book', { id }),
   now: () => invoke<Now>('now'),
   setPaused: (paused: boolean) => invoke<void>('set_paused', { paused }),
 };
@@ -50,5 +51,6 @@ export const on = {
   book: (f: (b: Book) => void): Promise<UnlistenFn> => listen<Book>('book', (e) => f(e.payload)),
   words: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words', (e) => f(e.payload)),
   wordsReset: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words-reset', (e) => f(e.payload)),
+  bookRemoved: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('book-removed', (e) => f(e.payload)),
   now: (f: (n: Now) => void): Promise<UnlistenFn> => listen<Now>('now', (e) => f(e.payload)),
 };

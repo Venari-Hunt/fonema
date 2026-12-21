@@ -220,6 +220,30 @@ fn merge_voices(app: AppHandle, s: S, id: String, from: usize, into: usize) -> R
     Ok(b)
 }
 
+/// Sends a book to the Recycle Bin. It leaves the list at once; when one of its files is
+/// busy (the queue is on it), the folder goes a little later, or at the next start.
+#[tauri::command]
+fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
+    let books = s.books_dir();
+    {
+        let _g = s.book_lock.lock().unwrap();
+        let mut b = library::load_book(&books, &id)?;
+        b.status = "removed".into();
+        library::save_book(&books, &b)?;
+    }
+    let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
+    let dir = library::book_dir(&books, &id);
+    std::thread::spawn(move || {
+        for _ in 0..120 {
+            if library::recycle(&dir).is_ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+    });
+    Ok(())
+}
+
 #[tauri::command]
 fn now(s: S) -> jobs::Now {
     s.now.lock().unwrap().clone()
@@ -255,6 +279,12 @@ pub fn run() {
                 gpu: Mutex::new(None),
             });
             app.manage(shared.clone());
+            let books = shared.books_dir();
+            std::thread::spawn(move || {
+                for id in library::removed_books(&books) {
+                    let _ = library::recycle(&library::book_dir(&books, &id));
+                }
+            });
             let handle = app.handle().clone();
             std::thread::spawn(move || jobs::run(handle, shared));
             Ok(())
@@ -272,6 +302,7 @@ pub fn run() {
             add_book,
             update_book,
             merge_voices,
+            remove_book,
             now,
             set_paused
         ])

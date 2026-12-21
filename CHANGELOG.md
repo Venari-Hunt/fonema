@@ -8,6 +8,7 @@ Newest first.
 - Background queue: download or copy, then GPU transcription in pieces while you listen; voices kept across pieces; pauses while a game runs.
 - Brazilian Portuguese tested: good (docs/transcription.md).
 - Settings › Speakers: Merge two voices, when one reader was split in two (words move, the reader reloads, later pieces follow).
+- Library: a More menu on each book with Remove book (asks first; the files go to the Recycle Bin).
 - Small windows: library sections no longer squeeze, dialogs sit higher and scroll, narrower chapters rail under 1100 px.
 
 - Transcription prototype: `proto/transcribe/run.py` (dialogrs on CUDA), words with timing and speakers; results in `docs/transcription.md`.

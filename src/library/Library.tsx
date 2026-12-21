@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Book, type Now } from '../shared/api';
 import { clock, initials, span } from '../shared/format';
 import { Arc, Icon, TitleBar } from '../shared/ui';
@@ -30,6 +31,9 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const { books, now } = p;
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
   const lastChap = last ? [...last.chapters].reverse().find((c) => c.start <= last.position) : undefined;
+  const [menu, setMenu] = useState<{ book: Book; x: number; y: number } | null>(null);
+  const [removing, setRemoving] = useState<Book | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   return (
     <div className="app">
       <TitleBar />
@@ -72,9 +76,10 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                     <span className="list-trail">
                       <span className="badge" style={tone(TONE[s.kind] || 'neutral')} title={s.text}>{s.kind === 'run' ? <Arc sm /> : <Icon n={ICON[s.kind]} c="icon-sm" />}<span className="badge-text">{s.text}</span></span>
                       <span className="len tnum">{b.duration ? span(b.duration) : ''}</span>
-                      {s.kind === 'fail'
-                        ? <button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); api.updateBook(b.id, { retry: true }); }}><Icon n="refresh-cw" c="icon-sm" /> Try again</button>
-                        : <span className="row-gap"></span>}
+                      {s.kind === 'fail' && <button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); api.updateBook(b.id, { retry: true }); }}><Icon n="refresh-cw" c="icon-sm" /> Try again</button>}
+                      <button className="btn btn-ghost btn-sm btn-icon" aria-label={`More for ${b.title}`} aria-haspopup="menu"
+                        onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ book: b, x: r.right, y: r.bottom + 4 }); }}
+                        onKeyDown={(e) => e.stopPropagation()}><Icon n="ellipsis" /></button>
                     </span>
                   </div>
                 );
@@ -84,6 +89,55 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
           </>
         )}
       </div>
+      {menu && <RowMenu {...menu} onClose={closeMenu} onRemove={() => { setRemoving(menu.book); setMenu(null); }} />}
+      {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
     </div>
+  );
+}
+
+/** The More menu of a library row. Opens under its button, right-aligned; Esc or a click outside closes it. */
+function RowMenu(p: { book: Book; x: number; y: number; onClose: () => void; onRemove: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { onClose } = p;
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>('.menu-item')?.focus();
+    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', onClose);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('resize', onClose);
+    };
+  }, [onClose]);
+  const right = window.innerWidth - p.x;
+  const up = p.y + 60 > window.innerHeight;
+  return (
+    <div ref={ref} className="menu floating" role="menu" style={up ? { right, bottom: window.innerHeight - p.y + 44 } : { right, top: p.y }}>
+      <button className="menu-item danger" role="menuitem" onClick={p.onRemove}><Icon n="trash-2" c="icon-sm" /><span className="menu-label">Remove book…</span></button>
+    </div>
+  );
+}
+
+/** Asks before a book goes to the Recycle Bin. */
+function RemoveDialog(p: { book: Book; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const remove = () => api.removeBook(p.book.id).then(() => ref.current?.close(), (e) => setErr(String(e)));
+  return (
+    <dialog ref={ref} className="dialog" onClose={p.onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
+      <div className="dialog-head"><h2>Remove this book?</h2></div>
+      <div className="dialog-body">
+        <p><b>{p.book.title}</b> leaves the library. Its audio, transcript and bookmarks go to the Recycle Bin, so you can still bring them back from there.</p>
+        {err && <p className="set-err">{err}</p>}
+      </div>
+      <div className="dialog-foot">
+        <button className="btn" autoFocus onClick={() => ref.current?.close()}>Cancel</button>
+        <button className="btn btn-danger" onClick={remove}><Icon n="trash-2" c="icon-sm" /> Remove</button>
+      </div>
+    </dialog>
   );
 }

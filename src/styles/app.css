@@ -41,7 +41,6 @@ html[data-layout="book"] .lines .txt { display: inline; padding: 0; border: 0; }
 /* library rows */
 .badge { max-width: 360px; }
 .badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-gap { width: 32px; }
 .list-row[role="button"] { cursor: pointer; }
 .cover.look-up { background: var(--color-raised); }
 
