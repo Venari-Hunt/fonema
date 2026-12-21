@@ -100,6 +100,7 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     let dir = library::book_dir(&books, &b.id);
     let start = b.transcribed_to;
     let len = transcribe::piece_len(start).min((b.duration - start).max(0.5));
+    let began = Instant::now();
     let wav = std::env::temp_dir().join(format!("fonema-{}.wav", b.id));
     media::cut_wav(&dir.join(&b.audio), start, len, &wav)?;
     let piece = worker.run(&wav, lang_code(&b.language), b.find_speakers);
@@ -140,7 +141,9 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
         .map(|i| words.iter().filter(|w| w.3 == i).map(|w| w.2 - w.1).sum())
         .collect();
     let done = next >= b.duration - 0.5;
+    let piece_speed = len / began.elapsed().as_secs_f64().max(0.1);
     update_book(app, s, &b.id, |x| {
+        x.speed = if x.speed > 0.0 { 0.6 * x.speed + 0.4 * piece_speed } else { piece_speed };
         while x.voices.len() < n_voices {
             let i = x.voices.len();
             x.voices.push(Voice { name: String::new(), color: library::voice_tone(i), secs: 0.0, sample: -1.0, merged_into: None });

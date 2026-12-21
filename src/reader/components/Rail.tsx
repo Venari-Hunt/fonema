@@ -1,5 +1,5 @@
 import { api, type Book, type Now } from '../../shared/api';
-import { clock, span, SPEED } from '../../shared/format';
+import { clock, span, speedOf } from '../../shared/format';
 import { Arc, Icon } from '../../shared/ui';
 
 export type Chap = { title: string; start: number; end: number };
@@ -20,7 +20,7 @@ export function txLine(book: Book, now: Now, chaps: Chap[], ahead: Book | undefi
   if (now.book && now.book !== book.id && ahead) return { title: 'Waiting', sub: `After ${ahead.title}`, run: false };
   if (now.phase === 'loading') return { title: 'Transcribing ahead', sub: 'Starting the engine', run: true };
   const ci = chaps.findIndex((c) => book.transcribedTo >= c.start && book.transcribedTo < c.end);
-  const left = (book.duration - book.transcribedTo) / SPEED;
+  const left = (book.duration - book.transcribedTo) / speedOf(book);
   return { title: 'Transcribing ahead', sub: `${chaps.length > 1 && ci >= 0 ? `Chapter ${ci + 1} · ` : ''}${pct}% of the book · about ${span(left)} left`, run: true };
 }
 

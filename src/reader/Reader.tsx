@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, on, type Book, type Now, type RawWord } from '../shared/api';
-import { clock, span, SPEED, voiceName } from '../shared/format';
+import { clock, span, speedOf, voiceName } from '../shared/format';
 import { useLook } from '../shared/look';
 import { Arc, Icon, TitleBar } from '../shared/ui';
 import { Engine, topIn } from './engine';
@@ -280,7 +280,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
                     <b>{book.status === 'failed' ? 'Transcribing stopped' : book.status === 'downloading' ? 'Getting the audio' : waitingAll ? 'Transcribing the whole book' : 'Getting the first minutes ready'}</b>
                     <small>{book.status === 'failed' ? book.error
                       : book.status === 'downloading' ? `${Math.floor(book.progress * 100)}% downloaded. Transcribing starts right after.`
-                        : waitingAll ? `${pct}% done · about ${span((book.duration - book.transcribedTo) / SPEED)} left. It opens when the whole book is ready.`
+                        : waitingAll ? `${pct}% done · about ${span((book.duration - book.transcribedTo) / speedOf(book))} left. It opens when the whole book is ready.`
                           : 'The text appears in about a minute; the rest keeps going in the background.'}</small>
                   </span>
                 </div>
@@ -288,7 +288,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
                 <>
                   {lineFrom >= 0 && <Lines words={shaped.words} lines={shaped.lines} from={lineFrom} to={lineTo} voice={voice} showNames={look.voices ? book.showNames : 'never'} />}
                   {lineFrom < 0 && !chapterDone && <div className="more muted"><Icon n="ellipsis" /> This chapter isn’t transcribed yet · starts at {clock(ch.start)}</div>}
-                  {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about {Math.max(10, Math.round(1200 / SPEED / 6))} s. Your GPU is on {chaps.length > 1 ? `chapter ${chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1}` : clock(book.transcribedTo)}.</small></span></div>}
+                  {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about {Math.max(10, Math.round(1200 / speedOf(book) / 6))} s. Your GPU is on {chaps.length > 1 ? `chapter ${chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1}` : clock(book.transcribedTo)}.</small></span></div>}
                   {!chapterDone && lineFrom >= 0 && <div className="more muted"><Icon n="ellipsis" /> {chaps.length > 1 ? `Chapter ${chap + 1}` : 'The book'} goes on · {span(ch.end - Math.max(ch.start, book.transcribedTo))}</div>}
                 </>
               )}

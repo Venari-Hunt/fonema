@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { api, type Found } from '../shared/api';
-import { initials, span, SPEED } from '../shared/format';
+import { initials, span, speedOf } from '../shared/format';
 import { Arc, Icon, Segmented } from '../shared/ui';
 
 const AUDIO = ['mp3', 'm4a', 'm4b', 'aac', 'wav', 'flac', 'ogg', 'opus', 'webm', 'mp4', 'mkv'];
@@ -26,7 +26,11 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; onClose: () => void
   const [adding, setAdding] = useState(false);
   const seq = useRef(0);
 
-  useEffect(() => { api.gpu().then(setGpu); }, []);
+  const [speed, setSpeed] = useState(speedOf());
+  useEffect(() => {
+    api.gpu().then(setGpu);
+    api.books().then((all) => setSpeed(speedOf(undefined, all)));
+  }, []);
 
   // some sites take a while to answer: say so instead of looking stuck
   const [slow, setSlow] = useState(false);
@@ -110,7 +114,7 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; onClose: () => void
     }
   };
 
-  const whole = found?.duration ? span(found.duration / SPEED) : '';
+  const whole = found?.duration ? span(found.duration / speed) : '';
   return (
     <>
       <div className="scrim" onClick={p.onClose}></div>

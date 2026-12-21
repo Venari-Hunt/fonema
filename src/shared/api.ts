@@ -13,6 +13,8 @@ export type Book = {
   bookmarks: Bookmark[]; openedAt: number; createdAt: number; tone: string;
   /** book text match: share of its words heard (0 = not matched yet), or why it didn't match */
   textShare: number; textNote: string;
+  /** measured seconds of audio per second of work, 0 until the first piece */
+  speed: number;
 };
 /** text, start, end, voice index */
 export type RawWord = [string, number, number, number];
