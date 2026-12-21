@@ -11,7 +11,7 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
   if (b.status === 'failed') return { kind: 'fail', text: `Couldn’t finish · ${b.error}` };
   if (b.status === 'ready') {
     const n = b.voices.length;
-    return { kind: 'done', text: b.textFile ? 'Ready · book text saved' : n > 1 ? `Ready · ${n} speakers` : 'Ready' };
+    return { kind: 'done', text: b.textShare > 0 ? 'Ready · matched to the book text' : n > 1 ? `Ready · ${n} speakers` : 'Ready' };
   }
   if (b.status === 'downloading') {
     if (now.book === b.id) return { kind: 'run', text: `Getting the audio · ${Math.floor(b.progress * 100)}%` };

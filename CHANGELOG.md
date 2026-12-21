@@ -8,6 +8,7 @@ Newest first.
 - Background queue: download or copy, then GPU transcription in pieces while you listen; voices kept across pieces; pauses while a game runs.
 - Brazilian Portuguese tested: good (docs/transcription.md).
 - Settings › Speakers: Merge two voices, when one reader was split in two (words move, the reader reloads, later pieces follow).
+- Book text matching: an EPUB or TXT (added with the book, or later in Settings › Book text) replaces the heard words with the book's own spelling, names and punctuation, keeping the timing and voices. Holmes stories 1-4 (3 h 42 min) matched 92% of its words in under a second; intros the book lacks stay as heard.
 - Library: a More menu on each book with Remove book (asks first; the files go to the Recycle Bin).
 - Small windows: library sections no longer squeeze, dialogs sit higher and scroll, narrower chapters rail under 1100 px.
 

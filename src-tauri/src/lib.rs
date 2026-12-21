@@ -1,3 +1,4 @@
+mod align;
 mod busy;
 mod jobs;
 mod library;
@@ -205,6 +206,16 @@ fn merge_voices(app: AppHandle, s: S, id: String, from: usize, into: usize) -> R
         w.3 = into;
     }
     library::save_words(&books, &id, &words)?;
+    // the transcript kept beside matched book text follows the merge too
+    let heard_file = library::book_dir(&books, &id).join("words.heard.json");
+    if let Ok(t) = std::fs::read_to_string(&heard_file) {
+        let mut heard: Vec<Word> = serde_json::from_str(&t).unwrap_or_default();
+        for w in heard.iter_mut().filter(|w| w.3 == from) {
+            w.3 = into;
+        }
+        let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
+        library::write_atomic(&heard_file, &json)?;
+    }
     drop(_g);
     let secs: f64 = words.iter().filter(|w| w.3 == into).map(|w| w.2 - w.1).sum();
     let b = jobs::update_book(&app, &s, &id, |b| {
@@ -217,6 +228,27 @@ fn merge_voices(app: AppHandle, s: S, id: String, from: usize, into: usize) -> R
         }
     })?;
     let _ = tauri::Emitter::emit(&app, "words-reset", id.clone());
+    Ok(b)
+}
+
+/// Adds or swaps a book's text (EPUB, TXT); matched now if the transcript is done, else when it ends.
+#[tauri::command]
+fn set_book_text(app: AppHandle, s: S, id: String, path: String) -> Result<Book, String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, &id);
+    let src = PathBuf::from(&path);
+    let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "txt".into());
+    let name = format!("book.{ext}");
+    std::fs::copy(&src, dir.join(&name)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
+    let b = jobs::update_book(&app, &s, &id, |b| {
+        b.text_file = name;
+        b.text_share = 0.0;
+        b.text_note = String::new();
+    })?;
+    if b.status == "ready" {
+        let shared = s.inner().clone();
+        std::thread::spawn(move || jobs::match_book_text(&app, &shared, &id));
+    }
     Ok(b)
 }
 
@@ -303,6 +335,7 @@ pub fn run() {
             update_book,
             merge_voices,
             remove_book,
+            set_book_text,
             now,
             set_paused
         ])

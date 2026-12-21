@@ -10,7 +10,7 @@ Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder 
 - `audio.<ext>`: the downloaded or copied audio; the reader plays it through Tauri's asset protocol.
 - `words.json`: every word as `[text, start, end, voice]`, times in seconds from the start of the book.
 - `voices.prints.json`: one centroid per voice, to keep voices the same across pieces.
-- `book.<ext>`: the book text, if added (saved only; alignment is not built yet).
+- `book.<ext>`: the book text, if added (EPUB or TXT; PDF not read yet). When the transcript is done its words replace the heard ones in `words.json`, keeping their timing and voices; the heard words stay in `words.heard.json` so a new text can be matched again.
 
 Every write to `book.json` goes through `jobs::update_book` (one lock, read fresh, write atomically, emit a `book` event), so the queue and the UI never overwrite each other.
 
