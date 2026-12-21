@@ -15,7 +15,7 @@ export function txLine(book: Book, now: Now, chaps: Chap[], ahead: Book | undefi
   if (book.status === 'failed') return { title: 'Transcribing stopped', sub: book.error, run: false };
   const pct = book.duration ? Math.floor((book.transcribedTo / book.duration) * 100) : 0;
   if (now.phase === 'paused') return { title: 'Transcribing ahead', sub: 'Paused', run: false };
-  if (now.phase === 'game') return { title: 'Transcribing ahead', sub: now.note, run: false };
+  if (now.phase === 'game') return { title: 'Paused for a game', sub: `${now.note} is running`, run: false };
   if (book.status === 'downloading') return { title: 'Getting the audio', sub: `${Math.floor(book.progress * 100)}%`, run: true };
   if (now.book && now.book !== book.id && ahead) return { title: 'Waiting', sub: `After ${ahead.title}`, run: false };
   if (now.phase === 'loading') return { title: 'Transcribing ahead', sub: 'Starting the engine', run: true };
@@ -38,7 +38,9 @@ export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; ahea
           <div className="tx-row">
             {tx.run && !paused ? <span className="mark run"><Arc /></span> : <span className="mark wait"><span className="dot"></span></span>}
             <span className="tx-main"><b>{tx.title}</b><small>{tx.sub}</small></span>
-            {book.status !== 'failed' && (
+            {p.now.phase === 'game' ? (
+              <button className="btn btn-sm tx-anyway" onClick={() => api.startDespiteGame()}>Start anyway</button>
+            ) : book.status !== 'failed' && (
               <button className="btn btn-ghost btn-sm btn-icon tx-pause" aria-label={paused ? 'Resume transcribing' : 'Pause transcribing'}
                 onClick={() => api.setPaused(!paused)}>
                 <Icon n={paused ? 'play' : 'pause'} />

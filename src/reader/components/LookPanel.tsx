@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { setLook, useLook } from '../../shared/look';
+import { setLook, useLook, SHOW } from '../../shared/look';
 import { Range, Segmented, Toggle } from '../../shared/ui';
 
 const R = ({ label, children }: { label: string; children: ReactNode }) => <div className="look-row"><span>{label}</span>{children}</div>;
@@ -17,11 +17,11 @@ export function LookPanel() {
         {tab === 'text' && (
           <div className="look-pane">
             <R label="Bright words"><Segmented label="Bright words" value={l.bright} options={[['line', 'Line'], ['sentence', 'Sentence'], ['spoken', 'Spoken'], ['all', 'All']]} onChange={(v) => setLook('bright', v)} /></R>
-            <R label="Other words"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} onChange={(v) => setLook('dim', v)} /></R>
+            <R label="Other words"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} show={SHOW.dim} onChange={(v) => setLook('dim', v)} /></R>
             <R label="Glow"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word']]} onChange={(v) => setLook('v', v)} /></R>
-            <R label="Glow strength"><Range label="Glow strength" min={0} max={150} value={l.glow} onChange={(v) => setLook('glow', v)} /></R>
-            <R label="Trail"><Range label="Trail" min={2} max={40} value={l.trail} onChange={(v) => setLook('trail', v)} /></R>
-            <R label="Text size"><Range label="Text size" min={16} max={28} value={l.size} onChange={(v) => setLook('size', v)} /></R>
+            <R label="Glow strength"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></R>
+            <R label="Trail"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></R>
+            <R label="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
             <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>
             <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>
             <R label="Flag words"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></R>
@@ -34,22 +34,22 @@ export function LookPanel() {
               <R label="Hide edges while playing"><Toggle label="Hide edges while playing" on={l.chrome} onChange={(v) => setLook('chrome', v)} /></R>
               <R label="Glide with the voice"><Toggle label="Glide with the voice" on={l.glide} onChange={(v) => setLook('glide', v)} /></R>
               <R label="Focus band"><Toggle label="Focus band" on={l.band} onChange={(v) => setLook('band', v)} /></R>
-              <R label="Band height"><Range label="Focus band height" min={64} max={480} value={l.bandH} onChange={(v) => setLook('bandH', v)} /></R>
+              <R label="Band height"><Range label="Focus band height" min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></R>
             </div>
           </div>
         )}
         {tab === 'word' && (
           <div className="look-pane">
-            <R label="Word size"><Range label="Word size" min={32} max={96} value={l.wsize} onChange={(v) => setLook('wsize', v)} /></R>
+            <R label="Word size"><Range label="Word size" min={32} max={96} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></R>
             <R label="Words before"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></R>
-            <R label="How many before"><Range label="How many words before" min={1} max={5} value={l.pastn} onChange={(v) => setLook('pastn', v)} /></R>
+            <R label="How many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></R>
             <R label="Words after"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></R>
-            <R label="How many after"><Range label="How many words after" min={1} max={5} value={l.nextn} onChange={(v) => setLook('nextn', v)} /></R>
-            <R label="Their brightness"><Range label="Brightness of words before and after" min={10} max={100} value={l.side} onChange={(v) => setLook('side', v)} /></R>
+            <R label="How many after"><Range label="How many words after" min={1} max={5} value={l.nextn} show={SHOW.nextn} onChange={(v) => setLook('nextn', v)} /></R>
+            <R label="Their brightness"><Range label="Brightness of words before and after" min={10} max={100} value={l.side} show={SHOW.side} onChange={(v) => setLook('side', v)} /></R>
             <R label="Voice under word"><Toggle label="Voice under the word" on={l.wvoice} onChange={(v) => setLook('wvoice', v)} /></R>
             <R label="Fixation marks"><Toggle label="Fixation marks" on={l.marks} onChange={(v) => setLook('marks', v)} /></R>
             <R label="Pause on mouse"><Toggle label="Pause when the mouse moves" on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></R>
-            <R label="Resume after"><Range label="Resume after seconds" min={1} max={10} value={l.resume} onChange={(v) => setLook('resume', v)} /></R>
+            <R label="Resume after"><Range label="Resume after seconds" min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></R>
           </div>
         )}
       </div>

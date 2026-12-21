@@ -70,5 +70,17 @@ export function setLook<K extends keyof Look>(k: K, v: Look[K]) {
   saveT = setTimeout(() => onSave?.(look), 400);
 }
 
+/** How each slider's value reads next to it, in the unit it acts in. */
+const pct = (v: number) => v + '%';
+const px = (v: number) => v + ' px';
+const words = (v: number) => v + (v === 1 ? ' word' : ' words');
+export const SHOW: Partial<Record<keyof Look, (v: number) => string>> = {
+  dim: pct, glow: pct, side: pct, size: px, bandH: px,
+  wsize: (v) => Math.round(v / 4) * 4 + ' px',
+  trail: (v) => (v / 10).toFixed(1) + ' s',
+  resume: (v) => v + ' s',
+  pastn: words, nextn: words,
+};
+
 export const getLook = () => look;
 export const useLook = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => look);

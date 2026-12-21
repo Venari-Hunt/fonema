@@ -19,7 +19,7 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
     return { kind: 'run', text: b.waitAll ? `Transcribing · ${pct}%` : `Transcribing · ${pct}% · playable to ${clock(b.transcribedTo)}` };
   }
   if (now.phase === 'paused') return { kind: 'wait', text: `Paused · ${pct}%` };
-  if (now.phase === 'game') return { kind: 'wait', text: now.note };
+  if (now.phase === 'game') return { kind: 'wait', text: `Paused · ${now.note} is running` };
   const ahead = books.find((x) => x.id === now.book);
   return { kind: 'wait', text: ahead ? `Waiting · after ${ahead.title}` : 'Waiting' };
 }
@@ -34,12 +34,22 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const [menu, setMenu] = useState<{ book: Book; x: number; y: number } | null>(null);
   const [removing, setRemoving] = useState<Book | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const [find, setFind] = useState<string | null>(null);
+  const q = (find ?? '').trim().toLowerCase();
+  const shown = q ? books.filter((b) => [b.title, b.author, b.site].some((x) => x.toLowerCase().includes(q))) : books;
   return (
     <div className="app">
       <TitleBar />
       <header className="bar">
         <h1 className="lib-title">Library</h1><span className="grow"></span>
-        <div className="bar-tools"><button className="btn btn-ghost btn-sm btn-icon" aria-label="Settings" onClick={p.onSettings}><Icon n="settings" /></button></div>
+        <div className="bar-tools">
+          {find === null
+            ? books.length > 0 && <button className="btn btn-ghost btn-sm btn-icon" aria-label="Find a book" onClick={() => setFind('')}><Icon n="search" /></button>
+            : <input className="input lib-find" autoFocus placeholder="Title or author" aria-label="Find a book" value={find}
+                onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFind(null); }}
+                onBlur={() => { if (!find.trim()) setFind(null); }} />}
+          <button className="btn btn-ghost btn-sm btn-icon" aria-label="Settings" onClick={p.onSettings}><Icon n="settings" /></button>
+        </div>
         <button className="btn btn-primary btn-sm" onClick={p.onAdd}><Icon n="plus" /> Add book</button>
       </header>
       <div className="lib thin-scroll">
@@ -52,7 +62,14 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
           </div>
         ) : (
           <>
-            {last && (
+            {now.phase === 'game' && (
+              <div className="game-note" role="status">
+                <Icon n="gamepad-2" />
+                <span className="grow"><b>Transcribing paused: {now.note} is running</b><small>It uses the graphics card, so it waits until the game closes.</small></span>
+                <button className="btn btn-sm" onClick={() => api.startDespiteGame()}><Icon n="play" c="icon-sm" /> Start anyway</button>
+              </div>
+            )}
+            {last && !q && (
               <section className="cont">
                 <div className="cover big" style={tone(last.tone)}>{initials(last.title)}</div>
                 <div className="cont-main">
@@ -64,9 +81,10 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                 <button className="btn btn-primary" onClick={() => p.onOpen(last.id)}><Icon n="play" /> Resume</button>
               </section>
             )}
-            <h3 className="sec-h">All books <span className="muted">{books.length}</span></h3>
+            <h3 className="sec-h">{q ? 'Found' : 'All books'} <span className="muted">{shown.length}</span></h3>
+            {q && !shown.length && <p className="muted lib-none">No book matches “{find?.trim()}”.</p>}
             <div className="list books">
-              {books.map((b) => {
+              {shown.map((b) => {
                 const s = statusOf(b, now, books);
                 const by = [b.author, b.site].filter(Boolean).join(' · ');
                 return (
