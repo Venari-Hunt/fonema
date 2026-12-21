@@ -28,7 +28,8 @@ export class Engine {
   sent = -1;
   curLine = -1;
   follow = true;
-  lit: number[] = [];
+  lit: { k: number; at: number }[] = [];
+  fadeRaf = 0;
   raf = 0;
   autoP = false;
   resumeAt = 0;
@@ -73,6 +74,7 @@ export class Engine {
 
   destroy() {
     cancelAnimationFrame(this.raf);
+    cancelAnimationFrame(this.fadeRaf);
     clearTimeout(this.sleepT);
     this.off.forEach((f) => f());
   }
@@ -86,14 +88,18 @@ export class Engine {
 
   /** Collects the word and line elements React rendered (one chapter at a time) and repaints. */
   bind() {
+    this.unlight(this.lit.length);
     this.els = new Array(this.words.length).fill(null);
     this.lineEls = new Array(this.lines.length).fill(null);
     this.page.querySelectorAll<HTMLElement>('.w[data-i]').forEach((el) => { this.els[+el.dataset.i!] = el; });
     this.page.querySelectorAll<HTMLElement>('.ln[data-l]').forEach((el) => { this.lineEls[+el.dataset.l!] = el; });
+    // React keeps the word elements it can across a re-render, with the classes paint() gave them; forgetting cur and lit
+    // without clearing them left those words glowing for good
+    this.page.querySelectorAll<HTMLElement>('.w.cw, .w.cs, .w[style]').forEach((el) => { el.classList.remove('cw', 'cs'); el.style.removeProperty('--gl'); });
+    this.page.querySelectorAll('.ln.cur').forEach((el) => el.classList.remove('cur'));
     this.cur = -1;
     this.sent = -1;
     this.curLine = -1;
-    this.lit = [];
     this.paint(true);
   }
 
@@ -148,20 +154,16 @@ export class Engine {
       }
       // glow trail: words just passed fade over the trail (Fades); Current word only keeps none
       const fades = document.documentElement.dataset.v !== 'C';
-      if (jump || !fades) {
-        this.lit.forEach((k) => this.cls(k, 'lit', false));
-        this.lit = [];
-      }
+      if (jump || !fades) this.unlight(this.lit.length);
       if (!jump && fades && i > prev && prev >= 0 && i - prev < 60) {
+        const now = performance.now();
         for (let k = prev; k < i; k++) {
-          const el = this.els[k];
-          if (!el) continue;
-          el.classList.remove('lit');
-          void el.offsetWidth;
-          el.classList.add('lit');
-          this.lit.push(k);
+          if (!this.els[k]) continue;
+          this.lit = this.lit.filter((x) => x.k !== k);
+          this.lit.push({ k, at: now });
         }
-        if (this.lit.length > 80) this.lit.splice(0, this.lit.length - 80).forEach((k) => this.cls(k, 'lit', false));
+        if (this.lit.length > 80) this.unlight(this.lit.length - 80);
+        this.fade();
       }
       this.cur = i;
       const li = i >= 0 ? words[i].line : 0;
@@ -182,6 +184,27 @@ export class Engine {
     if (this.follow && this.glide()) this.glideTo(t);
     this.player(t);
   }
+
+  // The trail fades here, not in a CSS animation: WebView2 left finished --gl animations stuck at their start value, so
+  // passed words kept glowing for good (owner, 2026-12-21).
+  private unlight(n: number) {
+    this.lit.splice(0, n).forEach(({ k }) => this.els[k]?.style.removeProperty('--gl'));
+  }
+
+  private fade = () => {
+    cancelAnimationFrame(this.fadeRaf);
+    if (!this.lit.length) return;
+    const trail = getLook().trail * 100, now = performance.now();
+    let gone = 0;
+    for (const { k, at } of this.lit) {
+      const x = (now - at) / trail;
+      if (x >= 1) { gone++; continue; }
+      this.els[k]?.style.setProperty('--gl', (0.85 * (1 - x) ** 3).toFixed(3));
+    }
+    // lit is in the order words were passed, so the finished ones are at the front
+    if (gone) this.unlight(gone);
+    if (this.lit.length) this.fadeRaf = requestAnimationFrame(this.fade);
+  };
 
   glide() { const l = getLook(); return l.focus && l.glide; }
 
