@@ -4,10 +4,13 @@ body { user-select: none; }
 .page-r, input, .hit, .path { user-select: text; }
 
 /* window caps: the mock's three dots are minimize, maximize, close */
-.caps .cap { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--color-raised); cursor: pointer; }
-.caps .cap:hover { background: var(--color-text-muted); }
-.caps .cap.close:hover { background: var(--color-negative); }
-.caps .cap:focus-visible { outline: 2px solid var(--color-accent-ink); outline-offset: 2px; }
+.title-bar-end .caps { gap: 0; padding: 0; height: 100%; align-self: start; }
+.caps .cap { width: 46px; height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text); font: 10px / 1 "Segoe Fluent Icons", "Segoe MDL2 Assets"; cursor: default; }
+.caps .cap:hover { background: color-mix(in srgb, var(--color-text) 9%, transparent); }
+.caps .cap:active { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+.caps .cap.close:hover { background: #c42b1c; color: #fff; }
+.caps .cap.close:active { background: #c84031; color: #fff; }
+.caps .cap:focus-visible { outline: 2px solid var(--color-accent-ink); outline-offset: -2px; }
 
 /* dialogs over the whole window */
 .overlay { position: fixed; inset: 0; z-index: 50; }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export const Icon = ({ n, c = '' }: { n: string; c?: string }) => (
@@ -50,15 +50,22 @@ export const Arc = ({ sm }: { sm?: boolean }) => <span className={`arc${sm ? ' s
 /** The window's own title bar (the app draws it: decorations are off). The three caps are minimize, maximize, close. */
 export function TitleBar() {
   const w = getCurrentWindow();
+  const [max, setMax] = useState(false);
+  useEffect(() => {
+    const sync = () => { w.isMaximized().then(setMax); };
+    sync();
+    const off = w.onResized(sync);
+    return () => { off.then((u) => u()); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="title-bar" data-tauri-drag-region>
       <div className="title-bar-start" data-tauri-drag-region><Icon n="file-text" c="title-bar-icon" /><span className="title-bar-name" data-tauri-drag-region>Fonema</span></div>
       <span data-tauri-drag-region></span>
       <div className="title-bar-end">
         <span className="caps">
-          <button className="cap" aria-label="Minimize" onClick={() => w.minimize()}></button>
-          <button className="cap" aria-label="Maximize" onClick={() => w.toggleMaximize()}></button>
-          <button className="cap close" aria-label="Close" onClick={() => w.close()}></button>
+          <button className="cap" aria-label="Minimize" onClick={() => w.minimize()}>{'\uE921'}</button>
+          <button className="cap" aria-label={max ? 'Restore' : 'Maximize'} onClick={() => w.toggleMaximize()}>{max ? '\uE923' : '\uE922'}</button>
+          <button className="cap close" aria-label="Close" onClick={() => w.close()}>{'\uE8BB'}</button>
         </span>
       </div>
     </div>
