@@ -1,0 +1,100 @@
+import type { RawWord } from '../../shared/api';
+
+/** One word as the reader shows it. */
+export type W = { w: string; t: number; e: number; v: number; s: number; nm: boolean; neg: boolean; line: number };
+/** One line: voice, indent (0-2), words [from, to), start time, whether it shows the voice label. */
+export type Line = { v: number; ind: number; from: number; to: number; t0: number; label: boolean };
+
+const NEG = new Set([
+  'not', 'never', 'no', 'nor', 'neither', 'none', 'nobody', 'nothing', 'nowhere', 'seldom', 'hardly', 'rarely',
+  'barely', 'scarcely', 'without', 'cannot',
+  'não', 'nunca', 'jamais', 'nem', 'nenhum', 'nenhuma', 'ninguém', 'nada', 'sem',
+]);
+/** Words that open a clause: a line may break before them. */
+const CLAUSE = new Set([
+  'because', 'but', 'although', 'though', 'while', 'whereas', 'unless', 'since', 'which', 'who', 'whom', 'whose',
+  'where', 'when', 'if', 'until', 'yet', 'so', 'and', 'or', 'that',
+  'porque', 'mas', 'embora', 'enquanto', 'que', 'quando', 'se', 'onde', 'pois', 'porém', 'contudo', 'e', 'ou',
+]);
+/** Weak openers break only on a longer line. */
+const WEAK = new Set(['and', 'or', 'that', 'so', 'e', 'ou', 'que', 'se']);
+
+/** Capitalized mid-sentence but not names: titles and transcripts capitalize these. */
+const NOT_NAMES = new Set(['the', 'a', 'an', 'to', 'of', 'in', 'on', 'by', 'and', 'or', 'for', 'with', 'at', 'from', 'one', 'two', 'three', 'four', 'five', 'section', 'sections', 'chapter', 'part', 'book', 'adventure', 'adventures', 'mr', 'mrs', 'miss', 'sir', 'dr', 'o', 'os', 'as', 'um', 'uma', 'de', 'da', 'do', 'capítulo', 'parte']);
+
+const bare = (w: string) => w.replace(/^[“"‘'(\[¿¡—-]+/, '').replace(/[.,;:!?…”"’')\]—-]+$/, '');
+const ends = (w: string) => /[.?!…][”"’')\]]*$/.test(w);
+const pause = (w: string) => /[,;:—][”"’')\]]*$/.test(w);
+const isNeg = (w: string) => { const b = bare(w).toLowerCase(); return NEG.has(b) || /n['’]t$/.test(b); };
+
+/** Lays the transcript out like code: a sentence per statement, clauses stepped in, one idea per line. */
+export function shape(raw: RawWord[]): { words: W[]; lines: Line[] } {
+  const words: W[] = [];
+  const lines: Line[] = [];
+  let sn = 0, sentStart = true, lineLen = 0, prevEndedPause = false;
+  let cur: Line | null = null;
+
+  const open = (i: number, v: number, ind: number) => {
+    if (cur) cur.to = i;
+    const prev = cur;
+    cur = { v, ind, from: i, to: i, t0: raw[i][1], label: !prev || prev.v !== v };
+    lines.push(cur);
+    lineLen = 0;
+  };
+
+  raw.forEach(([text, t, e, v], i) => {
+    const b = bare(text);
+    const low = b.toLowerCase();
+    const prev = i > 0 ? raw[i - 1] : null;
+    const gap = prev ? t - prev[2] : 0;
+    const voiceChange = !!cur && cur.v !== v;
+    if (voiceChange || gap > 1.6) {
+      if (!sentStart) { sn++; sentStart = true; }
+    }
+    if (!cur || voiceChange || sentStart) {
+      open(i, v, 0);
+    } else {
+      const strong = CLAUSE.has(low) && !WEAK.has(low);
+      const breakHere =
+        (prevEndedPause && lineLen >= 2) ||
+        (strong && lineLen >= 3) ||
+        (CLAUSE.has(low) && lineLen >= 5) ||
+        lineLen >= 9;
+      if (breakHere) {
+        const pInd = (cur as Line).ind;
+        open(i, v, prevEndedPause ? Math.max(1, pInd) : Math.min(pInd + 1, 2));
+        if (prevEndedPause && pInd === 0) (cur as unknown as Line).ind = 1;
+      }
+    }
+    const nm = !sentStart && /^[A-ZÀ-Þ]/.test(b) && b !== 'I' && !/^I['’]/.test(b) && b.length > 1 && !NOT_NAMES.has(low);
+    words.push({ w: text, t, e, v, s: sn, nm, neg: isNeg(text), line: lines.length - 1 });
+    lineLen++;
+    sentStart = false;
+    prevEndedPause = pause(text);
+    if (ends(text)) { sn++; sentStart = true; prevEndedPause = false; }
+  });
+  if (cur) (cur as Line).to = raw.length;
+  // a name runs on across "Sherlock Holmes": a capitalized word right after a name is part of it, even at a sentence start
+  for (let i = 1; i < words.length; i++) {
+    const b = bare(words[i].w);
+    if (words[i - 1].nm && /^[A-ZÀ-Þ]/.test(b) && !NOT_NAMES.has(b.toLowerCase()) && words[i - 1].line === words[i].line) words[i].nm = true;
+  }
+  return { words, lines };
+}
+
+/** Index of the last word that started at or before t (binary search), -1 before the first. */
+export function wordAt(words: { t: number }[], t: number): number {
+  let lo = 0, hi = words.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (words[mid].t <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return ans;
+}
+
+/** The key letter of a word for One word (Spritz-style table by length), past any opening quote. */
+export function orp(w: string): number {
+  const lead = (w.match(/^[“"(‘']*/) || [''])[0].length;
+  const n = w.slice(lead).replace(/[.,!?;:”")’']+$/, '').length;
+  return lead + (n <= 1 ? 0 : n <= 5 ? 1 : n <= 9 ? 2 : n <= 13 ? 3 : 4);
+}

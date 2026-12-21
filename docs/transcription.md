@@ -22,8 +22,18 @@ Run on LibriVox "The Sign of the Four" (dramatic reading), chapter 2, 11 min 7 s
 
 At 10x real time, the first 30 min of a book is ready in about 3 min, so play-while-transcribing works. A 10 h book takes about 1 h.
 
+## In the app (2026-12-21)
+
+The app runs the same engine through `src-tauri/worker/worker.py`, one Python process kept loaded between pieces (see docs/app.md, "Transcription queue"). Pieces: the first 4 min (playback starts in under a minute), then 20 min each. Measured with nothing else on the GPU:
+
+- 65 min LibriVox chapter (one reader): about 2 min, so about 30x real time.
+- 11 min dramatic reading: 3 voices found, kept the same across pieces by matching speaker centroids (dot product ≥ 0.45; a voice heard under 4 s in a piece folds into the closest known voice).
+
+## Brazilian Portuguese (2026-12-21)
+
+LibriVox "Histórias Sem Data" story 4 (Machado de Assis), read in Brazil by Alex Oliveira, 11 min, language set to Portuguese: 1480 words, reads correctly with a few misspelled rare words ("Esponçais" for Esponsais, "exponsalício" for esponsalício). Parakeet v3 is good enough for Brazilian Portuguese; Whisper stays a later second engine, not a blocker. Book text alignment (EPUB) will fix the rare words.
+
 ## Next
 
-- Brazilian Portuguese test (Parakeet v3 was trained on European Portuguese); Whisper large-v3-turbo stays the second engine.
-- Long input: feed chapters or 30 min pieces so playback can start early; check VRAM on 8 GB with nothing else running.
-- Port the call to the Rust crate inside `src-tauri/`.
+- Port the worker call to the `dialogrs` Rust crate inside `src-tauri/` (needs the CUDA toolkit to build; the Python worker works meanwhile).
+- Bundle or download the engine (Python, cuBLAS, cuDNN, models) for other users' machines.

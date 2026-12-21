@@ -1,0 +1,1216 @@
+/* Components built only from tokens.css variables. Every interactive piece defines hover,
+   focus-visible, pressed and disabled (S1). Copied to dist/<theme>/ by build.mjs. */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg-ground) fixed, var(--color-ground);
+  color: var(--color-text);
+  font: 400 var(--type-body-size) / var(--type-body-line) var(--font-family);
+  accent-color: var(--color-accent);
+  -webkit-font-smoothing: antialiased;
+}
+/* data-bg="flat" turns the glow off. */
+:root[data-bg="flat"] { --bg-ground: linear-gradient(transparent, transparent); }
+::selection { background: var(--color-accent); color: var(--color-on-accent); }
+:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- Layout: whitespace lives between groups, not around the page ---------- */
+.page {
+  width: 100%;
+  max-width: var(--layout-content-max);
+  margin-inline: auto;
+  padding: var(--space-xl) var(--layout-gutter) var(--space-huge);
+}
+.stack { display: flex; flex-direction: column; gap: var(--layout-section-gap); }
+.stack-sm { display: flex; flex-direction: column; gap: var(--space-md); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+.grid { display: grid; gap: var(--space-xl); grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.grid-top { align-items: start; }
+/* Column grid: 4 / 8 / 12 columns (tokens --grid-columns, --grid-gutter). Children span columns. */
+.cols { display: grid; grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr)); column-gap: var(--grid-gutter); row-gap: var(--space-xl); }
+.cols.top { align-items: start; }
+.span-full { grid-column: 1 / -1; }
+.span-1 { grid-column: span 1; } .span-2 { grid-column: span 2; } .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; }
+.span-6 { grid-column: span 6; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+/* A span wider than the current column count is clamped by the browser's implicit tracks, so phone
+   layouts use span-1..4 and add md-/lg- spans for wider screens. Breakpoints match grid tokens (600, 1024). */
+@media (min-width: 600px) {
+  .md-span-4 { grid-column: span 4; } .md-span-6 { grid-column: span 6; } .md-span-8 { grid-column: span 8; } .md-span-12 { grid-column: span 12; }
+}
+@media (min-width: 1024px) {
+  .lg-span-3 { grid-column: span 3; } .lg-span-4 { grid-column: span 4; } .lg-span-6 { grid-column: span 6; } .lg-span-8 { grid-column: span 8; } .lg-span-12 { grid-column: span 12; }
+}
+/* Review overlay: data-grid="show" draws the columns, "baseline" draws 4 px lines. */
+:root[data-grid] .page { position: relative; }
+:root[data-grid]:is([data-grid="show"], [data-grid="baseline"]) .page::before {
+  content: ''; position: absolute; inset: 0 var(--layout-gutter); pointer-events: none; z-index: 5;
+}
+:root[data-grid="show"] .page::before {
+  --col: calc((100% - (var(--grid-columns) - 1) * var(--grid-gutter)) / var(--grid-columns));
+  background: repeating-linear-gradient(to right, color-mix(in srgb, var(--color-info) 14%, transparent) 0 var(--col), transparent 0 calc(var(--col) + var(--grid-gutter)));
+}
+:root[data-grid="baseline"] .page::before {
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--color-info) 16%, transparent) 0 1px, transparent 1px 4px);
+}
+.grid-wide { grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); }
+.section-title { font-size: var(--type-heading-size); line-height: var(--type-heading-line); font-weight: var(--type-heading-weight); margin: 0; }
+.muted { color: var(--color-text-muted); }
+
+/* ---------- Icon ---------- */
+.icon { width: var(--size-icon); height: var(--size-icon); flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.icon-sm { width: 1rem; height: 1rem; }
+
+/* ---------- App bar ---------- */
+.appbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: var(--space-md);
+  min-height: var(--size-appbar);
+  padding-inline: var(--layout-gutter);
+  background: var(--color-surface);
+  border-bottom: var(--comp-border-hair) solid var(--color-border);
+}
+.appbar h1 { margin: 0; font-size: var(--type-heading-size); line-height: var(--type-heading-line); font-weight: var(--type-heading-weight); }
+.appbar .spacer { flex: 1; }
+
+/* ---------- Card ---------- */
+.card {
+  display: flex; flex-direction: column; gap: var(--space-md);
+  padding: var(--layout-card-pad);
+  background: var(--color-surface);
+  border: var(--comp-border-hair) solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+.card-head { display: flex; align-items: center; gap: var(--space-sm); }
+.card-head h3 { margin: 0; flex: 1; font-size: var(--type-heading-size); line-height: var(--type-heading-line); font-weight: var(--type-heading-weight); }
+.card.interactive { cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out); }
+.card.interactive:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-surface)); border-color: var(--color-control-border); }
+.card.interactive:active { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), var(--color-surface)); }
+
+/* ---------- Tones: one pair of variables drives badge, alert, icon chip ---------- */
+.tone-accent   { --tone: var(--color-accent-ink); --tone-soft: var(--color-accent-soft); }
+.tone-positive { --tone: var(--color-positive); --tone-soft: var(--color-positive-soft); }
+.tone-negative { --tone: var(--color-negative); --tone-soft: var(--color-negative-soft); }
+.tone-warning  { --tone: var(--color-warning);  --tone-soft: var(--color-warning-soft); }
+.tone-info     { --tone: var(--color-info);     --tone-soft: var(--color-info-soft); }
+.tone-neutral  { --tone: var(--color-neutral);  --tone-soft: var(--color-neutral-soft); }
+.tone-teal     { --tone: var(--color-teal);     --tone-soft: var(--color-teal-soft); }
+.tone-violet   { --tone: var(--color-violet);   --tone-soft: var(--color-violet-soft); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: var(--space-xs);
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: 600;
+}
+/* Status capsule (owner, 2026-11-27, option 2A of mock-dark-fill-fixes; from Noctívago): gray capsule, only the icon carries the tone.
+   A dim color fill with color text looked off on dark. */
+.badge > .icon { color: var(--tone, var(--color-text-muted)); }
+/* Icon lead: always bare (owner, 2026-11-26: "bare everywhere, no tile"; tiles removed 2026-11-27). The icon sits flush left on
+   the text edge and takes its tone color, gray when it has no tone. The class name stays so markup does not change. */
+.icon-chip {
+  display: inline-grid; place-items: center start; flex: none;
+  min-width: var(--size-icon); height: 2.25rem;
+  background: none; border: 0;
+  color: var(--tone, var(--color-text-muted));
+}
+.list-row > .icon-chip { width: 2.25rem; }
+/* Alert (pattern shared by Carbon, Primer, Atlassian, Spectrum, Bootstrap): icon column on the left,
+   one left-aligned text block beside it, optional dismiss top-right. The box hugs its content. */
+.alert {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: start; column-gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--tone-soft, var(--color-neutral-soft));
+  border: var(--comp-border-hair) solid color-mix(in srgb, var(--tone, var(--color-neutral)) 40%, transparent);
+}
+/* Icon is exactly one heading-line tall, so it lines up with the first line of text. */
+.alert > .icon { width: var(--type-heading-line); height: var(--type-heading-line); color: var(--tone, var(--color-neutral)); }
+.alert-content { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.alert-title { margin: 0; color: var(--tone, var(--color-neutral)); font: 600 var(--type-heading-size) / var(--type-heading-line) var(--font-family); }
+.alert-body { margin: 0; color: var(--color-text); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.alert-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-sm); }
+.alert-close { margin: calc(var(--space-sm) * -1) calc(var(--space-md) * -1) 0 0; }
+/* Compact alert for phone screens: one row, small icon, short text, one text action on the right. */
+.alert-compact { grid-template-columns: auto 1fr auto; align-items: center; column-gap: var(--space-sm); padding: var(--space-sm) var(--space-xs) var(--space-sm) var(--space-md); border: 0; }
+.alert-compact > .icon { width: var(--comp-alert-compact-icon); height: var(--comp-alert-compact-icon); }
+.alert-compact .alert-content { gap: 0; }
+.alert-compact .alert-title { color: var(--color-text); font: 600 var(--type-caption-size) / var(--type-caption-line) var(--font-family); }
+.alert-compact .alert-body { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.alert-compact .btn { color: var(--tone, var(--color-neutral)); }
+
+/* ---------- Buttons ---------- */
+.btn {
+  --btn-bg: var(--color-raised); --btn-fg: var(--color-text); --btn-border: var(--color-control-border);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm);
+  min-height: var(--size-control); padding-inline: var(--space-lg);
+  background: var(--btn-bg); color: var(--btn-fg);
+  border: var(--comp-border-hair) solid var(--btn-border); border-radius: var(--radius-control);
+  font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family);
+  cursor: pointer; user-select: none;
+  transition: background var(--motion-fast) var(--motion-ease-out);
+}
+.btn:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--btn-bg)); }
+.btn:active { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), var(--btn-bg)); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.btn-sm { min-height: var(--size-control-sm); padding-inline: var(--space-md); }
+.btn-ghost { --btn-bg: transparent; --btn-border: transparent; }
+/* Danger (owner, 2026-11-27, option 3A of mock-dark-fill-fixes; from Noctívago): a normal button with red text and icon; the red fill and red edge show only on hover. */
+.btn-danger { --btn-bg: transparent; --btn-fg: var(--color-negative); --btn-border: var(--color-control-border); }
+.btn-danger .icon { color: var(--color-negative); }
+.btn-danger:hover:not(:disabled) { background: var(--color-negative-soft); border-color: var(--color-negative); }
+.btn-danger:active:not(:disabled) { background: color-mix(in srgb, var(--color-negative) 18%, var(--color-negative-soft)); border-color: var(--color-negative); }
+.btn-icon { padding-inline: 0; width: var(--size-control); }
+/* Main action (owner, 2026-11-27, option B of mock-button-options; replaces the graphite gradient of 2026-11-02): soft yellow fill, yellow text and icon, no shadow. Flat full yellow stays rejected (loud). .btn-key = the same with icon-side padding. */
+/* Thin yellow edge around every soft yellow face (owner, 2026-11-27, option 2 of mock-soft-yellow-contrast): accentSoft alone is ~1.2:1 on a dark card, the edge lifts it to ~3.5:1. Light needs a stronger mix to reach 3:1 on white.
+   It is the element's real border, never a box-shadow ring (owner, 2026-11-27 audit): one way to draw an edge, it survives Windows High Contrast,
+   a later shadow cannot wipe it, and Figma gets one shape with a stroke. */
+:root { --color-selected-edge: color-mix(in srgb, var(--color-accent-ink) 60%, var(--color-surface)); }
+:root[data-theme="light"] { --color-selected-edge: color-mix(in srgb, var(--color-accent-ink) 70%, var(--color-surface)); }
+.btn-primary, .btn-key { border-color: var(--color-selected-edge); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent-ink); transition: transform var(--motion-fast) var(--motion-ease-out), background var(--motion-fast) var(--motion-ease-out); }
+.btn-primary .icon, .btn-key .icon { color: var(--color-accent-ink); }
+/* Selected states share the main button face (owner, 2026-11-27, replaces the graphite key of 2026-11-02): soft yellow fill, thin yellow ring, yellow label, knob or check. */
+.segmented button[aria-pressed="true"], .chip[aria-pressed="true"], .toggle input:checked + .track, .check input[type="checkbox"]:checked, .tree-check[data-state="on"], .tree-check[data-state="some"], .date.today b { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
+.btn-primary:hover, .btn-key:hover { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-accent-soft)); }
+.btn-primary:active, .btn-key:active { transform: scale(0.96); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-accent-soft)); }
+@media (prefers-reduced-motion: reduce) { .btn-primary, .btn-key { transition: none; } .btn-primary:active, .btn-key:active { transform: none; } }
+
+/* ---------- Segmented toggle: <div class="segmented" role="group"><button aria-pressed="true">A</button>… ---------- */
+.segmented { display: inline-flex; padding: var(--comp-segment-pad); gap: var(--comp-segment-pad); background: var(--color-sunken); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-pill); }
+.segmented button {
+  min-height: calc(var(--size-control-sm) - 6px); padding-inline: var(--space-md);
+  background: transparent; color: var(--color-text-muted); border: var(--comp-border-hair) solid transparent; border-radius: var(--radius-pill);
+  font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer;
+  transition: background var(--motion-fast) var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out);
+}
+.segmented button:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), transparent); }
+.segmented button[aria-pressed="true"] { color: var(--color-accent-ink); }
+.segmented button:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+
+/* ---------- Form controls ---------- */
+.field { display: flex; flex-direction: column; gap: var(--space-xs); }
+.field label { font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: 600; }
+.field .hint { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.input {
+  min-height: var(--size-control); padding-inline: var(--space-md);
+  background: var(--color-sunken); color: var(--color-text);
+  border: var(--comp-border-hair) solid var(--color-control-border); border-radius: var(--radius-control);
+  font: 400 var(--type-body-size) / var(--type-body-line) var(--font-family);
+}
+.input::placeholder { color: var(--color-text-muted); }
+.input:hover { border-color: var(--color-text-muted); }
+.input:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.input[aria-invalid="true"] { border-color: var(--color-negative); }
+
+/* Toggle: <label class="toggle"><input type="checkbox" role="switch"><span class="track"></span> Text</label> */
+.toggle { display: inline-flex; align-items: center; gap: var(--space-md); cursor: pointer; min-height: var(--size-control); }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle .track {
+  position: relative; flex: none; width: 2.5rem; height: 1.5rem;
+  background: var(--color-sunken); border: var(--comp-border-hair) solid var(--color-control-border); border-radius: var(--radius-pill);
+  transition: background var(--motion-fast) var(--motion-ease-out);
+}
+.toggle .track::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 1.125rem; height: 1.125rem;
+  background: var(--color-text-muted); border-radius: 50%;
+  transition: transform var(--motion-fast) var(--motion-ease-out), background var(--motion-fast) var(--motion-ease-out);
+}
+.toggle input:checked + .track::after { transform: translateX(1rem); background: var(--color-accent-ink); }
+.toggle input:focus-visible + .track { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.toggle input:disabled + .track { opacity: var(--state-disabled-content); }
+
+/* Checkbox and radio: <label class="check"><input type="checkbox"> Text</label> */
+.check { display: inline-flex; align-items: center; gap: var(--space-md); min-height: var(--size-control); cursor: pointer; }
+.check input {
+  appearance: none; flex: none; margin: 0; display: grid; place-content: center;
+  width: var(--comp-check-box); height: var(--comp-check-box);
+  background: var(--color-sunken); border: var(--comp-border-control) solid var(--color-control-border); border-radius: 4px;
+  transition: background var(--motion-fast) var(--motion-ease-out);
+}
+.check input[type="radio"] { border-radius: 50%; }
+.check input::after { content: ''; width: 0.75rem; height: 0.75rem; background: var(--color-accent-ink); transform: scale(0); transition: transform var(--motion-fast) var(--motion-ease-out); }
+.check input[type="checkbox"]::after { clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); }
+.check input[type="radio"]::after { border-radius: 50%; width: 0.5rem; height: 0.5rem; }
+.check input:hover { border-color: var(--color-text-muted); }
+.check input[type="radio"]:checked { background: transparent; border-color: var(--color-accent-ink); }
+.check input:checked::after { transform: scale(1); }
+.check input:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+
+/* Select: <div class="select-wrap"><select class="input">…</select><svg class="icon">chevron-down</svg></div> */
+.select-wrap { position: relative; display: inline-flex; }
+.select-wrap select { appearance: none; width: 100%; padding-right: calc(var(--space-md) * 2 + var(--size-icon)); cursor: pointer; }
+.select-wrap .icon { position: absolute; right: var(--space-md); top: 50%; translate: 0 -50%; pointer-events: none; color: var(--color-text-muted); }
+
+/* Tabs: role="tablist" with role="tab" buttons (aria-selected) and role="tabpanel" */
+.tabs { display: flex; gap: var(--space-xs); border-bottom: var(--comp-border-hair) solid var(--color-border); overflow-x: auto; overflow-y: hidden; }
+.tab {
+  display: inline-flex; align-items: center; gap: var(--space-sm);
+  min-height: var(--size-control); padding-inline: var(--space-md);
+  background: transparent; color: var(--color-text-muted); border: 0; border-bottom: var(--comp-border-strong) solid transparent;
+  font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer; white-space: nowrap;
+  transition: color var(--motion-fast) var(--motion-ease-out);
+}
+.tab:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), transparent); }
+.tab[aria-selected="true"] { color: var(--color-text); border-bottom-color: var(--color-accent-ink); }
+.tab:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.tabpanel { padding-top: var(--space-lg); }
+
+/* List rows and table */
+.list { display: flex; flex-direction: column; background: var(--color-surface); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-card); overflow: hidden; }
+/* Row anatomy: fixed columns lead | text | value | chevron, so text starts at one x in every row.
+   Icon tile goes in .list-lead's place; a row without an icon keeps an empty <span class="list-lead"></span>.
+   .no-lead drops the lead column (text sits at the card padding edge). .list-trail spans value + chevron. */
+.list-row { display: grid; grid-template-columns: [lead] var(--comp-list-row-lead) [text] 1fr [value] auto [chevron] 1.5rem; align-items: center; column-gap: var(--space-md); min-height: var(--size-control); padding: var(--space-md) var(--space-lg); border-top: var(--comp-border-hair) solid var(--color-rule); }
+.list-row:first-child { border-top: 0; }
+.list-row.interactive { cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out); }
+.list-row.interactive:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--row-bg, var(--color-surface))); }
+.list-row.interactive:active { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), var(--row-bg, var(--color-surface))); }
+.list-row > .icon-chip, .list-lead { grid-column: lead; }
+.list-lead { width: 2.25rem; height: 2.25rem; }
+.list-row.no-lead { grid-template-columns: [text] 1fr [value] auto [chevron] 1.5rem; }
+.list-row.no-lead > .list-lead { display: none; }
+.list-main { grid-column: text; min-width: 0; display: flex; flex-direction: column; }
+.list-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-sub { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.list-trail { grid-column: value / -1; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-sm); }
+
+.table-wrap { overflow-x: auto; background: var(--color-surface); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-card); }
+.table { width: 100%; border-collapse: collapse; }
+.table th { padding: var(--space-sm) var(--space-lg); text-align: left; white-space: nowrap; background: var(--color-raised); color: var(--color-text-muted); font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); border-bottom: var(--comp-border-hair) solid var(--color-border); }
+.table td { padding: var(--space-md) var(--space-lg); border-top: var(--comp-border-hair) solid var(--color-rule); }
+.table tbody tr:first-child td { border-top: 0; }
+.table tbody tr:hover td { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-surface)); }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Tooltip: <button class="tip" data-tip="Text">. Supplementary only; Esc dismisses (add .dismissed, see showcase). */
+.tip { position: relative; }
+.tip[data-tip]::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; z-index: 30;
+  padding: var(--space-xs) var(--space-sm); white-space: nowrap; pointer-events: none;
+  background: var(--color-raised); color: var(--color-text); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-control);
+  box-shadow: var(--color-shadow-pop);
+  font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: 400;
+  opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-out);
+}
+.tip:hover::after, .tip:focus-visible::after { opacity: 1; }
+.tip.dismissed::after { opacity: 0; }
+
+/* Dialog: native <dialog>; open with showModal() (focus trap, Esc, backdrop come free) */
+.dialog {
+  width: calc(100% - 2 * var(--layout-gutter)); max-width: 32rem; padding: 0;
+  background: var(--color-surface); color: var(--color-text);
+  border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-dialog); box-shadow: var(--color-shadow-pop);
+}
+.dialog[open] { animation: dialog-in var(--motion-base) var(--motion-ease-out); }
+.dialog::backdrop { background: var(--color-scrim); }
+.dialog-head { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-lg) var(--space-lg) 0; }
+.dialog-head h2 { flex: 1; margin: 0; font-size: var(--type-heading-size); line-height: var(--type-heading-line); font-weight: var(--type-heading-weight); }
+.dialog-body { padding: var(--space-md) var(--space-lg); }
+.dialog-body p { margin: 0; }
+.dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-sm); padding: var(--space-md) var(--space-lg) var(--space-lg); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Toast: put toasts in <div class="toast-region" role="status" aria-live="polite">; never the only place for critical info (F2) */
+.toast-region { position: fixed; z-index: 50; inset-inline: var(--layout-gutter); bottom: var(--space-lg); display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-sm); pointer-events: none; }
+.toast {
+  pointer-events: auto; display: flex; align-items: center; gap: var(--space-md); max-width: 28rem;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-raised); border: var(--comp-border-hair) solid var(--color-border); border-left: var(--comp-toast-stripe) solid var(--tone, var(--color-neutral));
+  border-radius: var(--radius-card); box-shadow: var(--color-shadow-pop);
+  animation: dialog-in var(--motion-base) var(--motion-ease-out);
+}
+.toast .icon { color: var(--tone, var(--color-neutral)); }
+.toast p { margin: 0; flex: 1; }
+
+/* ---------- Soft style (default); <html data-style="flat"> opts out ----------
+   Apple-leaning (owner chose it as default, 2026-10-24): rounder shapes, depth from tone + soft shadow instead of outlines, grouped lists
+   with inset dividers, bare icons. Inputs and checkboxes keep their visible border (3:1). */
+:root:not([data-style="flat"]) {
+  --on-tone: var(--color-ground);
+}
+:root:not([data-style="flat"])[data-theme="light"] {
+  --on-tone: #ffffff;
+}
+:root:not([data-style="flat"]) :is(.card, .list, .table-wrap, .dialog, .toast) { border-color: transparent; box-shadow: var(--color-shadow-soft); }
+:root:not([data-style="flat"]) .toast { border-left-color: var(--tone, var(--color-neutral)); }
+:root:not([data-style="flat"]) .appbar { border-bottom-color: var(--color-rule); }
+:root:not([data-style="flat"]) .tabs { border-bottom-color: var(--color-rule); }
+:root:not([data-style="flat"]) .alert { border-color: color-mix(in srgb, var(--tone, var(--color-neutral)) 28%, transparent); }
+
+
+/* Grouped lists: dividers inset past the lead column */
+:root:not([data-style="flat"]) .list-row { position: relative; border-top: 0; }
+:root:not([data-style="flat"]) .list-row + .list-row::before {
+  content: ''; position: absolute; top: 0; right: 0; height: 1px; background: var(--color-rule); left: var(--space-lg);
+}
+:root:not([data-style="flat"]) .list-row:not(.no-lead) + .list-row:not(.no-lead)::before { left: calc(var(--space-lg) + 2.25rem + var(--space-md)); }
+:root:not([data-style="flat"]) .table td { border-top-color: var(--color-rule); }
+
+/* Buttons: no outline on secondary (the label identifies them); press shrinks slightly, no layout shift */
+:root:not([data-style="flat"]) .btn { --btn-border: transparent; }
+:root:not([data-style="flat"]) .btn:not(.btn-primary):not(.btn-key):not(.btn-ghost):not(.btn-danger) { --btn-bg: transparent; --btn-border: var(--color-control-border); border-radius: var(--radius-pill); }
+:root:not([data-style="flat"]) .btn:not(.btn-primary):not(.btn-key):not(.btn-ghost):not(.btn-danger):active { transform: scale(0.96); }
+:root:not([data-style="flat"]) .btn-danger { --btn-border: var(--color-control-border); border-radius: var(--radius-pill); }
+:root:not([data-style="flat"]) .btn:active { transform: scale(0.98); }
+:root:not([data-style="flat"]) .btn { transition: background var(--motion-fast) var(--motion-ease-out), transform var(--motion-fast) var(--motion-ease-out); }
+/* Pill button padding (docs/design-practices.md L9, reel DgQdaYhCFeA): text inset = wanted edge room - (1 - pi/4) x real radius (half the height, never 999px);
+   the icon gets a margin on first-child / last-child that makes it concentric with the round end, so it works at either end or alone. */
+:root:not([data-style="flat"]) .btn:not(.btn-ghost):not(.btn-icon) {
+  --btn-h: var(--size-control); --btn-edge: var(--space-lg);
+  --btn-text-inset: calc(0.6 * var(--btn-h) - var(--comp-border-hair)); /* M3 pill: 40 tall = 24 sides */
+  --btn-icon-edge: calc(-0.2 * var(--btn-h)); /* icon side 0.4 x height = 2/3 of the text side (M3 16/24, Atlassian 8/12) */
+  padding-inline: var(--btn-text-inset);
+}
+:root:not([data-style="flat"]) .btn-sm:not(.btn-ghost):not(.btn-icon) { --btn-h: var(--size-control-sm); --btn-edge: var(--space-md); }
+/* Labels are bare text nodes, which :last-child ignores, so a leading icon is also :last-child: the end margin needs .icon-after (icon after the label). */
+:root:not([data-style="flat"]) .btn:not(.btn-ghost):not(.btn-icon):not(.icon-after) > .icon:first-child { margin-inline-start: var(--btn-icon-edge); }
+:root:not([data-style="flat"]) .btn.icon-after:not(.btn-ghost):not(.btn-icon) > .icon:last-child { margin-inline-end: var(--btn-icon-edge); }
+
+/* Type: large page title, tighter heading tracking */
+.page-title { margin: 0; font-size: var(--type-display-size); line-height: var(--type-display-line); font-weight: var(--type-display-weight); }
+:root:not([data-style="flat"]) :is(.page-title, .section-title, .card-head h3, .dialog-head h2) { letter-spacing: -0.015em; }
+:root:not([data-style="flat"]) .page-title { letter-spacing: -0.025em; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Flat (old look, opt-out): square-ish shapes. */
+:root[data-style="flat"] { --radius-control: 6px; --radius-card: 8px; --radius-dialog: 12px; }
+
+/* ---------- Settings patterns (phone, touch): sheet, radio list, sentence, select/switch/danger rows ---------- */
+/* One left edge: screens and sheets share the same inset. Group headers, titles and helper text sit at
+   inset + row padding, which is where row text starts in a list without a lead tile. */
+.screen-title { margin: 0; font-size: var(--type-title-size); line-height: var(--type-title-line); font-weight: var(--type-title-weight); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inset { padding-inline: var(--space-lg); }
+.group-head { margin: 0; padding-inline: var(--space-lg); color: var(--color-text-muted); font: 600 var(--type-caption-size) / var(--type-caption-line) var(--font-family); letter-spacing: 0.06em; text-transform: uppercase; }
+.group { display: flex; flex-direction: column; gap: var(--space-sm); }
+.helper { margin: 0; color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.list-title.plain { font-weight: 400; }
+.list-title.accent { color: var(--color-accent-ink); }
+
+/* Select row: label left, value muted right, chevron. Uses the list-row columns. */
+.list-value { color: var(--color-text-muted); max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-chev { color: var(--color-text-muted); }
+button.list-row { width: 100%; margin: 0; background: transparent; color: inherit; border: 0; font: inherit; text-align: left; }
+
+/* Switch row: <label class="list-row no-lead switch-row interactive"> text + <span class="toggle"> */
+.switch-row { cursor: pointer; }
+.switch-row .toggle { min-height: 0; }
+.switch-row:has(input:focus-visible) { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: -2px; }
+
+/* Danger row: one red centered action in its own group */
+.list-row.list-danger { display: flex; justify-content: center; color: var(--color-negative); font-weight: 600; }
+.list-row.list-danger:disabled, .list-row.list-danger[aria-disabled="true"] { opacity: var(--state-disabled-content); cursor: not-allowed; }
+
+/* Segmented, full width and touch size */
+.segmented.block { display: flex; width: 100%; }
+.segmented.block button { flex: 1; min-height: calc(var(--size-control) - 6px); padding-inline: var(--space-sm); }
+.segmented.block button:active:not(:disabled):not([aria-pressed="true"]) { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), transparent); }
+.segmented button[aria-pressed="true"]:active:not(:disabled) { filter: brightness(0.92); }
+.segmented button:focus-visible { outline-offset: 0; }
+
+/* Chip: preset choice, one of a wrapped row */
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.chip {
+  min-height: var(--size-control-sm); padding-inline: var(--space-md);
+  background: var(--color-sunken); color: var(--color-text); border: var(--comp-border-hair) solid var(--color-control-border); border-radius: var(--radius-pill);
+  font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer;
+  transition: background var(--motion-fast) var(--motion-ease-out);
+}
+.chip:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-sunken)); }
+.chip:active { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), var(--color-sunken)); }
+.chip[aria-pressed="false"] { background: transparent; border-color: var(--color-border); color: var(--color-text-muted); }
+.chip .icon { color: var(--color-accent-ink); }
+.chip:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.btn-danger-text { --btn-bg: transparent; --btn-fg: var(--color-negative); --btn-border: transparent; }
+
+/* Radio list: a grouped list whose rows pick one value. The indicator sits in the chevron column. */
+.radio-list { display: flex; flex-direction: column; background: var(--color-surface); border-radius: var(--radius-card); overflow: hidden; --row-bg: var(--color-surface); }
+:root:not([data-style="flat"]) .radio-list { box-shadow: var(--color-shadow-soft); }
+.radio-row { cursor: pointer; }
+.radio-row .radio-dot {
+  grid-column: chevron; justify-self: end; display: grid; place-content: center;
+  width: var(--comp-radio-size); height: var(--comp-radio-size); border: var(--comp-border-control) solid var(--color-control-border); border-radius: 50%; background: var(--color-sunken);
+  transition: background var(--motion-fast) var(--motion-ease-out);
+}
+.radio-row .radio-dot::after { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--color-accent-ink); transform: scale(0); transition: transform var(--motion-fast) var(--motion-ease-out); }
+.radio-row:hover .radio-dot { border-color: var(--color-text-muted); }
+.radio-row[aria-checked="true"] .radio-dot { background: transparent; border-color: var(--color-accent-ink); }
+.radio-row[aria-checked="true"] .radio-dot::after { transform: scale(1); }
+.radio-row[aria-checked="true"] .list-title { color: var(--color-accent-ink); }
+.radio-row:focus-visible { outline-offset: -2px; }
+.radio-row:disabled, .radio-row[aria-disabled="true"] { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.radio-row .list-title { font-weight: 400; }
+.radio-row[aria-checked="true"] .list-title { font-weight: 600; }
+
+/* Tree row (checkbox tree, e.g. Rouse "What Rouse reads"): <button class="list-row tree-row interactive" role="checkbox" aria-checked="true|mixed|false" style="--depth:N">
+   <span class="tree-toggle">chevron</span> (or <span class="list-lead">) + .list-main + <span class="tree-check" data-state="on|some|off">check or minus icon</span></button>.
+   The arrow opens the folder, the row toggles it; .muted = nothing inside worth picking. */
+.tree-row .tree-toggle { grid-column: lead; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; color: var(--color-text-muted); border-radius: var(--radius-control); }
+.tree-row .tree-toggle .icon { transition: transform var(--motion-fast) var(--motion-ease-out); }
+.tree-row[aria-expanded="true"] .tree-toggle .icon { transform: rotate(90deg); }
+.tree-row .list-main { padding-left: calc(var(--depth, 0) * var(--space-xl)); }
+.tree-row.muted .list-title { color: var(--color-text-muted); font-weight: 400; }
+.tree-check { grid-column: chevron; width: 1.25rem; height: 1.25rem; border-radius: 0.3rem; border: var(--comp-border-strong) solid var(--color-control-border); display: grid; place-items: center; color: var(--color-accent-ink); }
+.tree-check .icon { width: 0.9rem; height: 0.9rem; stroke-width: 3; }
+.tree-check[data-state="off"] .icon { display: none; }
+.tree-row[aria-disabled="true"] { opacity: var(--state-disabled-content); }
+
+/* Sentence with blanks: "When [Priority] is [low] use [só acordar]" */
+.sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.blank {
+  min-height: var(--size-control-sm); max-width: 100%; padding-inline: var(--space-md);
+  background: var(--color-sunken); color: var(--color-text); border: var(--comp-border-hair) solid var(--color-control-border); border-radius: var(--radius-pill);
+  font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: background var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out);
+}
+.blank:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-sunken)); }
+.blank:active { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), var(--color-sunken)); }
+.blank.empty { border-style: dashed; color: var(--color-text-muted); font-weight: 400; }
+.blank[aria-current="true"] { background: var(--color-accent-soft); border: var(--comp-border-strong) solid var(--color-accent-ink); color: var(--color-accent-ink); padding-inline: calc(var(--space-md) - 1px); }
+.blank:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+
+/* Bottom sheet inside a positioned container (a phone, or the page). Slides up with the dialog motion. */
+.sheet-scrim { position: absolute; inset: 0; z-index: 20; background: var(--color-scrim); animation: scrim-in var(--motion-base) var(--motion-ease-out); }
+.sheet {
+  position: absolute; z-index: 21; inset-inline: 0; bottom: 0; max-height: 85%;
+  display: flex; flex-direction: column;
+  background: var(--color-raised); color: var(--color-text);
+  border-radius: var(--radius-dialog) var(--radius-dialog) 0 0; box-shadow: var(--color-shadow-pop);
+  animation: sheet-in var(--motion-slow) var(--motion-ease-out);
+}
+.sheet-handle { flex: none; align-self: center; width: var(--comp-sheet-handle-width); height: var(--comp-sheet-handle-height); margin: var(--space-sm) 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-control-border); }
+.sheet-head { flex: none; display: flex; align-items: center; gap: var(--space-sm); padding: 0 calc(var(--space-lg) * 2 - (var(--size-control) - var(--size-icon)) / 2) 0 calc(var(--space-lg) * 2); min-height: var(--size-control); }
+.sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--type-heading-size); line-height: var(--type-heading-line); font-weight: var(--type-heading-weight); letter-spacing: -0.015em; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-lg); padding: var(--space-sm) var(--space-lg) var(--space-lg); }
+.sheet-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-sm) var(--space-sm) var(--space-md); border-top: var(--comp-border-hair) solid var(--color-rule); }
+.sheet-foot .btn { padding-inline: var(--space-xl); }
+.sheet-body .input { padding-inline: var(--space-lg); }
+.field-row { display: flex; gap: var(--space-sm); }
+.field-row .input { flex: 1; min-width: 0; }
+.chip { padding-inline: var(--space-lg); }
+.sheet-scrim.over { z-index: 22; }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Phone frame: used only by mocks. 390 wide, rounded, clips its sheets and dialogs. */
+.phone {
+  position: relative; display: flex; flex-direction: column; width: calc(390px + 12px); height: calc(var(--phone-height, 800px) + 12px); flex: none; overflow: hidden;
+  background: var(--bg-ground), var(--color-ground); border: 6px solid var(--color-raised); border-radius: 46px; box-shadow: var(--color-shadow-pop);
+  isolation: isolate;
+}
+.phone-status { flex: none; display: flex; align-items: center; justify-content: space-between; height: 32px; padding-inline: calc(var(--space-lg) * 2); color: var(--color-text-muted); font-size: var(--type-caption-size); font-weight: 600; }
+.phone-screen { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-xl); padding: 0 var(--space-lg) var(--space-xl); }
+.phone-bar { flex: none; display: flex; align-items: center; min-height: var(--size-control); margin-inline: calc(var(--space-lg) * -1); padding-left: calc(var(--space-lg) * 2 - (var(--size-control) - var(--size-icon)) / 2); }
+.phone .dialog { position: absolute; z-index: 23; top: 50%; left: var(--space-lg); right: var(--space-lg); width: auto; max-width: none; translate: 0 -50%; }
+.phone .dialog[open], .phone .dialog { animation: dialog-in var(--motion-base) var(--motion-ease-out); }
+
+/* ---------- Rouse patterns (promoted from approved mocks, owner 2026-10-27 to 2026-11-01) ---------- */
+/* Sheet and scrim inside a phone fill the phone. */
+.phone .sheet-scrim { position: absolute; inset: 0; }
+.phone .sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
+.phone .sheet-body { overflow: hidden; min-height: 0; flex: 1; }
+.phone[inert] * { animation: none !important; }
+.sheet-head .spacer, .sheet-foot .spacer { flex: 1; }
+.sheet-foot .helper { padding-left: var(--space-md); }
+.sheet-title-block { padding-inline: var(--space-lg); }
+.sheet-title-block h2 { margin: 0; font-size: var(--type-title-size); }
+
+/* Page footer for instant-save pages: "Changes save as you make them" + Done. */
+.page-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-md) var(--space-lg) var(--space-lg); border-top: var(--comp-border-hair) solid var(--color-rule); background: var(--color-surface); }
+.page-foot .helper { display: flex; align-items: center; gap: var(--space-xs); }
+.page-foot .helper .icon { color: var(--color-positive); }
+.page-foot .btn { padding-inline: var(--space-xl); }
+
+/* Intro screen, choice rows and inline notice. */
+.intro { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-huge) var(--space-lg) var(--space-lg); }
+.list-row.choice { padding-block: var(--space-lg); }
+.list-row.choice[aria-checked="true"] { background: var(--color-surface-raised, var(--color-surface)); }
+.notice { display: flex; gap: var(--space-md); align-items: flex-start; padding: var(--space-md) var(--space-lg); margin-inline: var(--space-lg); border-radius: var(--radius-card); border: var(--comp-border-hair) solid var(--color-rule); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.notice .icon { color: var(--color-warning); flex: none; margin-top: 2px; }
+.notice p { margin: 0; }
+
+/* Filled set (Phosphor fill): the page swaps each icon to its -fill symbol and adds .is-fill. */
+.icon.is-fill, [data-iconset="solid"] .icon { fill: currentColor; stroke: none; }
+.icon-chip.small { width: 28px; height: 28px; }
+
+/* Screen header with tool buttons (Home). */
+.home-head { display: flex; align-items: center; padding: var(--space-xl) var(--space-lg) var(--space-sm); }
+.home-head .screen-title { flex: 1; }
+.tools { display: flex; gap: var(--space-xs); color: var(--color-text); }
+.tool { width: 40px; height: 40px; display: grid; place-items: center; }
+
+/* Agenda: week label, day column (date + cards), now line. Source colors come from --s on a card. */
+.week { margin: var(--space-lg) 0 var(--space-sm); padding-inline: var(--space-lg); color: var(--color-text-muted); font: 600 var(--type-caption-size)/var(--type-caption-line) var(--font-family); letter-spacing: .06em; text-transform: uppercase; }
+.day { display: grid; grid-template-columns: var(--comp-date-column) 1fr; gap: var(--space-md); padding-inline: var(--space-lg); margin-bottom: var(--space-lg); }
+.date { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--color-text-muted); font-size: var(--type-caption-size); }
+.date b { font-size: 1.25rem; color: var(--color-text); width: var(--comp-date-column); height: var(--comp-date-column); display: grid; place-items: center; border-radius: 50%; border: var(--comp-border-hair) solid transparent; }
+.date.today span { color: var(--color-accent-ink); }
+.date.today b { color: var(--color-accent-ink); }
+.items { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
+.now { display: flex; align-items: center; gap: var(--space-sm); color: var(--color-accent-ink); font-weight: 700; font-size: var(--type-caption-size); }
+.now i { flex: 1; height: 2px; background: var(--color-accent-ink); border-radius: 1px; }
+.stripe { position: absolute; left: 10px; top: 12px; bottom: 12px; width: var(--comp-task-stripe); border-radius: 2px; background: var(--s); }
+
+/* Task card: one per task, source-tinted, stripe left, round done button right. States: missed, done. */
+.task { position: relative; display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) var(--space-md) var(--space-md) var(--comp-task-lead); border-radius: var(--radius-card); background: color-mix(in srgb, var(--s, var(--color-info)) 12%, var(--color-surface)); }
+.task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.task-main b { font-size: var(--type-body-size); }
+.meta { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: var(--type-caption-size); flex-wrap: wrap; }
+.meta .time { color: var(--color-text); font-weight: 600; }
+.steps { display: inline-flex; gap: 2px; margin-left: 4px; }
+.step { width: var(--comp-task-step-cell); height: var(--comp-task-step-cell); display: grid; place-items: center; border-radius: 6px; color: var(--color-text-muted); }
+.step .icon { width: var(--comp-task-step-icon); height: var(--comp-task-step-icon); }
+.step.next { color: var(--color-accent-ink); }
+.step.rang { opacity: .45; }
+.status { display: flex; align-items: center; gap: 4px; font-size: var(--type-caption-size); font-weight: 700; }
+.status .icon { width: var(--comp-icon-xs); height: var(--comp-icon-xs); }
+.task.missed { border: var(--comp-border-strong) solid var(--color-warning); background: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface)); }
+.task.missed .status { color: var(--color-warning); }
+.task.done { background: var(--color-surface); }
+.task.done b { color: var(--color-text-muted); text-decoration: line-through; font-weight: 400; }
+.task.done .status { color: var(--color-positive); }
+.done-btn { position: relative; flex: none; width: var(--comp-task-done-hit); height: var(--comp-task-done-hit); display: grid; place-items: center; color: var(--color-text); }
+.done-btn::before { content: ""; position: absolute; inset: calc((var(--comp-task-done-hit) - var(--comp-task-done-circle)) / 2); border-radius: 50%; border: var(--comp-border-control) solid var(--color-control-border); }
+.done-btn .icon { position: relative; width: var(--comp-icon-xs); height: var(--comp-icon-xs); }
+.done-btn.on { color: var(--color-ground); }
+.done-btn.on::before { background: var(--color-positive); border-color: transparent; }
+
+/* All-day strip: compact one-line event. */
+.allday-group { display: flex; flex-direction: column; gap: 4px; }
+.allday { position: relative; display: flex; align-items: baseline; gap: var(--space-sm); padding: 8px var(--space-md) 8px var(--comp-task-lead); border-radius: var(--radius-control); background: color-mix(in srgb, var(--s) 12%, var(--color-surface)); }
+.allday .stripe { top: 8px; bottom: 8px; }
+.allday b, .allday span { font-size: var(--type-caption-size); }
+.allday span { color: var(--color-text-muted); }
+
+/* Ring timeline row: dot (rang = filled, next = accent ring) + title + time, and a small pill. */
+.tl { display: flex; align-items: center; gap: var(--space-md); }
+.tl .list-main { flex: 1; }
+.tl-dot { width: 18px; height: 18px; border-radius: 50%; border: var(--comp-border-strong) solid var(--color-control-border); display: grid; place-items: center; }
+.tl.rang .tl-dot { background: var(--color-positive); border-color: transparent; color: var(--color-ground); }
+.tl.next .tl-dot { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 30%, transparent); }
+.tl.next .list-title { font-weight: 600; }
+.pill { font-size: var(--type-caption-size); font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent-ink); }
+
+/* ---------- States: empty, loading skeleton, stale list, warning notice ---------- */
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-sm); padding: var(--space-huge) var(--space-xl); }
+.empty-icon { display: grid; place-items: center; width: var(--comp-empty-icon); height: var(--comp-empty-icon); border-radius: 50%; margin-bottom: var(--space-sm); background: var(--tone-soft, var(--color-neutral-soft)); color: var(--tone, var(--color-text-muted)); }
+.empty-icon .icon { width: var(--comp-empty-glyph); height: var(--comp-empty-glyph); }
+.empty h2 { margin: 0; font-size: var(--type-title-size); line-height: var(--type-title-line); }
+.empty p { margin: 0; max-width: 28ch; color: var(--color-text-muted); font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); margin-top: var(--space-md); }
+.skeleton { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-surface); }
+.sk-line { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--color-raised) 25%, var(--color-control-border) 50%, var(--color-raised) 75%); background-size: 200% 100%; animation: sk-shimmer 1.4s linear infinite; }
+.sk-line.w70 { width: 70%; } .sk-line.w58 { width: 58%; } .sk-line.w46 { width: 46%; } .sk-line.w40 { width: 40%; }
+@keyframes sk-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk-line { animation: none; } }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.stale { opacity: .55; }
+.notice.warn { border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); background: color-mix(in srgb, var(--color-warning) 8%, var(--color-surface)); margin-top: var(--space-md); }
+.notice.warn b { font-weight: 700; }
+
+/* The wheel: a cylinder lit from the front, darker at both edges, with a notch at its center. */
+.roll-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: var(--space-sm); align-items: center; }
+.roll-btn { display: inline-flex; align-items: center; justify-content: center; height: 56px; padding: 0; background: var(--color-sunken); border: var(--comp-border-hair) solid var(--color-control-border); border-radius: var(--radius-control); color: var(--color-text); cursor: pointer; }
+.roll-btn:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-sunken)); }
+.roll-btn:active { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), var(--color-sunken)); }
+.roll-btn:disabled { color: var(--color-text-muted); opacity: var(--state-disabled-content); cursor: not-allowed; }
+.roller { position: relative; height: 56px; overflow: hidden; border: var(--comp-border-hair) solid var(--color-control-border); border-radius: var(--radius-control); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(to right, var(--color-sunken), color-mix(in srgb, var(--color-text) 14%, var(--color-sunken)) 50%, var(--color-sunken)); box-shadow: inset 0 6px 8px -6px rgba(0, 0, 0, 0.7), inset 0 -6px 8px -6px rgba(0, 0, 0, 0.7); }
+.roller.held { cursor: grabbing; background: linear-gradient(to right, var(--color-sunken), color-mix(in srgb, var(--color-text) 20%, var(--color-sunken)) 50%, var(--color-sunken)); }
+.roller canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.roller::before, .roller::after { content: ''; position: absolute; left: 50%; width: 2px; height: var(--space-sm); translate: -50% 0; background: var(--color-accent-ink); }
+.roller::before { top: 0; border-radius: 0 0 1px 1px; }
+.roller::after { bottom: 0; border-radius: 1px 1px 0 0; }
+
+
+/* ---------- Noctívago patterns (2026-11-27): promoted from Noctívago's redesign (ui-redesign, src/renderer/styles/main.css),
+   rebuilt on these tokens. Rule they share: no dim color fill rests on dark; color goes to text, an icon, a dot or a check. ---------- */
+:root:not([data-theme="light"]) { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+.select-wrap select option { background: var(--color-raised); color: var(--color-text); }
+
+/* Menu: dropdown, context menu and an app-drawn select list share it.
+   <div class="menu" role="menu"><button class="menu-item">[icon]<span class="menu-label">Rename</span><kbd class="kbd">F2</kbd></button><hr>…</div>
+   A select list uses role="listbox", items role="option", .active under the pointer and .menu-tick on the picked one. */
+.menu { display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-width: 320px; padding: var(--space-xs); border-radius: var(--radius-control); background: var(--color-raised); box-shadow: var(--color-shadow-pop); }
+.menu.floating { position: fixed; z-index: 60; overflow-y: auto; outline: none; }
+.menu hr { width: 100%; height: 1px; margin: var(--space-xs) 0; border: 0; background: var(--color-rule); }
+.menu-group { margin: 0; padding: var(--space-sm) var(--space-sm) 2px; color: var(--color-text-muted); font-size: var(--type-caption-size); font-weight: 600; }
+.menu-item { display: flex; align-items: center; gap: var(--space-sm); width: 100%; min-height: var(--size-control-sm); padding-inline: var(--space-sm); border: 0; border-radius: calc(var(--radius-control) - 4px); background: transparent; color: var(--color-text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.menu-item > .icon { flex: none; color: var(--color-text-muted); }
+.menu-item:hover:not(:disabled), .menu-item.active, .menu-item:focus-visible { background: color-mix(in srgb, var(--color-text) 8%, var(--color-raised)); outline: none; }
+.menu-item:hover:not(:disabled) > .icon, .menu-item.active > .icon { color: var(--color-text); }
+.menu-item:disabled, .menu-item[aria-disabled="true"] { color: var(--color-text-muted); opacity: var(--state-disabled-content); cursor: default; }
+.menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu-item .kbd, .menu-tick { flex: none; margin-left: auto; }
+.menu-item > .menu-tick { color: var(--color-accent-ink); }
+.menu-item.danger, .menu-item.danger > .icon { color: var(--color-negative); }
+.menu-sub::after { content: ''; flex: none; width: 6px; height: 6px; margin: 0 4px 0 auto; border-top: 1.5px solid var(--color-text-muted); border-right: 1.5px solid var(--color-text-muted); rotate: 45deg; }
+
+/* Slider: thin neutral track, accent thumb ringed in the surface color. */
+input[type="range"].range { -webkit-appearance: none; appearance: none; width: 100%; height: var(--space-lg); margin: 0; background: transparent; cursor: pointer; }
+input[type="range"].range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); }
+input[type="range"].range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--color-accent); border: 2px solid var(--color-surface); outline: 1px solid var(--color-accent); transition: transform var(--motion-fast) var(--motion-ease-out); }
+input[type="range"].range::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); }
+input[type="range"].range::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent); border: 2px solid var(--color-surface); outline: 1px solid var(--color-accent); }
+input[type="range"].range:hover::-webkit-slider-thumb { transform: scale(1.15); }
+input[type="range"].range:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+input[type="range"].range:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+
+/* Thin scrollbars that brighten on hover (Noctívago owner: "crowded with scrolling bars"). Opt in with .thin-scroll on a scroller or <html>. */
+.thin-scroll, .thin-scroll * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-text) 14%, transparent) transparent; }
+.thin-scroll::-webkit-scrollbar, .thin-scroll *::-webkit-scrollbar { width: 8px; height: 8px; }
+.thin-scroll::-webkit-scrollbar-track, .thin-scroll *::-webkit-scrollbar-track { background: transparent; }
+.thin-scroll::-webkit-scrollbar-thumb, .thin-scroll *::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-text) 8%, transparent); border-radius: var(--radius-pill); }
+.thin-scroll::-webkit-scrollbar-thumb:hover, .thin-scroll *::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-text) 22%, transparent); }
+
+/* Tags: neutral gray, never yellow (yellow = selected). The x shows only on hover or focus; "+N" overflow; dashed add chip; a .dot carries a tone. */
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); min-width: 0; }
+.tag { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; height: 20px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-text) 12%, var(--color-surface)); color: var(--color-text-muted); font: inherit; font-size: var(--type-caption-size); }
+.tag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-remove { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.tag-remove .icon { width: 12px; height: 12px; }
+.tag-remove:hover { background: var(--color-surface); color: var(--color-negative); }
+.tag:not(:hover):not(:focus-within) .tag-remove { display: none; }
+.tag-more { cursor: default; }
+.tag-add { background: transparent; border: var(--comp-border-hair) dashed var(--color-control-border); cursor: pointer; }
+.tag-add:hover { border-color: var(--color-accent-ink); color: var(--color-accent-ink); }
+.dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--color-text-muted)); }
+
+/* Key cap for shortcuts. */
+.kbd { display: inline-block; min-width: 24px; height: 24px; padding-inline: var(--space-sm); border-radius: 6px; background: var(--color-raised); border-bottom: 1px solid var(--color-border); color: var(--color-text); font: 600 12px/23px var(--font-mono); text-align: center; }
+
+/* Icon button pair: two ghost icon buttons on one shared fill with a hairline between (undo/redo, prev/next). */
+.btn-pair { display: inline-flex; width: max-content; align-self: flex-start; border-radius: var(--radius-control); background: var(--color-raised); }
+.btn-pair > .btn { --btn-bg: transparent; --btn-border: transparent; border-radius: 0 !important; }
+.btn-pair > .btn:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control) !important; }
+.btn-pair > .btn:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0 !important; border-left-color: var(--color-border); }
+
+/* ---------- Song Roulette patterns (approved spin mock round 1, owner 2026-11-30; mock dist/tool/mock-song-roulette-spin.html,
+   app song-roulette src/spin/). Behaviour: jewel.js (Jewel.jewelCase, holo tilt, Jewel.carousel) and stars.js (Stars.install).
+   Plastic and disc colors are --material-* tokens (core.json "material"): physical objects look the same in dark and light. ---------- */
+
+/* Jewel case: a 3D box (front, hinge strip, four side walls) holding the cover; the disc sits inside the box just behind its
+   back plane, so the front and the walls never cut it when it tilts or slides out. Size comes from the parent (inset 0);
+   set --jewel-w on the parent to the case width so the depth follows (4% of it; inside .carousel / .jewel-stage it is held to 9-12 px, see below). JS sets --rx/--ry/--mx/--my/--g for the holo tilt.
+   <div class="jewel"><div class="jewel-box"><div class="jewel-disc"><span class="jewel-spin"><span class="jewel-label"></span></span></div>
+   <span class="jewel-side l"></span><span class="jewel-side r"></span><span class="jewel-side t"></span><span class="jewel-side b"></span>
+   <div class="jewel-front"><span class="jewel-art"></span><span class="jewel-hinge"></span><span class="jewel-sheen"></span>
+   <span class="jewel-holo"></span><span class="jewel-glare"></span><span class="jewel-dim"></span></div></div></div>  (Jewel.jewelCase() writes it) */
+.jewel { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%; --g: 0; --jewel-depth: calc(var(--jewel-w, 300px) * 0.04); --jewel-shine: var(--material-jewel-light); position: absolute; inset: 0; transform-style: preserve-3d; }
+.jewel-box { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform 500ms cubic-bezier(.2, .9, .3, 1.2); }
+.jewel.hover .jewel-box { transition: transform 80ms linear; }
+.jewel-front { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; transform: translateZ(var(--jewel-depth)); background: var(--material-jewel-plastic); border: 1px solid color-mix(in srgb, var(--jewel-shine) 16%, transparent); }
+/* the art: a cover image (background-image) or, without one, a stand-in tint from --art (any color token) */
+.jewel-art, .jewel-label { background: var(--art, var(--color-raised)) center / cover no-repeat; }
+.jewel-art { position: absolute; inset: 0 0 0 7%; }
+.jewel-hinge { position: absolute; inset: 0 auto 0 0; width: 7%; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--jewel-shine) 10%, transparent) 0 1px, transparent 1px 3px), linear-gradient(90deg, var(--material-jewel-wall-dark), var(--material-jewel-hinge) 60%, var(--material-jewel-hinge-dark)); border-right: 1px solid color-mix(in srgb, var(--jewel-shine) 22%, transparent); }
+.jewel-sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(118deg, color-mix(in srgb, var(--jewel-shine) 20%, transparent) 0%, color-mix(in srgb, var(--jewel-shine) 4%, transparent) 22%, transparent 38%, transparent 70%, color-mix(in srgb, var(--jewel-shine) 7%, transparent) 82%, transparent 92%); }
+/* holo foil: the tone colors as a rainbow, shown only while tilted by the pointer */
+.jewel-holo { position: absolute; inset: 0; opacity: calc(var(--g) * .22); mix-blend-mode: color-dodge; pointer-events: none; background: repeating-linear-gradient(110deg, var(--color-negative) 0%, var(--color-warning) 6%, var(--color-positive) 12%, var(--color-info) 18%, var(--color-violet) 24%, var(--color-negative) 30%) var(--mx) var(--my) / 300% 300%; transition: opacity 300ms; }
+.jewel-glare { position: absolute; inset: 0; opacity: var(--g); mix-blend-mode: overlay; pointer-events: none; background: radial-gradient(circle at var(--mx) var(--my), color-mix(in srgb, var(--jewel-shine) 38%, transparent), color-mix(in srgb, var(--jewel-shine) 6%, transparent) 35%, transparent 60%); transition: opacity 300ms; }
+.jewel-dim { position: absolute; inset: 0; background: var(--material-jewel-shade); opacity: 0; pointer-events: none; }
+.jewel-side { position: absolute; background: linear-gradient(var(--material-jewel-wall), var(--material-jewel-wall-dark)); border: 1px solid color-mix(in srgb, var(--jewel-shine) 10%, transparent); }
+.jewel-side.l, .jewel-side.r { top: 0; width: var(--jewel-depth); height: 100%; }
+.jewel-side.l { left: 0; transform-origin: left center; transform: rotateY(-90deg); }
+.jewel-side.r { right: 0; transform-origin: right center; transform: rotateY(90deg); background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--jewel-shine) 6%, transparent) 0 1px, transparent 1px 4px), linear-gradient(var(--material-jewel-wall), var(--material-jewel-wall-dark)); }
+.jewel-side.t, .jewel-side.b { left: 0; width: 100%; height: var(--jewel-depth); }
+.jewel-side.t { top: 0; transform-origin: center top; transform: rotateX(90deg); background: linear-gradient(90deg, var(--material-jewel-lid), var(--material-jewel-wall)); }
+.jewel-side.b { bottom: 0; transform-origin: center bottom; transform: rotateX(-90deg); }
+/* disc: silver rim with a rainbow sheen, the cover printed on the label, a clear hub. .out slides it out to the right and spins it. */
+.jewel-disc { position: absolute; inset: 4%; transform: translateZ(-1px); transition: transform 900ms cubic-bezier(.2, .8, .2, 1); }
+.jewel-spin { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, var(--material-disc-silver), var(--material-disc-bright), var(--material-disc-dark), var(--material-disc-violet), var(--material-disc-silver), var(--material-disc-mint), var(--material-disc-steel), var(--material-disc-peach), var(--material-disc-silver)); -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 7.4%); mask: radial-gradient(circle, transparent 0 7%, #000 7.4%); }
+.jewel-label { position: absolute; inset: 19%; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--jewel-shine) 55%, transparent); }
+.jewel-label::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: radial-gradient(circle, transparent 0 34%, color-mix(in srgb, var(--material-disc-hub) 90%, transparent) 36% 60%, color-mix(in srgb, var(--jewel-shine) 35%, transparent) 62%); }
+.jewel.out .jewel-disc { transform: translateZ(-1px) translateX(38%); }
+.jewel.out .jewel-spin { animation: jewel-spin 7s linear infinite; }
+@keyframes jewel-spin { to { rotate: 360deg; } }
+/* review pose: the case turned a little toward the text beside it */
+.jewel.posed { transform: rotateY(-16deg) rotateX(4deg); }
+
+/* Drag-to-spin carousel (Lost Post postcard feel): cases on a horizontal ring; Jewel.carousel(el) fills it and moves the slots.
+   <section class="carousel" style="--jewel-w: 300px"></section>; the name of the center case shows under it (.carousel-now). */
+.carousel { --jewel-w: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-xl); min-width: 0; }
+.carousel-track { position: relative; width: 100%; height: calc(var(--jewel-w) * 1.4); perspective: 1300px; transform-style: preserve-3d; touch-action: pan-y; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; }
+.carousel-track:active { cursor: grabbing; }
+.carousel-track:focus-visible::after { content: ""; position: absolute; inset: 0 25%; border: var(--size-focus-ring, 2px) solid var(--color-focus); border-radius: var(--radius-card); pointer-events: none; }
+.carousel-slot { position: absolute; left: 50%; top: 50%; width: var(--jewel-w); height: var(--jewel-w); margin: calc(var(--jewel-w) / -2) 0 0 calc(var(--jewel-w) / -2); transform-style: preserve-3d; will-change: transform; }
+.carousel-floor { position: absolute; left: 6%; right: 6%; bottom: calc(var(--jewel-w) * -0.16); height: calc(var(--jewel-w) * 0.12); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--material-jewel-shade) 55%, transparent), transparent); filter: blur(6px); transform: translateZ(-1px); }
+.carousel-now { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); min-height: 52px; max-width: calc(100% - 2 * var(--space-lg)); text-align: center; transition: opacity 120ms linear; }
+.carousel-now b { max-width: 100%; overflow: hidden; color: var(--color-text); font-size: var(--type-heading-size); line-height: var(--type-heading-line); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.carousel-now span { max-width: 100%; overflow: hidden; color: var(--color-text-muted); white-space: nowrap; text-overflow: ellipsis; }
+/* stage cases (the carousel and the single case beside a review): depth ramps from 9 px at a 208 px case to 12 px at 240 px and stays there, so a phone case keeps a visible edge and a big one stays slim; small cases (podium, stacks) stay at 4% of the width */
+.carousel .jewel, .jewel-stage .jewel { --jewel-depth: clamp(9px, calc(9px + (var(--jewel-w, 300px) - 208px) * 0.09375), 12px); }
+.carousel-live { position: absolute; margin: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Hint pill: teaches a gesture once and is also its tap/keyboard way. The hand nudges side to side; .used hides the pill. */
+.hint-pill { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: 40px; padding: 0 var(--space-lg) 0 var(--space-md); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-raised) 85%, transparent); color: var(--color-text); font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out), opacity 300ms var(--motion-ease-out), translate 300ms var(--motion-ease-out); }
+.hint-pill:hover { background: var(--color-raised); }
+.hint-pill:focus-visible { outline: var(--size-focus-ring, 2px) solid var(--color-focus); outline-offset: 2px; }
+.hint-hand { display: grid; place-items: center; width: var(--comp-hint-hand); height: var(--comp-hint-hand); color: var(--color-accent-ink); }
+.hint-hand .icon { width: var(--comp-icon-md); height: var(--comp-icon-md); animation: hint-swipe 1.8s var(--motion-ease) infinite; }
+@keyframes hint-swipe { 0%, 100% { translate: 5px 0; rotate: 6deg; } 45%, 60% { translate: -6px 0; rotate: -10deg; } }
+.used .hint-pill, .hint-pill.used { opacity: 0; translate: 0 8px; visibility: hidden; pointer-events: none; transition: opacity 300ms var(--motion-ease-out), translate 300ms var(--motion-ease-out), visibility 0s 300ms; }
+
+/* Star rating: ten stars, half a star = half a point (0-10); a big value reads it out. Stars.install(row) adds the stars.
+   <div class="score-field"><div class="score-head"><span class="score-label">Your score</span><p class="score-read"><b></b><span>/10</span></p></div>
+   <div class="stars" role="slider" tabindex="0" aria-label="Your score"></div></div>   .stars.small = phone size; .score-field.center stacks it centered. */
+.score-field { display: flex; flex-direction: column; gap: var(--space-sm); }
+.score-head { display: flex; align-items: flex-end; justify-content: space-between; }
+.score-label { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: 600; }
+.score-read { display: flex; align-items: baseline; gap: 2px; margin: 0; }
+.score-read b { min-width: 2.2ch; font-size: var(--type-display-size); line-height: 40px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.score-read span { color: var(--color-text-muted); font-size: var(--type-heading-size); line-height: var(--type-heading-line); }
+.score-read.unset b { color: var(--color-text-muted); }
+.score-field.center { align-items: center; }
+.score-field.center .score-head { flex-direction: column; align-items: center; gap: 0; }
+.stars { --star: var(--comp-stars-size); display: flex; gap: var(--space-xs); width: max-content; padding: var(--space-xs) 0; border-radius: var(--radius-control); touch-action: none; cursor: pointer; outline: none; }
+.stars.small { --star: var(--comp-stars-size-small); }
+.stars:focus-visible { outline: var(--size-focus-ring, 2px) solid var(--color-focus); outline-offset: 4px; }
+.star { position: relative; display: block; width: var(--star); height: var(--star); }
+.star .icon { position: absolute; inset: 0; width: var(--star); height: var(--star); }
+.star-empty { color: color-mix(in srgb, var(--color-text) 14%, transparent); }
+.star-fill { position: absolute; inset: 0; width: calc(var(--f, 0) * 100%); overflow: hidden; }
+.star-fill .icon { color: var(--color-accent); }
+.stars.preview .star-fill .icon { color: color-mix(in srgb, var(--color-accent) 55%, var(--color-ground)); }
+
+/* Composer card: an optional comment and the exits in one card; one main action on the right.
+   <div class="composer"><textarea></textarea><div class="composer-foot">ghost buttons · <span class="spacer"></span> · .composer-save (accent text + kbd hint; .btn-primary only when the card has no shortcut)</div></div>
+   Phone: move .composer-foot out of the card into the screen and add .bottom-bar (pinned to the bottom edge, main action fills the row). */
+.composer { display: flex; flex-direction: column; border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-card); background: color-mix(in srgb, var(--color-surface) 82%, transparent); transition: border-color var(--motion-fast) var(--motion-ease-out); }
+.composer:focus-within { border-color: var(--color-control-border); }
+.composer textarea { min-height: var(--comp-composer-field-min); padding: var(--space-lg) var(--space-lg) var(--space-sm); border: 0; outline: none; resize: none; background: transparent; color: var(--color-text); font: var(--type-body-size) / var(--type-body-line) var(--font-family); }
+.composer textarea::placeholder { color: var(--color-text-muted); }
+.composer-foot { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-xs); }
+.composer-foot .spacer { flex: 1; }
+.composer-foot .btn-primary { flex: 0 1 168px; } /* 168 wide when there is room, down to its label when narrow */
+.composer-foot.bottom-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; gap: var(--space-sm); padding: var(--space-md) var(--space-lg) var(--space-xl); border-top: var(--comp-border-hair) solid var(--color-border); background: color-mix(in srgb, var(--color-ground) 97%, transparent); backdrop-filter: blur(12px); }
+/* Variant .fixed: pinned to the real viewport (a phone screen, not a framed mock); the bottom padding grows by the home-indicator inset. */
+.composer-foot.bottom-bar.fixed { position: fixed; padding-bottom: calc(var(--space-xl) + env(safe-area-inset-bottom)); }
+.composer-foot.bottom-bar .spacer { display: none; }
+.composer-foot.bottom-bar .btn { flex: none; }
+.composer-foot.bottom-bar .btn-primary { flex: 1; min-width: 0; }
+/* Variant: the main action as accent text with its shortcut (Record 2026-12-01 Review Salvar is accent text with a shortcut hint).
+   <span class="spacer"></span><kbd class="kbd composer-kbd">Ctrl+Enter</kbd><button class="btn btn-ghost btn-sm composer-save">[check] Save</button>
+   No fill, sized to its label; the kbd hint hides on phone, where the button sits at the bar's right end at 44 px. */
+.composer-save { gap: 6px; padding-inline: var(--space-sm) var(--space-md); color: var(--color-accent-ink); font-weight: 700; }
+.composer-save .icon { width: var(--comp-icon-sm); height: var(--comp-icon-sm); color: var(--color-accent-ink); }
+.composer-save:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+.composer-kbd { color: var(--color-text-muted); }
+.composer-foot.bottom-bar .composer-save { margin-inline-start: auto; min-height: 44px; }
+.composer-foot.bottom-bar .composer-kbd { display: none; }
+
+/* Cover-tinted backdrop: the cover blurred huge behind a screen, under a ground-colored veil so text keeps its contrast.
+   <div class="cover-backdrop"><span class="cover-backdrop-art" style="background-image:url(…)"></span></div> as the first child of a
+   positioned screen; .on fades the art in (data-bg="flat" on the screen keeps it off). */
+.cover-backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: var(--bg-ground), var(--color-ground); }
+.cover-backdrop-art { position: absolute; inset: -15%; background: var(--art, transparent) center / cover no-repeat; filter: blur(72px) saturate(1.3); opacity: 0; transition: opacity 900ms var(--motion-ease-out); }
+.cover-backdrop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 30% 40%, color-mix(in srgb, var(--color-ground) 40%, transparent), color-mix(in srgb, var(--color-ground) 88%, transparent)); }
+.cover-backdrop.on .cover-backdrop-art { opacity: .55; }
+[data-bg="flat"] .cover-backdrop.on .cover-backdrop-art { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) { .hint-hand .icon, .jewel.out .jewel-spin { animation: none; } }
+
+/* Windows High Contrast: background colors are replaced, so selected faces use the system Highlight pair. Kept last so it beats every state rule. */
+@media (forced-colors: active) {
+  .btn-primary, .btn-key, .segmented button[aria-pressed="true"], .chip[aria-pressed="true"], .toggle input:checked + .track, .check input[type="checkbox"]:checked, .tree-check[data-state="on"], .tree-check[data-state="some"], .date.today b { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+  .btn-primary .icon, .btn-key .icon, .tree-check[data-state] .icon { color: HighlightText; }
+  .toggle input:checked + .track::after, .check input:checked::after { forced-color-adjust: none; background: HighlightText; }
+  .check input[type="radio"]:checked::after { forced-color-adjust: none; background: Highlight; }
+}
+
+/* ---------- Pill audit 2026-11-29 (rule L9 in docs/design-practices.md) ---------- */
+/* Small pills follow L9 too: text side 0.6 x height, icon side 0.4 x height. */
+.badge, .pill { padding-inline: 12px; }                 /* 20-24 tall */
+.badge > .icon:first-child { margin-inline-start: -4px; } /* icon side 8 */
+.tag { padding-inline: 12px; }                          /* 20 tall (app, 2026-12-03) */
+.tag > .icon:first-child { margin-inline-start: -4px; }   /* icon side 10 */
+.tag:has(.tag-remove) { padding-inline-end: 8px; }
+/* Timeline dot: the icon fits inside the ring (18 px dot, 2 px border = 14 px inside). */
+.tl-dot .icon { width: 12px; height: 12px; }
+
+/* ---------- Noctívago parts, round 2 (2026-11-29): volume knob, tool / play buttons, preset pill, menu extras.
+   Read from the real app (noctivago-ui main.css, VolumeKnob.jsx, knobSelect.js, ContextMenu.js) and rebuilt on tokens.
+   Forced-state helpers (.is-hover, .is-pressed, .is-focus) exist only so the showcase can show a state at rest. ---------- */
+
+/* Volume knob: 270 degree arc, 100% is the mark at the top (slider position 50 of 100). The play type sits inside; the percent replaces it on hover or focus.
+   <div class="knob on" data-knob style="--p:50"><svg viewBox="0 0 72 72"><circle class="knob-track" …/><circle class="knob-value" …/></svg><i class="knob-unity"></i><span class="knob-mid">[icon]</span><span class="knob-pct">100%</span><input class="knob-input" type="range"></div>
+   States: rest = not in the mix (gray arc), .on = in the mix (accent arc), .on.muted = faint arc + mute icon, .disabled. Focus-within = selected, the plain wheel turns it. */
+.knob { --p: 50; position: relative; display: inline-block; flex: none; width: 72px; height: 72px; border-radius: 50%; color: var(--color-text-muted); cursor: ew-resize; }
+.knob > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(135deg); fill: none; }
+.knob-track, .knob-value { stroke-width: 6; stroke-linecap: round; }
+.knob-track { stroke: color-mix(in srgb, var(--color-text) 12%, var(--color-surface)); stroke-dasharray: 75 100; transition: stroke var(--motion-fast) var(--motion-ease-out); }
+.knob-value { stroke: color-mix(in srgb, var(--color-text-muted) 45%, var(--color-surface)); stroke-dasharray: calc(var(--p) * 0.75) 100; transition: stroke var(--motion-fast) var(--motion-ease-out); }
+.knob.on .knob-value { stroke: var(--color-accent); }
+.knob.on.muted .knob-value { stroke: color-mix(in srgb, var(--color-text-muted) 55%, var(--color-surface)); }
+.knob.on:hover .knob-track, .knob.on.is-hover .knob-track { stroke: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); }
+.knob-unity { position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 10px; background: var(--color-text-muted); }
+.knob-mid, .knob-pct { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-out); }
+.knob.on .knob-mid { color: var(--color-text); }
+.knob-mid .icon { width: var(--comp-icon-md); height: var(--comp-icon-md); }
+.knob-pct { opacity: 0; color: var(--color-text); font: 600 var(--type-label-size) / 1 var(--font-family); font-variant-numeric: tabular-nums; }
+.knob:hover .knob-pct, .knob.is-hover .knob-pct, .knob.dragging .knob-pct, .knob:focus-within .knob-pct, .knob.is-focus .knob-pct { opacity: 1; }
+.knob:hover .knob-mid, .knob.is-hover .knob-mid, .knob.dragging .knob-mid, .knob:focus-within .knob-mid, .knob.is-focus .knob-mid { opacity: 0; }
+.knob:focus-within, .knob.is-focus { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.knob-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.knob-input:focus { outline: none; }
+.knob.disabled { opacity: var(--state-disabled-content); cursor: not-allowed; pointer-events: none; }
+/* Mute and solo sit either side of the knob on one center line; the knob's row has no other chrome. */
+.knob-row { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); }
+.knob-row.idle > .btn-tool { visibility: hidden; }
+
+/* Tool button: small icon (or one letter) button for mute, solo, sleep and the media bar's right side. Gray at rest, brighter on hover,
+   the selected face (soft yellow, real border) when pressed on (aria-pressed="true"). Never a fill at rest. */
+.btn-tool { display: inline-grid; place-items: center; flex: none; width: var(--size-control-sm); height: var(--size-control-sm); padding: 0; border: var(--comp-border-hair) solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--color-text-muted); font: 700 var(--type-label-size) / 1 var(--font-family); cursor: pointer; user-select: none; transition: background var(--motion-fast) var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out), transform var(--motion-fast) var(--motion-ease-out); }
+.btn-tool .icon { width: var(--comp-icon-sm); height: var(--comp-icon-sm); }
+.btn-tool:hover:not(:disabled), .btn-tool.is-hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), transparent); color: var(--color-text); }
+.btn-tool:active:not(:disabled), .btn-tool.is-pressed { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), transparent); color: var(--color-text); transform: scale(0.96); }
+.btn-tool.is-focus { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.btn-tool:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.btn-tool[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
+.btn-tool[aria-pressed="true"]:hover:not(:disabled), .btn-tool[aria-pressed="true"].is-hover { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-accent-soft)); color: var(--color-accent-ink); }
+.btn-tool[aria-pressed="true"]:active:not(:disabled), .btn-tool[aria-pressed="true"].is-pressed { background: color-mix(in srgb, var(--color-accent) 12%, var(--color-accent-soft)); color: var(--color-accent-ink); }
+
+/* Play button: the media bar's one big round button. Main-action face (soft yellow, real yellow border, no gradient, no shadow); the pause state keeps it. */
+.btn-play { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); cursor: pointer; user-select: none; transition: background var(--motion-fast) var(--motion-ease-out), transform var(--motion-fast) var(--motion-ease-out); }
+.btn-play .icon { width: var(--comp-icon-md); height: var(--comp-icon-md); color: var(--color-on-accent); }
+.btn-play:hover:not(:disabled), .btn-play.is-hover { background: var(--color-accent-hover); }
+.btn-play:active:not(:disabled), .btn-play.is-pressed { transform: scale(0.96); background: var(--color-accent-pressed); }
+.btn-play.is-focus { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.btn-play:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+
+/* Media bar: now-playing text left, Play in the middle, tool buttons and the master slider right (three equal columns, Play dead center). */
+.media-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-lg); min-height: 72px; padding-inline: var(--space-lg); border-top: var(--comp-border-hair) solid var(--color-border); background: var(--color-ground); }
+.media-bar-side { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; color: var(--color-text-muted); }
+.media-bar-side.end { justify-content: flex-end; }
+.media-bar-side > * { flex: none; white-space: nowrap; }
+.media-bar-side > span:first-child:not(.muted) { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.media-bar input[type="range"].range { width: 96px; }
+
+/* Preset pill (title bar): names the loaded preset (a button, click opens Presets) and carries the save states.
+   Capsule = raised gray, 36 tall; L9: icon side 0.4 x height (14), text side 0.6 x height (22); gap 8. Only the icon or check takes a tone, never the fill.
+   .norm (button), .prompt (unsaved: Cancel / Save), .busy (saving), .done (saved), .undone (changes canceled). */
+.preset-pill { display: inline-flex; align-items: center; gap: var(--space-sm); height: 36px; padding: 0 22px 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--color-raised); color: var(--color-text); font: 400 var(--type-label-size) / 1 var(--font-family); white-space: nowrap; user-select: none; transition: background var(--motion-fast) var(--motion-ease-out), transform var(--motion-fast) var(--motion-ease-out); }
+.preset-pill > .icon { width: var(--comp-icon-sm); height: var(--comp-icon-sm); color: var(--color-text-muted); }
+.preset-pill b { max-width: 260px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.preset-pill small { color: var(--color-text-muted); font-size: var(--type-label-size); }
+.preset-pill.norm { cursor: pointer; padding-inline: 14px; } /* icons at both ends: both sides are icon sides (L9) */
+.preset-pill.norm:hover, .preset-pill.norm.is-hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-raised)); }
+.preset-pill.norm:active, .preset-pill.norm.is-pressed { transform: scale(0.98); background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), var(--color-raised)); }
+.preset-pill.norm.is-focus { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.preset-pill.norm[aria-expanded="true"] { border: var(--comp-border-hair) solid var(--color-selected-edge); padding: 0 13px; background: var(--color-accent-soft); color: var(--color-accent-ink); }
+.preset-pill.norm[aria-expanded="true"] > .icon, .preset-pill.norm[aria-expanded="true"] small { color: var(--color-accent-ink); }
+.preset-pill:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.preset-pill.undone { color: var(--color-text-muted); }
+.preset-pill.done > .icon { color: var(--color-positive); }
+.preset-pill.has-btn { padding-inline-end: 4px; gap: var(--space-sm); }
+.pill-btn { display: inline-flex; align-items: center; gap: var(--space-xs); height: 28px; padding: 0 17px 0 11px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--tone); font: 600 var(--type-caption-size) / 1 var(--font-family); cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out); }
+.pill-btn .icon { width: var(--comp-icon-xs); height: var(--comp-icon-xs); color: var(--tone); }
+.pill-btn:hover, .pill-btn.is-hover { background: var(--tone-soft); }
+.pill-btn:active, .pill-btn.is-pressed { background: color-mix(in srgb, var(--tone) 18%, var(--tone-soft)); }
+.pill-btn.is-focus { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 1px; }
+.pill-btn:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+.pill-spin { display: inline-block; flex: none; width: 14px; height: 14px; border: 2px solid var(--color-control-border); border-top-color: var(--color-accent); border-radius: 50%; animation: spin 700ms linear infinite; }
+.dot.live { animation: pill-breathe 1400ms ease-in-out infinite; }
+@keyframes pill-breathe { 50% { opacity: .35; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .pill-spin, .dot.live { animation: none; } .preset-pill.norm:active { transform: none; } }
+
+/* Menu extras: a submenu opens beside its parent row (one level), a danger row fills red only on hover, an icon-less row keeps the icon slot so labels line up. */
+.menu-wrap { position: relative; display: inline-block; }
+.menu-wrap > .menu-flyout { position: absolute; top: calc(var(--row, 0) * (var(--size-control-sm) + 2px)); left: calc(100% + 2px); z-index: 61; } /* --row = index of the parent row */
+.menu-item[aria-expanded="true"] { background: color-mix(in srgb, var(--color-text) 8%, var(--color-raised)); }
+.menu-item[aria-expanded="true"] > .icon { color: var(--color-text); }
+.menu-item.danger:hover:not(:disabled), .menu-item.danger.active, .menu-item.danger:focus-visible { background: var(--color-negative-soft); }
+.menu-item:focus-visible, .menu-item.is-focus { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: -2px; }
+.menu-blank { flex: none; width: 1rem; height: 1rem; }
+.menu .kbd { background: none; border: 0; color: var(--color-text-muted); font-weight: 500; }
+
+/* ---------- Noctívago parts, round 3 (2026-12-03): undo toast drain bar, morph button, window title bar, drag to reorder.
+   Read from the real app (noctivago main.css, core/Notifications.js, ui/morphButton.js, index.html) and rebuilt on tokens.
+   App vs rules: the app's done / failed morph fills the button green / red; here the face stays gray and only the check or x takes the tone
+   (no dim fill on dark, like the preset pill). ---------- */
+
+/* Undo toast: a 3 px accent bar drains along the bottom edge over the timeout, a "12 s" label counts down, hovering pauses both.
+   Reduced motion: no bar, the label alone. Script: toast.js (Toast.show). */
+.toast.timed { position: relative; overflow: hidden; }
+.toast-drain { position: absolute; inset: auto 0 0 0; height: 3px; background: var(--color-accent); transform-origin: left center; pointer-events: none; }
+.toast-side { display: flex; align-items: center; gap: var(--space-sm); flex: none; }
+.toast-count { color: var(--color-text-muted); font-size: var(--type-caption-size); font-variant-numeric: tabular-nums; }
+.toast .btn .icon { color: currentColor; }
+@media (prefers-reduced-motion: reduce) { .toast-drain { display: none; } }
+
+/* Morph button: any .btn that works in place. Each state is its own centered row; the width eases to the new row while the old one fades out under it.
+   working (spinner, after 400 ms so quick jobs never flash it), progress (bar + percent), done (drawn check, 1.4 s), fail (x + reason, 4.2 s), canceled (undo arrow, 1.4 s).
+   While it is not at rest the face is the plain gray one (a main button gives up its yellow until it is usable again). Script: morph-button.js (Morph.button). */
+.btn.morph { position: relative; overflow: hidden; padding-inline: 0; vertical-align: middle; transition: width 280ms cubic-bezier(0.2, 0.8, 0.2, 1), background 200ms var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out); }
+.morph-row { position: absolute; top: 0; left: 50%; height: 100%; display: flex; align-items: center; gap: var(--space-sm); padding-inline: var(--space-md); white-space: nowrap; transform: translateX(-50%); transition: opacity 200ms var(--motion-ease-out); }
+.btn-sm.morph .morph-row { padding-inline: var(--space-md); }
+.morph-row.in, .morph-row.out { opacity: 0; }
+.morph-row.out { transition-duration: 160ms; }
+.btn.morph:is(.busy, .done, .fail, .undone), .btn.morph:is(.busy, .done, .fail, .undone):hover { background: var(--color-raised); border-color: var(--color-control-border); color: var(--color-text); cursor: default; transform: none; }
+.btn.morph:is(.busy, .done, .fail, .undone) .icon { color: currentColor; }
+.btn.morph.undone { color: var(--color-text-muted); }
+.btn.morph.done .morph-ok { color: var(--color-positive); }
+.btn.morph.fail .morph-bad { color: var(--color-negative); }
+.morph-ok path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: morph-draw 360ms var(--motion-ease-out) 80ms forwards; }
+@keyframes morph-draw { to { stroke-dashoffset: 0; } }
+.morph-bar { position: relative; flex: none; width: 64px; height: 4px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-control-border); }
+.morph-bar i { position: absolute; inset: 0 auto 0 0; width: var(--v, 0%); border-radius: var(--radius-pill); background: var(--color-accent); transition: width 200ms linear; }
+.morph-pct { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .btn.morph, .morph-row, .morph-bar i { transition-duration: 1ms; }
+  .morph-ok path { animation: none; stroke-dashoffset: 0; }
+}
+
+/* Window title bar, for desktop apps that draw their own (Electron titleBarOverlay, a PWA's window-controls-overlay). The whole strip drags the window;
+   the OS draws minimize / maximize / close over the right end, so the third column stays free for them (--title-bar-caption-w, 138 px on Windows).
+   Name left, one centered slot (Noctívago: the preset pill). Controls inside opt out of dragging. Sits above dialogs so the window still moves. */
+:root { --title-bar-h: 48px; --title-bar-caption-w: 138px; }
+.title-bar { position: relative; z-index: 70; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(var(--title-bar-caption-w), 1fr); align-items: center; gap: var(--space-md); height: var(--title-bar-h); padding-inline-start: var(--space-md); background: var(--color-ground); color: var(--color-text-muted); font: 400 var(--type-caption-size) / var(--type-caption-line) var(--font-family); user-select: none; -webkit-app-region: drag; app-region: drag; }
+.title-bar :is(button, a, input, select, [role="button"]) { -webkit-app-region: no-drag; app-region: no-drag; }
+.title-bar-start { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.title-bar-icon { flex: none; width: 16px; height: 16px; }
+.title-bar-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title-bar-end { justify-self: end; display: flex; align-items: center; gap: var(--space-xs); min-width: 0; height: 100%; } /* its column is never narrower than the OS buttons */
+.title-bar > :nth-child(2) { min-width: 0; max-width: 100%; overflow: hidden; } /* a narrow window shrinks the centered slot, never the OS buttons' space */
+.title-bar .preset-pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 20px; }
+.title-bar-tag { flex: none; padding: 0 var(--space-sm); border: var(--comp-border-hair) solid var(--color-control-border); border-radius: var(--radius-pill); color: var(--color-warning); font: 700 10px / 14px var(--font-family); letter-spacing: 0.04em; }
+
+/* Drag to reorder (Noctívago mix order). .draggable shows the grab hand; .dragging = the picked-up item, faded where it was;
+   a 3 px accent bar in the gap marks where it lands: .drop-before / .drop-after on the item next to the gap.
+   Cards in a row: a vertical bar in the left / right gap (set --drag-gap to the container's gap). A list (.drag-list): a line above / below the row.
+   .drag-handle = a grip on list rows that only move by their handle. Keyboard: the handle is a button; Alt+Up / Alt+Down move the row. */
+.draggable { cursor: grab; touch-action: none; }
+.draggable:active, .dragging { cursor: grabbing; }
+.dragging { opacity: 0.4; }
+.drop-before, .drop-after { position: relative; }
+.drop-before::after, .drop-after::after { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--color-accent); pointer-events: none; }
+.drop-before::after { left: calc(var(--drag-gap, var(--space-md)) / -2 - 1.5px); }
+.drop-after::after { right: calc(var(--drag-gap, var(--space-md)) / -2 - 1.5px); }
+.drag-list .drop-before::after, .drag-list .drop-after::after { left: var(--space-sm); right: var(--space-sm); width: auto; height: 3px; z-index: 1; }
+.drag-list .drop-before::after { top: -1.5px; bottom: auto; }
+.drag-list .drop-after::after { top: auto; bottom: -1.5px; }
+.drag-list { overflow: visible; }
+.drag-handle { display: inline-grid; place-items: center; flex: none; width: var(--size-control-sm); height: var(--size-control-sm); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-muted); cursor: grab; touch-action: none; transition: background var(--motion-fast) var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out); }
+.drag-handle .icon { width: var(--comp-icon-sm); height: var(--comp-icon-sm); }
+.drag-handle:hover, .drag-handle.is-hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), transparent); color: var(--color-text); }
+.drag-handle:focus-visible, .drag-handle.is-focus { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+
+@media (forced-colors: active) {
+  .toast-drain, .morph-bar i, .drop-before::after, .drop-after::after { forced-color-adjust: none; background: Highlight; }
+}
+
+@media (forced-colors: active) {
+  .btn-play, .btn-tool[aria-pressed="true"], .preset-pill.norm[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+  .btn-play .icon, .preset-pill.norm[aria-expanded="true"] > .icon { color: HighlightText; }
+}
+
+/* ---------- Noctívago parts, round 4 (2026-12-03): drift audit against the app (ui-redesign). The app won by default; the owner picked
+   mute red, Play solid, status faces gray. New here: sleep ring and popover, level meter, tag filter popover, the app's flat toast. ---------- */
+
+/* Mute on is red (the app: "sound is off"); amber stays for selected. */
+.btn-tool.mute[aria-pressed="true"] { background: var(--color-negative-soft); border-color: var(--color-negative); color: var(--color-negative); }
+.btn-tool.mute[aria-pressed="true"]:hover:not(:disabled), .btn-tool.mute[aria-pressed="true"].is-hover,
+.btn-tool.mute[aria-pressed="true"]:active:not(:disabled), .btn-tool.mute[aria-pressed="true"].is-pressed { background: color-mix(in srgb, var(--color-negative) 16%, var(--color-negative-soft)); }
+
+/* Running sleep timer: amber moon, and an amber ring whose length is the share still to run (--left, 0..1). It drains one step a second. */
+.btn-tool.sleep-running { position: relative; color: var(--color-accent-ink); }
+.sleep-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; pointer-events: none; }
+.sleep-ring circle { stroke: var(--color-accent); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--left, 1)) * 100); transition: stroke-dashoffset 1s linear; }
+.btn-tool.sleep-open { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
+
+/* Preset pill: the done check draws itself (360 ms after a 120 ms wait); the pill eases its width between states like the morph button. */
+.pill-check { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--color-positive); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.pill-check path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: morph-draw 360ms var(--motion-ease-out) 120ms forwards; }
+.preset-pill.live { position: relative; overflow: hidden; justify-content: center; padding: 0; transition: width 280ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pill-row { position: absolute; top: 0; left: 50%; height: 100%; display: flex; align-items: center; gap: var(--space-sm); padding-inline: var(--space-lg); white-space: nowrap; transform: translateX(-50%); transition: opacity 160ms var(--motion-ease-out); }
+.pill-row.has-btn { padding-inline-end: var(--space-xs); }
+.pill-row.in, .pill-row.out { opacity: 0; }
+.pill-row > .icon { width: var(--comp-icon-sm); height: var(--comp-icon-sm); color: var(--color-text-muted); }
+.preset-pill.undone .pill-row { color: var(--color-text-muted); }
+
+/* Flat toast (Noctívago's notify): centered above the player bar, a surface-hover card with no stripe; a title, when there is one,
+   carries the tone in its color; actions are filled buttons; an x closes it. Region: .toast-region.center. Toast.show({ look: 'flat', title, closable }). */
+.toast-region.center { align-items: center; bottom: 84px; }
+.toast.flat { gap: var(--space-lg); max-width: min(35rem, 100%); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg); border: 0; background: color-mix(in srgb, var(--color-text) 12%, var(--color-surface)); }
+.toast-body { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); min-width: 0; }
+.toast .toast-title { flex: 1 1 100%; width: 100%; margin: 0; font-weight: 600; }
+.toast.flat:is(.tone-positive, .tone-negative, .tone-warning, .tone-info) .toast-title { color: var(--tone); }
+.toast-title + p { color: var(--color-text-muted); }
+.toast.flat .toast-side .btn { background: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); }
+.toast.flat .toast-side .btn:hover { background: color-mix(in srgb, var(--color-text) 24%, var(--color-surface)); }
+.toast-close { display: inline-grid; place-items: center; flex: none; width: var(--size-control-sm); height: var(--size-control-sm); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.toast-close:hover { background: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); color: var(--color-text); }
+.toast-close:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+
+/* Level meter: a thin peak bar, width = --level. Once it clips it turns red and stays red until clicked (Audition's clip light). */
+/* The bar is 6 px; the button around it is 24 px tall so it is easy to click (the app's is the bar alone). */
+.level-meter { position: relative; flex: none; width: 44px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.level-meter::before { content: ""; position: absolute; inset: 9px 0; border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-raised); }
+.level-meter-fill { position: absolute; top: 10px; bottom: 10px; left: 1px; width: min(var(--level, 0%), calc(100% - 2px)); border-radius: var(--radius-pill); background: var(--color-accent); }
+.level-meter.clipped::before { border-color: var(--color-negative); outline: 1px solid var(--color-negative); }
+.level-meter.clipped .level-meter-fill { background: var(--color-negative); }
+.level-meter:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+
+/* Sleep timer popover: above the moon, with a tail. Setup: day / hour / minute fields (the picked one is selected), an "ends at" time,
+   the roller with -/+ for the picked unit, common times, what happens at the end, and the foot. Running: the time left, big. */
+.sleep-pop { position: relative; width: min(35rem, 100%); border-radius: var(--radius-card); background: var(--color-raised); box-shadow: var(--color-shadow-pop); }
+.sleep-pop.running { width: min(22.5rem, 100%); }
+.sleep-pop-arrow { position: absolute; left: var(--arrow-x, 90%); bottom: -14px; width: 28px; height: 14px; translate: -50% 0; background: var(--color-surface); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.sleep-pop h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: var(--space-md) var(--space-sm) var(--space-xs) var(--space-lg); font-size: var(--type-body-size); line-height: 20px; font-weight: 600; }
+.sleep-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-sm) var(--space-md); padding: var(--space-xs) var(--space-lg) var(--space-sm); }
+.sleep-unit { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-sm); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: 16px; cursor: text; }
+.sleep-unit input { width: 100%; height: 48px; padding: 0; border: 0; background: transparent; color: var(--color-text); font: 700 40px / 1 var(--font-family); font-variant-numeric: tabular-nums; text-align: center; outline: none; }
+.sleep-unit input::placeholder { color: var(--color-text-muted); opacity: 0.5; }
+.sleep-unit.active { background: var(--color-accent-soft); outline: var(--comp-border-hair) solid var(--color-selected-edge); outline-offset: -1px; }
+.sleep-unit.active label { color: var(--color-accent-ink); }
+.sleep-unit:focus-within { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.sleep-dim { color: var(--color-text-muted); font-size: var(--type-body-size); line-height: 20px; }
+.sleep-endrow { grid-column: 1 / -1; justify-self: center; }
+.sleep-endat { width: 104px; height: 28px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-text) 12%, var(--color-surface)); color: var(--color-text); font: inherit; text-align: center; }
+.sleep-pop .roll-row { padding-inline: var(--space-lg); }
+.sleep-presets { display: flex; gap: var(--space-sm); padding: var(--space-md) var(--space-lg) 0; }
+.sleep-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-sm); padding: var(--space-md) var(--space-lg); }
+.sleep-presets button, .sleep-acts button { flex: 1; min-height: var(--size-control-sm); border: var(--comp-border-hair) solid transparent; border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-muted); font: inherit; font-size: var(--type-caption-size); cursor: pointer; transition: color var(--motion-fast) var(--motion-ease-out), background var(--motion-fast) var(--motion-ease-out); }
+.sleep-acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-sm); min-height: 72px; padding: var(--space-md); line-height: 16px; text-align: center; }
+.sleep-presets button:hover, .sleep-acts button:hover { color: var(--color-text); }
+.sleep-presets button[aria-pressed="true"], .sleep-acts button[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); font-weight: 600; }
+.sleep-presets button:focus-visible, .sleep-acts button:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+.sleep-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-sm) var(--space-lg); padding: var(--space-md) var(--space-lg); border-radius: 0 0 var(--radius-card) var(--radius-card); background: var(--color-surface); }
+.sleep-foot .toggle { margin-right: auto; }
+.sleep-read { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-lg) var(--space-sm); font-variant-numeric: tabular-nums; }
+.sleep-read b { font-size: 40px; line-height: 48px; font-weight: 700; }
+
+/* Tag filter popover: the tags as chips in a small card under the filter button; a picked tag takes the selected face. */
+.tag-filter-pop { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); width: 280px; max-width: 100%; padding: var(--space-sm); border-radius: var(--radius-card); background: var(--color-raised); box-shadow: var(--color-shadow-pop); }
+.tag-filter-chip { height: 28px; padding: 0 var(--space-md); border: var(--comp-border-hair) solid transparent; border-radius: min(var(--radius-control), max(calc(var(--radius-card) - var(--space-sm)), calc(var(--radius-card) / 2))); background: transparent; color: var(--color-text); font: inherit; font-size: var(--type-label-size); cursor: pointer; }
+.tag-filter-chip:hover { background: color-mix(in srgb, var(--color-text) 12%, var(--color-surface)); }
+.tag-filter-chip[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
+.tag-filter-chip:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sleep-ring circle, .preset-pill.live, .pill-row { transition: none; }
+  .pill-check path { animation: none; stroke-dashoffset: 0; }
+}
+@media (forced-colors: active) {
+  .level-meter-fill, .sleep-ring circle { forced-color-adjust: none; background: Highlight; stroke: Highlight; }
+  .sleep-unit.active, .sleep-presets button[aria-pressed="true"], .sleep-acts button[aria-pressed="true"], .tag-filter-chip[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+
+/* Clip report (Noctívago, opens from a red clip light): what clipped, by how much, and a one-click fix with Undo.
+   A small popover under the meter (flips above near the bottom), edged in the negative color. Esc or a click outside closes it. */
+.clip-report { width: 300px; max-width: calc(100vw - 16px); padding: var(--space-md); border: var(--comp-border-hair) solid var(--color-negative); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--color-shadow-pop); color: var(--color-text); text-align: start; }
+.clip-report.floating { position: fixed; z-index: 45; }
+.clip-report p { margin: 0 0 var(--space-sm); font-size: var(--type-caption-size); line-height: 1.4; }
+.clip-report .clip-report-heading { font-size: var(--type-label-size); font-weight: 600; }
+.clip-report-loudest, .clip-report-note { color: var(--color-text-muted); }
+.clip-report-done { color: var(--color-accent-ink); }
+.clip-report-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }
+
+/* Noctívago plugins (audit 2026-12-03, docs/plugin-audit-2026-12-03.md): pieces with no shared part yet. Prefix pl-. */
+.pl-num { font-variant-numeric: tabular-nums; color: var(--color-text-muted); font-size: var(--type-caption-size); min-width: 4.5em; text-align: right; }
+
+/* Remix: accordion */
+.pl-acc { background: var(--color-surface); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-card); overflow: hidden; }
+.pl-acc-head { display: flex; align-items: center; gap: var(--space-sm); padding-right: var(--space-md); }
+.pl-acc-btn { all: unset; box-sizing: border-box; flex: 1; display: flex; align-items: center; gap: var(--space-sm); min-height: var(--size-control-sm, 40px); padding: 0 var(--space-md); cursor: pointer; font-size: var(--type-label-size); font-weight: 600; color: var(--color-text); }
+.pl-acc-btn:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-surface)); }
+.pl-acc-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.pl-acc-btn > .icon { transition: transform var(--motion-base) var(--motion-ease-out); transform: rotate(-90deg); color: var(--color-text-muted); }
+.pl-acc.open .pl-acc-btn > .icon { transform: none; }
+.pl-acc-body { display: grid; gap: var(--space-sm); padding: var(--space-xs) var(--space-md) var(--space-md); }
+
+/* Remix: fader (value as fill, eases to new values) */
+.pl-fader-row { display: grid; grid-template-columns: 4.5em 1fr auto; align-items: center; gap: var(--space-md); font-size: var(--type-label-size); }
+.pl-fader { position: relative; height: 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); }
+.pl-fader > i { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); border-radius: inherit; background: var(--color-accent-ink); transition: width var(--motion-fast) var(--motion-ease-out); }
+.pl-fader > i::after { content: ""; position: absolute; right: -7px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--color-text); }
+
+/* Remix: EQ slots */
+.pl-eq-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-sm); }
+.pl-eq-slot { display: grid; place-items: center; gap: 2px; min-height: 56px; padding: var(--space-sm); border-radius: var(--radius-control); border: var(--comp-border-hair) dashed var(--color-control-border); background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--type-label-size); cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out); }
+.pl-eq-slot small { font-size: var(--type-caption-size); color: var(--color-text-muted); }
+.pl-eq-slot.set { border-style: solid; border-color: var(--color-border); background: var(--color-surface); color: var(--color-text); border-top: 3px solid var(--band, var(--color-info)); }
+.pl-eq-slot[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-selected-edge); border-top-color: var(--band); color: var(--color-accent-ink); }
+.pl-eq-slot:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-surface)); }
+
+/* Remix: fluctuation, three circles */
+.pl-fluc { display: flex; align-items: center; gap: var(--space-sm); }
+.pl-fluc button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: var(--comp-border-strong) solid var(--color-control-border); background: transparent; cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out); }
+.pl-fluc button:nth-child(2) { width: 28px; height: 28px; }
+.pl-fluc button:nth-child(3) { width: 32px; height: 32px; }
+.pl-fluc button[aria-checked="true"] { background: var(--color-accent-soft); border-color: var(--color-accent-ink); }
+
+/* Export: progress ring + steps */
+.pl-progress { display: flex; align-items: center; gap: var(--space-xl); padding: var(--space-lg); background: var(--color-surface); border-radius: var(--radius-card); }
+@property --pl-p { syntax: "<number>"; inherits: false; initial-value: 0; }
+.pl-ring { --pl-p: var(--p, 0); flex: none; display: grid; place-content: center; text-align: center; width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(closest-side, var(--color-surface) 82%, transparent 83%), conic-gradient(var(--color-accent-ink) calc(var(--pl-p) * 1%), color-mix(in srgb, var(--color-text) 14%, var(--color-surface)) 0); transition: --pl-p var(--motion-base) var(--motion-ease-out); }
+.pl-ring b { font-size: var(--type-heading-size); line-height: var(--type-heading-line); font-variant-numeric: tabular-nums; }
+.pl-ring small { font-size: var(--type-caption-size); color: var(--color-text-muted); }
+.pl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); font-size: var(--type-label-size); color: var(--color-text-muted); }
+.pl-steps li { display: flex; align-items: center; gap: var(--space-sm); }
+.pl-steps li.done { color: var(--color-text); }
+.pl-steps li.done .icon { color: var(--color-positive); }
+.pl-steps li.now { color: var(--color-accent-ink); font-weight: 600; }
+.pl-dot-spin { box-sizing: border-box; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--color-accent-ink) 30%, transparent); border-top-color: var(--color-accent-ink); animation: pl-spin 800ms linear infinite; }
+@keyframes pl-spin { to { transform: rotate(360deg); } }
+
+/* Export: tile picker */
+.pl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-sm); }
+.pl-tile { display: grid; gap: 2px; justify-items: start; padding: var(--space-md); border-radius: var(--radius-control); border: var(--comp-border-hair) solid var(--color-border); background: var(--color-surface); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out); }
+.pl-tile small { font-size: var(--type-caption-size); color: var(--color-text-muted); }
+.pl-tile:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-surface)); }
+.pl-tile[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
+
+/* Composite: timeline */
+.pl-tl { --pl-head: 140px; position: relative; display: grid; gap: var(--space-xs); padding: var(--space-md); background: var(--color-sunken, var(--color-ground)); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-card); overflow: hidden; }
+.pl-ruler { display: flex; justify-content: space-between; margin-left: var(--pl-head); padding-bottom: var(--space-xs); border-bottom: var(--comp-border-hair) solid var(--color-rule); font-size: var(--type-caption-size); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.pl-lane { display: grid; grid-template-columns: var(--pl-head) 1fr; align-items: stretch; min-height: 44px; }
+.pl-lane-head { display: flex; align-items: center; gap: var(--space-xs); padding-right: var(--space-sm); font-size: var(--type-label-size); }
+.pl-lane-head b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-ms { width: 28px; height: 28px; padding: 0; border-radius: var(--radius-control); border: var(--comp-border-hair) solid var(--color-control-border); background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--type-caption-size); font-weight: 700; cursor: pointer; }
+.pl-ms[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
+.pl-track { position: relative; border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-text) 4%, transparent); }
+.pl-track.muted-lane .pl-clip { border-style: dashed; background: transparent; color: var(--color-text-muted); }
+.pl-clip { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: center; padding: 0 var(--space-sm); border-radius: calc(var(--radius-control) - 4px); border: var(--comp-border-hair) solid color-mix(in srgb, var(--color-info) 45%, transparent); background: var(--color-info-soft); color: var(--color-text); font-size: var(--type-caption-size); white-space: nowrap; overflow: hidden; }
+.pl-clip.sel { border: var(--comp-border-strong) solid var(--color-selected-edge); background: var(--color-accent-soft); color: var(--color-accent-ink); overflow: visible; }
+.pl-clip.bad { border: var(--comp-border-strong) solid var(--color-negative); background: var(--color-negative-soft); }
+.pl-trim { position: absolute; top: -2px; bottom: -2px; width: 8px; background: var(--color-accent-ink); cursor: ew-resize; }
+.pl-trim.l { left: -2px; border-radius: 6px 0 0 6px; }
+.pl-trim.r { right: -2px; border-radius: 0 6px 6px 0; }
+.pl-playhead { position: absolute; top: var(--space-md); bottom: 28px; width: 2px; background: var(--color-text); pointer-events: none; }
+.pl-nav { position: relative; height: 16px; margin-left: var(--pl-head); margin-top: var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+.pl-nav-win { position: absolute; top: 0; bottom: 0; border-radius: inherit; background: color-mix(in srgb, var(--color-text) 30%, transparent); cursor: grab; }
+
+/* Browse sounds: result tile, preview button, download bar */
+.pl-results { display: grid; gap: var(--space-sm); max-width: 640px; }
+.pl-result { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm); padding-right: var(--space-md); border-radius: var(--radius-card); background: var(--color-surface); transition: background var(--motion-fast) var(--motion-ease-out); }
+.pl-result:hover { background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), var(--color-surface)); }
+.pl-result.on { background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface)); }
+.pl-pv { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: min(var(--radius-control), max(calc(var(--radius-card) - var(--space-sm)), calc(var(--radius-card) / 2))); border: 0; background: linear-gradient(135deg, var(--color-teal-soft), var(--color-violet-soft)); color: var(--color-text); cursor: pointer; transition: transform var(--motion-fast) var(--motion-ease-out); }
+.pl-pv:active { transform: scale(0.96); }
+.pl-pv[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent-ink); }
+.pl-result-main { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: var(--type-label-size); }
+.pl-result-main .muted { font-size: var(--type-caption-size); }
+.pl-bar { height: 4px; margin-top: var(--space-xs); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-text) 14%, transparent); overflow: hidden; }
+.pl-bar > i { display: block; height: 100%; width: var(--p, 0%); background: var(--color-accent-ink); transition: width var(--motion-fast) var(--motion-ease-out); }
+.pl-added { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-positive); font-size: var(--type-label-size); font-weight: 600; }
+
+/* Community: fingerprint card, size list, rights row */
+.pl-pcard { display: grid; gap: var(--space-xs); }
+.pl-print { display: flex; align-items: flex-end; justify-content: center; gap: 8px; height: 56px; margin-bottom: var(--space-sm); padding: var(--space-sm); border-radius: var(--radius-control); background: var(--color-sunken, var(--color-ground)); }
+.pl-print i { flex: none; width: 12px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--color-text) 45%, transparent); }
+.pl-sizes .list-value { min-width: 5em; text-align: right; font-variant-numeric: tabular-nums; }
+.pl-sizes .list-row.heavy { background: var(--color-negative-soft); }
+.pl-sizes .list-row.heavy .list-value { color: var(--color-negative); }
+.pl-rights { margin-top: var(--space-sm); }
+.pl-hot { background: var(--color-negative-soft); color: var(--color-negative); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-acc-btn > .icon, .pl-fader > i, .pl-eq-slot, .pl-fluc button, .pl-ring, .pl-tile, .pl-result, .pl-pv, .pl-bar > i { transition: none; }
+  .pl-dot-spin { animation-duration: 2400ms; }
+}

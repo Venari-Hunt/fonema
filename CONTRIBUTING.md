@@ -8,6 +8,11 @@ Stack: Tauri 2 (Rust core + Vite/React web UI). Needs Rust (stable, MSVC), Node,
 - Dev: `npm run tauri dev`
 - Build: `npm run tauri build`
 - Rust tests: `cargo test --manifest-path src-tauri/Cargo.toml`
+- Web tests: `npm test`
+- Driving the app for checks (Claude): always muted, never audible (owner, 2026-12-21). Start it with
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333 --mute-audio" npm run tauri dev`,
+  the same `--mute-audio` switch Noctívago's e2e uses; playback still runs and `currentTime` advances, so glow,
+  follow and One word can be checked over CDP on port 9333.
 
 ## Code conventions
 
