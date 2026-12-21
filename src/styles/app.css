@@ -42,6 +42,8 @@ html[data-layout="book"] .lines .txt { display: inline; padding: 0; border: 0; }
 .badge { max-width: 360px; }
 .badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row[role="button"] { cursor: pointer; }
+.cover.art { background: none; }
+.cover.art img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .cover.look-up { background: var(--color-raised); }
 
 /* add book: the drop zones are buttons */

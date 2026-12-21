@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-21
 
+- EPUB book text now gives the book its title, author, cover (in the library) and table of contents (chapters timed on the audio). Matching keeps every solid stretch, not only the longest, so audio that skips a page no longer leaves the opening as heard. Dune (21 h): 90% matched, 49 chapters, only the first 71 words stay as heard (was 10,116). Re-adding the book's own EPUB works.
 - PC app v1 (Tauri 2) to the approved mock: Library with Continue, Add book (link or audio file, book text, language, voices, when to start), First open (name and color voices, hear them, start past an intro chapter), Reader (codeshape lines, glow, bright words, Focus mode, One word with pause on mouse, Read mode, find, bookmarks, chapters rail with transcription progress), Settings (Reading look, speakers, transcribing, YouTube login, books folder).
 - Background queue: download or copy, then GPU transcription in pieces while you listen; voices kept across pieces; pauses while a game runs.
 - Brazilian Portuguese tested: good (docs/transcription.md).

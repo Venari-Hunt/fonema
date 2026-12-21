@@ -62,6 +62,8 @@ pub struct Book {
     pub text_note: String,
     /// Measured transcription speed: seconds of audio per second of work (0 = not measured yet).
     pub speed: f64,
+    /// Cover image file in the book's folder (from the book text's EPUB), or empty.
+    pub cover: String,
 }
 
 impl Default for Book {
@@ -95,6 +97,7 @@ impl Default for Book {
             text_share: 0.0,
             text_note: String::new(),
             speed: 0.0,
+            cover: String::new(),
             tone: "violet".into(),
         }
     }

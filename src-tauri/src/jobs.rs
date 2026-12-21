@@ -175,11 +175,13 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         Ok(t) => serde_json::from_str(&t).unwrap_or_default(),
         Err(_) => library::load_words(&books, id),
     };
-    let result = crate::align::book_words(&dir.join(&b.text_file)).and_then(|book| {
-        crate::align::align(&heard, &book).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())
+    let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
+        crate::align::align(&heard, &book.words, &book.marks).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())
     });
+    let mut chapters = vec![];
     let (share, note) = match result {
         Ok(m) => {
+            chapters = m.chapters;
             let _g = s.book_lock.lock().unwrap();
             let saved = (|| {
                 if !heard_file.exists() {
@@ -198,6 +200,10 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
     let _ = update_book(app, s, id, |x| {
         x.text_share = share;
         x.text_note = note;
+        // the book's own chapters, timed on the audio, unless the audio file brings as many of its own
+        if chapters.len() > x.chapters.len() {
+            x.chapters = chapters;
+        }
     });
     if share > 0.0 {
         let _ = app.emit("words-reset", id.to_string());

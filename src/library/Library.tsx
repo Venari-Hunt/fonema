@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Book, type Now } from '../shared/api';
+import { api, coverUrl, type Book, type Now } from '../shared/api';
 import { clock, initials, span } from '../shared/format';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { Arc, Icon, TitleBar } from '../shared/ui';
@@ -27,6 +27,11 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
 
 const ICON = { done: 'circle-check', wait: 'clock', fail: 'triangle-alert' } as const;
 const TONE = { run: '', done: 'positive', wait: 'neutral', fail: 'negative' } as const;
+
+function Cover({ b, dir, big }: { b: Book; dir: string; big?: boolean }) {
+  const url = coverUrl(dir, b);
+  return <span className={'cover' + (big ? ' big' : '') + (url ? ' art' : '')} style={url ? undefined : tone(b.tone)}>{url ? <img src={url} alt="" /> : initials(b.title)}</span>;
+}
 
 export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string) => void; onAdd: () => void; onSettings: () => void }) {
   const { books, now } = p;
@@ -84,7 +89,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
             )}
             {last && !q && (
               <section className="cont">
-                <div className="cover big" style={tone(last.tone)}>{initials(last.title)}</div>
+                <Cover b={last} dir={p.booksDir} big />
                 <div className="cont-main">
                   <p className="muted cont-k">Continue</p>
                   <h2>{last.title}</h2>
@@ -103,7 +108,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                 return (
                   <div key={b.id} className="list-row interactive" role="button" tabIndex={0} onClick={() => p.onOpen(b.id)} onKeyDown={(e) => { if (e.key === 'Enter') p.onOpen(b.id); }}
                     onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
-                    <span className="cover" style={tone(b.tone)}>{initials(b.title)}</span>
+                    <Cover b={b} dir={p.booksDir} />
                     <span className="list-main"><span className="list-title">{b.title}</span><span className="list-sub">{by}</span></span>
                     <span className="list-trail">
                       <span className="badge" style={tone(TONE[s.kind] || 'neutral')} title={s.text}>{s.kind === 'run' ? <Arc sm /> : <Icon n={ICON[s.kind]} c="icon-sm" />}<span className="badge-text">{s.text}</span></span>
