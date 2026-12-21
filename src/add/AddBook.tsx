@@ -107,7 +107,7 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; onClose: () => void
       <div className="scrim" onClick={p.onClose}></div>
       <div className="dlg" role="dialog" aria-label="Add book" aria-modal="true">
         <div className="dialog-head"><h2>Add book</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></div>
-        <div className="dlg-body">
+        <div className="dlg-body thin-scroll">
           <Segmented label="Source" value={kind} onChange={(v) => { setKind(v); setFound(null); setErr(''); }}
             options={[['link', <><Icon n="link" c="icon-sm" /> Link</>], ['file', <><Icon n="upload" c="icon-sm" /> Audio file</>]]} />
           {kind === 'link' ? (
