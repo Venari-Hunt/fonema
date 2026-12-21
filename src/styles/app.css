@@ -88,3 +88,36 @@ button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 .game-note b { display: block; }
 .game-note small { color: var(--color-text-muted); }
 .tx-row .btn-sm.tx-anyway { margin-inline-start: auto; white-space: nowrap; }
+
+/* Asleep (owner, 2026-12-21: the dim left a lighter box off to one side): when Hide edges fades the chrome, the window and the
+   text's card fade to pure black and the text slides to the window's center, past the hidden rail; mouse movement undoes both.
+   --color-surface turns black too, so dimmed words fade toward black, not toward the old card gray. */
+.work { --rail-w: 296px; }
+@media (max-width: 1100px) { .work { --rail-w: 240px; } }
+.app, .page-r, .rsvp, .title-bar { transition: background-color calc(var(--motion-slow) * 2) var(--motion-ease); }
+.reader-cell { transition: translate calc(var(--motion-slow) * 2) var(--motion-ease); }
+html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) { --color-surface: var(--color-void); background-color: var(--color-void); }
+html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) :is(.page-r, .rsvp, .title-bar) { background-color: var(--color-void); }
+html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) .reader-cell { translate: calc((var(--rail-w) + var(--space-sm)) / -2) 0; }
+html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) .page-r { scrollbar-color: transparent transparent; }
+.app.awake, .app.awake :is(.page-r, .rsvp, .reader-cell, .title-bar) { transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-out); }
+/* pure black for Asleep (owner asked for it by name); the light theme keeps its ground */
+:root { --color-void: #000000; }
+:root[data-theme="light"] { --color-void: var(--color-ground); }
+
+/* Words that flip the meaning (not, never…) change only their color (owner, 2026-12-21: they stayed bright on dimmed lines):
+   outside the bright set they dim like every other word, in it they are full yellow; the underline follows the color. */
+html:not([data-neg="off"]) .w.neg { text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+html:not([data-neg="off"]) [data-screen="listen"] .w.neg { color: color-mix(in srgb, var(--color-warning) calc(var(--dim) * 100%), var(--color-surface)); }
+html:not([data-neg="off"])[data-bright="all"] [data-screen="listen"] .w.neg,
+html:not([data-neg="off"])[data-bright="line"] [data-screen="listen"] .ln.cur .w.neg,
+html:not([data-neg="off"])[data-bright="sentence"] [data-screen="listen"] .w.neg.cs,
+html:not([data-neg="off"])[data-bright="spoken"] [data-screen="listen"] .w.neg.sp { color: var(--color-warning); }
+
+/* Glow never transitions (owner, 2026-12-21: some words never stopped glowing): WebView2 kept finished --gl transitions
+   holding a word at full glow after it lost .cw. On is instant (it was 80 ms); off is the engine's trail fade or instant. */
+.w.cw { transition: none; }
+[data-screen="listen"] .w, [data-screen="listen"] .w.cw { transition: color var(--motion-base) var(--motion-ease-out); }
+/* the engine fades the trail with an inline --gl; the current word stays fully lit over it */
+html[data-v="A"] .w.lit:not(.cw) { animation: none; }
+.w.cw { --gl: 1 !important; }
