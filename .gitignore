@@ -1,0 +1,12 @@
+node_modules/
+out/
+dist/
+.env
+.env.*
+.dev.vars
+.claude/settings.local.json
+src-tauri/target/
+src-tauri/gen/
+models/
+*.onnx
+*.bin
