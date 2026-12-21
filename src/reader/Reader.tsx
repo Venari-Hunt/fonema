@@ -17,6 +17,7 @@ type Props = {
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const PART = 1800;
 
 export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }: Props) {
   const look = useLook();
@@ -69,13 +70,27 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     const list = book.chapters.length ? book.chapters : [{ title: book.title, start: 0 }];
     return list.map((c, i) => ({ title: c.title || `Chapter ${i + 1}`, start: c.start, end: list[i + 1]?.start ?? book.duration }));
   }, [book.chapters, book.title, book.duration]);
-  const [chap, setChap] = useState(() => Math.max(0, chaps.findLastIndex((c) => c.start <= (book.position || book.startAt))));
+  // A long chapter is shown in parts of at most PART seconds (owner, 2026-12-21: the app lagged): a 21 h book in one chapter
+  // put 175k words on the page, and every style change (waking from asleep, a setting) restyled all of them.
+  const parts = useMemo(() => chaps.flatMap((c, ci) => {
+    const n = Math.max(1, Math.ceil((c.end - c.start - 1) / PART));
+    return Array.from({ length: n }, (_, k) => ({ ci, k, n, start: c.start + k * PART, end: k === n - 1 ? c.end : c.start + (k + 1) * PART }));
+  }), [chaps]);
+  const partAt = useCallback((t: number) => Math.max(0, parts.findLastIndex((x) => x.start <= t + 0.01)), [parts]);
+  const [part, setPart] = useState(() => partAt(book.position || book.startAt));
+  const pt = parts[part] ?? parts[0];
+  const chap = pt.ci;
   const ch = chaps[chap] ?? chaps[0];
-  const lineFrom = useMemo(() => shaped.lines.findIndex((l) => l.t0 >= ch.start - 0.01), [shaped, ch]);
-  const lineTo = useMemo(() => { const k = shaped.lines.findIndex((l) => l.t0 >= ch.end - 0.01); return k < 0 ? shaped.lines.length : k; }, [shaped, ch]);
+  const lineFrom = useMemo(() => shaped.lines.findIndex((l) => l.t0 >= pt.start - 0.01), [shaped, pt]);
+  const lineTo = useMemo(() => { const k = shaped.lines.findIndex((l) => l.t0 >= pt.end - 0.01); return k < 0 ? shaped.lines.length : k; }, [shaped, pt]);
 
-  const voices = book.voices;
-  const voice = useCallback((v: number): [string, string] => [voiceName(voices[v]?.name ?? '', v), voices[v]?.color || 'info'], [voices]);
+  // keyed on names and colors only: every saved place sends a new book object, and a new `voice` re-rendered all the
+  // chapter's words (66 ms every 5 s while playing)
+  const vkey = book.voices.map((v) => `${v.name}\u0001${v.color}`).join('\u0002');
+  const voice = useMemo(() => {
+    const vs = vkey.split('\u0002').map((x) => x.split('\u0001'));
+    return (v: number): [string, string] => [voiceName(vs[v]?.[0] ?? '', v), vs[v]?.[1] || 'info'];
+  }, [vkey]);
 
   // engine: one per mounted reader; layout effects so it exists before the first bind below
   useLayoutEffect(() => {
@@ -96,17 +111,17 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     e.duration = book.duration;
     e.readyTo = book.status === 'ready' ? book.duration : book.transcribedTo;
     e.onChapterNeeded = (t) => {
-      const k = chaps.findLastIndex((c) => c.start <= t + 0.01);
-      if (k >= 0 && k !== chap) setChap(k);
+      const k = partAt(t);
+      if (k !== part) setPart(k);
     };
-  }, [voice, book.duration, book.transcribedTo, book.status, chaps, chap]);
+  }, [voice, book.duration, book.transcribedTo, book.status, partAt, part]);
 
   useLayoutEffect(() => {
     const e = eng.current;
     if (!e) return;
     e.setData(shaped.words, shaped.lines);
     e.bind();
-  }, [shaped, chap, mode, book.showNames]);
+  }, [shaped, part, mode, book.showNames]);
 
   // start where the reader left off
   const started = useRef('');
@@ -179,7 +194,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   };
 
   const goChapter = (i: number) => {
-    setChap(i);
+    setPart(Math.max(0, parts.findIndex((x) => x.ci === i)));
     if (mode === 'listen') eng.current?.seek(chaps[i].start);
     else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
   };
@@ -244,7 +259,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   const jump = (t: number) => {
     setPop('');
     const k = chaps.findLastIndex((c) => c.start <= t + 0.01);
-    if (k >= 0) setChap(k);
+    if (k >= 0) setPart(partAt(t));
     if (mode === 'listen') requestAnimationFrame(() => eng.current?.seek(t));
     else requestAnimationFrame(() => {
       const li = shaped.lines.findIndex((l) => l.t0 >= t - 0.01);
@@ -257,7 +272,8 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   const pct = book.duration ? Math.floor((book.transcribedTo / book.duration) * 100) : 0;
   const waitingAll = book.waitAll && book.status !== 'ready';
   const empty = !raw.length || waitingAll;
-  const chapterDone = book.status === 'ready' || book.transcribedTo >= ch.end - 0.5;
+  const chapterDone = book.status === 'ready' || book.transcribedTo >= pt.end - 0.5;
+  const toPart = (k: number) => { setPart(k); requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 })); };
   const placeLine = shaped.lines[place];
   const placeText = placeLine ? shaped.words.slice(placeLine.from, Math.min(placeLine.to, placeLine.from + 5)).map((w) => w.w).join(' ') : '';
   const readyPct = book.duration ? ((book.status === 'ready' ? book.duration : book.transcribedTo) / book.duration) * 100 : 0;
@@ -324,7 +340,8 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
         <div className="reader-cell">
           <section className="page-r thin-scroll" ref={pageRef} aria-label="Book text" tabIndex={0} onClick={pageClick} onScroll={onScroll}>
             <div className="col">
-              <p className="ch-label">{chaps.length > 1 ? `Chapter ${chap + 1}` : book.author || ' '}</p>
+              <p className="ch-label">{[chaps.length > 1 ? `Chapter ${chap + 1}` : book.author, pt.n > 1 ? `part ${pt.k + 1} of ${pt.n}` : ''].filter(Boolean).join(' · ') || ' '}</p>
+              {pt.k > 0 && mode === 'read' && <button className="btn btn-sm part-nav" onClick={() => toPart(part - 1)}><Icon n="chevron-up" c="icon-sm" /> Earlier part · from {clock(parts[part - 1].start)}</button>}
               <h2 className="ch-title">{ch.title}</h2>
               {empty ? (
                 <div className="catch start">
@@ -343,6 +360,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
                   {lineFrom < 0 && !chapterDone && <div className="more muted"><Icon n="ellipsis" /> This chapter isn’t transcribed yet · starts at {clock(ch.start)}</div>}
                   {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about {Math.max(10, Math.round(1200 / speedOf(book) / 6))} s. Your GPU is on {chaps.length > 1 ? `chapter ${chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1}` : clock(book.transcribedTo)}.</small></span></div>}
                   {!chapterDone && lineFrom >= 0 && <div className="more muted"><Icon n="ellipsis" /> {chaps.length > 1 ? `Chapter ${chap + 1}` : 'The book'} goes on · {span(ch.end - Math.max(ch.start, book.transcribedTo))}</div>}
+                  {chapterDone && pt.k < pt.n - 1 && mode === 'read' && <button className="btn btn-sm part-nav" onClick={() => toPart(part + 1)}><Icon n="chevron-down" c="icon-sm" /> Next part · from {clock(parts[part + 1].start)}</button>}
                 </>
               )}
             </div>

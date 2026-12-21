@@ -183,6 +183,7 @@ export class Engine {
       this.showWord(i);
     }
     if (this.follow && this.glide()) this.glideTo(t);
+    if (jump) this.shown = { pos: '', p: '' };
     this.player(t);
   }
 
@@ -192,10 +193,14 @@ export class Engine {
     this.lit.splice(0, n).forEach(({ k }) => this.els[k]?.style.removeProperty('--gl'));
   }
 
+  private fadeAt = 0;
   private fade = () => {
     cancelAnimationFrame(this.fadeRaf);
     if (!this.lit.length) return;
     const trail = getLook().trail * 100, now = performance.now();
+    // 30 steps a second is smooth for a fade of seconds; every frame (175 on a fast screen) restyled 80 words each time
+    if (now - this.fadeAt < 33) { this.fadeRaf = requestAnimationFrame(this.fade); return; }
+    this.fadeAt = now;
     let gone = 0;
     for (const { k, at } of this.lit) {
       const x = (now - at) / trail;
@@ -232,15 +237,24 @@ export class Engine {
     this.page.scrollTop = c0 + f * (c1 - c0) - this.page.clientHeight / 2;
   }
 
+  // writes only what changed: rewriting the same clock and bar every frame cost a style and paint pass each time
+  private shown = { pos: '', p: '' };
   private player(t: number) {
-    const pos = this.app.querySelector('[data-pos]');
-    if (pos) pos.textContent = clock(t);
-    const p = this.duration ? (t / this.duration) * 100 : 0;
-    const done = this.app.querySelector<HTMLElement>('[data-done]'), head = this.app.querySelector<HTMLElement>('[data-head]');
-    if (done) done.style.width = p + '%';
-    if (head) head.style.left = p + '%';
-    const caught = this.app.querySelector<HTMLElement>('[data-caught]');
-    if (caught) caught.hidden = !(this.readyTo < this.duration - 1 && t > this.readyTo - 2);
+    const ps = clock(t);
+    if (ps !== this.shown.pos) {
+      this.shown.pos = ps;
+      const pos = this.app.querySelector('[data-pos]');
+      if (pos) pos.textContent = ps;
+      const caught = this.app.querySelector<HTMLElement>('[data-caught]');
+      if (caught) caught.hidden = !(this.readyTo < this.duration - 1 && t > this.readyTo - 2);
+    }
+    const p = (this.duration ? (t / this.duration) * 100 : 0).toFixed(2) + '%';
+    if (p !== this.shown.p) {
+      this.shown.p = p;
+      const done = this.app.querySelector<HTMLElement>('[data-done]'), head = this.app.querySelector<HTMLElement>('[data-head]');
+      if (done) done.style.width = p;
+      if (head) head.style.left = p;
+    }
   }
 
   backToNow() {

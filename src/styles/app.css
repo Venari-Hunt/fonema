@@ -141,3 +141,7 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 
 /* a short note after an action from a menu (book text added); sits above the player */
 .lib-toast { position: fixed; z-index: 65; left: 50%; bottom: 112px; translate: -50% 0; }
+
+/* a long chapter is shown in 30-minute parts; in Read mode these move to the part before or after */
+.part-nav { margin: var(--space-xl) 0 0 72px; }
+.ch-label + .part-nav { margin: 0 0 var(--space-lg); }

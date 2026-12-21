@@ -13,6 +13,7 @@ Newest first.
 - Time left is measured: each book records its real transcription speed (289× real time on the 3 h 42 min test book), and Add book estimates from the books before it, instead of a fixed 10× guess that said 22 min for a 1-min job.
 - Add book: the link field turns red on an error and every error says what to do next; direct audio-file links skip yt-dlp (about 7 s faster) and get one retry; a slow site shows "still looking".
 - Library: a More menu on each book with Remove book (asks first; the files go to the Recycle Bin).
+- Lag: a long chapter shows in 30-minute parts ("part 2 of 43"; Read mode has Earlier part and Next part buttons, Listen moves on by itself). The 21 h Dune book had 175k words on the page; now about 4k, it opens in 1.0 s instead of 3.7 s, and the main thread is 18% busy while playing instead of nearly all the time. The text no longer re-renders each time the place is saved (66 ms every 5 s), the glow trail updates 30 times a second instead of every frame, and the player writes its clock and bar only when they change.
 - Right-click menus. Reader: play from this word or line, bookmark or copy the line, copy a selection, find the word, rename or recolor the voice, add or change the book text, Reading look. Library: open, add or change book text, remove (the More button shows the same menu).
 - Voices: click a voice name (line label, player, One word) to rename it or pick its color, right there.
 - Book text after transcribing: add an EPUB, PDF or TXT from either right-click menu, not only from Settings.
