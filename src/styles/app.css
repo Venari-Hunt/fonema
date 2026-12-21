@@ -69,3 +69,5 @@ button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 .overlay .dlg { top: clamp(24px, 10vh, 96px); max-height: calc(100vh - 2 * clamp(24px, 10vh, 96px)); }
 @media (max-width: 1100px) { .work { grid-template-columns: 240px minmax(0, 1fr); } }
 .set-col .list-trail .voice-pick { width: 160px; }
+/* a field in error keeps its red edge while focused */
+.input[aria-invalid="true"]:focus-visible { outline-color: var(--color-negative); }

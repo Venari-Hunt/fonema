@@ -28,6 +28,15 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; onClose: () => void
 
   useEffect(() => { api.gpu().then(setGpu); }, []);
 
+  // some sites take a while to answer: say so instead of looking stuck
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [busy, link, file]);
+
   // look the link up as it is typed or pasted
   useEffect(() => {
     if (kind !== 'link') return;
@@ -120,7 +129,7 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; onClose: () => void
               </button>
             </div>
           )}
-          {busy && <div className="found"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">Looking it up…</span><span className="list-sub">Title, length and chapters</span></span></div>}
+          {busy && <div className="found"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">Looking it up…</span><span className="list-sub">{slow ? 'This site is slow to answer; still looking' : 'Title, length and chapters'}</span></span></div>}
           {err && (
             <div className="alert" style={{ '--tone': 'var(--color-negative)', '--tone-soft': 'var(--color-negative-soft)' } as React.CSSProperties}>
               <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">Couldn’t get the audio</p><p className="alert-body">{err}</p></div><span></span>

@@ -56,8 +56,8 @@ pub fn ytdlp_error(stderr: &str) -> String {
         "This video is private. Try another link, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("unsupported url") {
         "This site isn’t supported. Download the audio yourself and pick it as a file.".into()
-    } else if low.contains("video unavailable") || low.contains("not available") {
-        "This video isn’t available. Try another link.".into()
+    } else if low.contains("unavailable") || low.contains("not available") {
+        "This video isn’t available. Try another link, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("not a bot") {
         "YouTube wants a signed-in account from this PC. In Settings › Sources, let Fonema use your browser’s YouTube login, or pick the audio as a file.".into()
     } else if low.contains("sign in") || (low.contains("age") && low.contains("confirm")) {
@@ -76,6 +76,17 @@ fn cookie_args(cookies: &str) -> Vec<String> {
 }
 
 pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
+    if is_audio_file_link(url) {
+        // a plain audio file: its own tags say it all, yt-dlp would only add a slow round trip
+        // file hosts drop a request now and then: one more try before giving up
+        let mut f = probe_file(Path::new(url)).or_else(|_| probe_file(Path::new(url))).map_err(|_| "This link isn’t an audio file Fonema can read. Check it, or download the audio yourself and pick it as a file.".to_string())?;
+        let stem = url.rsplit('/').next().unwrap_or("").rsplit_once('.').map(|(s, _)| s).unwrap_or("");
+        if f.title.is_empty() {
+            f.title = stem.replace("%20", " ").replace('_', " ");
+        }
+        f.site = url.split('/').nth(2).unwrap_or("").trim_start_matches("www.").to_string();
+        return Ok(f);
+    }
     let out = cmd("yt-dlp")
         .args(["-J", "--no-playlist", "--no-warnings", url])
         .args(cookie_args(cookies))
@@ -112,6 +123,12 @@ pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
         }
     }
     Ok(f)
+}
+
+/// A link straight to an audio file (an archive.org or podcast MP3), not a page.
+pub fn is_audio_file_link(url: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or("").to_lowercase();
+    ["mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav"].iter().any(|e| path.ends_with(&format!(".{e}")))
 }
 
 /// Downloads the best audio to `dir/audio.<ext>`; returns the file name.
@@ -222,6 +239,14 @@ mod tests {
         let e = ytdlp_error("WARNING: x\nERROR: [youtube] abc: Private video. Sign in if you've been granted access");
         assert!(e.starts_with("This video is private."));
         assert_eq!(ytdlp_error("ERROR: Unsupported URL: https://x.y"), "This site isn’t supported. Download the audio yourself and pick it as a file.");
+    }
+
+    #[test]
+    fn audio_file_links() {
+        assert!(is_audio_file_link("https://archive.org/download/x/holmes_01_64kb.mp3"));
+        assert!(is_audio_file_link("https://feeds.example.com/ep12.M4A?token=1"));
+        assert!(!is_audio_file_link("https://youtu.be/abc"));
+        assert!(!is_audio_file_link("https://example.com/mp3"));
     }
 
     #[test]
