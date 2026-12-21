@@ -60,6 +60,8 @@ pub struct Book {
     /// Book text match: share of its words heard (0 = not matched), or why it wasn't.
     pub text_share: f64,
     pub text_note: String,
+    /// Measured transcription speed: seconds of audio per second of work (0 = not measured yet).
+    pub speed: f64,
 }
 
 impl Default for Book {
@@ -92,6 +94,7 @@ impl Default for Book {
             created_at: 0,
             text_share: 0.0,
             text_note: String::new(),
+            speed: 0.0,
             tone: "violet".into(),
         }
     }

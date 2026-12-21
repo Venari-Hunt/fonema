@@ -4,10 +4,10 @@ export const clock = (s: number) => {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
 };
 
-/** "9 h 41 min", "48 min", "under 1 min" */
+/** "9 h 41 min", "48 min", "1 min" */
 export const span = (s: number) => {
-  const m = Math.round(s / 60);
-  if (m < 1) return 'under 1 min';
+  // never "0 min": callers say "about … left"
+  const m = Math.max(1, Math.round(s / 60));
   const h = Math.floor(m / 60);
   return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 };
@@ -21,5 +21,12 @@ export const initials = (title: string) => {
 
 export const voiceName = (name: string, i: number) => name || (i === 0 ? 'Narrator' : `Voice ${i + 1}`);
 
-/** Transcription runs at about 10x real time on the reference GPU (docs/transcription.md). */
-export const SPEED = 10;
+/** Before anything is measured: a conservative 30x real time (an RTX 4060 Ti measured 30x to 200x, model load included). */
+export const SPEED = 30;
+
+/** Seconds of audio per second of work: the book's measured speed, else the best guess from other books. */
+export const speedOf = (b?: { speed: number }, others: { speed: number }[] = []) => {
+  if (b && b.speed > 0) return b.speed;
+  const known = others.map((x) => x.speed).filter((s) => s > 0).sort((x, y) => x - y);
+  return known.length ? known[Math.floor(known.length / 2)] : SPEED;
+};
