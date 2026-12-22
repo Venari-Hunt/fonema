@@ -2,7 +2,7 @@
 
 Audiobook read-along app: link or file in, GPU transcription with word timing and speakers, codeshape lines with the spoken word glowing. PC (Windows) first, Android later on the same look.
 
-Conventions and build/run: `CONTRIBUTING.md`. Plan and decisions: vault `02 - Projetos/Fonema/Fonema plan.md` and its Records. Approved look: the Stark mock `proto/mock-techy-3.html` (approved 2026-12-21; match it). `src/styles/stark.css` holds it, over the older soft look in `mock.css`/`app.css`.
+Conventions and build/run: `CONTRIBUTING.md`. App checklist (Must rows: first run with zero setup, empty states, errors): Global Management `docs/app-starter.md`. Fonema must work on a PC that never saw it: `docs/setup.md`, checked there before any release that touches setup. Plan and decisions: vault `02 - Projetos/Fonema/Fonema plan.md` and its Records. Approved look: the Stark mock `proto/mock-techy-3.html` (approved 2026-12-21; match it). `src/styles/stark.css` holds it, over the older soft look in `mock.css`/`app.css`.
 
 ## Architecture
 
@@ -15,6 +15,7 @@ Conventions and build/run: `CONTRIBUTING.md`. Plan and decisions: vault `02 - Pr
 - `docs/README.md` — index.
 - `docs/transcription.md` — transcription engine, speed, Brazilian Portuguese result.
 - `docs/app.md` — the PC app: books folder, queue, reader engine, how to check it (always muted).
+- `docs/setup.md` — a new PC: what Fonema gets by itself on first start, and how to check it.
 - `docs/updates.md` — releases from CI on every master push, the in-app updater, the signing key.
 
 Inbox: C:\Claude\Vault Claude\02 - Projetos\Fonema\Notas para Claude.md ("the file"); Board.md + History.md in the same folder.

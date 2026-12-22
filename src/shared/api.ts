@@ -20,12 +20,13 @@ export type Book = {
 };
 /** text, start, end, voice index */
 export type RawWord = [string, number, number, number];
+export type SetupStatus = { gpu: string; ytdlp: boolean; ffmpeg: boolean; engine: boolean; models: boolean; running: boolean };
 export type Tool = { version: string; own: boolean };
 export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[] };
 /** In phase 'game', note is the game's name. */
-export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game'; note: string };
+export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game' | 'setup'; note: string };
 export type Settings = {
-  booksDir: string; python: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
+  booksDir: string; python: string; modelsDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
   wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; look: Record<string, unknown>;
 };
 export type NewBook = {
@@ -69,6 +70,10 @@ export const api = {
   ytdlpStatus: () => invoke<Tool>('ytdlp_status'),
   /** downloads the latest official yt-dlp into Fonema's folder (also updates it) */
   getYtdlp: () => invoke<Tool>('get_ytdlp'),
+  /** what a new PC still lacks (docs/setup.md) */
+  setupStatus: () => invoke<SetupStatus>('setup_status'),
+  /** gets every missing part; progress comes as 'setup' events */
+  runSetup: () => invoke<SetupStatus>('run_setup'),
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),

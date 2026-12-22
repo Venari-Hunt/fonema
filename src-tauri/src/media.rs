@@ -27,18 +27,16 @@ pub fn set_tools_dir(dir: PathBuf) {
     let _ = TOOLS.set(dir);
 }
 
-pub fn tools_dir() -> Option<&'static PathBuf> {
-    TOOLS.get()
-}
-
 fn own(name: &str) -> Option<PathBuf> {
     TOOLS.get().map(|d| d.join(format!("{name}.exe"))).filter(|p| p.exists())
 }
 
 /// Fonema's own copy when it has one (the one it can update), else the PC's.
+/// FONEMA_NO_PATH hides the PC's copies, as on a new PC (docs/setup.md).
 pub fn tool(name: &str) -> Command {
     match own(name) {
         Some(p) => cmd(p),
+        None if std::env::var_os("FONEMA_NO_PATH").is_some() => cmd(TOOLS.get().map(|d| d.join(format!("{name}.exe"))).unwrap_or_default()),
         None => cmd(name),
     }
 }

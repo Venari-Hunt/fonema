@@ -11,6 +11,7 @@ import { AddBook } from './add/AddBook';
 import { Reader } from './reader/Reader';
 import { FirstOpen } from './first/FirstOpen';
 import { Settings } from './settings/Settings';
+import { refreshSetup, runSetup, setupDone } from './shared/setup';
 
 type Screen = { s: 'library' } | { s: 'reader'; id: string } | { s: 'settings'; back: Screen };
 
@@ -38,6 +39,8 @@ export function App() {
       setSettings(s);
       initLook(s.look, (look) => api.settings().then((cur) => api.saveSettings({ ...cur, look })));
     });
+    // a new PC gets what it lacks by itself (docs/setup.md)
+    refreshSetup().then((st) => { if (!setupDone(st)) runSetup(); }).catch(() => {});
     // After an update (shared/updates.ts): the place first, saved on the book again in case the last save was lost, then
     // the books, then the screen it was on. A normal start has no restore.json and opens the library as always.
     (async () => {

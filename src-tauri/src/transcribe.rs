@@ -37,15 +37,17 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn start(python: &str, script: &Path) -> Result<Worker, String> {
+    /// `models` is where the voice models are kept (HF_HOME); the first start downloads them there.
+    pub fn start(python: &Path, script: &Path, models: &Path) -> Result<Worker, String> {
         let mut child = cmd(python)
             .arg("-u")
             .arg(script)
+            .env("HF_HOME", models)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|_| format!("Couldn’t start the transcription engine ({python}). Check Settings › Transcribing."))?;
+            .map_err(|_| format!("Couldn’t start the transcription engine ({}). Settings › Setup repairs it.", python.display()))?;
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
         let mut w = Worker { child, stdin, stdout };

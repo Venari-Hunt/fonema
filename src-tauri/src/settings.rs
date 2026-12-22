@@ -5,7 +5,10 @@ use std::path::PathBuf;
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub books_dir: String,
+    /// The engine's Python; empty = Fonema's own (setup.rs).
     pub python: String,
+    /// Where the voice models live (HF_HOME); empty = Fonema's own folder.
+    pub models_dir: String,
     pub engine: String,
     pub pause_for_games: bool,
     pub start_default: String,
@@ -25,8 +28,8 @@ impl Default for Settings {
         let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
         Settings {
             books_dir: PathBuf::from(home).join("Fonema").to_string_lossy().into_owned(),
-            // the prototype's environment (docs/transcription.md); other machines set their own in Settings
-            python: "G:/AI/fonema-proto/.venv/Scripts/python.exe".into(),
+            python: String::new(),
+            models_dir: String::new(),
             engine: "auto".into(),
             pause_for_games: true,
             start_default: "stream".into(),

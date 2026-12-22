@@ -7,7 +7,7 @@ import { Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui
 import { COLORS, useHear } from '../first/FirstOpen';
 import { Updates } from './Updates';
 import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
-import { useYtdlp } from '../shared/ytdlp';
+import { refreshSetup, SetupList } from '../shared/setup';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
 const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White']];
@@ -21,11 +21,15 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   useEffect(() => { api.gpu().then(setGpu); }, []);
   const set = (patch: Partial<S>) => {
     const s = { ...p.settings, ...patch };
-    api.saveSettings(s).then(() => { setErr(''); p.onSettings(s); }).catch((e) => setErr(String(e)));
+    api.saveSettings(s).then(() => { setErr(''); p.onSettings(s); refreshSetup(); }).catch((e) => setErr(String(e)));
   };
   const pickFolder = async () => {
     const f = await open({ directory: true, defaultPath: p.settings.booksDir });
     if (typeof f === 'string') set({ booksDir: f });
+  };
+  const pickModels = async () => {
+    const f = await open({ directory: true, defaultPath: p.settings.modelsDir || undefined });
+    if (typeof f === 'string') set({ modelsDir: f });
   };
   const pickPython = async () => {
     const f = await open({ multiple: false, filters: [{ name: 'Python', extensions: ['exe'] }] });
@@ -99,12 +103,20 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         <div className="list">
           <Row title="When to start" sub="Default for new books"><Segmented label="When to start" value={p.settings.startDefault} options={[['stream', 'Play while it transcribes'], ['all', 'Wait for all']]} onChange={(v) => set({ startDefault: v })} /></Row>
           <Row title="Engine" sub={`Parakeet v3 with speakers, on ${gpu || 'the graphics card'}`} />
-          <Row title="Engine program" sub={<span className="path">{p.settings.python}</span>}><button className="btn btn-sm" onClick={pickPython}><Icon n="folder" c="icon-sm" /> Change</button></Row>
+          <Row title="Engine program" sub={p.settings.python ? <span className="path">{p.settings.python}</span> : 'Fonema’s own, set up by itself'}>
+            {p.settings.python && <button className="btn btn-ghost btn-sm" onClick={() => set({ python: '' })}>Use Fonema’s own</button>}
+            <button className="btn btn-sm" onClick={pickPython}><Icon n="folder" c="icon-sm" /> Change</button>
+          </Row>
+          <Row title="Voice models folder" sub={p.settings.modelsDir ? <span className="path">{p.settings.modelsDir}</span> : 'Fonema’s own folder · about 4.8 GB'}>
+            {p.settings.modelsDir && <button className="btn btn-ghost btn-sm" onClick={() => set({ modelsDir: '' })}>Use Fonema’s own</button>}
+            <button className="btn btn-sm" onClick={pickModels}><Icon n="folder" c="icon-sm" /> Change</button>
+          </Row>
           <Row title="Pause while a game runs" sub="Frees the graphics card for the game; the library offers Start anyway"><Toggle label="Pause while a game runs" on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
         </div>
+        <h3 className="sec-h">Setup</h3>
+        <div className="list"><SetupList repair /></div>
         <h3 className="sec-h">Sources</h3>
         <div className="list">
-          <YtdlpRow />
           <Row title="YouTube login" sub="When YouTube asks this PC to sign in, Fonema can borrow your browser’s login to get the audio">
             <span className="select-wrap"><select className="input" aria-label="YouTube login" value={p.settings.cookiesFrom} onChange={(e) => set({ cookiesFrom: e.target.value })}><option value="">Don’t use</option><option value="firefox">Firefox</option><option value="edge">Edge</option><option value="chrome">Chrome</option></select><Icon n="chevron-down" c="icon-sm" /></span>
           </Row>
@@ -208,17 +220,3 @@ const VoicePick = (p: { label: string; value: number; options: number[]; name: (
   </span>
 );
 
-/** yt-dlp gets the audio from links; Fonema keeps its own copy current. */
-function YtdlpRow() {
-  const yt = useYtdlp();
-  const v = yt.tool?.version;
-  const sub = yt.err || (yt.busy ? 'Downloading the latest yt-dlp…'
-    : yt.tool === null ? 'Looking for it…'
-    : !v ? 'Gets the audio from YouTube and other links. Not on this PC yet'
-    : `Version ${v}${yt.tool.own ? '' : ' · installed on this PC'}. Update it when YouTube links stop working`);
-  return (
-    <Row title="yt-dlp" sub={sub}>
-      <button className={`btn btn-sm${v ? '' : ' btn-primary'}`} disabled={yt.busy || yt.tool === null} onClick={yt.get}>{yt.busy ? 'Downloading…' : v ? 'Update' : 'Get yt-dlp'}</button>
-    </Row>
-  );
-}

@@ -1,4 +1,5 @@
 use crate::library::{self, Book, Voice};
+use crate::settings::Settings;
 use crate::transcribe::{self, VoicePrint, Worker};
 use crate::{media, voices, Shared};
 use serde::Serialize;
@@ -273,12 +274,12 @@ pub struct RetimeAsk {
 }
 
 /// Runs the worker on one stretch; the heard words come back in book time.
-fn hear_again(s: &Shared, python: &str, script: &Path, worker: &mut Option<Worker>, ask: &RetimeAsk) -> Result<Vec<library::Word>, String> {
+fn hear_again(s: &Shared, settings: &Settings, script: &Path, worker: &mut Option<Worker>, ask: &RetimeAsk) -> Result<Vec<library::Word>, String> {
     let books = s.books_dir();
     let b = library::load_book(&books, &ask.id)?;
     let dir = library::book_dir(&books, &b.id);
     if worker.is_none() {
-        *worker = Some(Worker::start(python, script)?);
+        *worker = Some(start_worker(settings, script)?);
     }
     let wav = std::env::temp_dir().join(format!("fonema-retime-{}.wav", b.id));
     let len = ask.len.min((b.duration - ask.from).max(0.5));
@@ -287,6 +288,10 @@ fn hear_again(s: &Shared, python: &str, script: &Path, worker: &mut Option<Worke
     let _ = std::fs::remove_file(&wav);
     let piece = piece.inspect_err(|_| *worker = None)?;
     Ok(piece.words.into_iter().map(|(t, a, e, _)| (t, ask.from + a, ask.from + e, 0)).collect())
+}
+
+fn start_worker(settings: &Settings, script: &Path) -> Result<Worker, String> {
+    Worker::start(&crate::setup::python(&settings.python), script, &crate::setup::models(&settings.models_dir))
 }
 
 pub fn run(app: AppHandle, s: Arc<Shared>) {
@@ -308,7 +313,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             let r = if updating {
                 Err("Fonema is getting ready to update. Try again after it restarts.".to_string())
             } else {
-                hear_again(&s, &settings.python, &script, &mut worker, &ask)
+                hear_again(&s, &settings, &script, &mut worker, &ask)
             };
             let _ = ask.reply.send(r);
             idle_since = Instant::now();
@@ -345,9 +350,15 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         let r = if b.status == "downloading" {
             fetch(&app, &s, &b)
         } else {
+            if worker.is_none() && (crate::setup::running() || !crate::setup::engine_ready(&settings.python)) {
+                // a new PC: books wait for setup instead of failing (docs/setup.md)
+                set_now(&app, &s, Now { book: b.id.clone(), phase: "setup".into(), note: String::new() });
+                std::thread::sleep(Duration::from_secs(2));
+                continue;
+            }
             if worker.is_none() {
                 set_now(&app, &s, Now { book: b.id.clone(), phase: "loading".into(), note: String::new() });
-                worker = match Worker::start(&settings.python, &script) {
+                worker = match start_worker(&settings, &script) {
                     Ok(w) => Some(w),
                     Err(e) => {
                         let _ = update_book(&app, &s, &b.id, |x| {
