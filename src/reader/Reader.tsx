@@ -69,6 +69,20 @@ export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSett
     return () => { live = false; un.then((f) => f()); unReset.then((f) => f()); };
   }, [book.id]);
 
+  // where the book text match guessed the timing; reloaded when the words start over (a new match)
+  const [guessed, setGuessed] = useState<{ n: number; ranges: [number, number][] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const pull = () => api.guessed(book.id).then((g) => { if (live) setGuessed(g); }, () => {});
+    setGuessed(null);
+    pull();
+    const un = on.wordsReset((id) => { if (id === book.id) pull(); });
+    return () => { live = false; un.then((f) => f()); };
+  }, [book.id]);
+
+  // a paused reader shows a new Glow timing at once (playing, the next frame does)
+  useEffect(() => { const e = eng.current; if (e?.audio.paused) e.paint(true); }, [look.syncms]);
+
   const hasAudio = !!book.audio;
   useEffect(() => { if (hasAudio) api.audioUrl(book.id).then(setSrc); }, [book.id, hasAudio]);
 
@@ -139,8 +153,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSett
     const e = eng.current;
     if (!e) return;
     e.setData(shaped.words, shaped.lines);
+    // ranges from another version of the words (a re-transcribe since) would mark the wrong words
+    e.guessed = guessed && guessed.n === shaped.words.length ? guessed.ranges : [];
     e.bind();
-  }, [shaped, part, mode, book.showNames]);
+  }, [shaped, part, mode, book.showNames, guessed]);
 
   // start where the reader left off
   const started = useRef('');

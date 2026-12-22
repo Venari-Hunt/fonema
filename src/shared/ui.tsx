@@ -26,11 +26,11 @@ export const Toggle = (p: { label: string; on: boolean; onChange: (on: boolean) 
 );
 
 /** A slider with its value written next to it ("60%", "20 px", "4.0 s"); `show` formats the value. */
-export const Range = (p: { label: string; min: number; max: number; value: number; onChange: (v: number) => void; show?: (v: number) => string }) => {
+export const Range = (p: { label: string; min: number; max: number; step?: number; value: number; onChange: (v: number) => void; show?: (v: number) => string }) => {
   const text = p.show ? p.show(p.value) : String(p.value);
   return (
     <span className="range-row">
-      <input className="range" type="range" min={p.min} max={p.max} value={p.value} aria-label={p.label} aria-valuetext={text}
+      <input className="range" type="range" min={p.min} max={p.max} step={p.step} value={p.value} aria-label={p.label} aria-valuetext={text}
         onChange={(e) => p.onChange(+e.target.value)} />
       <output className="range-val tnum" aria-hidden="true">{text}</output>
     </span>

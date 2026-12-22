@@ -1,6 +1,6 @@
 # Fixing sync on one stretch (plan, 2026-12-22)
 
-Owner asked how a reader fixes a stretch whose glow is off. Today there is no way. This is the researched plan; not built yet.
+Owner asked how a reader fixes a stretch whose glow is off. This is the researched plan. Steps 1-2 are built (Glow timing in Settings › Glow and the reader's look panel; Mark guessed timing); steps 3-4 are not.
 
 ## Why a stretch goes off (from `src-tauri/src/align.rs`)
 
@@ -11,8 +11,8 @@ Owner asked how a reader fixes a stretch whose glow is off. Today there is no wa
 
 ## The fix, in the order to build it
 
-1. **Glow timing offset** (Settings › Reading, ±500 ms, 25 ms steps): moves the glow, not the words. Fixes cause 4 for every book. Tiny change in `engine.ts` (read `currentTime + offset`).
-2. **Show guessed timing.** `align` already knows which words it spread; save their ranges (`words.guessed.json`: [start, end] pairs) and draw those words with a faint dotted underline (Look switch). The reader sees where to expect drift before fixing anything.
+1. **Glow timing offset** (Settings › Reading, ±500 ms, 25 ms steps): moves the glow, not the words. Fixes cause 4 for every book. Built: `engine.ts` puts the glow at `currentTime − offset` (positive = later); the clock and saved place keep the real time.
+2. **Show guessed timing.** `align` already knows which words it spread; save their ranges (`words.guessed.json`: [start, end] pairs) and draw those words with a faint dotted underline (Look switch). Built: `{n, ranges}` with n the word count, so ranges from older words are dropped; a book matched before this gets the file worked out on first open (`get_guessed`). The reader sees where to expect drift before fixing anything.
 3. **"Fix sync here…"** on the right-click menu of a line or a selection. A small panel loops that stretch (muted-safe) and offers:
    - **Tap to sync** (no GPU, best for causes 1-2): play, press Space when the first word is heard and again at the last; words in between are re-timed between the two taps by letter count, and every word after the stretch keeps its time. Each tap can be redone.
    - **Nudge** ±0.1 s (keys `[` `]`): shifts the stretch, clamped so it never crosses its neighbours.

@@ -226,7 +226,10 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
                     let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
                     library::write_atomic(&heard_file, &json)?;
                 }
-                library::save_words(&books, id, &m.words)
+                library::save_words(&books, id, &m.words)?;
+                // n: the word count these ranges belong to; the reader drops them if words.json changed since
+                let guessed = serde_json::json!({ "n": m.words.len(), "ranges": m.guessed });
+                library::write_atomic(&dir.join("words.guessed.json"), &guessed.to_string())
             })();
             match saved {
                 Ok(()) => (m.share, String::new()),

@@ -21,6 +21,7 @@ export function LookPanel() {
             <R label="Glow"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word']]} onChange={(v) => setLook('v', v)} /></R>
             <R label="Glow strength"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></R>
             <R label="Trail"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></R>
+        <R label="Glow timing"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></R>
             <R label="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
             <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>
             <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>

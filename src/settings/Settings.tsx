@@ -57,6 +57,8 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Glow" sub="How the spoken word lights up"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word only']]} onChange={(v) => setLook('v', v)} /></Row>
           <Row title="Glow strength" sub="Drawn behind the letters"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></Row>
           <Row title="Trail" sub="How long a spoken word keeps its glow"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></Row>
+          <Row title="Glow timing" sub="Move it later if the glow runs ahead of the voice; Bluetooth headphones need about +150 to +250 ms"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></Row>
+          <Row title="Mark guessed timing" sub="A dotted line under words the audio didn't clearly say; the glow can drift there"><Toggle label="Mark guessed timing" on={l.guessed} onChange={(v) => setLook('guessed', v)} /></Row>
         </div>
         <h3 className="sec-h">Focus mode</h3>
         <div className="list">

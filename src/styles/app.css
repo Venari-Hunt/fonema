@@ -112,6 +112,8 @@ html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has
 
 /* Words that flip the meaning (not, never…) change only their color (owner, 2026-12-21: they stayed bright on dimmed lines):
    outside the bright set they dim like every other word, in it they are full yellow; the underline follows the color. */
+/* guessed timing (docs/sync-fix.md, step 2): the book text match shared the time here, so the glow can drift */
+html[data-guessed="on"] .w.gs:not(.neg) { text-decoration: underline dotted 2px color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 6px; }
 html:not([data-neg="off"]) .w.neg { text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
 html:not([data-neg="off"]) [data-screen="listen"] .w.neg { color: color-mix(in srgb, var(--color-warning) calc(var(--dim) * 100%), var(--color-surface)); }
 html:not([data-neg="off"])[data-bright="all"] [data-screen="listen"] .w.neg,

@@ -44,6 +44,8 @@ export const api = {
   books: () => invoke<Book[]>('list_books'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),
+  /** word ranges whose timing the book text match guessed; n is the word count they belong to */
+  guessed: (id: string) => invoke<{ n: number; ranges: [number, number][] } | null>('get_guessed', { id }),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
   probeLink: (url: string) => invoke<Found>('probe_link', { url }),
   probeFile: (path: string) => invoke<Found>('probe_file', { path }),
