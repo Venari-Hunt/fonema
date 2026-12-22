@@ -178,3 +178,10 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 .segmented > button:has(> .icon) { display: inline-flex; align-items: center; gap: var(--space-xs); }
 .ve-acts { display: flex; gap: var(--space-xs); }
 .ve-merged { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); align-self: stretch; }
+
+/* color well (shared/ui.tsx ColorPick): the native input fills the control, invisible, so a click anywhere opens the picker */
+.color-in { position: relative; width: 136px; display: inline-flex; align-items: center; gap: var(--space-sm); cursor: pointer; font-family: var(--font-mono); }
+.color-in .vdot { border: 1px solid var(--color-control-border); }
+.color-in input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.color-in:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.color-row { display: inline-flex; align-items: center; gap: var(--space-sm); }

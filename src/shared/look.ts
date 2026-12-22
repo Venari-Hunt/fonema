@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { currentColors, isLight, onColor } from './palette';
 
 /** Reading look: every taste value (owner, 2026-12-21: "configurable, preferably on the fly"). Defaults are the approved mock's. */
 export const LOOK_DEFAULTS = {
@@ -56,7 +57,7 @@ export const LOOK_DEFAULTS = {
   // characters from quotes (domain/characters.ts): a one-reader book's quoted lines shown as the person who says them
   characters: true,
   // more taste (owner, 2026-12-21: "as customizable as it can be")
-  accent: 'yellow' as 'yellow' | 'amber' | 'green' | 'cyan' | 'violet' | 'red' | 'white',
+  accent: 'yellow' as 'yellow' | 'amber' | 'green' | 'cyan' | 'violet' | 'red' | 'white' | 'custom',
   density: 'comfortable' as 'comfortable' | 'compact',
   lh: 160,
   statChap: true,
@@ -66,12 +67,27 @@ export const LOOK_DEFAULTS = {
   rail: true,
   colw: 100,
   // page color (a reader's feedback, 2026-12-22: white on black was too harsh to read); black stays the Stark default
-  page: 'black' as 'black' | 'graphite' | 'sepia' | 'paper',
+  page: 'black' as 'black' | 'graphite' | 'sepia' | 'paper' | 'custom',
+  // the Custom page and accent (owner, 2026-12-22: presets as defaults, "fully customize the appearance"); seeded from
+  // the preset on screen the first time a color is changed (setColor)
+  cPage: '#000000',
+  cPanel: '#1e1e22',
+  cText: '#f1efea',
+  cMuted: '#a8a59e',
+  cAccent: '#ffc933',
 };
-export const PAGES: [Look['page'], string][] = [['black', 'Black'], ['graphite', 'Graphite'], ['sepia', 'Sepia'], ['paper', 'Paper']];
+export const PAGES: [Look['page'], string][] = [['black', 'Black'], ['graphite', 'Graphite'], ['sepia', 'Sepia'], ['paper', 'Paper'], ['custom', 'Custom']];
 /** Sepia and Paper are light pages: the design system's light theme, with sepia's own warm tones on top (stark.css). */
 const LIGHT_PAGES: Look['page'][] = ['sepia', 'paper'];
 export type Look = typeof LOOK_DEFAULTS;
+export type ColorKey = 'cPage' | 'cPanel' | 'cText' | 'cMuted' | 'cAccent';
+
+/** Changing one page color makes the page Custom, starting from the colors on screen so nothing else jumps. */
+export function setColor(k: ColorKey, hex: string) {
+  if (k === 'cAccent') return commit({ cAccent: hex, accent: 'custom' });
+  const { cAccent: _, ...seed } = currentColors();
+  commit({ ...(look.page === 'custom' ? {} : seed), [k]: hex, page: 'custom' });
+}
 
 let look: Look = { ...LOOK_DEFAULTS };
 const subs = new Set<() => void>();
@@ -86,7 +102,7 @@ export function apply(l: Look) {
     layout: l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
     chrome: on(l.chrome), glide: on(l.glide), band: on(l.band), past: on(l.past), next: on(l.next), wvoice: on(l.wvoice),
     marks: on(l.marks), hoverpause: on(l.hoverpause), covers: on(l.covers), leds: on(l.leds), dots: on(l.dots),
-    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), accent: l.accent, rail: on(l.rail), density: l.density, page: l.page, theme: LIGHT_PAGES.includes(l.page) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
+    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), accent: l.accent, rail: on(l.rail), density: l.density, page: l.page, theme: (l.page === 'custom' ? isLight(l.cPage) : LIGHT_PAGES.includes(l.page)) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
   });
   r.style.setProperty('--band', l.bandH + 'px');
   r.style.setProperty('--dim', String(l.dim / 100));
@@ -99,6 +115,13 @@ export function apply(l: Look) {
   r.style.setProperty('--col-w', String(l.colw / 100));
   r.style.setProperty('--hero', l.hero + 'px');
   r.style.setProperty('--read-lh', Math.ceil((l.size * l.lh) / 100 / 4) * 4 + 'px');
+  // read only under data-page="custom" / data-accent="custom" (stark.css)
+  r.style.setProperty('--c-page', l.cPage);
+  r.style.setProperty('--c-panel', l.cPanel);
+  r.style.setProperty('--c-text', l.cText);
+  r.style.setProperty('--c-muted', l.cMuted);
+  r.style.setProperty('--c-accent', l.cAccent);
+  r.style.setProperty('--c-on-accent', onColor(l.cAccent));
 }
 
 export function initLook(saved: Record<string, unknown>, save: (l: Look) => unknown) {
@@ -109,7 +132,11 @@ export function initLook(saved: Record<string, unknown>, save: (l: Look) => unkn
 }
 
 export function setLook<K extends keyof Look>(k: K, v: Look[K]) {
-  look = { ...look, [k]: v };
+  commit({ [k]: v } as Partial<Look>);
+}
+
+function commit(next: Partial<Look>) {
+  look = { ...look, ...next };
   apply(look);
   subs.forEach((f) => f());
   clearTimeout(saveT);
