@@ -112,9 +112,12 @@ try {
   }
 
   if ($s.installed -and -not (Get-InstalledExe)) {
-    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-    Write-Log 'Fonema was uninstalled; removed the update task'
-    exit 0
+    if (-not $Force) {
+      Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+      Write-Log 'Fonema was uninstalled; removed the update task'
+      exit 0
+    }
+    $s.installed = ''
   }
 
   $s.checkedAt = (Get-Date).ToString('o')
