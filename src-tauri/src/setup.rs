@@ -46,12 +46,14 @@ pub fn python(chosen: &str) -> PathBuf {
     }
 }
 
-/// Where the voice models live (HF_HOME): the folder chosen in Settings, else Fonema's own.
+/// Where the voice models live (HF_HOME): the folder chosen in Settings, else the PC's own HF_HOME, else Fonema's.
 pub fn models(chosen: &str) -> PathBuf {
-    if chosen.is_empty() {
-        root().join("models")
-    } else {
-        PathBuf::from(chosen)
+    if !chosen.is_empty() {
+        return PathBuf::from(chosen);
+    }
+    match std::env::var_os("HF_HOME") {
+        Some(h) if std::env::var_os("FONEMA_HOME").is_none() => PathBuf::from(h),
+        _ => root().join("models"),
     }
 }
 

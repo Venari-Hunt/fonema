@@ -46,8 +46,13 @@ pub fn has_tool(name: &str, arg: &str) -> bool {
     tool(name).arg(arg).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
+/// yt-dlp, told where Fonema's own FFmpeg is (it merges and fixes some downloads with it).
 fn ytdlp() -> Command {
-    tool("yt-dlp")
+    let mut c = tool("yt-dlp");
+    if let Some(f) = own("ffmpeg") {
+        c.arg("--ffmpeg-location").arg(f);
+    }
+    c
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -72,6 +77,9 @@ pub fn ytdlp_status() -> Tool {
 
 /// Downloads the latest official yt-dlp.exe into the tools folder; also how it updates.
 pub fn get_ytdlp() -> Result<Tool, String> {
+    // one download at a time: setup at start and a first link can ask together
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let dir = TOOLS.get().ok_or("Fonema has no tools folder")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let part = dir.join("yt-dlp.exe.part");
@@ -343,6 +351,7 @@ pub fn gpu_name() -> String {
         .args(["--query-gpu=name", "--format=csv,noheader"])
         .output()
         .ok()
+        .filter(|o| o.status.success())
         .and_then(|o| String::from_utf8(o.stdout).ok())
         .and_then(|s| s.lines().next().map(|l| l.trim().replace("NVIDIA ", "")))
         .filter(|s| !s.is_empty())

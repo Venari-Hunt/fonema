@@ -88,10 +88,11 @@ pub fn learned_joins(app: &AppHandle, s: &Shared, id: &str) -> Result<Book, Stri
     Ok(b)
 }
 
-fn next_job(books: &Path) -> Option<Book> {
+/// The oldest book with work left; without a ready engine only downloads, so they never wait behind setup.
+fn next_job(books: &Path, can_transcribe: bool) -> Option<Book> {
     let mut all = library::list_books(books);
     all.sort_by_key(|b| b.created_at);
-    all.into_iter().find(|b| matches!(b.status.as_str(), "downloading" | "waiting" | "transcribing"))
+    all.into_iter().find(|b| b.status == "downloading" || (can_transcribe && matches!(b.status.as_str(), "waiting" | "transcribing")))
 }
 
 fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<(), String> {
@@ -302,7 +303,10 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     loop {
         let settings = s.settings.lock().unwrap().clone();
         let books = s.books_dir();
-        let job = next_job(&books);
+        let engine_ok = !crate::setup::running() && crate::setup::engine_ready(&settings.python);
+        let job = next_job(&books, engine_ok);
+        // a book that waits for setup (docs/setup.md); never failed for it
+        let held = if engine_ok || job.is_some() { None } else { next_job(&books, true) };
         let updating = UPDATING.load(Ordering::SeqCst);
         let paused = s.paused.load(Ordering::SeqCst) || updating;
         if !updating {
@@ -331,10 +335,13 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
                 ("paused", String::new())
             } else if let Some(g) = &game {
                 ("game", g.clone())
+            } else if held.is_some() {
+                ("setup", String::new())
             } else {
                 ("idle", String::new())
             };
-            set_now(&app, &s, Now { book: String::new(), phase: phase.into(), note });
+            let book = held.as_ref().filter(|_| phase == "setup").map(|h| h.id.clone()).unwrap_or_default();
+            set_now(&app, &s, Now { book, phase: phase.into(), note });
             // free the graphics memory for the game, or after a minute with nothing to do
             if game.is_some() || updating || idle_since.elapsed() > Duration::from_secs(60) {
                 worker = None;
@@ -350,12 +357,6 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         let r = if b.status == "downloading" {
             fetch(&app, &s, &b)
         } else {
-            if worker.is_none() && (crate::setup::running() || !crate::setup::engine_ready(&settings.python)) {
-                // a new PC: books wait for setup instead of failing (docs/setup.md)
-                set_now(&app, &s, Now { book: b.id.clone(), phase: "setup".into(), note: String::new() });
-                std::thread::sleep(Duration::from_secs(2));
-                continue;
-            }
             if worker.is_none() {
                 set_now(&app, &s, Now { book: b.id.clone(), phase: "loading".into(), note: String::new() });
                 worker = match start_worker(&settings, &script) {

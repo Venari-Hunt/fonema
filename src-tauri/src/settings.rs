@@ -47,10 +47,15 @@ pub fn path(config_dir: &std::path::Path) -> PathBuf {
 }
 
 pub fn load(config_dir: &std::path::Path) -> Settings {
-    std::fs::read_to_string(path(config_dir))
+    let mut s: Settings = std::fs::read_to_string(path(config_dir))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // builds before 2026-12-22 stored the owner's engine path on every PC; one that isn't there means Fonema's own
+    if !s.python.is_empty() && !std::path::Path::new(&s.python).exists() {
+        s.python.clear();
+    }
+    s
 }
 
 pub fn save(config_dir: &std::path::Path, s: &Settings) -> Result<(), String> {

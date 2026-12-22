@@ -16,6 +16,7 @@ const PARTS: [Part, string, string][] = [
 ];
 
 let status: SetupStatus | null = null;
+let pending: Promise<SetupStatus | null> | null = null;
 let steps: Partial<Record<Part, Step>> = {};
 const subs = new Set<() => void>();
 const tell = () => subs.forEach((f) => f());
@@ -26,20 +27,24 @@ export const setupDone = (s: SetupStatus) => s.ytdlp && s.ffmpeg && (!s.gpu || (
 listen<Step>('setup', (e) => { steps = { ...steps, [e.payload.part]: e.payload }; tell(); });
 
 export async function refreshSetup() {
-  status = await api.setupStatus();
+  const s = await api.setupStatus();
+  // a check taken before a run started must not say the run stopped
+  status = pending ? { ...s, running: true } : s;
   tell();
   return status;
 }
 
 /** Gets every missing part; safe to call twice (the second call waits for the first). */
 export async function runSetup() {
-  if (status?.running) return status;
+  if (pending) return pending;
   steps = {};
   status = status && { ...status, running: true };
   tell();
-  status = await api.runSetup().catch(() => status);
-  tell();
-  return status;
+  pending = api.runSetup().catch(() => null);
+  const done = await pending;
+  pending = null;
+  if (done) { status = done; tell(); return status; }
+  return refreshSetup();
 }
 
 export function useSetup() {
