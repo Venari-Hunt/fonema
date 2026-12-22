@@ -13,7 +13,6 @@ site = os.path.join(sys.prefix, "Lib", "site-packages", "nvidia")
 for d in glob.glob(os.path.join(site, "*", "bin")):
     os.add_dll_directory(d)
     os.environ["PATH"] = d + os.pathsep + os.environ["PATH"]
-os.environ.setdefault("HF_HOME", "G:/AI/hf")
 
 import dialogrs  # noqa: E402
 

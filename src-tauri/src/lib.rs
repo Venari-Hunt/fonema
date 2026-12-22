@@ -6,6 +6,7 @@ mod jobs;
 mod library;
 mod media;
 mod settings;
+mod setup;
 mod transcribe;
 mod voices;
 
@@ -250,6 +251,27 @@ async fn probe_link(s: State<'_, Arc<Shared>>, url: String) -> Result<media::Fou
     tauri::async_runtime::spawn_blocking(move || media::probe_link(&url, &cookies))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn setup_status(s: State<'_, Arc<Shared>>) -> Result<setup::Status, String> {
+    let st = s.settings.lock().unwrap().clone();
+    tauri::async_runtime::spawn_blocking(move || setup::status(&st.python, &st.models_dir)).await.map_err(|e| e.to_string())
+}
+
+/// Gets every missing part; progress comes as "setup" events.
+#[tauri::command]
+async fn run_setup(app: AppHandle, s: State<'_, Arc<Shared>>) -> Result<setup::Status, String> {
+    let st = s.settings.lock().unwrap().clone();
+    let script = s.worker_script.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Emitter;
+        setup::run(&st.python, &st.models_dir, &|step| { let _ = app.emit("setup", step); }, &|py, models| {
+            transcribe::Worker::start(py, &script, models).map(|_| ())
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -567,8 +589,10 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            let config_dir = app.path().app_config_dir()?;
-            media::set_tools_dir(app.path().app_local_data_dir()?.join("tools"));
+            // FONEMA_HOME: one empty folder for everything, to check Fonema as on a new PC (docs/setup.md)
+            let home = std::env::var_os("FONEMA_HOME").map(PathBuf::from);
+            let config_dir = match &home { Some(h) => h.join("config"), None => app.path().app_config_dir()? };
+            setup::init(match &home { Some(h) => h.clone(), None => app.path().app_local_data_dir()? });
             let dev_script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("worker").join("worker.py");
             let worker_script = app
                 .path()
@@ -627,6 +651,8 @@ pub fn run() {
             probe_file,
             ytdlp_status,
             get_ytdlp,
+            setup_status,
+            run_setup,
             gpu_name,
             add_book,
             update_book,

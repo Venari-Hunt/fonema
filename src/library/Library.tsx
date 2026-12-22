@@ -4,6 +4,7 @@ import { clock, gpuShort, hms } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { Arc, Icon, TitleBar, Top } from '../shared/ui';
+import { SetupList, setupDone, useSetup } from '../shared/setup';
 
 /** The badge text for a book's state, like the mock's ("Transcribing · 38% · playable to 3:41:00"). */
 export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'done' | 'wait' | 'fail'; text: string } {
@@ -13,6 +14,7 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
     const n = b.voices.length;
     return { kind: 'done', text: b.textShare > 0 ? 'Ready · matched to the book text' : n > 1 ? `Ready · ${n} speakers` : 'Ready' };
   }
+  if (now.phase === 'setup' && now.book === b.id) return { kind: 'wait', text: 'Waiting for setup' };
   if (b.status === 'downloading') {
     if (now.book === b.id) return { kind: 'run', text: `Getting the audio · ${Math.floor(b.progress * 100)}%` };
   } else if (now.book === b.id && now.phase !== 'paused') {
@@ -40,6 +42,7 @@ export function engineState(now: Now, books: Book[]): { text: string; tone: 'ok'
     case 'transcribing': return { text: `${pct}%`, tone: 'run', title: b ? `Transcribing ${b.title}` : '' };
     case 'paused': return { text: 'Paused', tone: 'warn', title: 'Transcribing is paused' };
     case 'game': return { text: 'Game', tone: 'warn', title: `Paused: ${now.note} is running` };
+    case 'setup': return { text: 'Setup', tone: 'warn', title: 'Waiting for Fonema to finish setting up' };
     default: return { text: 'Idle', tone: 'ok', title: 'Nothing to transcribe' };
   }
 }
@@ -157,6 +160,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
               <button className="btn btn-sm" onClick={() => api.startDespiteGame()}><Icon n="play" c="icon-sm" /> Start anyway</button>
             </div>
           )}
+          <SetupNote />
           {hero ? <Hero b={hero} now={now} books={books} dir={p.booksDir} onOpen={p.onOpen} /> : (
             <div className="empty-lib">
               <span className="s-k">Library empty</span>
@@ -239,5 +243,27 @@ function RemoveDialog(p: { book: Book; onClose: () => void }) {
         <button className="btn btn-danger" onClick={remove}><Icon n="trash-2" c="icon-sm" /> Remove</button>
       </div>
     </dialog>
+  );
+}
+
+/** A new PC: what Fonema is still getting, above the library, until every part is here (docs/setup.md). */
+function SetupNote() {
+  const { status } = useSetup();
+  if (!status) return null;
+  if (setupDone(status)) return status.gpu ? null : (
+    <div className="game-note" role="status">
+      <Icon n="info" />
+      <span className="grow"><b>This PC can’t transcribe</b><small>Fonema turns speech into text on an NVIDIA graphics card, and this PC has none. Books transcribed on another PC open and play here.</small></span>
+    </div>
+  );
+  return (
+    <section className="setup-note" aria-live="polite">
+      <span className="s-k">Setting up</span>
+      <h2>{status.running ? 'Getting Fonema ready' : 'Fonema needs a few parts'}</h2>
+      <p className="muted">{status.running
+        ? 'Downloading what Fonema needs, once. You can add books now; they start when it’s done.'
+        : 'Some parts didn’t download. Check the internet and try again.'}</p>
+      <div className="list"><SetupList repair={!status.running} /></div>
+    </section>
   );
 }

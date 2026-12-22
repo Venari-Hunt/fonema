@@ -32,6 +32,15 @@ const open = q.get('open');
 if (open && books.some((b) => b.id === open)) restore = { at: Date.now(), from: 'mock', screen: { s: 'reader', id: open }, reader: null };
 if (q.get('screen') === 'settings') restore = { at: Date.now(), from: 'mock', screen: { s: 'settings', back: { s: 'library' } }, reader: null };
 
+const setupMock = () => {
+  const v = q.get('setup');
+  const all = { gpu: 'Mock GPU', ytdlp: true, ffmpeg: true, engine: true, models: true, running: false };
+  if (v === 'running') return { ...all, ffmpeg: false, engine: false, models: false, running: true };
+  if (v === 'failed') return { ...all, engine: false, models: false };
+  if (v === 'nogpu') return { ...all, gpu: '', engine: false, models: false };
+  return all;
+};
+
 mockWindows('main');
 let full = false;
 mockIPC(async (cmd, args) => {
@@ -46,6 +55,10 @@ mockIPC(async (cmd, args) => {
     case 'audio_path': return `/mock-books/${encodeURIComponent(a.id as string)}/${book(a.id as string).audio}`;
     case 'update_book': { const b = book(a.id as string); Object.assign(b, a.patch); return b; }
     case 'now': return { book: '', phase: 'idle', note: '' };
+    // ?setup=running | failed | nogpu shows a new PC's setup (docs/setup.md); default: all here
+    case 'setup_status': return setupMock();
+    case 'ytdlp_status': return { version: '2026.12.12', own: true };
+    case 'run_setup': return q.get('setup') === 'running' ? new Promise(() => {}) : setupMock();
     case 'gpu_name': return 'Mock GPU';
     case 'idle_seconds': return +(q.get('idle') ?? 0);
     case 'alike_voices': return [];

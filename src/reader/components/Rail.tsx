@@ -16,6 +16,7 @@ export function txLine(book: Book, now: Now, chaps: Chap[], ahead: Book | undefi
   const pct = book.duration ? Math.floor((book.transcribedTo / book.duration) * 100) : 0;
   if (now.phase === 'paused') return { title: 'Transcribing ahead', sub: 'Paused', run: false };
   if (now.phase === 'game') return { title: 'Paused for a game', sub: `${now.note} is running`, run: false };
+  if (now.phase === 'setup') return { title: 'Waiting for setup', sub: 'Settings › Setup shows how far it is', run: false };
   if (book.status === 'downloading') return { title: 'Getting the audio', sub: `${Math.floor(book.progress * 100)}%`, run: true };
   if (now.book && now.book !== book.id && ahead) return { title: 'Waiting', sub: `After ${ahead.title}`, run: false };
   if (now.phase === 'loading') return { title: 'Transcribing ahead', sub: 'Starting the engine', run: true };

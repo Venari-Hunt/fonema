@@ -5,7 +5,10 @@ use std::path::PathBuf;
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub books_dir: String,
+    /// The engine's Python; empty = Fonema's own (setup.rs).
     pub python: String,
+    /// Where the voice models live (HF_HOME); empty = Fonema's own folder.
+    pub models_dir: String,
     pub engine: String,
     pub pause_for_games: bool,
     pub start_default: String,
@@ -25,8 +28,8 @@ impl Default for Settings {
         let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
         Settings {
             books_dir: PathBuf::from(home).join("Fonema").to_string_lossy().into_owned(),
-            // the prototype's environment (docs/transcription.md); other machines set their own in Settings
-            python: "G:/AI/fonema-proto/.venv/Scripts/python.exe".into(),
+            python: String::new(),
+            models_dir: String::new(),
             engine: "auto".into(),
             pause_for_games: true,
             start_default: "stream".into(),
@@ -44,10 +47,15 @@ pub fn path(config_dir: &std::path::Path) -> PathBuf {
 }
 
 pub fn load(config_dir: &std::path::Path) -> Settings {
-    std::fs::read_to_string(path(config_dir))
+    let mut s: Settings = std::fs::read_to_string(path(config_dir))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // builds before 2026-12-22 stored the owner's engine path on every PC; one that isn't there means Fonema's own
+    if !s.python.is_empty() && !std::path::Path::new(&s.python).exists() {
+        s.python.clear();
+    }
+    s
 }
 
 pub fn save(config_dir: &std::path::Path, s: &Settings) -> Result<(), String> {

@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-22
 
+- Works on a new PC with nothing installed: on first start Fonema gets yt-dlp, FFmpeg, its transcription engine (Python, dialogrs and the NVIDIA libraries, pinned) and the voice models into its own folder, about 7 GB, showing each part above the library. Books added meanwhile wait for it. Settings › Setup lists every part with Repair and yt-dlp's Update; Settings › Transcribing can point the engine and models elsewhere. A PC without an NVIDIA card is told plainly it can't transcribe. The Visual C++ runtime is now inside fonema.exe. Tested on an empty folder with no tools on PATH: setup 176 s, then an 11-min book transcribed (1,480 words). docs/setup.md.
+- Fixed: the first link crashed the app when Fonema had no yt-dlp of its own (hotfix 2026-12-22).
 - yt-dlp comes by itself: on a PC without it, the first link downloads the latest official yt-dlp.exe into Fonema's own folder and goes on. Settings › Sources shows its version with Get yt-dlp or Update, and Add book's "yt-dlp is missing" error has a Get yt-dlp button. Tested: real download (2026.12.12) with Windows' curl.
 - Library: the big cover no longer sits on Voices and Matched at in-between widths (1106 px did it). The hero now hides its cover when its own width is under 800 px, and shrinks the readouts under 600 px, whatever the window size.
 - Narrow and tall windows look right: under 1100 px the side panel hides (it used to wrap under the text and cut the page in half), the top bar shortens only the book title, the library drops the big cover and tightens its readouts, and the player row keeps its keys clear of Speed and Left. The library player row is back to full height.

@@ -280,3 +280,12 @@ html[data-rail="off"] .stark .work { grid-template-columns: minmax(0, 1fr) 240px
 html[data-rail="off"][data-sidepanel="off"] .stark .work { grid-template-columns: minmax(0, 1fr); --rail-w: -8px; }
 @media (max-width: 1100px) { html[data-rail="off"] .stark .work { grid-template-columns: minmax(0, 1fr); --rail-w: -8px; } }
 .col { max-width: calc(max(800px, var(--read-size, 20px) * 40) * var(--col-w, 1)); }
+
+/* Setup on a new PC (shared/setup.tsx): above the library until every part is here */
+.stark .setup-note { display: flex; flex-direction: column; gap: var(--space-md); max-width: 640px; margin: var(--space-xxl) 0 var(--space-xl); }
+.stark .setup-note h2 { margin: 0; font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; font-size: 48px; line-height: 1; letter-spacing: -0.04em; }
+.stark .setup-note p { margin: 0; }
+.setup-lead { display: inline-flex; align-items: center; justify-content: center; width: 24px; }
+.setup-lead.is-done { color: var(--color-positive); }
+.setup-lead.is-failed { color: var(--color-negative); }
+.setup-lead.is-skipped { color: var(--color-text-muted); }
