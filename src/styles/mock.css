@@ -51,7 +51,7 @@ button { font: inherit; }
 /* reader */
 /* the current line is kept at the vertical center (owner, 2026-12-21); top and bottom room let the first and last lines get there */
 .page-r { position: relative; overflow: auto; background: var(--color-surface); border-radius: var(--radius-card); container-type: size; }
-.col { max-width: 800px; margin: 0 auto; padding: calc(50cqh - 144px) var(--space-xl) 50cqh; }
+.col { max-width: max(800px, calc(var(--read-size, 20px) * 40)); margin: 0 auto; padding: calc(50cqh - 144px) var(--space-xl) 50cqh; }
 .ch-label { margin: 0; color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .ch-title { margin: 0 0 var(--space-xxl); font-size: var(--type-title-size); line-height: var(--type-title-line); }
 .lines { --fs: var(--read-size, 20px); --lh: var(--read-lh, 32px); --step: 32px; font-size: var(--fs); line-height: var(--lh); }
@@ -79,7 +79,7 @@ html[data-wvoice="off"] .wvoice { visibility: hidden; }
 .recap { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-lg); background: var(--color-raised); border-radius: var(--radius-card); }
 .recap[hidden] { display: none; }
 .recap-k { margin: 0; color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
-.recap-lines { font-size: 20px; line-height: 32px; }
+.recap-lines { font-size: var(--read-size, 20px); line-height: var(--read-lh, 32px); }
 .recap-lines .txt { border-left-color: transparent; }
 html [data-screen="listen"] .recap-lines .w.w { color: var(--color-text); text-shadow: none; animation: none; }
 .recap-lines .w:not(.sp) { display: none; }
