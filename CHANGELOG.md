@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-22
 
+- Book text is no longer a mystery: the reader's side panel says "Words: As heard" with an Add book text button when a book has none, "Match: Matching…" while it is being matched, and the match % after (hover for the full line). Add book says what the book text is for: without it words are as heard and names can come out misspelled; with it they match the book. A reader saw misheard words and couldn't tell why.
 - Works on a new PC with nothing installed: on first start Fonema gets yt-dlp, FFmpeg, its transcription engine (Python, dialogrs and the NVIDIA libraries, pinned) and the voice models into its own folder, about 7 GB, showing each part above the library. Books added meanwhile wait for it. Settings › Setup lists every part with Repair and yt-dlp's Update; Settings › Transcribing can point the engine and models elsewhere. A PC without an NVIDIA card is told plainly it can't transcribe. The Visual C++ runtime is now inside fonema.exe. Tested on an empty folder with no tools on PATH: setup 176 s, then an 11-min book transcribed (1,480 words). docs/setup.md.
 - Fixed: the first link crashed the app when Fonema had no yt-dlp of its own (hotfix 2026-12-22).
 - yt-dlp comes by itself: on a PC without it, the first link downloads the latest official yt-dlp.exe into Fonema's own folder and goes on. Settings › Sources shows its version with Get yt-dlp or Update, and Add book's "yt-dlp is missing" error has a Get yt-dlp button. Tested: real download (2026.12.12) with Windows' curl.

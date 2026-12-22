@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, on, type Book, type Now, type RawWord } from '../shared/api';
-import { clock, hms, span, speedOf, voiceName } from '../shared/format';
+import { clock, hms, span, speedOf, textMatch, voiceName } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
 import { getLook, setLook, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
@@ -527,7 +527,11 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
               ))}</div>
             </div>
           )}
-          {look.statMatch && book.textShare > 0 && <div><span className="s-k">Match</span><b>{Math.round(book.textShare * 100)}%</b></div>}
+          {look.statMatch && (
+            <div title={textMatch(book).long}><span className="s-k">{book.textFile ? 'Match' : 'Words'}</span><b>{textMatch(book).short}</b>
+              {!book.textFile && <button className="btn btn-sm s-side-add" onClick={addBookText}><Icon n="upload" c="icon-sm" /> Add book text</button>}
+            </div>
+          )}
         </aside>
       </div>
 

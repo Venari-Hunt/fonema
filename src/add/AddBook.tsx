@@ -150,9 +150,9 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onCl
           )}
           <div className="field"><label>Book text <span className="muted opt">optional</span></label>
             {text ? (
-              <div className="drop has"><Icon n="file-text" /><span className="fd-main"><span className="list-title">{base(text)}</span><span className="list-sub">Saved with the book, for reading it without audio</span></span><button className="btn btn-ghost btn-sm btn-icon" aria-label="Remove book text" onClick={() => setText('')}><Icon n="x" /></button></div>
+              <div className="drop has"><Icon n="file-text" /><span className="fd-main"><span className="list-title">{base(text)}</span><span className="list-sub">Every word will match the book: names, spelling, punctuation. Also lets you read without audio</span></span><button className="btn btn-ghost btn-sm btn-icon" aria-label="Remove book text" onClick={() => setText('')}><Icon n="x" /></button></div>
             ) : (
-              <button className="drop" onClick={pickText}><Icon n="upload" /><span className="fd-main"><span className="list-title">Drop an EPUB, PDF or TXT, or pick a file</span><span className="list-sub">Fixes spelling and names, and lets you read the book without audio</span></span></button>
+              <button className="drop" onClick={pickText}><Icon n="upload" /><span className="fd-main"><span className="list-title">Drop an EPUB, PDF or TXT, or pick a file</span><span className="list-sub">Without it, words are as heard and names can come out misspelled. With it, they match the book</span></span></button>
             )}
           </div>
           <div className="two">
