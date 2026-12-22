@@ -1,6 +1,6 @@
 # Fixing sync on one stretch (plan, 2026-12-22)
 
-Owner asked how a reader fixes a stretch whose glow is off. This is the researched plan. Steps 1-2 are built (Glow timing in Settings › Glow and the reader's look panel; Mark guessed timing); steps 3-4 are not.
+Owner asked how a reader fixes a stretch whose glow is off. This is the researched plan. Steps 1-2 are built (Glow timing in Settings › Glow and the reader's look panel; Mark guessed timing). Steps 3-4 are built except Re-time from audio: right-click › Fix sync here… (or on selected words) opens Tap to sync, Nudge and Use what was heard (`reader/components/SyncPanel.tsx`); fixes live in `sync.fixes.json` and are applied again after every match (`src-tauri/src/sync.rs`, tested).
 
 ## Why a stretch goes off (from `src-tauri/src/align.rs`)
 

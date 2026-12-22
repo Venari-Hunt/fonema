@@ -53,6 +53,10 @@ export const api = {
   idleSeconds: () => invoke<number>('idle_seconds'),
   /** the sleep timer's end: 'screen' off, PC 'sleep' or 'shutdown' */
   powerAction: (kind: 'screen' | 'sleep' | 'shutdown') => invoke<void>('power_action', { kind }),
+  /** sync fixes (src-tauri/src/sync.rs): apply one, take the last back, how many and whether heard words exist */
+  syncFix: (id: string, fix: { t0: number; t1: number; kind: string; n0?: number; n1?: number; d?: number }) => invoke<number>('sync_fix', { id, fix }),
+  syncUndo: (id: string) => invoke<number>('sync_undo', { id }),
+  syncInfo: (id: string) => invoke<[number, boolean]>('sync_info', { id }),
   keepAwake: (on: boolean) => invoke<void>('keep_awake', { on }),
   guessed: (id: string) => invoke<{ n: number; ranges: [number, number][] } | null>('get_guessed', { id }),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),

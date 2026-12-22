@@ -49,6 +49,7 @@ mockIPC(async (cmd, args) => {
     case 'gpu_name': return 'Mock GPU';
     case 'idle_seconds': return +(q.get('idle') ?? 0);
     case 'alike_voices': return [];
+    case 'sync_info': return [1, true];
     case 'take_restore': { const r = restore; restore = null; return r; }
     case 'plugin:event|listen': return Math.floor(Math.random() * 1e9);
     case 'plugin:app|version': return '0.0.0-mock';

@@ -1,5 +1,6 @@
 mod align;
 mod awake;
+mod sync;
 mod busy;
 mod jobs;
 mod library;
@@ -115,6 +116,55 @@ fn idle_seconds() -> u64 {
 #[tauri::command]
 fn power_action(kind: String) -> Result<(), String> {
     awake::power(&kind)
+}
+
+/// Fixes the sync of one stretch (sync.rs): applied now, kept across re-matches. Returns how many fixes the book has.
+#[tauri::command]
+fn sync_fix(app: AppHandle, s: S, id: String, fix: sync::Fix) -> Result<usize, String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, &id);
+    let n = {
+        let _g = s.book_lock.lock().unwrap();
+        let mut words = library::load_words(&books, &id);
+        let heard: Vec<Word> = std::fs::read_to_string(dir.join("words.heard.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let mut fix = fix;
+        sync::apply(&mut words, &heard, &mut fix).ok_or("Nothing to fix there: no words in that stretch, or nothing was heard in it.")?;
+        let mut fixes = sync::load(&dir);
+        fixes.push(fix);
+        sync::save(&dir, &fixes)?;
+        library::save_words(&books, &id, &words)?;
+        fixes.len()
+    };
+    let _ = tauri::Emitter::emit(&app, "words-reset", id.clone());
+    Ok(n)
+}
+
+/// Takes the last sync fix back out. Returns how many are left.
+#[tauri::command]
+fn sync_undo(app: AppHandle, s: S, id: String) -> Result<usize, String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, &id);
+    let n = {
+        let _g = s.book_lock.lock().unwrap();
+        let mut fixes = sync::load(&dir);
+        let Some(last) = fixes.pop() else { return Ok(0) };
+        let mut words = library::load_words(&books, &id);
+        if !sync::undo(&mut words, &last) {
+            return Err("The words changed since that fix, so it can't be taken back.".into());
+        }
+        library::save_words(&books, &id, &words)?;
+        sync::save(&dir, &fixes)?;
+        fixes.len()
+    };
+    let _ = tauri::Emitter::emit(&app, "words-reset", id.clone());
+    Ok(n)
+}
+
+/// How many sync fixes the book has, and whether "Use what was heard" can work (a book text was matched).
+#[tauri::command]
+fn sync_info(s: S, id: String) -> (usize, bool) {
+    let dir = library::book_dir(&s.books_dir(), &id);
+    (sync::load(&dir).len(), dir.join("words.heard.json").exists())
 }
 
 /// Keep screen on while the reader plays (the SCREEN key).
@@ -510,6 +560,9 @@ pub fn run() {
             keep_awake,
             idle_seconds,
             power_action,
+            sync_fix,
+            sync_undo,
+            sync_info,
             prepare_update,
             save_restore,
             take_restore,

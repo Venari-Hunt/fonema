@@ -17,6 +17,7 @@ import { setSleepPlayer, useSleep } from '../shared/sleep';
 import { SleepPanel, leftText } from './components/SleepPanel';
 import { SleepWarning } from './components/SleepWarning';
 import { StillThere } from './components/StillThere';
+import { SyncPanel } from './components/SyncPanel';
 import { presencePlaying, setPresencePlayer } from '../shared/presence';
 
 type Props = {
@@ -48,6 +49,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   const [place, setPlace] = useState(0);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [vEdit, setVEdit] = useState<{ v: number; x: number; y: number } | null>(null);
+  const [syncAt, setSyncAt] = useState<{ a: number; b: number; x: number; y: number } | null>(null);
   const [note, setNote] = useState('');
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -325,8 +327,15 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     if (L) items.push({ icon: 'bookmark', label: 'Bookmark this line', onClick: () => addMark({ t: L.t0, li }) });
     if (sel) items.push({ icon: 'copy', label: 'Copy', onClick: () => navigator.clipboard.writeText(sel) });
     else if (L) items.push({ icon: 'copy', label: 'Copy this line', onClick: () => navigator.clipboard.writeText(lineText(li)) });
-    if (wi >= 0 || sel) {
-      const q = sel || shaped.words[wi].w.replace(/[^\p{L}\p{N}'’-]/gu, '');
+    // Fix sync here (docs/sync-fix.md): the selected words, else the line; only once the book is transcribed
+    if (L && book.status === 'ready') {
+      const range = window.getSelection();
+      const idx = (n: Node | null | undefined) => { const el = (n instanceof HTMLElement ? n : n?.parentElement)?.closest<HTMLElement>('.w[data-i]'); return el ? +el.dataset.i! : -1; };
+      const s0 = sel ? idx(range?.anchorNode) : -1, s1 = sel ? idx(range?.focusNode) : -1;
+      const [a, b] = s0 >= 0 && s1 >= 0 ? [Math.min(s0, s1), Math.max(s0, s1) + 1] : [L.from, L.to];
+      if (b > a) items.push({ icon: 'clock', label: sel ? 'Fix sync of these words…' : 'Fix sync here…', onClick: () => setSyncAt({ a, b, x: e.clientX, y: e.clientY }) });
+    }
+    if (wi >= 0 || sel) {      const q = sel || shaped.words[wi].w.replace(/[^\p{L}\p{N}'’-]/gu, '');
       items.push({ icon: 'search', label: <>Find “{q.length > 24 ? q.slice(0, 24) + '…' : q}”</>, onClick: () => { setQuery(q); setPop('find'); } });
     }
     if (v >= 0 && book.voices[v]) {
@@ -491,6 +500,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
         </aside>
       </div>
 
+      {syncAt && <SyncPanel bookId={book.id} words={shaped.words} a={syncAt.a} b={syncAt.b} x={syncAt.x} y={syncAt.y} audio={audioRef.current} glowTime={() => eng.current?.gt ?? 0} onClose={() => setSyncAt(null)} />}
       <SleepWarning />
       <StillThere />
       <audio ref={audioRef} src={src || undefined} preload="auto" />

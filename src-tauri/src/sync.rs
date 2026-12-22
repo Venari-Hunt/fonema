@@ -1,0 +1,176 @@
+//! Fixing sync on one stretch (docs/sync-fix.md, steps 3-4). A fix names a stretch by the start times of its first and
+//! last words (t0, t1) and says what to do with it: re-time it between two taps, shift it, or put back the words the
+//! transcript heard. Fixes are kept in sync.fixes.json, applied to words.json at once, and applied again after every book
+//! text match (which rewrites words.json), so a re-match never loses them. Each keeps what it replaced, for Undo.
+
+use crate::library::{self, Word};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+const FILE: &str = "sync.fixes.json";
+const GAP: f64 = 0.01;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Kind {
+    /// Tap to sync: the first word starts at n0, the last at n1; the ones between share the time by letter count.
+    Tap { n0: f64, n1: f64 },
+    /// Nudge: the whole stretch moves by d seconds, never past its neighbours.
+    Nudge { d: f64 },
+    /// Use what was heard: the transcript's own words for that time, where the book text and the audio differ.
+    Heard,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Fix {
+    pub t0: f64,
+    pub t1: f64,
+    #[serde(flatten)]
+    pub kind: Kind,
+    /// where it was applied last: the first word's index, how many words it put there, and the words it replaced
+    #[serde(default)]
+    pub at: usize,
+    #[serde(default)]
+    pub len: usize,
+    #[serde(default)]
+    pub before: Vec<Word>,
+}
+
+pub fn load(dir: &Path) -> Vec<Fix> {
+    std::fs::read_to_string(dir.join(FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+pub fn save(dir: &Path, fixes: &[Fix]) -> Result<(), String> {
+    let json = serde_json::to_string(fixes).map_err(|e| e.to_string())?;
+    library::write_atomic(&dir.join(FILE), &json)
+}
+
+/// The words whose start lies in [t0, t1] (a small slack for rounding), as an index range.
+fn stretch(words: &[Word], t0: f64, t1: f64) -> Option<(usize, usize)> {
+    let a = words.iter().position(|w| w.1 >= t0 - 0.005)?;
+    let b = words.iter().rposition(|w| w.1 <= t1 + 0.005)?;
+    (a <= b).then_some((a, b + 1))
+}
+
+/// Applies one fix; records where, for Undo. None when its stretch is gone (a re-match without those words).
+pub fn apply(words: &mut Vec<Word>, heard: &[Word], fix: &mut Fix) -> Option<()> {
+    let (a, b) = stretch(words, fix.t0, fix.t1)?;
+    let prev_end = if a > 0 { words[a - 1].1 + GAP } else { 0.0 };
+    let next_start = words.get(b).map(|w| w.1 - GAP).unwrap_or(f64::MAX);
+    let before: Vec<Word> = words[a..b].to_vec();
+    let new: Vec<Word> = match &fix.kind {
+        Kind::Tap { n0, n1 } => {
+            let n0 = n0.max(prev_end);
+            let n1 = n1.max(n0).min(next_start);
+            let last_len = (before[before.len() - 1].2 - before[before.len() - 1].1).max(0.05);
+            // starts from n0 to n1 by letter count of the words before each one
+            let chars: Vec<f64> = before.iter().map(|w| w.0.chars().count().max(1) as f64).collect();
+            let span: f64 = chars[..chars.len() - 1].iter().sum();
+            let mut t = n0;
+            let mut out = Vec::with_capacity(before.len());
+            for (i, w) in before.iter().enumerate() {
+                let start = if i + 1 == before.len() { n1 } else { t };
+                out.push((w.0.clone(), start, start, w.3));
+                if span > 0.0 && i + 1 < before.len() {
+                    t += (n1 - n0) * chars[i] / span;
+                }
+            }
+            for i in 0..out.len() {
+                out[i].2 = if i + 1 < out.len() { out[i + 1].1 } else { (out[i].1 + last_len).min(next_start.max(out[i].1)) };
+            }
+            out
+        }
+        Kind::Nudge { d } => {
+            let first = before[0].1;
+            let last_end = before[before.len() - 1].2;
+            let d = d.max(prev_end - first).min(next_start - last_end);
+            before.iter().map(|w| (w.0.clone(), w.1 + d, w.2 + d, w.3)).collect()
+        }
+        Kind::Heard => {
+            let from = before[0].1 - 0.05;
+            let to = before[before.len() - 1].2 + 0.05;
+            let got: Vec<Word> = heard.iter().filter(|w| w.1 >= from && w.1 <= to).cloned().collect();
+            if got.is_empty() {
+                return None;
+            }
+            got
+        }
+    };
+    fix.at = a;
+    fix.len = new.len();
+    fix.before = before;
+    words.splice(a..b, new);
+    Some(())
+}
+
+/// Takes the last fix back out. False when the words changed under it (then nothing changes).
+pub fn undo(words: &mut Vec<Word>, fix: &Fix) -> bool {
+    if fix.at + fix.len > words.len() || fix.before.is_empty() {
+        return false;
+    }
+    words.splice(fix.at..fix.at + fix.len, fix.before.iter().cloned());
+    true
+}
+
+/// After a book text match rewrote words.json: every kept fix again, in order. Fixes whose stretch is gone are dropped.
+pub fn reapply(words: &mut Vec<Word>, heard: &[Word], fixes: &mut Vec<Fix>) {
+    fixes.retain_mut(|f| apply(words, heard, f).is_some());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(text: &str) -> Vec<Word> {
+        text.split_whitespace().enumerate().map(|(i, w)| (w.to_string(), i as f64, i as f64 + 0.8, 0)).collect()
+    }
+
+    #[test]
+    fn tap_retimes_between_the_taps_and_keeps_the_rest() {
+        let mut w = words("one two three four five six");
+        let mut f = Fix { t0: 1.0, t1: 4.0, kind: Kind::Tap { n0: 1.5, n1: 4.2 }, at: 0, len: 0, before: vec![] };
+        apply(&mut w, &[], &mut f).unwrap();
+        assert_eq!(w[0].1, 0.0);
+        assert_eq!(w[1].1, 1.5);
+        assert_eq!(w[4].1, 4.2);
+        assert!(w.windows(2).all(|p| p[1].1 >= p[0].1), "times keep rising");
+        assert_eq!(w[5].1, 5.0, "the word after keeps its time");
+        assert!(w[4].2 <= w[5].1);
+    }
+
+    #[test]
+    fn nudge_never_crosses_the_neighbours() {
+        let mut w = words("one two three four");
+        let mut f = Fix { t0: 1.0, t1: 2.0, kind: Kind::Nudge { d: 5.0 }, at: 0, len: 0, before: vec![] };
+        apply(&mut w, &[], &mut f).unwrap();
+        assert!(w[2].2 <= w[3].1);
+        assert!(w[1].1 > 1.0);
+    }
+
+    #[test]
+    fn heard_swaps_the_words_and_undo_puts_them_back() {
+        let mut w = words("the quick brown fox jumps");
+        let orig = w.clone();
+        let heard: Vec<Word> = vec![("quik".into(), 1.0, 1.4, 2), ("bown".into(), 1.5, 2.6, 2)];
+        let mut f = Fix { t0: 1.0, t1: 2.0, kind: Kind::Heard, at: 0, len: 0, before: vec![] };
+        apply(&mut w, &heard, &mut f).unwrap();
+        assert_eq!(w[1].0, "quik");
+        assert_eq!(w[2].0, "bown");
+        assert!(undo(&mut w, &f));
+        assert_eq!(w, orig);
+    }
+
+    #[test]
+    fn reapply_keeps_fixes_across_a_rematch() {
+        let mut w = words("one two three four five");
+        let mut fixes = vec![Fix { t0: 1.0, t1: 2.0, kind: Kind::Nudge { d: 0.1 }, at: 0, len: 0, before: vec![] }];
+        reapply(&mut w, &[], &mut fixes);
+        assert_eq!(fixes.len(), 1);
+        assert!((w[1].1 - 1.1).abs() < 1e-9);
+        // a stretch that no longer exists is dropped
+        let mut fixes = vec![Fix { t0: 50.0, t1: 60.0, kind: Kind::Nudge { d: 0.1 }, at: 0, len: 0, before: vec![] }];
+        reapply(&mut w, &[], &mut fixes);
+        assert!(fixes.is_empty());
+    }
+}
