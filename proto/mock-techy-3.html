@@ -44,7 +44,7 @@
   .add { font-size: 13px; padding: 8px 16px; border: 1px solid var(--color-text); border-radius: 999px; }
 
   /* Library */
-  .lib { padding: 28px 48px 0; display: grid; grid-template-columns: 1fr 360px; gap: 56px; overflow: hidden; }
+  .lib { padding: 28px 48px 0; display: grid; grid-template-columns: 1fr 360px; gap: 56px; overflow: visible; min-height: 0; }
   .hero { position: relative; }
   .hero .big { position: absolute; right: 0; top: 0; width: 172px; height: 254px; border-radius: 4px; box-shadow: 0 0 90px color-mix(in srgb, var(--book) 30%, transparent); }
   .hero .read, .hero .ruler, .hero .marks { margin-right: 0; }
@@ -97,7 +97,7 @@
   .player .r .ok { color: var(--color-positive); }
 
   /* Reader */
-  .rd { display: grid; grid-template-columns: 260px 1fr 240px; gap: 0; overflow: hidden; }
+  .rd { display: grid; grid-template-columns: 260px 1fr 240px; gap: 0; overflow: visible; min-height: 0; }
   .rail { padding: 20px 24px 0 48px; border-right: 1px solid var(--color-rule); overflow: hidden; }
   .rail .hd { display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--color-rule); }
   .ch { display: grid; grid-template-columns: 28px 1fr auto; padding: 8px 0; font-size: 13px; color: var(--color-text-muted); }
