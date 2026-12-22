@@ -57,8 +57,9 @@ export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; ahea
             <li key={i}>
               <button className={`chap${i === p.cur ? ' cur' : ''}${s === 'wait' ? ' later' : ''}`} aria-current={i === p.cur ? 'true' : undefined} onClick={() => p.onChapter(i)}>
                 <span className="num">{i + 1}</span>
-                <span className="chap-main"><span className="chap-name">{c.title}</span><small>{clock(c.start)}</small></span>
-                <Mark s={s} />
+                <span className="chap-name" title={`Starts at ${clock(c.start)}`}>{c.title}</span>
+                {/* Transcribed is the normal state, so it shows the length, never a check (a check reads as "already heard"). */}
+                {s === 'done' ? <small className="chap-len tnum">{span(Math.max(0, c.end - c.start))}</small> : <Mark s={s} />}
               </button>
             </li>
           );
