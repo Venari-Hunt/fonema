@@ -127,6 +127,10 @@ html[data-dots="off"] .s-dots-wrap { display: none; }
 .s-key.go { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
 .s-key.go:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 html[data-keylabels="off"] .s-key small { display: none; }
+/* an on/off key (SCREEN): a small light in the corner, like the nav lights */
+.s-key.led::after { content: ""; position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
+.s-key.led.on { color: var(--color-accent-ink); }
+.s-key.led.on::after { background: var(--color-accent); }
 .s-r { display: flex; justify-content: flex-end; align-items: center; gap: 28px; text-align: right; min-width: 0; }
 .s-r b { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .s-r b.ok { color: var(--color-positive); }

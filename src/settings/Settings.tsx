@@ -36,6 +36,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Text layout" sub="Lines: one idea per line. Book: plain paragraphs. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Book'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></Row>
           <Row title="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
           <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
+          <Row title="Keep screen on while playing" sub="Also the SCREEN key on the player"><Toggle label="Keep screen on while playing" on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
           <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
         </div>
         <h3 className="sec-h">Look</h3>

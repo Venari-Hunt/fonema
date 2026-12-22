@@ -1,4 +1,5 @@
 mod align;
+mod awake;
 mod busy;
 mod jobs;
 mod library;
@@ -68,6 +69,12 @@ fn audio_path(s: S, id: String) -> Result<String, String> {
 fn get_words(s: S, id: String, from: usize) -> Vec<Word> {
     let w = library::load_words(&s.books_dir(), &id);
     w.into_iter().skip(from).collect()
+}
+
+/// Keep screen on while the reader plays (the SCREEN key).
+#[tauri::command]
+fn keep_awake(on: bool) {
+    awake::keep(on);
 }
 
 /// Where the book text match guessed the timing ({n, ranges}), or null before a match. A book matched before this file
@@ -435,6 +442,7 @@ pub fn run() {
             audio_path,
             get_words,
             get_guessed,
+            keep_awake,
             probe_link,
             probe_file,
             gpu_name,

@@ -40,6 +40,8 @@ export const LOOK_DEFAULTS = {
   sidepanel: true,
   // sync (owner, 2026-12-22, docs/sync-fix.md): glow later by this many ms (Bluetooth lag); dotted line under guessed timing
   syncms: 0,
+  // keep screen on while playing (owner, 2026-12-22)
+  screenon: true,
   guessed: true,
 };
 export type Look = typeof LOOK_DEFAULTS;
