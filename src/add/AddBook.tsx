@@ -4,6 +4,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { api, type Found } from '../shared/api';
 import { initials, span, speedOf } from '../shared/format';
 import { Arc, Icon, Segmented } from '../shared/ui';
+import { isYtdlpMissing, useYtdlp } from '../shared/ytdlp';
 
 const AUDIO = ['mp3', 'm4a', 'm4b', 'aac', 'wav', 'flac', 'ogg', 'opus', 'webm', 'mp4', 'mkv'];
 const TEXT = ['epub', 'pdf', 'txt'];
@@ -17,6 +18,8 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onCl
   const [file, setFile] = useState('');
   const [found, setFound] = useState<Found | null>(null);
   const [err, setErr] = useState('');
+  const yt = useYtdlp();
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [lang, setLang] = useState('auto');
@@ -57,7 +60,7 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onCl
         .finally(() => { if (n === seq.current) setBusy(false); });
     }, 500);
     return () => clearTimeout(t);
-  }, [link, kind]);
+  }, [link, kind, retry]);
 
   const takeFile = (path: string) => {
     setFile(path);
@@ -136,7 +139,8 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onCl
           {busy && <div className="found"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">Looking it up…</span><span className="list-sub">{slow ? 'This site is slow to answer; still looking' : 'Title, length and chapters'}</span></span></div>}
           {err && (
             <div className="alert" style={{ '--tone': 'var(--color-negative)', '--tone-soft': 'var(--color-negative-soft)' } as React.CSSProperties}>
-              <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">Couldn’t get the audio</p><p className="alert-body">{err}</p></div><span></span>
+              <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">Couldn’t get the audio</p><p className="alert-body">{yt.err || err}</p></div>
+              {isYtdlpMissing(err) ? <button className="btn btn-sm btn-primary" disabled={yt.busy} onClick={() => yt.get().then((ok) => { if (ok) setRetry(retry + 1); })}>{yt.busy ? 'Downloading…' : 'Get yt-dlp'}</button> : <span></span>}
             </div>
           )}
           {found && (

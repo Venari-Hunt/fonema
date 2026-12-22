@@ -20,6 +20,7 @@ export type Book = {
 };
 /** text, start, end, voice index */
 export type RawWord = [string, number, number, number];
+export type Tool = { version: string; own: boolean };
 export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[] };
 /** In phase 'game', note is the game's name. */
 export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game'; note: string };
@@ -64,6 +65,10 @@ export const api = {
   probeLink: (url: string) => invoke<Found>('probe_link', { url }),
   probeFile: (path: string) => invoke<Found>('probe_file', { path }),
   gpu: () => invoke<string>('gpu_name'),
+  /** yt-dlp on this PC: version ('' = missing), own = Fonema's copy */
+  ytdlpStatus: () => invoke<Tool>('ytdlp_status'),
+  /** downloads the latest official yt-dlp into Fonema's folder (also updates it) */
+  getYtdlp: () => invoke<Tool>('get_ytdlp'),
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),

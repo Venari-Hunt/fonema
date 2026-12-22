@@ -1,19 +1,88 @@
 use crate::library::Chapter;
 use serde::Serialize;
 use std::io::{BufRead, BufReader};
-use std::path::Path;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
 /// A command that never flashes a console window over the app.
-pub fn cmd(program: &str) -> Command {
+pub fn cmd(program: impl AsRef<OsStr>) -> Command {
     #[allow(unused_mut)]
     let mut c = Command::new(program);
     #[cfg(windows)]
     c.creation_flags(0x0800_0000);
     c
+}
+
+/// Fonema's own tools folder (app local data), where Get yt-dlp puts yt-dlp.exe.
+static TOOLS: OnceLock<PathBuf> = OnceLock::new();
+const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
+const YTDLP_MISSING: &str = "yt-dlp is missing. Get it with one click: Get yt-dlp here or in Settings › Sources.";
+
+pub fn set_tools_dir(dir: PathBuf) {
+    let _ = TOOLS.set(dir);
+}
+
+fn own_ytdlp() -> Option<PathBuf> {
+    TOOLS.get().map(|d| d.join("yt-dlp.exe")).filter(|p| p.exists())
+}
+
+/// Fonema's own copy when it has one (the one it can update), else the PC's.
+fn ytdlp() -> Command {
+    match own_ytdlp() {
+        Some(p) => cmd(p),
+        None => ytdlp(),
+    }
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Tool {
+    /// empty when the tool is missing
+    pub version: String,
+    /// Fonema's own copy, not one installed on the PC
+    pub own: bool,
+}
+
+pub fn ytdlp_status() -> Tool {
+    let version = ytdlp()
+        .arg("--version")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    Tool { version, own: own_ytdlp().is_some() }
+}
+
+/// Downloads the latest official yt-dlp.exe into the tools folder; also how it updates.
+pub fn get_ytdlp() -> Result<Tool, String> {
+    let dir = TOOLS.get().ok_or("Fonema has no tools folder")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let part = dir.join("yt-dlp.exe.part");
+    // curl.exe ships with Windows 10 and 11, so no HTTP library is needed
+    let out = cmd("curl.exe")
+        .args(["-L", "-f", "-sS", "--retry", "2", "-o"])
+        .arg(&part)
+        .arg(YTDLP_URL)
+        .output()
+        .map_err(|_| "Windows’ curl is missing, so Fonema can’t download. Install yt-dlp yourself: winget install yt-dlp".to_string())?;
+    if !out.status.success() {
+        let _ = std::fs::remove_file(&part);
+        let why = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").trim().to_string();
+        return Err(format!("The download didn’t finish. Check the internet and try again. {why}").trim().to_string());
+    }
+    std::fs::rename(&part, dir.join("yt-dlp.exe"))
+        .map_err(|_| "yt-dlp is busy getting a book. Try again when it’s done.".to_string())?;
+    let t = ytdlp_status();
+    if t.version.is_empty() {
+        return Err("yt-dlp downloaded but doesn’t run. Try again.".into());
+    }
+    Ok(t)
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -57,7 +126,7 @@ pub fn ytdlp_error(stderr: &str) -> String {
     } else if low.contains("unsupported url") {
         "This site isn’t supported. Download the audio yourself and pick it as a file.".into()
     } else if low.contains("requested format") {
-        "YouTube offered no audio Fonema can take. Update yt-dlp (winget upgrade yt-dlp), or download the audio yourself and pick it as a file.".into()
+        "YouTube offered no audio Fonema can take. Update yt-dlp in Settings › Sources, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("unavailable") || low.contains("not available") {
         "This video isn’t available. Try another link, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("not a bot") {
@@ -98,13 +167,20 @@ pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
         return Ok(f);
     }
     let probe = |login: &str| {
-        cmd("yt-dlp")
+        ytdlp()
             .args(["-J", "--no-playlist", "--no-warnings", url])
             .args(cookie_args(login))
             .output()
-            .map_err(|_| "yt-dlp is missing. Install it, then try again.".to_string())
+            .map_err(|_| YTDLP_MISSING.to_string())
     };
-    let mut out = probe("")?;
+    let mut out = match probe("") {
+        Ok(o) => o,
+        // first link on a PC without yt-dlp: get it, then go on
+        Err(_) => {
+            get_ytdlp().map_err(|e| format!("yt-dlp is missing and Fonema couldn’t get it. {e}"))?;
+            probe("")?
+        }
+    };
     if !out.status.success() && !cookies.is_empty() && wants_login(&String::from_utf8_lossy(&out.stderr)) {
         out = probe(cookies)?;
     }
@@ -164,7 +240,7 @@ pub fn download(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMu
 
 /// One yt-dlp run; the error is yt-dlp's own stderr.
 fn fetch(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMut(f64)) -> Result<(), String> {
-    let mut child = cmd("yt-dlp")
+    let mut child = ytdlp()
         .args([
             "-f",
             "bestaudio[ext=m4a]/bestaudio",
@@ -182,7 +258,7 @@ fn fetch(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMut(f64))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|_| "yt-dlp is missing. Install it, then try again.".to_string())?;
+        .map_err(|_| YTDLP_MISSING.to_string())?;
     let stdout = child.stdout.take().unwrap();
     for line in BufReader::new(stdout).lines().map_while(Result::ok) {
         if let Some(p) = line.strip_prefix("P ") {

@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-22
 
+- yt-dlp comes by itself: on a PC without it, the first link downloads the latest official yt-dlp.exe into Fonema's own folder and goes on. Settings › Sources shows its version with Get yt-dlp or Update, and Add book's "yt-dlp is missing" error has a Get yt-dlp button. Tested: real download (2026.12.12) with Windows' curl.
 - Library: the big cover no longer sits on Voices and Matched at in-between widths (1106 px did it). The hero now hides its cover when its own width is under 800 px, and shrinks the readouts under 600 px, whatever the window size.
 - Narrow and tall windows look right: under 1100 px the side panel hides (it used to wrap under the text and cut the page in half), the top bar shortens only the book title, the library drops the big cover and tightens its readouts, and the player row keeps its keys clear of Speed and Left. The library player row is back to full height.
 - Player keys: labels sit 8 px under their key at a readable size, keys spaced wider. Scrollbars: thin, no arrows, shown only while you hover the area that scrolls, and they never shift the layout.
