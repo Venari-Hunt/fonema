@@ -9,6 +9,9 @@ import { App } from './App';
 import { startUpdates } from './shared/updates';
 import { initFullscreen } from './shared/fullscreen';
 
+// mock mode only (npm run mock); the line is dropped from real builds
+if (import.meta.env.MODE === 'mock') await import('./dev/mock');
+
 document.body.insertAdjacentHTML('afterbegin', sprite);
 createRoot(document.getElementById('root')!).render(<App />);
 startUpdates();
