@@ -42,7 +42,7 @@ let reader: { take: () => Promise<ReaderPlace | null>; resume: () => void } | nu
 let screenNow: () => unknown = () => null;
 
 export function setScreenSource(f: () => unknown) { screenNow = f; }
-export function setReader(r: typeof reader) { reader = r; }
+export function setReader(r: typeof reader) { reader = r; offer(); }
 export function setPlaying(on: boolean) {
   playing = on;
   offer();
@@ -51,8 +51,9 @@ export function setPlaying(on: boolean) {
 /** Shows the toast when there is something to offer and it is a good moment. */
 function offer() {
   const can = st.phase === 'ready' && st.version !== dismissed;
-  // Update by itself never interrupts listening: the countdown waits for a pause
-  const countdown = can && auto && !playing;
+  // Update by itself never interrupts listening or reading (owner reads with the audio off too): no countdown while
+  // the reader is open or audio plays; there the toast only offers Update now / Later
+  const countdown = can && auto && !playing && !reader;
   if (st.offer !== can || st.countdown !== countdown) put({ offer: can, countdown });
 }
 

@@ -430,12 +430,25 @@ fn start_despite_game(s: S) {
     s.game_ok.store(true, Ordering::SeqCst);
 }
 
+/// What the window remembers: never full screen (a start in full screen would surprise), never its visibility.
+fn window_flags() -> tauri_plugin_window_state::StateFlags {
+    use tauri_plugin_window_state::StateFlags;
+    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // remembers size, place and maximized on close; restored below only when Settings › Window says so
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(window_flags())
+                .skip_initial_state("main")
+                .build(),
+        )
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let dev_script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("worker").join("worker.py");
@@ -446,6 +459,12 @@ pub fn run() {
                 .filter(|p| p.exists())
                 .unwrap_or(dev_script);
             let settings = settings::load(&config_dir);
+            if settings.remember_window {
+                if let Some(w) = app.get_webview_window("main") {
+                    use tauri_plugin_window_state::WindowExt;
+                    let _ = w.restore_state(window_flags());
+                }
+            }
             let _ = std::fs::create_dir_all(&settings.books_dir);
             let shared = Arc::new(Shared {
                 config_dir,

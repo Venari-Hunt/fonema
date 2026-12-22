@@ -28,7 +28,7 @@ export function Updates(p: { auto: boolean; onAuto: (on: boolean) => void }) {
       <h3 className="sec-h">Updates</h3>
       <div className="list">
         <Row title="Version" sub={<span className="path">{version}</span>} />
-        <Row title="Update by itself" sub="Looks every hour. A new version installs only while nothing plays, after 10 s you can stop with Later, and Fonema opens again right where you were">
+        <Row title="Update by itself" sub="Looks every hour. A new version installs by itself only outside the reader with nothing playing, after 10 s you can stop with Later, and Fonema opens again right where you were">
           <Toggle label="Update by itself" on={p.auto} onChange={(on) => { setAuto(on); p.onAuto(on); }} />
         </Row>
         <Row title={title} sub={sub}>

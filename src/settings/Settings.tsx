@@ -6,9 +6,11 @@ import { voiceName } from '../shared/format';
 import { Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
 import { Updates } from './Updates';
+import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
 export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void }) {
+  const full = useFullscreen();
   const l = useLook();
   const [gpu, setGpu] = useState('');
   const [err, setErr] = useState('');
@@ -99,6 +101,11 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         <div className="list">
           <Row title="Books folder" sub={<><span className="path">{p.settings.booksDir}</span> · Syncthing can mirror it to your phone</>}><button className="btn btn-sm" onClick={pickFolder}><Icon n="folder" c="icon-sm" /> Change</button></Row>
           <Row title="Wi-Fi sync" sub="Comes with the phone app"><Toggle label="Wi-Fi sync" on={false} disabled onChange={() => {}} /></Row>
+        </div>
+        <h3 className="sec-h">Window</h3>
+        <div className="list">
+          <Row title="Remember size and place" sub="Fonema opens where and as big as it was when you closed it"><Toggle label="Remember size and place" on={p.settings.rememberWindow} onChange={(v) => set({ rememberWindow: v })} /></Row>
+          <Row title="Full screen" sub={<>Only the book, edge to edge. <kbd>F11</kbd> goes in and out, <kbd>Esc</kbd> leaves</>}><button className="btn btn-sm" onClick={toggleFullscreen}>{full ? 'Leave full screen' : 'Full screen'}</button></Row>
         </div>
         <Updates auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
         {err && <p className="set-err" role="alert">{err}</p>}
