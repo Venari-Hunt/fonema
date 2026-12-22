@@ -29,4 +29,9 @@ describe('characters from quotes', () => {
     expect(c.of[3]).toBe(0);
     expect(c.of[6]).toBe(-1); // Gurney speaks once
   });
+
+  it('joins two names of one person said together', () => {
+    const t = w('Gurney Halleck came. Gurney Halleck sat. Gurney Halleck stood. “A,” said Gurney. “B,” said Gurney. “C,” said Halleck. “D,” said Halleck. “E,” said Gurney.');
+    expect(cast(t, t.map(() => 0), 0).names).toEqual(['Gurney']);
+  });
 });
