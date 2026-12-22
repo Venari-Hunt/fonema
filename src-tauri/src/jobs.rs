@@ -226,7 +226,14 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
                     let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
                     library::write_atomic(&heard_file, &json)?;
                 }
-                library::save_words(&books, id, &m.words)?;
+                // the owner's sync fixes (sync.rs) go back on the new words; they stay across every re-match
+                let mut words = m.words.clone();
+                let mut fixes = crate::sync::load(&dir);
+                if !fixes.is_empty() {
+                    crate::sync::reapply(&mut words, &heard, &mut fixes);
+                    crate::sync::save(&dir, &fixes)?;
+                }
+                library::save_words(&books, id, &words)?;
                 // n: the word count these ranges belong to; the reader drops them if words.json changed since
                 let guessed = serde_json::json!({ "n": m.words.len(), "ranges": m.guessed });
                 library::write_atomic(&dir.join("words.guessed.json"), &guessed.to_string())

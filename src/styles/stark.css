@@ -248,3 +248,13 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
 .s-key .sleep-ring { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); transform: none; fill: none; pointer-events: none; }
 .s-key .sleep-ring rect { stroke: var(--color-accent); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--left, 1)) * 100); transition: stroke-dashoffset 1s linear; }
 @media (prefers-reduced-motion: reduce) { .s-key .sleep-ring rect { transition: none; } }
+
+/* Fix sync here (reader/components/SyncPanel.tsx): the sleep popover's parts, at the pointer */
+.s-sync-pop { position: fixed; z-index: 80; width: 32rem; }
+.s-sync-pop.running { width: 32rem; }
+.s-sync-body { display: flex; flex-direction: column; gap: var(--space-md); padding: var(--space-xs) var(--space-lg) var(--space-sm); }
+.s-sync-body p { margin: 0; }
+.s-sync-text { color: var(--color-text); line-height: 1.5; }
+.s-sync-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.s-sync-d { min-width: 4.5em; text-align: center; font-family: var(--font-mono); font-weight: 400; }
+.s-sync-pop kbd { font-family: var(--font-mono); font-size: 0.85em; }
