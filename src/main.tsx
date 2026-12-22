@@ -6,6 +6,8 @@ import './styles/app.css';
 import './styles/stark.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';
+import { startUpdates } from './shared/updates';
 
 document.body.insertAdjacentHTML('afterbegin', sprite);
 createRoot(document.getElementById('root')!).render(<App />);
+startUpdates();

@@ -1,23 +1,23 @@
-# Updates (this PC)
+# Updates
 
-The installed Fonema follows `master` by itself. No GitHub releases: the repo is private, so this PC builds its own installer.
+Installed Fonema updates itself from GitHub releases (the repo is public since 2026-12-22, so no token).
 
 ## How it works
 
-- `scripts/update.ps1` runs from the build copy `G:\AI\fonema-build` (its own clone of the repo, never a working copy).
-- The scheduled task **Fonema update** runs it at sign-in and every hour, hidden (`conhost --headless`).
-- Each run: fetch `origin/master`; if it differs from the installed commit, check `busy.mjs` (a game running → wait for the next run), build at below-normal priority (`npm install`, `tauri build`, version `0.1.<commit count>` so every build is newer), then install with the NSIS installer's `/S`.
-- Fonema open → no install; Settings › Updates shows "ready" with **Restart to update** (the app closes, the updater installs and opens it again). Otherwise the next hourly run installs it.
-- Settings › Updates: version and commit, **Update by itself** (`autoUpdate` in settings.json; the hourly run skips when off), **Check now** (runs even when off).
+- `.github/workflows/release.yml`: every push to master (docs, `*.md` and `proto/` skipped; or run it by hand) builds on `windows-latest`, version `0.1.<commit count>`, signs the updater artifact and publishes release `v<version>` with the NSIS installer and `latest.json`.
+- The app (`src/shared/updates.ts`, Tauri updater plugin) reads `releases/latest/download/latest.json`, checks the signature against the public key in `tauri.conf.json`, and installs in passive mode (a small progress window), then reopens.
+- At start: a new version installs at once. While open: checked every hour; a new one downloads and waits for **Restart to update** in Settings › Updates, or the next start.
+- Settings › Updates: version, **Update by itself** (`autoUpdate` in settings.json; off = no automatic checks), **Check now**.
+- Hand builds (`npm run tauri dev`) never check.
 
-## Files
+## Signing key
 
-- `%APPDATA%\com.venari.fonema\` — `settings.json` (kept across installs; dev and installed builds share it and the books folder), `update.json` (state the app reads), `update.log`, `update.lock`.
-- The build stamps `FONEMA_COMMIT` and `FONEMA_BUILD_DIR` into the binary; a hand build shows "built by hand".
+- Private key: `~/.tauri/fonema.key` on the owner's PC (no password) and the repo secret `TAURI_SIGNING_PRIVATE_KEY`. Lose both and installed apps can't take updates: reinstall by hand from the release page with a new key.
 
-## Commands
+## Settings and books
 
-- Set up on a new PC: clone to `G:\AI\fonema-build`, then `powershell -File G:\AI\fonema-build\scripts\update.ps1 -Register`, then run it once without arguments.
-- Uninstall: Windows' Apps list, nothing else. The uninstaller removes the task and the build copy (`src-tauri/windows/hooks.nsh`; skipped on updates); an older install without that hook is caught by the next hourly run, which removes its own task. Settings and books stay.
-- Remove only the task: `update.ps1 -Unregister`.
-- Test a branch: `update.ps1 -Force -Branch <name>` (the next hourly run goes back to master).
+`%APPDATA%\com.venari.fonema\settings.json` and the books folder are outside the install folder, so updates and uninstalls keep them.
+
+## Install on a new PC
+
+Download the latest `Fonema_<version>_x64-setup.exe` from the repo's Releases page and run it. Uninstall from Windows' Apps list.

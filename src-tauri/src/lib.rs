@@ -5,7 +5,6 @@ mod library;
 mod media;
 mod settings;
 mod transcribe;
-mod update;
 
 use library::{Book, Chapter, Word};
 use serde::Deserialize;
@@ -351,6 +350,8 @@ fn start_despite_game(s: S) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let dev_script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("worker").join("worker.py");
@@ -401,10 +402,7 @@ pub fn run() {
             set_book_text,
             now,
             set_paused,
-            start_despite_game,
-            update::update_info,
-            update::check_update,
-            update::install_update
+            start_despite_game
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fonema");

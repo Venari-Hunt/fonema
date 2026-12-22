@@ -12,7 +12,7 @@ pub struct Settings {
     pub wifi_sync: bool,
     /// Browser whose YouTube login yt-dlp may use ("" = none); the owner turns it on.
     pub cookies_from: String,
-    /// The hourly task builds and installs new versions (scripts/update.ps1 reads this).
+    /// Install new GitHub releases by themselves (src/shared/updates.ts).
     pub auto_update: bool,
     /// Reading look: owned by the UI, stored as is.
     pub look: serde_json::Value,
