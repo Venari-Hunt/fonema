@@ -174,3 +174,5 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 .overlay { background: var(--color-scrim); }
 /* Segmented with icons: icon centered on the label, not sitting on the text baseline. */
 .segmented > button:has(> .icon) { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.ve-acts { display: flex; gap: var(--space-xs); }
+.ve-merged { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); align-self: stretch; }
