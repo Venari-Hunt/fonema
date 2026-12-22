@@ -33,6 +33,7 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico", "icons/icon.png"],
-    "resources": ["worker/worker.py"]
+    "resources": ["worker/worker.py"],
+    "windows": { "nsis": { "installerHooks": "./windows/hooks.nsh" } }
   }
 }

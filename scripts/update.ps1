@@ -111,6 +111,12 @@ try {
     }
   }
 
+  if ($s.installed -and -not (Get-InstalledExe)) {
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    Write-Log 'Fonema was uninstalled; removed the update task'
+    exit 0
+  }
+
   $s.checkedAt = (Get-Date).ToString('o')
   Set-State $s 'checking' 'Looking for a new version'
   if (-not (Test-Path (Join-Path $BuildDir '.git'))) {
