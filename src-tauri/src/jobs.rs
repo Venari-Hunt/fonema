@@ -1,6 +1,6 @@
 use crate::library::{self, Book, Voice};
 use crate::transcribe::{self, VoicePrint, Worker};
-use crate::{media, Shared};
+use crate::{media, voices, Shared};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -44,6 +44,47 @@ pub fn load_prints(dir: &Path) -> Vec<VoicePrint> {
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default()
+}
+
+/// Time heard per voice, and where each is first heard (for Hear).
+pub fn recount(b: &mut Book, words: &[library::Word]) {
+    for (i, v) in b.voices.iter_mut().enumerate() {
+        v.secs = words.iter().filter(|w| w.3 == i).map(|w| w.2 - w.1).sum();
+        if v.sample < 0.0 || v.secs > 0.0 {
+            v.sample = words.iter().find(|w| w.3 == i).map(|w| w.1).unwrap_or(-1.0);
+        }
+    }
+}
+
+/// Moves every word of `from` to `into` and records it, so it can be split again.
+pub fn merge(app: &AppHandle, s: &Shared, id: &str, from: usize, into: usize, auto: bool) -> Result<Book, String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, id);
+    let words = {
+        let _g = s.book_lock.lock().unwrap();
+        let b = library::load_book(&books, id)?;
+        let like = voices::likeness(&load_prints(&dir), &b.voices, from, into);
+        voices::merge_files(&books, id, from, into, like, auto)?
+    };
+    let b = update_book(app, s, id, |b| {
+        if let Some(v) = b.voices.get_mut(from) {
+            v.merged_into = Some(into);
+        }
+        recount(b, &words);
+    })?;
+    let _ = app.emit("words-reset", id.to_string());
+    Ok(b)
+}
+
+/// Joins the voices that pass the likeness the owner taught by merging (nothing until they merged once).
+pub fn learned_joins(app: &AppHandle, s: &Shared, id: &str) -> Result<Book, String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, id);
+    let mut b = library::load_book(&books, id)?;
+    for (from, into, _) in voices::auto_joins(&load_prints(&dir), &b.voices, &voices::load(&dir)) {
+        b = merge(app, s, id, from, into, true)?;
+    }
+    Ok(b)
 }
 
 fn next_job(books: &Path) -> Option<Book> {
@@ -113,20 +154,22 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     } else {
         vec![]
     };
-    let alias = |mut g: usize| {
-        for _ in 0..8 {
-            match b.voices.get(g).and_then(|v| v.merged_into) {
-                Some(to) => g = to,
-                None => break,
-            }
-        }
-        g
-    };
-    let voice_of = |label: &str| alias(map.iter().find(|(l, _)| l == label).map(|(_, g)| *g).unwrap_or(0));
-    let (kept, next) = transcribe::keep_piece(&piece.words, &voice_of, start, len, b.duration);
+    let voice_of = |label: &str| map.iter().find(|(l, _)| l == label).map(|(_, g)| *g).unwrap_or(0);
+    let (mut kept, next) = transcribe::keep_piece(&piece.words, &voice_of, start, len, b.duration);
 
     let words = {
         let _g = s.book_lock.lock().unwrap();
+        // merges read now, not at the piece start: the owner may have merged while the piece ran
+        let merged = library::load_book(&books, &b.id).map(|x| x.voices).unwrap_or_default();
+        let mut h = voices::load(&dir);
+        if !h.merges.is_empty() {
+            let raw: Vec<(f64, f64, usize)> = kept.iter().map(|w| (w.1, w.2, w.3)).collect();
+            voices::note_piece(&mut h, &merged, &raw);
+            voices::save(&dir, &h)?;
+        }
+        for w in kept.iter_mut() {
+            w.3 = voices::root(&merged, w.3);
+        }
         let mut words = library::load_words(&books, &b.id);
         words.extend(kept);
         library::save_words(&books, &b.id, &words)?;
@@ -137,9 +180,6 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
         library::write_atomic(&dir.join("voices.prints.json"), &json)?;
     }
     let n_voices = if b.find_speakers { prints.len().max(1) } else { 1 };
-    let secs: Vec<f64> = (0..n_voices)
-        .map(|i| words.iter().filter(|w| w.3 == i).map(|w| w.2 - w.1).sum())
-        .collect();
     let done = next >= b.duration - 0.5;
     let piece_speed = len / began.elapsed().as_secs_f64().max(0.1);
     update_book(app, s, &b.id, |x| {
@@ -148,16 +188,14 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
             let i = x.voices.len();
             x.voices.push(Voice { name: String::new(), color: library::voice_tone(i), secs: 0.0, sample: -1.0, merged_into: None });
         }
-        for (i, v) in x.voices.iter_mut().enumerate() {
-            v.secs = secs.get(i).copied().unwrap_or(0.0);
-            if v.sample < 0.0 {
-                v.sample = words.iter().find(|w| w.3 == i).map(|w| w.1).unwrap_or(-1.0);
-            }
-        }
+        recount(x, &words);
         x.transcribed_to = next.min(x.duration);
         x.status = if done { "ready".into() } else { "transcribing".into() };
     })?;
     let _ = app.emit("words", b.id.clone());
+    if b.find_speakers {
+        learned_joins(app, s, &b.id)?;
+    }
     if done && !b.text_file.is_empty() {
         match_book_text(app, s, &b.id);
     }

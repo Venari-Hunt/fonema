@@ -37,3 +37,9 @@ LibriVox "Histórias Sem Data" story 4 (Machado de Assis), read in Brazil by Ale
 
 - Port the worker call to the `dialogrs` Rust crate inside `src-tauri/` (needs the CUDA toolkit to build; the Python worker works meanwhile).
 - Bundle or download the engine (Python, cuBLAS, cuDNN, models) for other users' machines.
+
+## Correcting voices (owner hints)
+
+The owner teaches per book (`src-tauri/src/voices.rs`): a merge is a must-link, "Different" or a split is a cannot-link. The learned bar is the least alike pair merged by hand, at least 0.5 (different readers reach 0.44 in Dune) and 0.05 above every cannot-link; unnamed voices that pass it join the longer-heard voice after each piece and after each merge. Likeness between two shown voices is the best pair among all prints merged into each, so a merged group covers more of the reader's range. Dune today offers: narrator twins at 0.94, then 0.61-0.68.
+
+Next ideas, not built: constrained re-clustering of all prints with the owner's links (COP-k-means style) instead of greedy joins; turn patterns (a voice heard only for a few seconds between two stretches of one voice is usually that voice); matched book text (words inside quotes go to a character, the rest to the narrator). `said X` already suggests names in the reader (`src/reader/domain/names.ts`).

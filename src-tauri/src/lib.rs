@@ -5,6 +5,7 @@ mod library;
 mod media;
 mod settings;
 mod transcribe;
+mod voices;
 
 use library::{Book, Chapter, Word};
 use serde::Deserialize;
@@ -201,8 +202,12 @@ struct BookPatch {
 #[tauri::command]
 fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Book, String> {
     jobs::update_book(&app, &s, &id, |b| {
+        // names and colors only: merges and times are the app’s, and a stale page must not undo a join made meanwhile
         if let Some(v) = patch.voices {
-            b.voices = v;
+            for (cur, new) in b.voices.iter_mut().zip(v) {
+                cur.name = new.name;
+                cur.color = new.color;
+            }
         }
         if let Some(v) = patch.show_names {
             b.show_names = v;
@@ -232,52 +237,64 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
     })
 }
 
-/// Voices of a book that sound alike (likely one reader split in two): [smaller, larger, likeness 0-1], merged ones left out.
+/// Voices of a book that sound alike (likely one reader split in two): [smaller, larger, likeness 0-1], merged ones and
+/// ones the owner called different left out. The bar drops to what the owner taught by merging.
 #[tauri::command]
 fn alike_voices(s: S, id: String) -> Result<Vec<(usize, usize, f32)>, String> {
     let books = s.books_dir();
     let b = library::load_book(&books, &id)?;
-    let prints = jobs::load_prints(&library::book_dir(&books, &id));
-    let live = |i: usize| b.voices.get(i).is_some_and(|v| v.merged_into.is_none() && v.secs > 0.0);
-    Ok(transcribe::alike_voices(&prints).into_iter().filter(|&(a, c, _)| live(a) && live(c)).collect())
+    let dir = library::book_dir(&books, &id);
+    let prints = jobs::load_prints(&dir);
+    Ok(voices::alike(&prints, &b.voices, &voices::load(&dir), transcribe::ALIKE))
 }
 
-/// Moves every word of voice `from` to voice `into` (a narrator split in two by mistake).
+/// Moves every word of voice `from` to voice `into` (a narrator split in two by mistake), then joins the voices the merge
+/// taught the app to treat as the same reader.
 #[tauri::command]
 fn merge_voices(app: AppHandle, s: S, id: String, from: usize, into: usize) -> Result<Book, String> {
-    if from == into {
+    let b = library::load_book(&s.books_dir(), &id)?;
+    let into = voices::root(&b.voices, into);
+    if from == into || voices::root(&b.voices, from) == into {
         return Err("Pick two different voices.".into());
     }
+    jobs::merge(&app, &s, &id, from, into, false)?;
+    jobs::learned_joins(&app, &s, &id)
+}
+
+/// Takes a merged voice back out, with its words, and remembers that the two are different people.
+#[tauri::command]
+fn split_voice(app: AppHandle, s: S, id: String, v: usize) -> Result<Book, String> {
     let books = s.books_dir();
-    let mut words = library::load_words(&books, &id);
-    let _g = s.book_lock.lock().unwrap();
-    for w in words.iter_mut().filter(|w| w.3 == from) {
-        w.3 = into;
-    }
-    library::save_words(&books, &id, &words)?;
-    // the transcript kept beside matched book text follows the merge too
-    let heard_file = library::book_dir(&books, &id).join("words.heard.json");
-    if let Ok(t) = std::fs::read_to_string(&heard_file) {
-        let mut heard: Vec<Word> = serde_json::from_str(&t).unwrap_or_default();
-        for w in heard.iter_mut().filter(|w| w.3 == from) {
-            w.3 = into;
+    let dir = library::book_dir(&books, &id);
+    let words = {
+        let _g = s.book_lock.lock().unwrap();
+        let b = library::load_book(&books, &id)?;
+        if b.voices.get(v).and_then(|x| x.merged_into).is_none() {
+            return Err("This voice isn’t merged.".into());
         }
-        let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
-        library::write_atomic(&heard_file, &json)?;
-    }
-    drop(_g);
-    let secs: f64 = words.iter().filter(|w| w.3 == into).map(|w| w.2 - w.1).sum();
+        voices::split_files(&books, &id, &b.voices, &jobs::load_prints(&dir), v)?
+    };
     let b = jobs::update_book(&app, &s, &id, |b| {
-        if let Some(v) = b.voices.get_mut(from) {
-            v.merged_into = Some(into);
-            v.secs = 0.0;
+        if let Some(x) = b.voices.get_mut(v) {
+            x.merged_into = None;
         }
-        if let Some(v) = b.voices.get_mut(into) {
-            v.secs = secs;
-        }
+        jobs::recount(b, &words);
     })?;
     let _ = tauri::Emitter::emit(&app, "words-reset", id.clone());
     Ok(b)
+}
+
+/// The owner says two voices that sound alike are different people: never offered or joined again.
+#[tauri::command]
+fn not_alike(s: S, id: String, a: usize, b: usize) -> Result<(), String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, &id);
+    let _g = s.book_lock.lock().unwrap();
+    let book = library::load_book(&books, &id)?;
+    let like = voices::likeness(&jobs::load_prints(&dir), &book.voices, a, b);
+    let mut h = voices::load(&dir);
+    h.different.push(voices::Different { a, b, like });
+    voices::save(&dir, &h)
 }
 
 /// Adds or swaps a book's text (EPUB, TXT); matched now if the transcript is done, else when it ends.
@@ -397,6 +414,8 @@ pub fn run() {
             add_book,
             update_book,
             merge_voices,
+            split_voice,
+            not_alike,
             alike_voices,
             remove_book,
             set_book_text,

@@ -51,6 +51,10 @@ export const api = {
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),
+  /** Takes a merged voice back out with its words; the two are remembered as different. */
+  splitVoice: (id: string, v: number) => invoke<Book>("split_voice", { id, v }),
+  /** Two alike voices are different people: never offered or joined again. */
+  notAlike: (id: string, a: number, b: number) => invoke<void>("not_alike", { id, a, b }),
   /** Voices that sound alike (one reader split in two): [smaller, larger, likeness 0-1]. */
   alikeVoices: (id: string) => invoke<[number, number, number][]>('alike_voices', { id }),
   removeBook: (id: string) => invoke<void>('remove_book', { id }),

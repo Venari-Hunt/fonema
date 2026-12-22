@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-22
 
+- Voices you can correct from the reader: click a voice name and pick "Same reader as" any other voice, or answer a "Sounds like" offer with Same reader or Different. A merged voice is listed under the voice it joined, with "These are different" to split it back out with exactly its words. Fonema learns from it: after your first merge, voices at least as alike as the least alike pair you merged (never under 50%, always above pairs you called different) join on their own, now and in every later piece, and can be split the same way. Voices you named are never joined for you.
 - No more hitch while a book transcribes: each new piece used to reshape the whole book and redraw the page (Dune: ~260 ms frozen per piece). Now only the new words are shaped (~2 ms) and the part on screen redraws only if its own lines changed; measured in the app with Dune's words: no task over 50 ms when a piece lands.
 - "Book ready" moment: when a book finishes transcribing while you read (or are in Settings), a toast says so above the player for 10 s (hover holds it): "This book is ready" for the open book, or "Book ready · Dune · all 49 chapters transcribed" with Open for another. A yellow light, never a check, so ready never reads as heard. In the library the row's NEW tag carries it.
 - Updates come from GitHub now: every change to master builds a signed release in CI, and Fonema installs it by itself (at start, or Restart to update in Settings › Updates). The PC-side build task, build copy and uninstall hook are gone.
