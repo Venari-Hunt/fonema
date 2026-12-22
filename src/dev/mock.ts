@@ -16,7 +16,7 @@ if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
 const books: Book[] = await fetch('/mock-books/_list').then((r) => r.json());
 let settings: Settings = {
   booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
-  wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true,
+  wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 48,
   look: JSON.parse(localStorage.getItem('fonema-mock-look') || '{}'),
 } as Settings;
 
@@ -70,6 +70,7 @@ mockIPC(async (cmd, args) => {
     case 'plugin:window|is_fullscreen': return full;
     case 'plugin:window|set_fullscreen': full = !!a.value; return null;
     case 'plugin:window|is_maximized': return false;
+    case 'compress_status': return { now: null, saved: 0 };
     default: return null;
   }
 });

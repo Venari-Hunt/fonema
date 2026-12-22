@@ -17,6 +17,8 @@ export type Book = {
   textShare: number; textNote: string;
   /** measured seconds of audio per second of work, 0 until the first piece */
   speed: number;
+  /** the audio was made smaller once (compress.rs), and the bytes that saved */
+  compressed: boolean; audioSaved: number;
 };
 /** text, start, end, voice index */
 export type RawWord = [string, number, number, number];
@@ -27,8 +29,9 @@ export type Found = { title: string; author: string; site: string; duration: num
 export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game' | 'setup'; note: string };
 export type Settings = {
   booksDir: string; python: string; modelsDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
-  wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; look: Record<string, unknown>;
+  wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; look: Record<string, unknown>;
 };
+export type CompressStatus = { now: { book: string; title: string; progress: number } | null; saved: number };
 export type NewBook = {
   source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];
   textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
@@ -62,6 +65,7 @@ export const api = {
   syncInfo: (id: string) => invoke<[number, boolean]>('sync_info', { id }),
   keepAwake: (on: boolean) => invoke<void>('keep_awake', { on }),
   guessed: (id: string) => invoke<{ n: number; ranges: [number, number][] } | null>('get_guessed', { id }),
+  compressStatus: () => invoke<CompressStatus>('compress_status'),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
   probeLink: (url: string) => invoke<Found>('probe_link', { url }),
   probeFile: (path: string) => invoke<Found>('probe_file', { path }),
@@ -95,6 +99,7 @@ export const on = {
   book: (f: (b: Book) => void): Promise<UnlistenFn> => listen<Book>('book', (e) => f(e.payload)),
   words: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words', (e) => f(e.payload)),
   wordsReset: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words-reset', (e) => f(e.payload)),
+  compress: (f: () => void): Promise<UnlistenFn> => listen('compress', () => f()),
   bookRemoved: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('book-removed', (e) => f(e.payload)),
   now: (f: (n: Now) => void): Promise<UnlistenFn> => listen<Now>('now', (e) => f(e.payload)),
 };

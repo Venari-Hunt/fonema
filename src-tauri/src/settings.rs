@@ -19,6 +19,10 @@ pub struct Settings {
     pub auto_update: bool,
     /// Open the window where and as big as it was last time (owner, 2026-12-22).
     pub remember_window: bool,
+    /// Make each book's audio smaller once it is transcribed (owner, 2026-12-22: on by default; Dune was 1.2 GB).
+    pub compress_audio: bool,
+    /// Opus bitrate for that, in kbit/s: 64 best, 48 balanced, 32 smallest.
+    pub compress_kbps: u32,
     /// Reading look: owned by the UI, stored as is.
     pub look: serde_json::Value,
 }
@@ -37,6 +41,8 @@ impl Default for Settings {
             cookies_from: String::new(),
             auto_update: true,
             remember_window: true,
+            compress_audio: true,
+            compress_kbps: 48,
             look: serde_json::Value::Object(Default::default()),
         }
     }
