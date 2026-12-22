@@ -37,3 +37,72 @@ pub fn keep(on: bool) {
     });
     let _ = tx.lock().unwrap().send(on);
 }
+
+/// Seconds since the last keyboard or mouse input anywhere on the PC (owner, 2026-12-22: "are you still there").
+#[cfg(windows)]
+pub fn idle_seconds() -> u64 {
+    #[repr(C)]
+    struct LastInput {
+        size: u32,
+        time: u32,
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetLastInputInfo(info: *mut LastInput) -> i32;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetTickCount() -> u32;
+    }
+    let mut li = LastInput { size: std::mem::size_of::<LastInput>() as u32, time: 0 };
+    unsafe {
+        if GetLastInputInfo(&mut li) == 0 {
+            return 0;
+        }
+        (GetTickCount().wrapping_sub(li.time) / 1000) as u64
+    }
+}
+
+#[cfg(not(windows))]
+pub fn idle_seconds() -> u64 {
+    0
+}
+
+/// The sleep timer's end (shared/sleep.ts): "screen" turns the displays off, "sleep" puts the PC to sleep, "shutdown"
+/// shuts it down. The 30 s warning before the last two is the UI's.
+#[cfg(windows)]
+pub fn power(kind: &str) -> Result<(), String> {
+    #[link(name = "user32")]
+    extern "system" {
+        fn PostMessageW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> i32;
+    }
+    #[link(name = "powrprof")]
+    extern "system" {
+        fn SetSuspendState(hibernate: u8, force: u8, wake_off: u8) -> u8;
+    }
+    match kind {
+        // HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2 = off; posted, so a hung window never blocks us
+        "screen" => unsafe {
+            PostMessageW(0xffff, 0x0112, 0xF170, 2);
+            Ok(())
+        },
+        "sleep" => unsafe {
+            if SetSuspendState(0, 0, 0) == 0 {
+                Err("Windows didn't go to sleep.".into())
+            } else {
+                Ok(())
+            }
+        },
+        "shutdown" => std::process::Command::new("shutdown")
+            .args(["/s", "/t", "0"])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+        _ => Err(format!("Unknown power action {kind}")),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn power(_kind: &str) -> Result<(), String> {
+    Ok(())
+}

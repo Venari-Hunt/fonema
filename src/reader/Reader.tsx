@@ -13,6 +13,11 @@ import { VoiceEdit } from './components/VoiceEdit';
 import { namesFor, suggestNames } from './domain/names';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { setPlaying as tellPlaying, setReader, type ReaderPlace } from '../shared/updates';
+import { setSleepPlayer, useSleep } from '../shared/sleep';
+import { SleepPanel, leftText } from './components/SleepPanel';
+import { SleepWarning } from './components/SleepWarning';
+import { StillThere } from './components/StillThere';
+import { presencePlaying, setPresencePlayer } from '../shared/presence';
 
 type Props = {
   book: Book; now: Now; ahead?: Book; booksDir: string;
@@ -33,7 +38,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   const [mode, setMode] = useState<'listen' | 'read'>(resume?.mode ?? 'listen');
   const [raw, setRaw] = useState<RawWord[]>([]);
   const [src, setSrc] = useState('');
-  const [pop, setPop] = useState<'' | 'look' | 'find' | 'marks'>('');
+  const [pop, setPop] = useState<'' | 'look' | 'find' | 'marks' | 'sleep'>('');
   const [left, setLeft] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(resume?.speed ?? 1);
@@ -105,6 +110,22 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     });
     return () => setReader(null);
   }, [book.id, book.position, book.startAt]);
+
+  // sleep timer (shared/sleep.ts): it acts on this reader's audio; the chapter it can end with is the one playing
+  const sleep = useSleep();
+  const volRef = useRef(vol);
+  volRef.current = vol;
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setSleepPlayer({ audio, volume: () => volRef.current / 100 });
+    setPresencePlayer({ audio, volume: () => volRef.current / 100, seek: (t) => eng.current?.seek(t) });
+    return () => { setSleepPlayer(null); setPresencePlayer(null); };
+  }, [book.id]);
+  useEffect(() => { presencePlaying(playing); }, [playing]);
+  const chapterAt = () => { const t = audioRef.current?.currentTime ?? 0; return Math.max(0, chaps.findLastIndex((c) => c.start <= t + 0.01)); };
+  const chapterEnd = () => chaps[chapterAt()]?.end ?? book.duration;
+  const chapterNow = () => (chaps.length > 1 ? chaps[chapterAt()]?.title ?? 'this chapter' : 'the book');
 
   // keep screen on: only while playing with the SCREEN key on; let go when paused or the reader closes
   const awake = playing && look.screenon;
@@ -470,6 +491,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
         </aside>
       </div>
 
+      <SleepWarning />
+      <StillThere />
       <audio ref={audioRef} src={src || undefined} preload="auto" />
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label="Reader" />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
@@ -489,7 +512,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
             <button className="s-key go" aria-label={playing ? 'Pause' : 'Play'} disabled={!src || waitingAll} onClick={(e) => { e.stopPropagation(); eng.current?.togglePlay(); }}><Icon n={playing ? 'pause' : 'play'} /><small>{playing ? 'PAUSE' : 'PLAY'}</small></button>
             <button className="s-key" aria-label="Forward 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) + 15)}><Icon n="redo-2" /><small>+15S</small></button>
             <button className="s-key" aria-label="Bookmark this line" disabled={!raw.length} onClick={() => addMark()}><Icon n="bookmark" /><small>MARK</small></button>
-            <button className={`s-key led${look.screenon ? ' on' : ''}`} aria-label="Keep screen on while playing" aria-pressed={look.screenon} title="Keep screen on while playing" onClick={() => setLook('screenon', !look.screenon)}><Icon n="sun" /><small>SCREEN</small></button>
+            <span className="s-sleep-wrap">
+              <button className={`s-key led${sleep.running ? ' on' : ''}`} aria-label="Sleep timer" aria-expanded={pop === 'sleep'} title="Sleep timer" onClick={(e) => { e.stopPropagation(); setPop(pop === 'sleep' ? '' : 'sleep'); }}>
+                {sleep.running && <svg className="sleep-ring" viewBox="0 0 48 48" aria-hidden="true" style={{ '--left': Math.max(0, Math.min(1, sleep.left / (sleep.total || 1))) } as React.CSSProperties}><rect x="1" y="1" width="46" height="46" rx="9" pathLength="100" /></svg>}
+                <Icon n="moon" /><small className={sleep.running ? 'tnum' : ''}>{sleep.running ? leftText(sleep.left) : 'SLEEP'}</small>
+              </button>
+              {pop === 'sleep' && <SleepPanel chapterEnd={chapterEnd} chapterName={chapterNow()} onClose={() => setPop('')} />}
+            </span>            <button className={`s-key led${look.screenon ? ' on' : ''}`} aria-label="Keep screen on while playing" aria-pressed={look.screenon} title="Keep screen on while playing" onClick={() => setLook('screenon', !look.screenon)}><Icon n="sun" /><small>SCREEN</small></button>
           </div>
           <div className="s-r">
             <button className="s-read-btn" aria-label="Speed" title="Click for the next speed" onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}><span className="s-k">Speed</span><b>{speed.toFixed(speed % 0.5 ? 2 : 1)}×</b></button>

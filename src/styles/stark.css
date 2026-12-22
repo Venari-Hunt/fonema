@@ -236,3 +236,15 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
   .stark .s-read { gap: 4px 32px; }
   .stark .s-read b { font-size: 28px; line-height: 36px; }
 }
+
+/* sleep timer on the player (reader/components/SleepPanel.tsx): the design system's sleep popover above the SLEEP key,
+   its tail on the key; while it runs, the key's edge drains like Noctívago's ring (--left, 1 = just started) */
+.s-sleep-wrap { position: relative; display: inline-flex; }
+.s-sleep-pop { position: absolute; left: 50%; bottom: calc(100% + 28px); z-index: 60; translate: -50% 0; --arrow-x: 50%; }
+.s-sleep-pop.running { width: 22.5rem; }
+.s-sleep-pop:not(.running) { width: 35rem; }
+.s-sleep-pop .sleep-pop-arrow { background: var(--color-raised); }
+.s-sleep-fields { grid-template-columns: repeat(2, 1fr); }
+.s-key .sleep-ring { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); transform: none; fill: none; pointer-events: none; }
+.s-key .sleep-ring rect { stroke: var(--color-accent); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: calc((1 - var(--left, 1)) * 100); transition: stroke-dashoffset 1s linear; }
+@media (prefers-reduced-motion: reduce) { .s-key .sleep-ring rect { transition: none; } }

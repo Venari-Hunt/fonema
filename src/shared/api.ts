@@ -49,6 +49,10 @@ export const api = {
   prepareUpdate: (on: boolean) => invoke<boolean>('prepare_update', { on }),
   saveRestore: (state: unknown) => invoke<void>('save_restore', { state }),
   takeRestore: () => invoke<unknown>('take_restore'),
+  /** seconds since the last keyboard or mouse input anywhere on the PC */
+  idleSeconds: () => invoke<number>('idle_seconds'),
+  /** the sleep timer's end: 'screen' off, PC 'sleep' or 'shutdown' */
+  powerAction: (kind: 'screen' | 'sleep' | 'shutdown') => invoke<void>('power_action', { kind }),
   keepAwake: (on: boolean) => invoke<void>('keep_awake', { on }),
   guessed: (id: string) => invoke<{ n: number; ranges: [number, number][] } | null>('get_guessed', { id }),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),

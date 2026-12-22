@@ -105,6 +105,18 @@ fn take_restore(s: S) -> Option<serde_json::Value> {
     serde_json::from_str(&t).ok()
 }
 
+/// Seconds since the last keyboard or mouse input anywhere on the PC.
+#[tauri::command]
+fn idle_seconds() -> u64 {
+    awake::idle_seconds()
+}
+
+/// The sleep timer's end: screen off, sleep or shut down the PC.
+#[tauri::command]
+fn power_action(kind: String) -> Result<(), String> {
+    awake::power(&kind)
+}
+
 /// Keep screen on while the reader plays (the SCREEN key).
 #[tauri::command]
 fn keep_awake(on: bool) {
@@ -496,6 +508,8 @@ pub fn run() {
             get_words,
             get_guessed,
             keep_awake,
+            idle_seconds,
+            power_action,
             prepare_update,
             save_restore,
             take_restore,

@@ -42,6 +42,16 @@ export const LOOK_DEFAULTS = {
   syncms: 0,
   // keep screen on while playing (owner, 2026-12-22)
   screenon: true,
+  // sleep timer (shared/sleep.ts): the last length, what happens at the end, fade out and go back 30 s
+  sleepMin: 30,
+  sleepAct: 'pause' as 'pause' | 'screen' | 'sleep' | 'shutdown',
+  sleepFade: true,
+  // are you still there (shared/presence.ts)
+  askIdle: true,
+  askAfter: 20,
+  askAnswer: 60,
+  askChime: true,
+  askBack: true,
   guessed: true,
 };
 export type Look = typeof LOOK_DEFAULTS;
@@ -105,6 +115,8 @@ export const SHOW: Partial<Record<keyof Look, (v: number) => string>> = {
   wsize: (v) => Math.round(v / 4) * 4 + ' px',
   trail: (v) => (v / 10).toFixed(1) + ' s',
   resume: (v) => v + ' s',
+  askAfter: (v) => v + ' min',
+  askAnswer: (v) => v + ' s',
   syncms: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' ms',
   pastn: words, nextn: words,
 };
