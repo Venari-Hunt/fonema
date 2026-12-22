@@ -179,6 +179,7 @@ html[data-sidepanel="off"] .s-side { display: none; }
 .s-side { display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow: auto; scrollbar-width: none; padding: 20px var(--pad-x) 0 24px; border-left: 1px solid var(--color-rule); transition: opacity 600ms var(--motion-ease-in); }
 .s-side .s-side-cover { width: 120px; height: 176px; flex: none; box-shadow: 0 20px 60px color-mix(in srgb, var(--book) 30%, transparent); }
 .s-side .s-side-cover.gen { padding: 10px; font-size: 10px; }
+.s-side .s-side-add { margin-top: 8px; }
 .s-side b { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 18px; line-height: 24px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .s-vc { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; }
 .s-vc button { display: flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: none; text-align: left; cursor: pointer; }

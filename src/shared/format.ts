@@ -46,3 +46,12 @@ export const mins = (s: number) => {
 
 /** "RTX 4060 Ti" from "NVIDIA GeForce RTX 4060 Ti". */
 export const gpuShort = (name: string) => name.replace(/\b(NVIDIA|GeForce|AMD|Radeon\(TM\)|Graphics|Intel\(R\))\b\s*/gi, '').trim() || name;
+
+/** Where the book text stands, in the reader's side panel and Settings (a reader saw misheard names, 2026-12-22, and could
+ *  not tell the book text was missing or still being matched). */
+export const textMatch = (b: { textFile: string; textShare: number; textNote: string; status: string }) =>
+  !b.textFile ? { short: 'As heard', long: 'Words are as heard, so names can be misspelled. An EPUB, PDF or TXT of the book fixes spelling, names and punctuation' }
+  : b.textShare > 0 ? { short: `${Math.round(b.textShare * 100)}%`, long: `Matched · ${Math.round(b.textShare * 100)}% of its words heard` }
+  : b.textNote ? { short: 'Not matched', long: b.textNote }
+  : b.status === 'ready' ? { short: 'Matching…', long: 'Matching… names and spelling are fixed when it is done' }
+  : { short: 'After transcript', long: 'Matched when the transcript is done' };

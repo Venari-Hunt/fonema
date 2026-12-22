@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
 import { setLook, useLook, SHOW } from '../shared/look';
-import { voiceName } from '../shared/format';
+import { textMatch, voiceName } from '../shared/format';
 import { Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
 import { Updates } from './Updates';
@@ -201,10 +201,7 @@ function BookText({ book }: { book: Book }) {
     const f = await open({ multiple: false, filters: [{ name: 'Book text', extensions: ['epub', 'pdf', 'txt'] }] });
     if (typeof f === 'string') api.setBookText(book.id, f).then(() => setErr(''), (e) => setErr(String(e)));
   };
-  const sub = err || (!book.textFile ? 'An EPUB, PDF or TXT of the book fixes spelling, names and punctuation'
-    : book.textShare > 0 ? `Matched · ${Math.round(book.textShare * 100)}% of its words heard`
-    : book.textNote ? book.textNote
-    : book.status === 'ready' ? 'Matching…' : 'Matched when the transcript is done');
+  const sub = err || textMatch(book).long;
   return (
     <Row title="Book text" sub={sub}>
       <button className="btn btn-sm" onClick={pick}><Icon n="file-text" c="icon-sm" /> {book.textFile ? 'Change' : 'Add…'}</button>
