@@ -976,9 +976,15 @@ input[type="range"].range:disabled { opacity: var(--state-disabled-content); cur
 }
 
 /* Window title bar, for desktop apps that draw their own (Electron titleBarOverlay, a PWA's window-controls-overlay). The whole strip drags the window;
-   the OS draws minimize / maximize / close over the right end, so the third column stays free for them (--title-bar-caption-w, 138 px on Windows).
+   the OS draws minimize / maximize / close over the right end, so the third column stays free for them (--title-bar-caption-w: 184 px, Fonema's four buttons: full screen, minimize, maximize, close).
    Name left, one centered slot (Noctívago: the preset pill). Controls inside opt out of dragging. Sits above dialogs so the window still moves. */
-:root { --title-bar-h: 48px; --title-bar-caption-w: 138px; }
+:root { --title-bar-h: 48px; --title-bar-caption-w: 184px; }
+/* full screen (shared/fullscreen.ts): the title bar folds to nothing; its grid row goes with it */
+html[data-fs="on"] { --title-bar-h: 0px; }
+html[data-fs="on"] .title-bar { height: 0; overflow: hidden; visibility: hidden; }
+.fs-hint { position: fixed; top: var(--space-lg); left: 50%; z-index: 90; translate: -50% -8px; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border); color: var(--color-text-muted); font: 400 var(--type-caption-size) / var(--type-caption-line) var(--font-family); opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-out), translate var(--motion-fast) var(--motion-ease-out); }
+.fs-hint.on { opacity: 1; translate: -50% 0; }
+.fs-hint kbd { font-family: var(--font-mono); color: var(--color-text); }
 .title-bar { position: relative; z-index: 70; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(var(--title-bar-caption-w), 1fr); align-items: center; gap: var(--space-md); height: var(--title-bar-h); padding-inline-start: var(--space-md); background: var(--color-ground); color: var(--color-text-muted); font: 400 var(--type-caption-size) / var(--type-caption-line) var(--font-family); user-select: none; -webkit-app-region: drag; app-region: drag; }
 .title-bar :is(button, a, input, select, [role="button"]) { -webkit-app-region: no-drag; app-region: no-drag; }
 .title-bar-start { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }

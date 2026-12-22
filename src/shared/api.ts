@@ -25,7 +25,7 @@ export type Found = { title: string; author: string; site: string; duration: num
 export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game'; note: string };
 export type Settings = {
   booksDir: string; python: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
-  wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; look: Record<string, unknown>;
+  wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; look: Record<string, unknown>;
 };
 export type NewBook = {
   source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];

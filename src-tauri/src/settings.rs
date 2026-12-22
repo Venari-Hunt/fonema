@@ -14,6 +14,8 @@ pub struct Settings {
     pub cookies_from: String,
     /// Install new GitHub releases by themselves (src/shared/updates.ts).
     pub auto_update: bool,
+    /// Open the window where and as big as it was last time (owner, 2026-12-22).
+    pub remember_window: bool,
     /// Reading look: owned by the UI, stored as is.
     pub look: serde_json::Value,
 }
@@ -31,6 +33,7 @@ impl Default for Settings {
             wifi_sync: false,
             cookies_from: String::new(),
             auto_update: true,
+            remember_window: true,
             look: serde_json::Value::Object(Default::default()),
         }
     }

@@ -1,3 +1,4 @@
+import { toggleFullscreen, useFullscreen } from './fullscreen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
@@ -50,6 +51,7 @@ export const Arc = ({ sm }: { sm?: boolean }) => <span className={`arc${sm ? ' s
 /** The window's own title bar (the app draws it: decorations are off). The three caps are minimize, maximize, close. */
 export function TitleBar() {
   const w = getCurrentWindow();
+  const full = useFullscreen();
   const [max, setMax] = useState(false);
   useEffect(() => {
     const sync = () => { w.isMaximized().then(setMax); };
@@ -63,6 +65,7 @@ export function TitleBar() {
       <span data-tauri-drag-region></span>
       <div className="title-bar-end">
         <span className="caps">
+          <button className="cap" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen (F11)' : 'Full screen (F11)'} onClick={toggleFullscreen}>{full ? '\uE73F' : '\uE740'}</button>
           <button className="cap" aria-label="Minimize" onClick={() => w.minimize()}>{'\uE921'}</button>
           <button className="cap" aria-label={max ? 'Restore' : 'Maximize'} onClick={() => w.toggleMaximize()}>{max ? '\uE923' : '\uE922'}</button>
           <button className="cap close" aria-label="Close" onClick={() => w.close()}>{'\uE8BB'}</button>
