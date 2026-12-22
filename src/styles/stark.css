@@ -258,3 +258,18 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
 .s-sync-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
 .s-sync-d { min-width: 4.5em; text-align: center; font-family: var(--font-mono); font-weight: 400; }
 .s-sync-pop kbd { font-family: var(--font-mono); font-size: 0.85em; }
+
+/* Accent color (Settings › Look). Dark values; ink = the accent itself on black. */
+:root[data-accent="amber"] { --color-accent: #ff9f1a; --color-accent-hover: #ffb347; --color-accent-pressed: #e68a00; --color-on-accent: #1a0e00; --color-accent-ink: #ff9f1a; --color-accent-soft: #2b1d0d; }
+:root[data-accent="green"] { --color-accent: #4ade80; --color-accent-hover: #6ee79a; --color-accent-pressed: #22c55e; --color-on-accent: #04140a; --color-accent-ink: #4ade80; --color-accent-soft: #12261a; }
+:root[data-accent="cyan"] { --color-accent: #38d6f0; --color-accent-hover: #67e1f5; --color-accent-pressed: #0fbcd8; --color-on-accent: #021418; --color-accent-ink: #38d6f0; --color-accent-soft: #0e2429; }
+:root[data-accent="violet"] { --color-accent: #b69cff; --color-accent-hover: #c9b5ff; --color-accent-pressed: #9a78ff; --color-on-accent: #120a26; --color-accent-ink: #b69cff; --color-accent-soft: #1f1a33; }
+:root[data-accent="red"] { --color-accent: #ff6b6b; --color-accent-hover: #ff8a8a; --color-accent-pressed: #f04848; --color-on-accent: #1a0505; --color-accent-ink: #ff6b6b; --color-accent-soft: #2e1414; }
+:root[data-accent="white"] { --color-accent: #f2f2f2; --color-accent-hover: #ffffff; --color-accent-pressed: #d9d9d9; --color-on-accent: #111111; --color-accent-ink: #f2f2f2; --color-accent-soft: #262626; }
+
+/* Serif reading font */
+:root { --font-serif: 'Iowan Old Style', Charter, 'Bitstream Charter', Georgia, 'Times New Roman', serif; }
+html[data-font="serif"] .lines, html[data-font="serif"] .rsvp-word, html[data-font="serif"] .recap-lines { font-family: var(--font-serif); }
+
+.stat-picks { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); justify-content: flex-end; }
+html[data-font="serif"] .lines .gut, html[data-font="serif"] .lines .voice { font-family: var(--font-mono); }

@@ -287,7 +287,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
 
   const editVoiceAt = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    setVEdit({ v: +(el.dataset.vi ?? 0), x: r.left, y: r.bottom });
+    const v = +(el.dataset.vi ?? 0);
+    // a character from quotes is no real voice: nothing to rename
+    if (v >= book.voices.length) { setNote(`${voice(v)[0]} comes from the book text (“said ${voice(v)[0]}”). Turn characters off in Settings › Glow.`); return; }
+    setVEdit({ v, x: r.left, y: r.bottom });
   };
 
   const pageClick = (e: React.MouseEvent) => {
@@ -515,16 +518,16 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
         </div>
         <aside className="s-side">
           <Cover b={book} dir={booksDir} className="s-side-cover" />
-          <div><span className="s-k">{chaps.length > 1 ? ch.title : 'Book'}</span><b className="tnum"><span data-cpos>{clock(Math.max(0, book.position - ch.start))}</span> / {clock(ch.end - ch.start)}</b></div>
-          {chaps.length > 1 && <div><span className="s-k">Book</span><b className="tnum" data-bookpct>{book.duration ? Math.floor((book.position / book.duration) * 100) : 0}%</b></div>}
-          {here.length > 0 && (
+          {look.statChap && <div><span className="s-k">{chaps.length > 1 ? ch.title : 'Book'}</span><b className="tnum"><span data-cpos>{clock(Math.max(0, book.position - ch.start))}</span> / {clock(ch.end - ch.start)}</b></div>}
+          {look.statBook && chaps.length > 1 && <div><span className="s-k">Book</span><b className="tnum" data-bookpct>{book.duration ? Math.floor((book.position / book.duration) * 100) : 0}%</b></div>}
+          {look.statVoices && here.length > 0 && (
             <div><span className="s-k">Voices here</span>
               <div className="s-vc">{here.map(([v, share]) => (
                 <button key={v} data-vi={v} style={{ '--c': `var(--color-${voice(v)[1]})` } as React.CSSProperties} title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}>{voice(v)[0]}<em>{share}%</em></button>
               ))}</div>
             </div>
           )}
-          {book.textShare > 0 && <div><span className="s-k">Match</span><b>{Math.round(book.textShare * 100)}%</b></div>}
+          {look.statMatch && book.textShare > 0 && <div><span className="s-k">Match</span><b>{Math.round(book.textShare * 100)}%</b></div>}
         </aside>
       </div>
 
