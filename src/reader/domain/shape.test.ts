@@ -59,3 +59,33 @@ describe('orp', () => {
     expect(orp('predominates')).toBe(3);
   });
 });
+
+describe('shape, piece by piece', () => {
+  // two voices, gaps, names that run across a split, clauses and pauses: every split point must give the same layout
+  const text = 'Sherlock Holmes said, “I never guess, because it is a shocking habit.” Watson looked at him, and nodded. '
+    + 'But the man who came from Baker Street did not stop; he went on, although nobody asked him to, until Irene Adler spoke.';
+  const raw: RawWord[] = [];
+  for (let k = 0; k < 6; k++) {
+    const t0 = raw.length ? raw[raw.length - 1][2] + (k % 2 ? 2 : 0.2) : 0;
+    raw.push(...words(text, k % 3 === 2 ? 1 : 0, t0));
+  }
+  const strip = (s: ReturnType<typeof shape>) => ({ words: s.words, lines: s.lines });
+  const whole = strip(shape(raw));
+
+  it('matches shaping the whole book at once, whatever the split', () => {
+    for (let cut = 1; cut < raw.length; cut++) expect(strip(shape(raw, shape(raw.slice(0, cut))))).toEqual(whole);
+  });
+  it('matches over many small pieces', () => {
+    let s = shape(raw.slice(0, 7));
+    for (let n = 7; n < raw.length; n += 7) s = shape(raw.slice(0, Math.min(raw.length, n + 7)), s);
+    expect(strip(s)).toEqual(whole);
+  });
+  it('keeps finished lines as the same objects and leaves the old result alone', () => {
+    const a = shape(raw.slice(0, 100));
+    const before = JSON.stringify(strip(a));
+    const b = shape(raw, a);
+    expect(b.lines[0]).toBe(a.lines[0]);
+    expect(b.words[50]).toBe(a.words[50]);
+    expect(JSON.stringify(strip(a))).toBe(before);
+  });
+});
