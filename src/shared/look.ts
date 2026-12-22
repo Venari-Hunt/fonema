@@ -63,6 +63,8 @@ export const LOOK_DEFAULTS = {
   statBook: true,
   statVoices: true,
   statMatch: true,
+  rail: true,
+  colw: 100,
 };
 export type Look = typeof LOOK_DEFAULTS;
 
@@ -79,7 +81,7 @@ export function apply(l: Look) {
     layout: l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
     chrome: on(l.chrome), glide: on(l.glide), band: on(l.band), past: on(l.past), next: on(l.next), wvoice: on(l.wvoice),
     marks: on(l.marks), hoverpause: on(l.hoverpause), covers: on(l.covers), leds: on(l.leds), dots: on(l.dots),
-    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), accent: l.accent, density: l.density, pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
+    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), accent: l.accent, rail: on(l.rail), density: l.density, pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
   });
   r.style.setProperty('--band', l.bandH + 'px');
   r.style.setProperty('--dim', String(l.dim / 100));
@@ -89,6 +91,7 @@ export function apply(l: Look) {
   r.style.setProperty('--side', String(l.side / 100));
   r.style.setProperty('--read-size', l.size + 'px');
   r.style.setProperty('--wash', l.wash + '%');
+  r.style.setProperty('--col-w', String(l.colw / 100));
   r.style.setProperty('--hero', l.hero + 'px');
   r.style.setProperty('--read-lh', Math.ceil((l.size * l.lh) / 100 / 4) * 4 + 'px');
 }
@@ -129,6 +132,7 @@ export const SHOW: Partial<Record<keyof Look, (v: number) => string>> = {
   askAnswer: (v) => v + ' s',
   syncms: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' ms',
   pastn: words, nextn: words,
+  colw: pct,
   lh: (v) => (v / 100).toFixed(2) + '×',
 };
 

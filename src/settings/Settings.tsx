@@ -58,6 +58,8 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Key labels" sub="PLAY, -15S, MARK under the player keys"><Toggle label="Key labels" on={l.keylabels} onChange={(v) => setLook('keylabels', v)} /></Row>
           <Row title="Engine readout" sub="What the graphics card is doing, on the library's player"><Toggle label="Engine readout" on={l.readout} onChange={(v) => setLook('readout', v)} /></Row>
           <Row title="Side panel" sub="Cover, chapter time and the voices in this part, right of the text"><Toggle label="Side panel" on={l.sidepanel} onChange={(v) => setLook('sidepanel', v)} /></Row>
+          <Row title="Chapter list" sub="Left of the text; the chapter is still on the player"><Toggle label="Chapter list" on={l.rail} onChange={(v) => setLook('rail', v)} /></Row>
+          <Row title="Text width" sub="How wide the column of text can get"><Range label="Text width" min={60} max={140} step={5} value={l.colw} show={SHOW.colw} onChange={(v) => setLook('colw', v)} /></Row>
           <Row title="Side panel shows" sub="Pick the numbers beside the text"><span className="stat-picks">{STATS.map(([k, n]) => <label key={k} className="check"><input type="checkbox" checked={l[k]} disabled={!l.sidepanel} onChange={(e) => setLook(k, e.target.checked)} /> {n}</label>)}</span></Row>
         </div>
         <h3 className="sec-h">Glow</h3>
