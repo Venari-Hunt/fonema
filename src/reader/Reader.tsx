@@ -141,7 +141,18 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   useEffect(() => { const e = eng.current; if (e?.audio.paused) e.paint(true); }, [look.syncms]);
 
   const hasAudio = !!book.audio;
-  useEffect(() => { if (hasAudio) api.audioUrl(book.id).then(setSrc); }, [book.id, hasAudio]);
+  // book.audio changes when Smaller audio swaps the file (compress.rs): the open reader moves to it at the same second
+  useEffect(() => {
+    if (!hasAudio) return;
+    api.audioUrl(book.id).then((url) => {
+      const a = audioRef.current;
+      if (a && a.currentSrc && placed.current === book.id && !a.currentSrc.endsWith(encodeURI(book.audio))) {
+        const t = a.currentTime, play = !a.paused;
+        a.addEventListener('loadedmetadata', () => { a.currentTime = t; if (play) a.play().catch(() => {}); }, { once: true });
+      }
+      setSrc(url);
+    });
+  }, [book.id, hasAudio, book.audio]);
 
   // a landed piece only appends to raw: shape just the new words (a reset starts raw over, from [])
   // Characters from quotes: once the book's text is matched, a quoted line read by the narrator is shown as the person who

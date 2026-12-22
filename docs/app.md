@@ -7,7 +7,7 @@ Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mo
 Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder per book, named from the title:
 
 - `book.json`: title, source, chapters, state (`downloading`, `transcribing`, `ready`, `failed`), how far it is transcribed, voices (name, color, share, first word for "Hear"), place, bookmarks, show-names choice.
-- `audio.<ext>`: the downloaded or copied audio; the reader plays it through Tauri's asset protocol.
+- `audio.<ext>`: the downloaded or copied audio; the reader plays it through Tauri's asset protocol. Smaller audio (`compress.rs`, Settings › Storage, on by default) re-encodes it once to `audio.opus` (Ogg Opus, 24 kbps mono by default; 32 and up keep stereo) after the book is transcribed: low CPU priority, never while a game runs, skipped when the audio is Opus or already near the target bitrate. The new file must match the old length within 0.5 s (measured: 3 ms, timing offset 3.7 ms), then `book.audio` points to it, an open reader moves to it at the same second, and the old file is deleted 20 s later (or at the next start, if the reader still held it). Transcription cuts its own 16 kHz pieces, so it never hears the difference.
 - `words.json`: every word as `[text, start, end, voice]`, times in seconds from the start of the book.
 - `voices.prints.json`: one centroid per voice, to keep voices the same across pieces.
 - `voices.hints.json`: what the owner taught: merges (with the stretches of words each moved, so a merge can be split again, also for pieces heard after it) and pairs called different.

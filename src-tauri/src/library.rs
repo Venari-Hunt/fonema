@@ -64,6 +64,10 @@ pub struct Book {
     pub speed: f64,
     /// Cover image file in the book's folder (from the book text's EPUB), or empty.
     pub cover: String,
+    /// The audio was made smaller once (compress.rs), or found small already: never re-encoded again.
+    pub compressed: bool,
+    /// Bytes the smaller audio saved (shown in Settings › Storage).
+    pub audio_saved: u64,
 }
 
 impl Default for Book {
@@ -98,6 +102,8 @@ impl Default for Book {
             text_note: String::new(),
             speed: 0.0,
             cover: String::new(),
+            compressed: false,
+            audio_saved: 0,
             tone: "violet".into(),
         }
     }

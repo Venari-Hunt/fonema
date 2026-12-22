@@ -2,6 +2,7 @@ mod align;
 mod awake;
 mod sync;
 mod busy;
+mod compress;
 mod jobs;
 mod library;
 mod media;
@@ -61,6 +62,13 @@ fn list_books(s: S) -> Vec<Book> {
 #[tauri::command]
 fn get_book(s: S, id: String) -> Result<Book, String> {
     library::load_book(&s.books_dir(), &id)
+}
+
+/// Settings › Storage: the book being made smaller now, and the space every book's smaller audio saved.
+#[tauri::command]
+fn compress_status(s: S) -> serde_json::Value {
+    let saved: u64 = library::list_books(&s.books_dir()).iter().map(|b| b.audio_saved).sum();
+    serde_json::json!({ "now": compress::NOW.lock().unwrap().clone(), "saved": saved })
 }
 
 #[tauri::command]
@@ -625,8 +633,11 @@ pub fn run() {
                 for id in library::removed_books(&books) {
                     let _ = library::recycle(&library::book_dir(&books, &id));
                 }
+                compress::clean_leftovers(&books);
             });
             let handle = app.handle().clone();
+            let (h2, s2) = (app.handle().clone(), shared.clone());
+            std::thread::spawn(move || compress::run(h2, s2));
             std::thread::spawn(move || jobs::run(handle, shared));
             Ok(())
         })
@@ -636,6 +647,7 @@ pub fn run() {
             list_books,
             get_book,
             audio_path,
+            compress_status,
             get_words,
             get_guessed,
             keep_awake,

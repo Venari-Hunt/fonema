@@ -7,6 +7,7 @@ import { textMatch, voiceName } from '../shared/format';
 import { ColorPick, Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
 import { Updates } from './Updates';
+import { Storage } from './Storage';
 import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
 import { refreshSetup, SetupList } from '../shared/setup';
 
@@ -120,6 +121,10 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
             <button className="btn btn-sm" onClick={pickModels}><Icon n="folder" c="icon-sm" /> Change</button>
           </Row>
           <Row title="Pause while a game runs" sub="Frees the graphics card for the game; the library offers Start anyway"><Toggle label="Pause while a game runs" on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
+        </div>
+        <h3 className="sec-h">Storage</h3>
+        <div className="list">
+          <Storage settings={p.settings} set={set} />
         </div>
         <h3 className="sec-h">Setup</h3>
         <div className="list"><SetupList repair /></div>
