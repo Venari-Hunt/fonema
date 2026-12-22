@@ -18,5 +18,6 @@ The installed Fonema follows `master` by itself. No GitHub releases: the repo is
 ## Commands
 
 - Set up on a new PC: clone to `G:\AI\fonema-build`, then `powershell -File G:\AI\fonema-build\scripts\update.ps1 -Register`, then run it once without arguments.
-- Remove the task: `update.ps1 -Unregister`. Uninstall the app from Windows' Apps list; settings and books stay.
+- Uninstall: Windows' Apps list, nothing else. The uninstaller removes the task and the build copy (`src-tauri/windows/hooks.nsh`; skipped on updates); an older install without that hook is caught by the next hourly run, which removes its own task. Settings and books stay.
+- Remove only the task: `update.ps1 -Unregister`.
 - Test a branch: `update.ps1 -Force -Branch <name>` (the next hourly run goes back to master).
