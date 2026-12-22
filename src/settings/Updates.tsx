@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type UpdateInfo } from '../shared/api';
 import { Row, Toggle } from '../shared/ui';
 
-const time = (iso: string) => iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const time = (iso: string) => iso ? new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
 /** Settings › Updates: what scripts/update.ps1 is doing, read from its state file every 2 s. */
 export function Updates(p: { auto: boolean; onAuto: (on: boolean) => void }) {
