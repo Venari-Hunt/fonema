@@ -5,7 +5,7 @@ import { Cover, useBookColor } from '../shared/cover';
 import { useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
-import { shape } from './domain/shape';
+import { shape, type Shaped } from './domain/shape';
 import { Lines } from './components/Lines';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap } from './components/Rail';
@@ -72,7 +72,15 @@ export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSett
   const hasAudio = !!book.audio;
   useEffect(() => { if (hasAudio) api.audioUrl(book.id).then(setSrc); }, [book.id, hasAudio]);
 
-  const shaped = useMemo(() => shape(raw), [raw]);
+  // a landed piece only appends to raw: shape just the new words (a reset starts raw over, from [])
+  const last = useRef<{ raw: RawWord[]; out: Shaped } | null>(null);
+  const shaped = useMemo(() => {
+    const p = last.current;
+    const grew = !!p && p.raw.length > 0 && p.raw.length <= raw.length && raw[p.raw.length - 1] === p.raw[p.raw.length - 1];
+    const out = shape(raw, grew ? p!.out : undefined);
+    last.current = { raw, out };
+    return out;
+  }, [raw]);
   // names read from "said X" in the text, offered in the voice editor (only worked out while it is open)
   const suggested = useMemo(() => (vEdit ? suggestNames(shaped.words) : new Map()), [shaped, !!vEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   const chaps: Chap[] = useMemo(() => {

@@ -47,4 +47,11 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
       ))}
     </div>
   );
+}, (a, b) => {
+  // a landed piece hands new arrays but keeps every finished line the same object: skip the re-render when this part's
+  // lines did not change (owner, 2026-12-22: each piece re-rendered the ~3k words on screen)
+  if (a.from !== b.from || a.to !== b.to || a.voice !== b.voice || a.showNames !== b.showNames) return false;
+  if (a.words === b.words && a.lines === b.lines) return true;
+  for (let l = a.from; l < a.to; l++) if (a.lines[l] !== b.lines[l]) return false;
+  return true;
 });

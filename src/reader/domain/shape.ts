@@ -27,12 +27,21 @@ const ends = (w: string) => /[.?!…][”"’')\]]*$/.test(w);
 const pause = (w: string) => /[,;:—][”"’')\]]*$/.test(w);
 const isNeg = (w: string) => { const b = bare(w).toLowerCase(); return NEG.has(b) || /n['’]t$/.test(b); };
 
-/** Lays the transcript out like code: a sentence per statement, clauses stepped in, one idea per line. */
-export function shape(raw: RawWord[]): { words: W[]; lines: Line[] } {
-  const words: W[] = [];
-  const lines: Line[] = [];
-  let sn = 0, sentStart = true, lineLen = 0, prevEndedPause = false;
+type State = { n: number; sn: number; sentStart: boolean; lineLen: number; prevEndedPause: boolean };
+export type Shaped = { words: W[]; lines: Line[]; st?: State };
+
+/** Lays the transcript out like code: a sentence per statement, clauses stepped in, one idea per line.
+ * Given the last result for the start of the same raw words, it shapes only the words added since (owner, 2026-12-22:
+ * reshaping all of Dune's 175k words froze the reader each time a piece landed). Old words and lines stay the same
+ * objects, so the part on screen can skip its re-render; only the last line, which may grow, is a new object. */
+export function shape(raw: RawWord[], prev?: Shaped): Shaped {
+  const resume = !!prev?.st && prev.st.n > 0 && prev.st.n <= raw.length;
+  const start = resume ? prev!.st!.n : 0;
+  const words: W[] = resume ? prev!.words.slice() : [];
+  const lines: Line[] = resume ? prev!.lines.slice() : [];
+  let { sn, sentStart, lineLen, prevEndedPause } = resume ? prev!.st! : { sn: 0, sentStart: true, lineLen: 0, prevEndedPause: false };
   let cur: Line | null = null;
+  if (resume && lines.length) { cur = { ...lines[lines.length - 1] }; lines[lines.length - 1] = cur; }
 
   const open = (i: number, v: number, ind: number) => {
     if (cur) cur.to = i;
@@ -42,7 +51,8 @@ export function shape(raw: RawWord[]): { words: W[]; lines: Line[] } {
     lineLen = 0;
   };
 
-  raw.forEach(([text, t, e, v], i) => {
+  for (let i = start; i < raw.length; i++) {
+    const [text, t, e, v] = raw[i];
     const b = bare(text);
     const low = b.toLowerCase();
     const prev = i > 0 ? raw[i - 1] : null;
@@ -72,14 +82,14 @@ export function shape(raw: RawWord[]): { words: W[]; lines: Line[] } {
     sentStart = false;
     prevEndedPause = pause(text);
     if (ends(text)) { sn++; sentStart = true; prevEndedPause = false; }
-  });
+  }
   if (cur) (cur as Line).to = raw.length;
   // a name runs on across "Sherlock Holmes": a capitalized word right after a name is part of it, even at a sentence start
-  for (let i = 1; i < words.length; i++) {
+  for (let i = Math.max(1, start); i < words.length; i++) {
     const b = bare(words[i].w);
     if (words[i - 1].nm && /^[A-ZÀ-Þ]/.test(b) && !NOT_NAMES.has(b.toLowerCase()) && words[i - 1].line === words[i].line) words[i].nm = true;
   }
-  return { words, lines };
+  return { words, lines, st: { n: raw.length, sn, sentStart, lineLen, prevEndedPause } };
 }
 
 /** Index of the last word that started at or before t (binary search), -1 before the first. */
