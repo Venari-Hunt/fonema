@@ -3,7 +3,7 @@ use crate::transcribe::{self, VoicePrint, Worker};
 use crate::{media, voices, Shared};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
@@ -251,6 +251,11 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
     }
 }
 
+/// Set while an update is about to install: the queue stops at the next piece boundary (never mid-piece, so no book is
+/// marked failed by an engine killed under it) and frees the engine; PARKED says it has.
+pub static UPDATING: AtomicBool = AtomicBool::new(false);
+pub static PARKED: AtomicBool = AtomicBool::new(false);
+
 /// The one background queue: downloads, then transcribes piece by piece, oldest book first.
 pub fn run(app: AppHandle, s: Arc<Shared>) {
     let script = s.worker_script.clone();
@@ -261,7 +266,11 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         let settings = s.settings.lock().unwrap().clone();
         let books = s.books_dir();
         let job = next_job(&books);
-        let paused = s.paused.load(Ordering::SeqCst);
+        let updating = UPDATING.load(Ordering::SeqCst);
+        let paused = s.paused.load(Ordering::SeqCst) || updating;
+        if !updating {
+            PARKED.store(false, Ordering::SeqCst);
+        }
         let running = if job.is_some() && settings.pause_for_games { crate::busy::game_running() } else { None };
         // "Start anyway" holds until no game runs
         if running.is_none() {
@@ -279,8 +288,11 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             };
             set_now(&app, &s, Now { book: String::new(), phase: phase.into(), note });
             // free the graphics memory for the game, or after a minute with nothing to do
-            if game.is_some() || idle_since.elapsed() > Duration::from_secs(60) {
+            if game.is_some() || updating || idle_since.elapsed() > Duration::from_secs(60) {
                 worker = None;
+            }
+            if updating {
+                PARKED.store(true, Ordering::SeqCst);
             }
             std::thread::sleep(Duration::from_secs(if game.is_some() { 10 } else { 1 }));
             continue;

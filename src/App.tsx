@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
 import { ReadyToast } from './shared/ReadyToast';
+import { UpdateToast, UpdatedToast } from './shared/UpdateToast';
+import { setScreenSource, type ReaderPlace, type Restore } from './shared/updates';
+import { clock } from './shared/format';
 import { api, on, type Book, type Now, type Settings as S } from './shared/api';
 import { initLook } from './shared/look';
 import { Library } from './library/Library';
@@ -21,13 +25,38 @@ export function App() {
   const [readyId, setReadyId] = useState('');
   const status = useRef(new Map<string, Book['status']>());
   const closeReady = useCallback(() => setReadyId(''), []);
+  const [resume, setResume] = useState<ReaderPlace | null>(null);
+  const [updated, setUpdated] = useState<{ version: string; where: string } | null>(null);
+  const closeUpdated = useCallback(() => setUpdated(null), []);
+  // the screen an update comes back to
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  useEffect(() => setScreenSource(() => screenRef.current), []);
 
   useEffect(() => {
     api.settings().then((s) => {
       setSettings(s);
       initLook(s.look, (look) => api.settings().then((cur) => api.saveSettings({ ...cur, look })));
     });
-    api.books().then((all) => { all.forEach((b) => status.current.set(b.id, b.status)); setBooks(all); });
+    // After an update (shared/updates.ts): the place first, saved on the book again in case the last save was lost, then
+    // the books, then the screen it was on. A normal start has no restore.json and opens the library as always.
+    (async () => {
+      const r = (await api.takeRestore().catch(() => null)) as Restore | null;
+      const place = r?.reader ?? null;
+      if (place) await api.updateBook(place.book, { position: place.position }).catch(() => {});
+      const all = await api.books();
+      all.forEach((b) => status.current.set(b.id, b.status));
+      setBooks(all);
+      if (!r) return;
+      const was = r.screen as Screen | null;
+      const known = (s: Screen | null): s is Screen =>
+        !!s && (s.s === 'library' || (s.s === 'reader' && all.some((b) => b.id === s.id)) || (s.s === 'settings' && known(s.back)));
+      if (place && all.some((b) => b.id === place.book)) setResume(place);
+      if (known(was)) { if (was.s === 'reader') setAutoplay(!!place?.playing); setScreen(was); }
+      const bk = place ? all.find((b) => b.id === place.book) : undefined;
+      const version = await getVersion().catch(() => '');
+      setUpdated({ version, where: bk ? `Back where you were: ${bk.title}, ${clock(place!.position)}${place!.playing ? ', playing on' : ''}.` : 'Everything is where you left it.' });
+    })();
     api.now().then(setNow);
     const un = [
       on.book((b) => {
@@ -56,7 +85,7 @@ export function App() {
   };
   const onFirstOpen = useCallback(() => setFirst(true), []);
   // the library row carries it from here, so a toast never comes back stale
-  useEffect(() => { if (screen.s === 'library') setReadyId(''); }, [screen.s]);
+  useEffect(() => { if (screen.s === 'library') { setReadyId(''); setResume(null); } }, [screen.s]);
 
   if (!settings) return null;
   const current = screen.s === 'reader' ? books.find((b) => b.id === screen.id) : undefined;
@@ -69,17 +98,20 @@ export function App() {
       onOpen={() => { closeReady(); open(readyBook.id); }} onClose={closeReady} />
   );
 
+  const toasts = <><UpdateToast />{updated && <UpdatedToast version={updated.version} where={updated.where} onClose={closeUpdated} />}</>;
+
   if (screen.s === 'settings') {
     const back = screen.back;
     const bk = back.s === 'reader' ? books.find((b) => b.id === back.id) : lastOpened?.openedAt ? lastOpened : undefined;
-    return <>{ready}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} /></>;
+    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} /></>;
   }
   if (screen.s === 'reader' && current) {
     return (
       <>
         <Reader key={current.id} book={current} now={now} ahead={books.find((b) => b.id === now.book)}
-          autoplay={autoplay} booksDir={settings.booksDir} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: screen })} onFirstOpen={onFirstOpen} />
+          autoplay={autoplay} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: screen })} onFirstOpen={onFirstOpen} />
         {ready}
+        {toasts}
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}
       </>
     );
@@ -87,6 +119,7 @@ export function App() {
   return (
     <>
       <Library books={books} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} />
+      {toasts}
       {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>
   );

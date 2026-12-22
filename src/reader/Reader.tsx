@@ -12,29 +12,32 @@ import { Rail, type Chap } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
 import { namesFor, suggestNames } from './domain/names';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
+import { setPlaying as tellPlaying, setReader, type ReaderPlace } from '../shared/updates';
 
 type Props = {
   book: Book; now: Now; ahead?: Book; booksDir: string;
   /** start playing as soon as the audio is ready (the library's Resume and Play) */
   autoplay?: boolean;
+  /** after an update: the mode, speed and volume the reader had (its place is already saved on the book) */
+  resume?: ReaderPlace;
   onLibrary: () => void; onSettings: () => void; onFirstOpen: () => void;
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const PART = 1800;
 
-export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSettings, onFirstOpen }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary, onSettings, onFirstOpen }: Props) {
   const color = useBookColor(booksDir, book);
   const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
-  const [mode, setMode] = useState<'listen' | 'read'>('listen');
+  const [mode, setMode] = useState<'listen' | 'read'>(resume?.mode ?? 'listen');
   const [raw, setRaw] = useState<RawWord[]>([]);
   const [src, setSrc] = useState('');
   const [pop, setPop] = useState<'' | 'look' | 'find' | 'marks'>('');
   const [left, setLeft] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
-  const [vol, setVol] = useState(70);
+  const [speed, setSpeed] = useState(resume?.speed ?? 1);
+  const [vol, setVol] = useState(resume?.vol ?? 70);
   const [savedAgo, setSavedAgo] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState(0);
@@ -79,6 +82,29 @@ export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSett
     const un = on.wordsReset((id) => { if (id === book.id) pull(); });
     return () => { live = false; un.then((f) => f()); };
   }, [book.id]);
+
+  // updates (shared/updates.ts): never install while this plays; before one does, hand over the exact place
+  useEffect(() => { tellPlaying(playing); }, [playing]);
+  useEffect(() => () => tellPlaying(false), []);
+  const handNow = useRef({ mode, speed, vol });
+  handNow.current = { mode, speed, vol };
+  useEffect(() => {
+    setReader({
+      take: async () => {
+        const audio = audioRef.current;
+        if (!audio) return null;
+        const wasPlaying = !audio.paused;
+        audio.pause();
+        // the audio's own time only once it has jumped to the saved place; before that the book's saved place stands
+        const ok = placed.current === book.id;
+        const position = ok ? audio.currentTime : book.position || book.startAt;
+        if (ok) await api.updateBook(book.id, { position });
+        return { book: book.id, position, playing: wasPlaying, ...handNow.current };
+      },
+      resume: () => { audioRef.current?.play().catch(() => {}); },
+    });
+    return () => setReader(null);
+  }, [book.id, book.position, book.startAt]);
 
   // keep screen on: only while playing with the SCREEN key on; let go when paused or the reader closes
   const awake = playing && look.screenon;

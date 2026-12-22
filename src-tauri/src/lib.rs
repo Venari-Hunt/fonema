@@ -71,6 +71,40 @@ fn get_words(s: S, id: String, from: usize) -> Vec<Word> {
     w.into_iter().skip(from).collect()
 }
 
+/// Before an update installs (true): stop the queue at the next piece boundary and wait for it, up to 60 s; true when
+/// it stopped in time. After a failed install (false): the queue goes on.
+#[tauri::command]
+async fn prepare_update(on: bool) -> Result<bool, String> {
+    jobs::UPDATING.store(on, Ordering::SeqCst);
+    if !on {
+        return Ok(true);
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while !jobs::PARKED.load(Ordering::SeqCst) && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        jobs::PARKED.load(Ordering::SeqCst)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Where the reader was when an update closed the app (screen, book, place, playing), for the next start.
+#[tauri::command]
+fn save_restore(s: S, state: serde_json::Value) -> Result<(), String> {
+    library::write_atomic(&s.config_dir.join("restore.json"), &state.to_string())
+}
+
+/// The saved place, once: the file is removed as it is read, so a normal start never jumps anywhere.
+#[tauri::command]
+fn take_restore(s: S) -> Option<serde_json::Value> {
+    let f = s.config_dir.join("restore.json");
+    let t = std::fs::read_to_string(&f).ok()?;
+    let _ = std::fs::remove_file(&f);
+    serde_json::from_str(&t).ok()
+}
+
 /// Keep screen on while the reader plays (the SCREEN key).
 #[tauri::command]
 fn keep_awake(on: bool) {
@@ -443,6 +477,9 @@ pub fn run() {
             get_words,
             get_guessed,
             keep_awake,
+            prepare_update,
+            save_restore,
+            take_restore,
             probe_link,
             probe_file,
             gpu_name,
