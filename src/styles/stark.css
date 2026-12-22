@@ -290,3 +290,22 @@ html[data-rail="off"][data-sidepanel="off"] .stark .work { grid-template-columns
 .setup-lead.is-done { color: var(--color-positive); }
 .setup-lead.is-failed { color: var(--color-negative); }
 .setup-lead.is-skipped { color: var(--color-text-muted); }
+
+/* Page color (Settings › Look, Reading look panel; a reader's feedback 2026-12-22: white text on black was too harsh).
+   The page is --color-void, so Asleep keeps the page's color. Black stays the default; Sepia and Paper set data-theme="light". */
+:root[data-page="graphite"] { --color-void: var(--color-neutral-soft); --color-raised: var(--color-key-bottom); }
+/* Sepia: warm paper tones, the usual third page of e-readers (Kindle, Apple Books, Kobo); text checked at 4.5:1 or more */
+:root[data-page="sepia"] {
+  --color-ground: #f3e9d2; --color-surface: #f8f0dd; --color-raised: #ebdfc4; --color-sunken: #e6d8b9;
+  --color-key-top: #faf3e3; --color-key-bottom: #e8dbbd; --color-border: #d8c7a2; --color-rule: #e4d6b8;
+  --color-control-border: #8a7552; --color-text: #3a2e1d; --color-text-muted: #66553b;
+  --color-neutral: #66553b; --color-neutral-soft: #ebdfc4;
+}
+/* On a light page the bright accents above would vanish: words and marks take a darker ink of the same hue */
+:root[data-theme="light"]:not([data-accent="yellow"]) {
+  --color-accent-ink: color-mix(in oklab, var(--color-accent) 55%, var(--color-text));
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface));
+}
+:root[data-theme="light"][data-accent="white"] { --color-accent: var(--color-text); --color-accent-hover: var(--color-text-muted); --color-accent-pressed: var(--color-text); --color-on-accent: var(--color-surface); --color-accent-ink: var(--color-text); }
+/* voice names are the dark page's bright tones (Duke in yellow vanished on Sepia): on a light page they take a darker ink */
+:root[data-theme="light"] .voice { color: color-mix(in oklab, var(--tone) 55%, var(--color-text)); }

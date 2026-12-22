@@ -65,7 +65,12 @@ export const LOOK_DEFAULTS = {
   statMatch: true,
   rail: true,
   colw: 100,
+  // page color (a reader's feedback, 2026-12-22: white on black was too harsh to read); black stays the Stark default
+  page: 'black' as 'black' | 'graphite' | 'sepia' | 'paper',
 };
+export const PAGES: [Look['page'], string][] = [['black', 'Black'], ['graphite', 'Graphite'], ['sepia', 'Sepia'], ['paper', 'Paper']];
+/** Sepia and Paper are light pages: the design system's light theme, with sepia's own warm tones on top (stark.css). */
+const LIGHT_PAGES: Look['page'][] = ['sepia', 'paper'];
 export type Look = typeof LOOK_DEFAULTS;
 
 let look: Look = { ...LOOK_DEFAULTS };
@@ -81,7 +86,7 @@ export function apply(l: Look) {
     layout: l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
     chrome: on(l.chrome), glide: on(l.glide), band: on(l.band), past: on(l.past), next: on(l.next), wvoice: on(l.wvoice),
     marks: on(l.marks), hoverpause: on(l.hoverpause), covers: on(l.covers), leds: on(l.leds), dots: on(l.dots),
-    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), accent: l.accent, rail: on(l.rail), density: l.density, pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
+    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), accent: l.accent, rail: on(l.rail), density: l.density, page: l.page, theme: LIGHT_PAGES.includes(l.page) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
   });
   r.style.setProperty('--band', l.bandH + 'px');
   r.style.setProperty('--dim', String(l.dim / 100));

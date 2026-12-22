@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
-import { setLook, useLook, SHOW } from '../shared/look';
+import { setLook, useLook, SHOW, PAGES } from '../shared/look';
 import { textMatch, voiceName } from '../shared/format';
 import { Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
@@ -52,10 +52,11 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         </div>
         <h3 className="sec-h">Look</h3>
         <div className="list">
+          <Row title="Page" sub="The color behind the text, on every screen; also in the reader's look panel"><Segmented label="Page" value={l.page} options={PAGES} onChange={(v) => setLook('page', v)} /></Row>
           <Row title="Accent color" sub="Logo, lights, the play key and the bright word's glow"><span className="select-wrap"><select className="input" aria-label="Accent color" value={l.accent} onChange={(e) => setLook('accent', e.target.value as typeof l.accent)}>{ACCENTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><Icon n="chevron-down" c="icon-sm" /></span></Row>
           <Row title="Density" sub="Compact makes buttons, menus and labels smaller; the book text keeps its size"><Segmented label="Density" value={l.density} options={[['comfortable', 'Comfortable'], ['compact', 'Compact']]} onChange={(v) => setLook('density', v)} /></Row>
           <Row title="Covers" sub="On the library, the book list and beside the text; books without one get a generated cover"><Toggle label="Covers" on={l.covers} onChange={(v) => setLook('covers', v)} /></Row>
-          <Row title="Cover color" sub="How much of the cover's color tints the black"><Range label="Cover color" min={0} max={30} value={l.wash} show={SHOW.wash} onChange={(v) => setLook('wash', v)} /></Row>
+          <Row title="Cover color" sub="How much of the cover's color tints the page"><Range label="Cover color" min={0} max={30} value={l.wash} show={SHOW.wash} onChange={(v) => setLook('wash', v)} /></Row>
           <Row title="Book title size" sub="The big title on the library"><Range label="Book title size" min={48} max={160} value={l.hero} show={SHOW.hero} onChange={(v) => setLook('hero', v)} /></Row>
           <Row title="Chapter ruler" sub="A tick per chapter under the title, the heard part in the accent color"><Toggle label="Chapter ruler" on={l.ruler} onChange={(v) => setLook('ruler', v)} /></Row>
           <Row title="Library dots" sub="How much of the whole library you have heard"><Toggle label="Library dots" on={l.dots} onChange={(v) => setLook('dots', v)} /></Row>
