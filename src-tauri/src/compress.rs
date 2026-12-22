@@ -118,7 +118,10 @@ fn compress(app: &AppHandle, s: &Shared, b: &Book, kbps: u32) -> Result<(), Stri
     let mut child = c
         .args(["-v", "error", "-nostats", "-progress", "pipe:1", "-y", "-i"])
         .arg(&src)
-        .args(["-vn", "-map_metadata", "-1", "-c:a", "libopus", "-b:a", &format!("{kbps}k"), "-vbr", "on", "-f", "ogg"])
+        .args(["-vn", "-map_metadata", "-1", "-c:a", "libopus", "-b:a", &format!("{kbps}k"), "-vbr", "on"])
+        // Smallest is mono: at 24 kbps one channel keeps the voice clear (owner heard no difference, 2026-12-22)
+        .args(if kbps <= 24 { &["-ac", "1"][..] } else { &[][..] })
+        .args(["-f", "ogg"])
         .arg(&part)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

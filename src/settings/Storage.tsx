@@ -19,11 +19,11 @@ export function Storage(p: { settings: S; set: (patch: Partial<S>) => void }) {
     : st.saved > 0 ? `saved ${size(st.saved)} so far` : 'each book once, after it is transcribed';
   return (
     <>
-      <Row title="Smaller audio" sub={`About a third of the size, same words and timing · ${status}`}>
+      <Row title="Smaller audio" sub={`About a fifth of the size, same words and timing · ${status}`}>
         <Toggle label="Smaller audio" on={p.settings.compressAudio} onChange={(v) => p.set({ compressAudio: v })} />
       </Row>
-      <Row title="Audio quality" sub="For books made smaller from now on. Best 64 kbps, Balanced 48 kbps, Smallest 32 kbps">
-        <Segmented label="Audio quality" value={String(p.settings.compressKbps)} options={[['64', 'Best'], ['48', 'Balanced'], ['32', 'Smallest']]} onChange={(v) => p.set({ compressKbps: Number(v) })} />
+      <Row title="Audio quality" sub="For books from now on: 64, 48, 32 or 24 kbps (mono)">
+        <Segmented label="Audio quality" value={String(p.settings.compressKbps)} options={[['64', 'Best'], ['48', 'Balanced'], ['32', 'Small'], ['24', 'Smallest']]} onChange={(v) => p.set({ compressKbps: Number(v) })} />
       </Row>
     </>
   );
