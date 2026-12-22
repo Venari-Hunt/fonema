@@ -7,3 +7,4 @@ Topic docs. One file per area, read on demand. CLAUDE.md links each one.
 - `docs/setup.md` — first start on a new PC: tools, engine and models fetched into Fonema's folder; the fresh-PC checks.
 - `docs/updates.md` — releases from CI, the in-app updater, Settings › Updates.
 - `sync-fix.md` — plan: fixing the glow timing of one stretch (not built yet).
+
