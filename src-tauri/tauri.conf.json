@@ -25,15 +25,35 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["**"]
+        "scope": [
+          "**"
+        ]
       }
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.ico", "icons/icon.png"],
-    "resources": ["worker/worker.py"],
-    "windows": { "nsis": { "installerHooks": "./windows/hooks.nsh" } }
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "resources": [
+      "worker/worker.py"
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQxMzA2MDY1RjY3RTdEMjUKUldRbGZYNzJaV0F3MFpZdEtWckFRclY3QklzSEpyUUI3eGFHb3ZkYksvRmxIRThYU0J2MVZ3UGYK",
+      "endpoints": [
+        "https://github.com/Venari-Hunt/fonema/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
