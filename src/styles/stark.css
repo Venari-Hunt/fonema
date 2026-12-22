@@ -290,3 +290,40 @@ html[data-rail="off"][data-sidepanel="off"] .stark .work { grid-template-columns
 .setup-lead.is-done { color: var(--color-positive); }
 .setup-lead.is-failed { color: var(--color-negative); }
 .setup-lead.is-skipped { color: var(--color-text-muted); }
+
+/* Page color (Settings › Look, Reading look panel; a reader's feedback 2026-12-22: white text on black was too harsh).
+   The page is --color-void, so Asleep keeps the page's color. Black stays the default; Sepia and Paper set data-theme="light". */
+:root[data-page="graphite"] { --color-void: var(--color-neutral-soft); --color-raised: var(--color-key-bottom); }
+/* Sepia: warm paper tones, the usual third page of e-readers (Kindle, Apple Books, Kobo); text checked at 4.5:1 or more */
+:root[data-page="sepia"] {
+  --color-ground: #f3e9d2; --color-surface: #f8f0dd; --color-raised: #ebdfc4; --color-sunken: #e6d8b9;
+  --color-key-top: #faf3e3; --color-key-bottom: #e8dbbd; --color-border: #d8c7a2; --color-rule: #e4d6b8;
+  --color-control-border: #8a7552; --color-text: #3a2e1d; --color-text-muted: #66553b;
+  --color-neutral: #66553b; --color-neutral-soft: #ebdfc4;
+}
+/* On a light page the bright accents above would vanish: words and marks take a darker ink of the same hue */
+:root[data-theme="light"]:not([data-accent="yellow"]):not([data-accent="custom"]) {
+  --color-accent-ink: color-mix(in oklab, var(--color-accent) 55%, var(--color-text));
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface));
+}
+:root[data-theme="light"][data-accent="white"] { --color-accent: var(--color-text); --color-accent-hover: var(--color-text-muted); --color-accent-pressed: var(--color-text); --color-on-accent: var(--color-surface); --color-accent-ink: var(--color-text); }
+/* voice names are the dark page's bright tones (Duke in yellow vanished on Sepia): on a light page they take a darker ink */
+:root[data-theme="light"] .voice { color: color-mix(in oklab, var(--tone) 55%, var(--color-text)); }
+/* Custom page and accent (owner, 2026-12-22: "fully customize the appearance"): five picked colors (--c-*, look.ts);
+   lines, keys and wells are mixed from them so every pick stays one consistent page. Light or dark theme follows the page. */
+:root[data-page="custom"] {
+  --color-ground: var(--c-page); --color-void: var(--c-page); --color-surface: var(--c-page);
+  --color-raised: var(--c-panel); --color-neutral-soft: var(--c-panel); --color-key-bottom: var(--c-panel);
+  --color-key-top: color-mix(in srgb, var(--c-text) 8%, var(--c-panel));
+  --color-sunken: color-mix(in srgb, var(--c-panel) 50%, var(--c-page));
+  --color-border: color-mix(in srgb, var(--c-text) 16%, var(--c-page)); --color-rule: color-mix(in srgb, var(--c-text) 10%, var(--c-page));
+  --color-control-border: color-mix(in srgb, var(--c-text) 45%, var(--c-page));
+  --color-text: var(--c-text); --color-text-muted: var(--c-muted); --color-neutral: var(--c-muted);
+}
+:root[data-accent="custom"] {
+  --color-accent: var(--c-accent); --color-accent-ink: var(--c-accent); --color-on-accent: var(--c-on-accent);
+  --color-accent-hover: color-mix(in srgb, var(--c-accent) 85%, var(--c-text)); --color-accent-pressed: color-mix(in srgb, var(--c-accent) 85%, var(--c-page, #000));
+  --color-accent-soft: color-mix(in srgb, var(--c-accent) 18%, var(--color-surface));
+}
+/* the Reading look panel ends above the player and scrolls (it ran under the player, and off a 1280×800 window) */
+.stark .look:not(.find) { max-height: calc(100vh - var(--title-bar-h) - 64px - 104px - 16px); overflow-y: auto; }

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { setLook, useLook, SHOW } from '../../shared/look';
-import { Range, Segmented, Toggle } from '../../shared/ui';
+import { setLook, useLook, SHOW, PAGES } from '../../shared/look';
+import { Icon, Range, Segmented, Toggle } from '../../shared/ui';
 
 const R = ({ label, children }: { label: string; children: ReactNode }) => <div className="look-row"><span>{label}</span>{children}</div>;
 
@@ -9,13 +9,14 @@ export function LookPanel() {
   const l = useLook();
   const [tab, setTab] = useState<'text' | 'focus' | 'word'>(l.layout === 'word' ? 'word' : 'text');
   return (
-    <div className="sleep-pop look" role="dialog" aria-label="Reading look" onClick={(e) => e.stopPropagation()}>
+    <div className="sleep-pop look thin-scroll" role="dialog" aria-label="Reading look" onClick={(e) => e.stopPropagation()}>
       <h3>Reading look</h3>
       <div className="look-body">
         <R label="Layout"><Segmented label="Layout" value={l.layout === 'word' ? 'word' : 'lines'} options={[['lines', 'Lines'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></R>
         <div className="look-sep"><Segmented label="Settings group" value={tab} options={[['text', 'Text'], ['focus', 'Focus'], ['word', 'One word']]} onChange={setTab} /></div>
         {tab === 'text' && (
           <div className="look-pane">
+            <R label="Page"><span className="select-wrap"><select className="input" aria-label="Page" value={l.page} onChange={(e) => setLook('page', e.target.value as typeof l.page)}>{PAGES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><Icon n="chevron-down" c="icon-sm" /></span></R>
             <R label="Bright words"><Segmented label="Bright words" value={l.bright} options={[['line', 'Line'], ['sentence', 'Sentence'], ['spoken', 'Spoken'], ['all', 'All']]} onChange={(v) => setLook('bright', v)} /></R>
             <R label="Other words"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} show={SHOW.dim} onChange={(v) => setLook('dim', v)} /></R>
             <R label="Glow"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word']]} onChange={(v) => setLook('v', v)} /></R>

@@ -1,6 +1,6 @@
 # The PC app
 
-Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mock is the design: `src/styles/mock.css` is its CSS, lifted as is; `src/styles/app.css` holds only what the app adds. Since 2026-12-22 the approved look is the Stark mock `proto/mock-techy-3.html`: `src/styles/stark.css` (loaded last, screens carry the `stark` class) restyles everything on top; every Stark part has a switch in Settings › Look (`shared/look.ts`, `html[data-*]`). Cover colors are read from the cover image in `shared/cover.tsx`.
+Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mock is the design: `src/styles/mock.css` is its CSS, lifted as is; `src/styles/app.css` holds only what the app adds. Since 2026-12-22 the approved look is the Stark mock `proto/mock-techy-3.html`: `src/styles/stark.css` (loaded last, screens carry the `stark` class) restyles everything on top; every Stark part has a switch in Settings › Look (`shared/look.ts`, `html[data-*]`). Page color (`data-page`: black, graphite, sepia, paper) is the page's `--color-void`; Sepia and Paper also set `data-theme="light"` (the design system's light tokens), with sepia's tones and the light-page accent fixes at the end of `stark.css`. Custom (`data-page="custom"`, `data-accent="custom"`) reads five picked colors (`cPage`, `cPanel`, `cText`, `cMuted`, `cAccent` in the look, set as `--c-*`); light or dark theme follows the background's luminance (`shared/palette.ts`). Cover colors are read from the cover image in `shared/cover.tsx`.
 
 ## Books folder
 

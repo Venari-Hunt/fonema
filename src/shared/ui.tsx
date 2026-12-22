@@ -95,3 +95,14 @@ export const Top = ({ nav, children }: { nav: NavItem[]; children?: ReactNode })
     {children}
   </header>
 );
+
+/** A color well: the swatch and its hex; the whole control opens the system color picker. */
+export function ColorPick(p: { label: string; value: string; onChange: (hex: string) => void }) {
+  return (
+    <label className="input color-in">
+      <span className="vdot big" style={{ '--tone': p.value } as React.CSSProperties}></span>
+      <span className="tnum">{p.value.toUpperCase()}</span>
+      <input type="color" aria-label={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
+    </label>
+  );
+}
