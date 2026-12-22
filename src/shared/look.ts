@@ -53,6 +53,8 @@ export const LOOK_DEFAULTS = {
   askChime: true,
   askBack: true,
   guessed: true,
+  // characters from quotes (domain/characters.ts): a one-reader book's quoted lines shown as the person who says them
+  characters: true,
 };
 export type Look = typeof LOOK_DEFAULTS;
 
