@@ -325,5 +325,8 @@ html[data-rail="off"][data-sidepanel="off"] .stark .work { grid-template-columns
   --color-accent-hover: color-mix(in srgb, var(--c-accent) 85%, var(--c-text)); --color-accent-pressed: color-mix(in srgb, var(--c-accent) 85%, var(--c-page, #000));
   --color-accent-soft: color-mix(in srgb, var(--c-accent) 18%, var(--color-surface));
 }
+/* Back to now floats over the text, so it gets a solid face: the see-through outline look let the words show through
+   and it got lost on Sepia and Paper (Dudu, 2026-12-22). Selector matches components.css's outline rule so it wins. */
+:root:not([data-style="flat"]) .btn.back-now:not(.btn-primary):not(.btn-key):not(.btn-ghost):not(.btn-danger) { --btn-bg: var(--color-raised); }
 /* the Reading look panel ends above the player and scrolls (it ran under the player, and off a 1280×800 window) */
 .stark .look:not(.find) { max-height: calc(100vh - var(--title-bar-h) - 64px - 104px - 16px); overflow-y: auto; }
