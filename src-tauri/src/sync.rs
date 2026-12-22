@@ -19,6 +19,8 @@ pub enum Kind {
     Nudge { d: f64 },
     /// Use what was heard: the transcript's own words for that time, where the book text and the audio differ.
     Heard,
+    /// New times for each word of the stretch, from the audio heard again (`retime`). Saved, so a re-match needs no GPU.
+    Retime { times: Vec<(f64, f64)> },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -96,6 +98,20 @@ pub fn apply(words: &mut Vec<Word>, heard: &[Word], fix: &mut Fix) -> Option<()>
             }
             got
         }
+        Kind::Retime { times } => {
+            if times.len() != before.len() {
+                return None;
+            }
+            let mut out = Vec::with_capacity(before.len());
+            let mut t = prev_end;
+            for (w, &(s0, s1)) in before.iter().zip(times) {
+                let start = s0.max(t).min(next_start);
+                let end = s1.max(start).min(next_start);
+                out.push((w.0.clone(), start, end, w.3));
+                t = start;
+            }
+            out
+        }
     };
     fix.at = a;
     fix.len = new.len();
@@ -118,12 +134,101 @@ pub fn reapply(words: &mut Vec<Word>, heard: &[Word], fixes: &mut Vec<Fix>) {
     fixes.retain_mut(|f| apply(words, heard, f).is_some());
 }
 
+fn norm(w: &str) -> String {
+    w.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// Times for the book words of a stretch from words heard again in that part of the audio: words that match (in order,
+/// longest common run) take the heard times; the ones between share the time between their matched neighbours by
+/// letter count. None when under a third of the words match (the audio says something else there).
+pub fn retime(book: &[Word], heard: &[Word]) -> Option<Vec<(f64, f64)>> {
+    let (n, m) = (book.len(), heard.len());
+    if n == 0 || m == 0 {
+        return None;
+    }
+    let a: Vec<String> = book.iter().map(|w| norm(&w.0)).collect();
+    let b: Vec<String> = heard.iter().map(|w| norm(&w.0)).collect();
+    let mut l = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            l[i][j] = if !a[i].is_empty() && a[i] == b[j] { l[i + 1][j + 1] + 1 } else { l[i + 1][j].max(l[i][j + 1]) };
+        }
+    }
+    let mut pair: Vec<Option<usize>> = vec![None; n];
+    let (mut i, mut j) = (0, 0);
+    while i < n && j < m {
+        if !a[i].is_empty() && a[i] == b[j] {
+            pair[i] = Some(j);
+            i += 1;
+            j += 1;
+        } else if l[i + 1][j] >= l[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    let hits = pair.iter().filter(|p| p.is_some()).count();
+    if hits * 3 < n {
+        return None;
+    }
+    let mut out: Vec<(f64, f64)> = pair.iter().map(|p| p.map(|j| (heard[j].1, heard[j].2)).unwrap_or((f64::NAN, f64::NAN))).collect();
+    // words before the first match or after the last start from the heard words around them
+    let lo = heard[0].1;
+    let hi = heard[m - 1].2;
+    let mut k = 0;
+    while k < n {
+        if !out[k].0.is_nan() {
+            k += 1;
+            continue;
+        }
+        let s = k;
+        while k < n && out[k].0.is_nan() {
+            k += 1;
+        }
+        let from = if s > 0 { out[s - 1].1 } else { lo.min(out.get(k).map(|x| x.0).unwrap_or(hi)) };
+        let to = if k < n { out[k].0 } else { hi.max(from) };
+        let chars: Vec<f64> = book[s..k].iter().map(|w| w.0.chars().count().max(1) as f64).collect();
+        let total: f64 = chars.iter().sum();
+        let mut t = from;
+        for (x, c) in out[s..k].iter_mut().zip(&chars) {
+            let d = (to - from).max(0.0) * c / total;
+            *x = (t, t + d);
+            t += d;
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn words(text: &str) -> Vec<Word> {
         text.split_whitespace().enumerate().map(|(i, w)| (w.to_string(), i as f64, i as f64 + 0.8, 0)).collect()
+    }
+
+    #[test]
+    fn retime_takes_heard_times_and_shares_the_gaps() {
+        let book = words("The quick, brown fox jumps");
+        let heard: Vec<Word> = vec![("the".into(), 10.0, 10.2, 0), ("quick".into(), 10.3, 10.6, 0), ("box".into(), 11.0, 11.3, 0), ("jumps".into(), 11.5, 11.9, 0)];
+        let t = retime(&book, &heard).unwrap();
+        assert_eq!(t[0], (10.0, 10.2));
+        assert_eq!(t[1], (10.3, 10.6));
+        assert!(t[2].0 >= 10.6 && t[3].1 <= 11.5, "brown fox share the time between quick and jumps");
+        assert_eq!(t[4], (11.5, 11.9));
+        assert!(retime(&book, &[("hello".into(), 1.0, 2.0, 0)]).is_none(), "nothing matches: no fix");
+    }
+
+    #[test]
+    fn retime_fix_applies_clamped_and_undoes() {
+        let mut w = words("one two three four");
+        let orig = w.clone();
+        let mut f = Fix { t0: 1.0, t1: 2.0, kind: Kind::Retime { times: vec![(1.2, 1.5), (1.6, 9.0)] }, at: 0, len: 0, before: vec![] };
+        apply(&mut w, &[], &mut f).unwrap();
+        assert_eq!(w[1].1, 1.2);
+        assert!(w[2].2 <= w[3].1, "never runs into the next word");
+        assert!(undo(&mut w, &f));
+        assert_eq!(w, orig);
     }
 
     #[test]

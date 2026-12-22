@@ -23,12 +23,14 @@ const LEAD = 3; // seconds played before the stretch
 /**
  * "Fix sync here…" (docs/sync-fix.md, step 3), in the app's popover parts. Tap to sync: play the stretch, tap Space at
  * the first word and at the last; the words between share the time. Nudge: move the stretch by tenths of a second
- * ([ and ]). Use what was heard: the transcript's own words for that time. Every fix is kept (sync.fixes.json) and can be
+ * ([ and ]). From the audio: the engine hears the stretch again (sync_retime). Use what was heard: the transcript's own words for that time. Every fix is kept (sync.fixes.json) and can be
  * taken back with Undo last fix.
  */
+type Mode = 'audio' | 'tap' | 'nudge' | 'heard';
+
 export function SyncPanel(p: Props) {
   const first = p.words[p.a], last = p.words[p.b - 1];
-  const [mode, setMode] = useState<'tap' | 'nudge' | 'heard'>('tap');
+  const [mode, setMode] = useState<Mode>('audio');
   const [taps, setTaps] = useState<number[]>([]);
   const [d, setD] = useState(0);
   const [info, setInfo] = useState<[number, boolean]>([0, false]);
@@ -66,6 +68,16 @@ export function SyncPanel(p: Props) {
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
+    if (mode === 'audio') {
+      setBusy(true);
+      setErr('');
+      try {
+        const n = await api.syncRetime(p.bookId, first.t, last.t);
+        setInfo(([, h]) => [n, h]);
+        p.onClose();
+      } catch (e) { setErr(String(e)); } finally { setBusy(false); }
+      return;
+    }
     const kind = mode === 'tap' ? { kind: 'tap', n0: taps[0], n1: taps[1] } : mode === 'nudge' ? { kind: 'nudge', d } : { kind: 'heard' };
     setBusy(true);
     setErr('');
@@ -82,9 +94,9 @@ export function SyncPanel(p: Props) {
   };
 
   const text = p.words.slice(p.a, p.b).map((w) => w.w).join(' ');
-  const ready = mode === 'tap' ? taps.length === 2 && taps[1] > taps[0] : mode === 'nudge' ? d !== 0 : info[1];
-  const modes: ['tap' | 'nudge' | 'heard', string][] = [['tap', 'Tap to sync'], ['nudge', 'Nudge']];
-  if (info[1]) modes.push(['heard', 'Use what was heard']);
+  const ready = mode === 'audio' ? true : mode === 'tap' ? taps.length === 2 && taps[1] > taps[0] : mode === 'nudge' ? d !== 0 : info[1];
+  const modes: [Mode, string][] = [['audio', 'Auto'], ['tap', 'Tap'], ['nudge', 'Nudge']];
+  if (info[1]) modes.push(['heard', 'As heard']);
 
   return (
     <div className="sleep-pop running s-sync-pop" ref={box} role="dialog" aria-label="Fix sync here" style={{ left: pos.left, top: pos.top }} onClick={(e) => e.stopPropagation()}>
@@ -113,12 +125,13 @@ export function SyncPanel(p: Props) {
             </div>
           </>
         )}
+        {mode === 'audio' && <p className="sleep-dim">Fonema listens to this part again and moves the words onto what it hears. Takes a few seconds on the graphics card; nothing to press while it listens.</p>}
         {mode === 'heard' && <p className="sleep-dim">Shows the words the transcript heard here instead of the book’s, with their own timing. For a part where the reader said something else than the book text.</p>}
         {err && <p className="set-err" role="alert">{err}</p>}
       </div>
       <div className="sleep-foot">
         {info[0] > 0 && <button className="btn btn-ghost" type="button" disabled={busy} onClick={undo}>Undo last fix ({info[0]})</button>}
-        <button className="btn btn-primary" type="button" disabled={!ready || busy} onClick={save}>Save fix</button>
+        <button className="btn btn-primary" type="button" disabled={!ready || busy} onClick={save}>{mode === 'audio' ? (busy ? 'Listening…' : 'Re-time') : 'Save fix'}</button>
       </div>
     </div>
   );

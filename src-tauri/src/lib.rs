@@ -27,6 +27,8 @@ pub struct Shared {
     pub now: Mutex<jobs::Now>,
     pub book_lock: Mutex<()>,
     pub gpu: Mutex<Option<String>>,
+    /// Re-time from audio: one stretch for the job loop to hear again (it owns the loaded worker).
+    pub retime: Mutex<Option<jobs::RetimeAsk>>,
 }
 
 impl Shared {
@@ -129,6 +131,49 @@ fn sync_fix(app: AppHandle, s: S, id: String, fix: sync::Fix) -> Result<usize, S
         let heard: Vec<Word> = std::fs::read_to_string(dir.join("words.heard.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let mut fix = fix;
         sync::apply(&mut words, &heard, &mut fix).ok_or("Nothing to fix there: no words in that stretch, or nothing was heard in it.")?;
+        let mut fixes = sync::load(&dir);
+        fixes.push(fix);
+        sync::save(&dir, &fixes)?;
+        library::save_words(&books, &id, &words)?;
+        fixes.len()
+    };
+    let _ = tauri::Emitter::emit(&app, "words-reset", id.clone());
+    Ok(n)
+}
+
+/// Re-time from audio: hears the stretch again with the loaded engine (about 2 s, plus 5 s if it has to load) and
+/// moves its book words onto what was heard. Saved as a sync fix like the others. Returns how many fixes there are.
+#[tauri::command]
+async fn sync_retime(app: AppHandle, s: State<'_, Arc<Shared>>, id: String, t0: f64, t1: f64) -> Result<usize, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let from = (t0 - 5.0).max(0.0);
+    {
+        let mut q = s.retime.lock().unwrap();
+        if q.is_some() {
+            return Err("Another stretch is being heard again. Try in a moment.".into());
+        }
+        *q = Some(jobs::RetimeAsk { id: id.clone(), from, len: t1 + 5.0 - from, reply: tx });
+    }
+    let heard = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(300)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| {
+            s.retime.lock().unwrap().take();
+            "The engine is busy with a long piece. Try again when it finishes.".to_string()
+        })??;
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, &id);
+    let n = {
+        let _g = s.book_lock.lock().unwrap();
+        let mut words = library::load_words(&books, &id);
+        let a = words.iter().position(|w| w.1 >= t0 - 0.005).ok_or("No words there.")?;
+        let b = words.iter().rposition(|w| w.1 <= t1 + 0.005).ok_or("No words there.")?;
+        if a > b {
+            return Err("No words there.".into());
+        }
+        let times = sync::retime(&words[a..=b], &heard).ok_or("What the engine heard there doesn't match the book's words, so the timing was left as it was. Try Tap to sync.")?;
+        let mut fix = sync::Fix { t0, t1, kind: sync::Kind::Retime { times }, at: 0, len: 0, before: vec![] };
+        sync::apply(&mut words, &[], &mut fix).ok_or("Nothing to fix there.")?;
         let mut fixes = sync::load(&dir);
         fixes.push(fix);
         sync::save(&dir, &fixes)?;
@@ -537,6 +582,7 @@ pub fn run() {
                 now: Mutex::new(jobs::Now { phase: "idle".into(), ..Default::default() }),
                 book_lock: Mutex::new(()),
                 gpu: Mutex::new(None),
+                retime: Mutex::new(None),
             });
             app.manage(shared.clone());
             let books = shared.books_dir();
@@ -560,7 +606,7 @@ pub fn run() {
             keep_awake,
             idle_seconds,
             power_action,
-            sync_fix,
+            sync_fix, sync_retime,
             sync_undo,
             sync_info,
             prepare_update,
