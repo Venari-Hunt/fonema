@@ -661,12 +661,21 @@ input[type="range"].range:hover::-webkit-slider-thumb { transform: scale(1.15); 
 input[type="range"].range:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
 input[type="range"].range:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
 
-/* Thin scrollbars that brighten on hover (Noctívago owner: "crowded with scrolling bars"). Opt in with .thin-scroll on a scroller or <html>. */
-.thin-scroll, .thin-scroll * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-text) 14%, transparent) transparent; }
-.thin-scroll::-webkit-scrollbar, .thin-scroll *::-webkit-scrollbar { width: 8px; height: 8px; }
-.thin-scroll::-webkit-scrollbar-track, .thin-scroll *::-webkit-scrollbar-track { background: transparent; }
-.thin-scroll::-webkit-scrollbar-thumb, .thin-scroll *::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-text) 8%, transparent); border-radius: var(--radius-pill); }
-.thin-scroll::-webkit-scrollbar-thumb:hover, .thin-scroll *::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--color-text) 22%, transparent); }
+/* Scrollbars never change the spacing or the look (owner, 2026-12-22: "the scrolling bars keep messing up the spacing and looks
+   of every app"). On every scroller, no opt-in: 6px, no arrows, no track, the thumb shows only while that scroller is hovered;
+   the gutter is kept on scrollers (.thin-scroll; never on *, which also reserves it on overflow:hidden boxes like the app root),
+   so content never jumps when a bar appears. Standard scrollbar-width/color are left out for
+   Chromium on purpose: once set, Chromium ignores these rules and draws its own wider bar. */
+:root { --scrollbar: 6px; }
+.thin-scroll { scrollbar-gutter: stable; }
+::-webkit-scrollbar { width: var(--scrollbar); height: var(--scrollbar); background: transparent; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner, ::-webkit-scrollbar-track { display: none; background: transparent; }
+::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--radius-pill); }
+*:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--color-text) 30%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-text) 14%, transparent) transparent; }
+}
 
 /* Tags: neutral gray, never yellow (yellow = selected). The x shows only on hover or focus; "+N" overflow; dashed add chip; a .dot carries a tone. */
 .tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); min-width: 0; }

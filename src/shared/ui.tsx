@@ -78,7 +78,7 @@ export type NavItem = { label: ReactNode; on?: boolean; onClick?: () => void; ti
 export const Nav = ({ items, label }: { items: NavItem[]; label: string }) => (
   <nav className="s-nav" aria-label={label}>
     {items.map((it, i) => (
-      <button key={i} className={it.on ? 'on' : ''} aria-current={it.on ? 'page' : undefined} title={it.title} onClick={it.onClick}>{it.label}</button>
+      <button key={i} className={(it.on ? 'on' : '') + (typeof it.label === 'string' && it.label.length > 14 ? ' long' : '')} aria-current={it.on ? 'page' : undefined} title={it.title ?? (typeof it.label === 'string' ? it.label : undefined)} onClick={it.onClick}><span className="s-nav-t">{it.label}</span></button>
     ))}
   </nav>
 );

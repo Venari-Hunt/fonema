@@ -104,7 +104,7 @@ button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) { --color-surface: var(--color-void); background-color: var(--color-void); }
 html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) :is(.page-r, .rsvp, .title-bar) { background-color: var(--color-void); }
 html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) .reader-cell { translate: calc((var(--rail-w) + var(--space-sm)) / -2) 0; }
-html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) .page-r { scrollbar-color: transparent transparent; }
+html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) .page-r::-webkit-scrollbar-thumb { background: transparent; }
 .app.awake, .app.awake :is(.page-r, .rsvp, .reader-cell, .title-bar) { transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease-out); }
 /* pure black for Asleep (owner asked for it by name); the light theme keeps its ground */
 :root { --color-void: #000000; }
