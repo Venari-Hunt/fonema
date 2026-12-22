@@ -11,9 +11,9 @@ const ext = (p: string) => p.split('.').pop()?.toLowerCase() ?? '';
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** Add book: asks only what changes the transcription (owner, 2026-12-21). */
-export function AddBook(p: { startDefault: 'stream' | 'all'; onClose: () => void; onAdded: () => void }) {
+export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onClose: () => void; onAdded: () => void }) {
   const [kind, setKind] = useState<'link' | 'file'>('link');
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState(p.link ?? '');
   const [file, setFile] = useState('');
   const [found, setFound] = useState<Found | null>(null);
   const [err, setErr] = useState('');

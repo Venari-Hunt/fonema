@@ -30,3 +30,19 @@ export const speedOf = (b?: { speed: number }, others: { speed: number }[] = [])
   const known = others.map((x) => x.speed).filter((s) => s > 0).sort((x, y) => x - y);
   return known.length ? known[Math.floor(known.length / 2)] : SPEED;
 };
+
+/** "00:08:55", "21:01:15": the Stark readouts always show hours. */
+export const hms = (s: number) => {
+  s = Math.max(0, Math.floor(s));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+};
+
+/** "29m", "1h 05m": chapter lengths in the rail. */
+export const mins = (s: number) => {
+  const m = Math.max(1, Math.round(s / 60));
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+};
+
+/** "RTX 4060 Ti" from "NVIDIA GeForce RTX 4060 Ti". */
+export const gpuShort = (name: string) => name.replace(/\b(NVIDIA|GeForce|AMD|Radeon\(TM\)|Graphics|Intel\(R\))\b\s*/gi, '').trim() || name;

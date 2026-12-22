@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-22
+
+- The Stark look (proto/mock-techy-3.html, approved 2026-12-21) on every screen: pure black with a faint wash of the book cover's color, logo and nav with lights, find box (Ctrl K; paste a link and press Enter to add it). Library: the book you read last as a huge title with Heard, Left, Voices and Matched readouts, a chapter ruler and Resume (opens and plays); the book list on the right with covers (generated ones for books without), heard % or state, and a dot grid of the whole library heard; a player row with a labeled Play key and the engine readout (what the GPU does, queue, GPU name). Reader: mono chapter rail, the spoken word in yellow, a side panel with the cover, chapter time, book %, the voices in this part (click to rename) and the match; labeled keys (-15S, PLAY, +15S, MARK), progress on the player's top edge, speed and time left. Settings and Add book in the same style.
+- Settings › Look: a switch or slider for every new part (covers, cover color strength, title size, chapter ruler, library dots, nav lights, key labels, engine readout, side panel). The text font now starts as mono, like the mock.
+
 ## 2026-12-21
 
 - Misheard names left outside the book match take the book's spelling when the book uses that name at least 3 times (Harkonans → Harkonnens, Irolan → Irulan, Muadib → Muad’Dib; 9 fixes on Dune, where only 127 of 175,109 shown words were still as heard).

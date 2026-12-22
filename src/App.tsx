@@ -14,7 +14,8 @@ export function App() {
   const [books, setBooks] = useState<Book[]>([]);
   const [now, setNow] = useState<Now>({ book: '', phase: 'idle', note: '' });
   const [screen, setScreen] = useState<Screen>({ s: 'library' });
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<{ link?: string } | null>(null);
+  const [autoplay, setAutoplay] = useState(false);
   const [first, setFirst] = useState(false);
 
   useEffect(() => {
@@ -38,7 +39,8 @@ export function App() {
     return () => { un.forEach((p) => p.then((f) => f())); };
   }, []);
 
-  const open = (id: string) => {
+  const open = (id: string, play = false) => {
+    setAutoplay(play);
     api.updateBook(id, { opened: true });
     setScreen({ s: 'reader', id });
   };
@@ -51,21 +53,21 @@ export function App() {
   if (screen.s === 'settings') {
     const back = screen.back;
     const bk = back.s === 'reader' ? books.find((b) => b.id === back.id) : lastOpened?.openedAt ? lastOpened : undefined;
-    return <Settings settings={settings} book={bk} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} />;
+    return <Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} />;
   }
   if (screen.s === 'reader' && current) {
     return (
       <>
         <Reader key={current.id} book={current} now={now} ahead={books.find((b) => b.id === now.book)}
-          onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: screen })} onFirstOpen={onFirstOpen} />
+          autoplay={autoplay} booksDir={settings.booksDir} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: screen })} onFirstOpen={onFirstOpen} />
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}
       </>
     );
   }
   return (
     <>
-      <Library books={books} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={() => setAdding(true)} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} />
-      {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); api.books().then(setBooks); }} /></div>}
+      <Library books={books} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} />
+      {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>
   );
 }

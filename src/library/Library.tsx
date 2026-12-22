@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, coverUrl, type Book, type Now } from '../shared/api';
-import { clock, initials, span } from '../shared/format';
+import { api, type Book, type Now } from '../shared/api';
+import { clock, gpuShort, hms } from '../shared/format';
+import { Cover, useBookColor } from '../shared/cover';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
-import { Arc, Icon, TitleBar } from '../shared/ui';
-
-const tone = (t: string) => ({ '--tone': `var(--color-${t})` }) as React.CSSProperties;
+import { Arc, Icon, TitleBar, Top } from '../shared/ui';
 
 /** The badge text for a book's state, like the mock's ("Transcribing · 38% · playable to 3:41:00"). */
 export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'done' | 'wait' | 'fail'; text: string } {
@@ -25,35 +24,107 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
   return { kind: 'wait', text: ahead ? `Waiting · after ${ahead.title}` : 'Waiting' };
 }
 
-const ICON = { done: 'circle-check', wait: 'clock', fail: 'triangle-alert' } as const;
+const liveVoices = (b: Book) => b.voices.filter((v) => v.mergedInto == null && v.secs > 0).length;
+const pad = (n: number) => String(n).padStart(2, '0');
+const chapIndex = (b: Book) => Math.max(0, b.chapters.findLastIndex((c) => c.start <= b.position + 0.01));
+/** the chapter's own name ("Chapter 01"), since an Intro makes its number and its index differ */
+const chapName = (b: Book) => b.chapters[chapIndex(b)]?.title || `Chapter ${pad(chapIndex(b) + 1)}`;
 
-/** Plain facts for the row's second line once a book is ready: no badge, since ready is the normal state. */
-const readyFacts = (b: Book) => {
-  const n = b.voices.filter((v) => v.mergedInto == null).length;
-  return [n > 1 ? `${n} voices` : '', b.textShare > 0 ? 'matched to the book text' : ''].filter(Boolean);
-};
-const TONE = { run: '', done: 'positive', wait: 'neutral', fail: 'negative' } as const;
-
-function Cover({ b, dir, big }: { b: Book; dir: string; big?: boolean }) {
-  const url = coverUrl(dir, b);
-  return <span className={'cover' + (big ? ' big' : '') + (url ? ' art' : '')} style={url ? undefined : tone(b.tone)}>{url ? <img src={url} alt="" /> : initials(b.title)}</span>;
+/** The engine readout: what the GPU is doing right now. */
+export function engineState(now: Now, books: Book[]): { text: string; tone: 'ok' | 'run' | 'warn'; title: string } {
+  const b = books.find((x) => x.id === now.book);
+  const pct = b?.duration ? Math.floor(((b.status === 'downloading' ? b.progress * b.duration : b.transcribedTo) / b.duration) * 100) : 0;
+  switch (now.phase) {
+    case 'downloading': return { text: `Download ${pct}%`, tone: 'run', title: b ? `Getting the audio of ${b.title}` : '' };
+    case 'loading': return { text: 'Starting', tone: 'run', title: 'Loading the transcription engine' };
+    case 'transcribing': return { text: `${pct}%`, tone: 'run', title: b ? `Transcribing ${b.title}` : '' };
+    case 'paused': return { text: 'Paused', tone: 'warn', title: 'Transcribing is paused' };
+    case 'game': return { text: 'Game', tone: 'warn', title: `Paused: ${now.note} is running` };
+    default: return { text: 'Idle', tone: 'ok', title: 'Nothing to transcribe' };
+  }
 }
 
-export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string) => void; onAdd: () => void; onSettings: () => void }) {
+/** Chapter ruler: one tick per chapter, sized by its length; books without chapters get a tick every 10 minutes. */
+function Ruler({ b }: { b: Book }) {
+  const d = b.duration || 1;
+  const byChap = b.chapters.length > 1;
+  const starts = byChap ? b.chapters.map((c) => c.start) : Array.from({ length: Math.max(1, Math.ceil(d / 600)) }, (_, i) => i * 600);
+  const every = byChap ? 10 : 6;
+  const at = (b.position / d) * 100 + '%';
+  const marks: string[] = ['0:00'];
+  for (let i = every; i < starts.length; i += every) marks.push(byChap ? `CH ${i}` : `${i / 6} H`);
+  marks.push(hms(d));
+  return (
+    <div className="s-ruler-wrap">
+      <div className="s-ruler" aria-hidden="true">
+        {starts.map((s, i) => <i key={i} className={i % every === 0 ? 'tall' : ''} style={{ flexGrow: (starts[i + 1] ?? d) - s }}></i>)}
+        <span className="heard" style={{ width: at }}></span><span className="head" style={{ left: at }}></span>
+      </div>
+      <div className="s-marks s-k">{marks.map((m, i) => <span key={i}>{m}</span>)}</div>
+    </div>
+  );
+}
+
+function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]; dir: string; onOpen: (id: string, play?: boolean) => void }) {
+  const s = statusOf(b, now, books);
+  const n = liveVoices(b);
+  const len = b.title.length;
+  // long titles step down so they still fit in two lines at the hero size
+  const scale = len <= 10 ? 1 : len <= 18 ? 0.72 : len <= 32 ? 0.5 : 0.38;
+  const meta = [b.openedAt ? 'Now reading' : 'Newest', b.chapters.length > 1 ? `${chapName(b)} · ${b.chapters.length} chapters` : '', s.kind === 'done' ? '' : s.text];
+  return (
+    <section className="s-hero">
+      <Cover b={b} dir={dir} className="s-big" />
+      <div className="s-meta s-k">{meta.filter(Boolean).map((m, i) => <span key={i}>{m}</span>)}</div>
+      <h1 className="s-title" style={{ '--scale': scale } as React.CSSProperties}>{b.title}</h1>
+      <div className="s-by">{[b.author || b.site, n > 1 ? `${n} voices` : '', b.textShare > 0 ? 'matched to the book text' : ''].filter(Boolean).join(' · ')}</div>
+      <div className="s-read">
+        <span className="s-k">Heard</span><span className="s-k">Left</span><span className="s-k">Voices</span><span className="s-k">Matched</span>
+        <b>{hms(b.position)}</b><b>{hms(Math.max(0, b.duration - b.position))}</b><b>{n || '—'}</b>
+        <b>{b.textShare > 0 ? <>{Math.round(b.textShare * 100)}<small>%</small></> : '—'}</b>
+      </div>
+      <Ruler b={b} />
+      <div className="s-go">
+        <button className="s-resume" onClick={() => onOpen(b.id, true)}>
+          <span className="dot"><Icon n="play" /></span>
+          <span>{b.position > 30 ? 'Resume' : 'Start'}{b.chapters.length > 1 ? ` ${chapName(b)}` : ''}</span>
+        </button>
+        {b.chapters.length > 1 && <button className="s-alt" onClick={() => onOpen(b.id)}>or pick a chapter</button>}
+      </div>
+    </section>
+  );
+}
+
+export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string, play?: boolean) => void; onAdd: (link?: string) => void; onSettings: () => void }) {
   const { books, now } = p;
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
-  const lastChap = last ? [...last.chapters].reverse().find((c) => c.start <= last.position) : undefined;
+  const hero = last ?? [...books].sort((a, b) => b.createdAt - a.createdAt)[0];
+  const color = useBookColor(p.booksDir, hero);
   const [menu, setMenu] = useState<{ book: Book; x: number; y: number; right: boolean } | null>(null);
   const [note, setNote] = useState('');
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
   const [removing, setRemoving] = useState<Book | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
-  const [find, setFind] = useState<string | null>(null);
-  const findBtn = useRef<HTMLButtonElement>(null);
-  const q = (find ?? '').trim().toLowerCase();
+  const [find, setFind] = useState('');
+  const findRef = useRef<HTMLInputElement>(null);
+  const [gpu, setGpu] = useState('');
+  useEffect(() => { api.gpu().then((g) => setGpu(gpuShort(g))).catch(() => {}); }, []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); findRef.current?.focus(); } };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+  const isLink = /^https?:\/\/\S+\.\S+/.test(find.trim());
+  const q = isLink ? '' : find.trim().toLowerCase();
   const shown = q ? books.filter((b) => [b.title, b.author, b.site].some((x) => x.toLowerCase().includes(q))) : books;
+  const heardAll = books.reduce((s, b) => s + Math.min(b.position, b.duration), 0);
+  const totalAll = books.reduce((s, b) => s + b.duration, 0);
+  const lit = totalAll ? Math.round((heardAll / totalAll) * 120) : 0;
+  const eng = engineState(now, books);
+  const queued = books.filter((b) => b.status !== 'ready' && b.status !== 'failed').length;
   const bookItems = (b: Book): MenuItem[] => [
     { icon: 'file-text', label: 'Open', onClick: () => p.onOpen(b.id) },
+    ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: 'Try again', onClick: () => { api.updateBook(b.id, { retry: true }); } } as MenuItem] : []),
     { icon: 'upload', label: b.textFile ? 'Change book text…' : 'Add book text (EPUB, PDF, TXT)…', onClick: async () => {
       const f = await pickBookText();
       if (f) api.setBookText(b.id, f).then(() => setNote(`Book text added to ${b.title}. Names and spelling get fixed once it is matched to the transcript.`), (e) => setNote(String(e)));
@@ -62,80 +133,87 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
     { icon: 'trash-2', label: 'Remove book…', danger: true, onClick: () => setRemoving(b) },
   ];
   return (
-    <div className="app lib-app">
+    <div className="app stark s-lib-app" style={{ '--book': color } as React.CSSProperties}>
       <TitleBar />
-      <header className="bar">
-        <h1 className="lib-title">Library</h1><span className="grow"></span>
-        <div className="bar-tools">
-          {find === null
-            ? books.length > 0 && <button ref={findBtn} className="btn btn-ghost btn-sm btn-icon" aria-label="Find a book" onClick={() => setFind('')}><Icon n="search" /></button>
-            : <input className="input lib-find" autoFocus placeholder="Title or author" aria-label="Find a book" value={find}
-                onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setFind(null); requestAnimationFrame(() => findBtn.current?.focus()); } }}
-                onBlur={() => { if (!find.trim()) setFind(null); }} />}
-          <button className="btn btn-ghost btn-sm btn-icon" aria-label="Settings" onClick={p.onSettings}><Icon n="settings" /></button>
-        </div>
-        <button className="btn btn-primary btn-sm" onClick={p.onAdd}><Icon n="plus" /> Add book</button>
-      </header>
-      <div className="lib thin-scroll">
-        {!books.length ? (
-          <div className="empty-lib">
-            <Icon n="file-text" c="big-ic" />
-            <h2>No books yet</h2>
-            <p className="muted">Paste a link to an audiobook (YouTube and most video or podcast sites) or pick an audio file. Add the book’s text too if you have it.</p>
-            <button className="btn btn-primary" onClick={p.onAdd}><Icon n="plus" /> Add your first book</button>
-          </div>
-        ) : (
-          <>
-            {now.phase === 'game' && (
-              <div className="game-note" role="status">
-                <Icon n="gamepad-2" />
-                <span className="grow"><b>Transcribing paused: {now.note} is running</b><small>It uses the graphics card, so it waits until the game closes.</small></span>
-                <button className="btn btn-sm" onClick={() => api.startDespiteGame()}><Icon n="play" c="icon-sm" /> Start anyway</button>
-              </div>
-            )}
-            {last && !q && (
-              <section className="cont">
-                <Cover b={last} dir={p.booksDir} big />
-                <div className="cont-main">
-                  <p className="muted cont-k">Continue</p>
-                  <h2>{last.title}</h2>
-                  <p className="muted">{lastChap ? `${lastChap.title} · ` : ''}{clock(last.position)} of {clock(last.duration)} · {span(Math.max(0, last.duration - last.position))} left</p>
-                  <div className="cont-bar"><span style={{ width: (last.duration ? (last.position / last.duration) * 100 : 0) + '%' }}></span></div>
-                </div>
-                <button className="btn btn-primary" onClick={() => p.onOpen(last.id)}><Icon n="play" /> Resume</button>
-              </section>
-            )}
-            <h3 className="sec-h">{q ? 'Found' : 'All books'} <span className="muted">{shown.length}</span></h3>
-            {q && !shown.length && <p className="muted lib-none">No book matches “{find?.trim()}”.</p>}
-            <div className="list books">
-              {shown.map((b) => {
-                const s = statusOf(b, now, books);
-                const ready = s.kind === 'done';
-                const fresh = ready && !b.openedAt;
-                const started = b.position > 30 && b.duration > 0;
-                const by = [b.author, b.site, ...(ready ? readyFacts(b) : [])].filter(Boolean).join(' · ');
-                return (
-                  <div key={b.id} className="list-row interactive" role="button" tabIndex={0} onClick={() => p.onOpen(b.id)} onKeyDown={(e) => { if (e.key === 'Enter') p.onOpen(b.id); }}
-                    onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
-                    <Cover b={b} dir={p.booksDir} />
-                    <span className="list-main"><span className="list-title">{b.title}</span><span className="list-sub">{by}</span></span>
-                    <span className="list-trail">
-                      {fresh && <span className="new-tag" title="Finished transcribing, not opened yet">New</span>}
-                      {!ready && <span className="badge" style={tone(TONE[s.kind] || 'neutral')} title={s.text}>{s.kind === 'run' ? <Arc sm /> : <Icon n={ICON[s.kind]} c="icon-sm" />}<span className="badge-text">{s.text}</span></span>}
-                      <span className="len tnum">{!b.duration ? '' : started ? `${span(b.duration - b.position)} left` : span(b.duration)}</span>
-                      {s.kind === 'fail' && <button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); api.updateBook(b.id, { retry: true }); }}><Icon n="refresh-cw" c="icon-sm" /> Try again</button>}
-                      <button className="btn btn-ghost btn-sm btn-icon" aria-label={`More for ${b.title}`} aria-haspopup="menu"
-                        onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ book: b, x: r.right, y: r.bottom + 4, right: true }); }}
-                        onKeyDown={(e) => e.stopPropagation()}><Icon n="ellipsis" /></button>
-                    </span>
-                  </div>
-                );
-              })}
+      <Top nav={[{ label: 'Library', on: true }, { label: 'Settings', onClick: p.onSettings }]}>
+        <label className="s-find">
+          <Icon n="search" c="icon-sm" />
+          <input ref={findRef} placeholder="Find a book or paste a link" aria-label="Find a book or paste a link" value={find}
+            onChange={(e) => setFind(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') { setFind(''); e.currentTarget.blur(); }
+              if (e.key === 'Enter' && isLink) { p.onAdd(find.trim()); setFind(''); }
+            }} />
+          <kbd>{isLink ? 'ENTER TO ADD' : 'CTRL K'}</kbd>
+        </label>
+        <button className="s-add" onClick={() => p.onAdd()}><Icon n="plus" c="icon-sm" /> Add book</button>
+      </Top>
+      <div className="s-lib">
+        <div className="s-main thin-scroll">
+          {now.phase === 'game' && (
+            <div className="game-note" role="status">
+              <Icon n="gamepad-2" />
+              <span className="grow"><b>Transcribing paused: {now.note} is running</b><small>It uses the graphics card, so it waits until the game closes.</small></span>
+              <button className="btn btn-sm" onClick={() => api.startDespiteGame()}><Icon n="play" c="icon-sm" /> Start anyway</button>
             </div>
-            <p className="foot-note muted"><Icon n="folder" c="icon-sm" /><span>Books live in <span className="path">{p.booksDir}</span>; Syncthing can mirror the folder to your phone.</span></p>
-          </>
-        )}
+          )}
+          {hero ? <Hero b={hero} now={now} books={books} dir={p.booksDir} onOpen={p.onOpen} /> : (
+            <div className="empty-lib">
+              <span className="s-k">Library empty</span>
+              <h2>No books yet</h2>
+              <p className="muted">Paste a link to an audiobook (YouTube and most video or podcast sites) or pick an audio file. Add the book’s text too if you have it.</p>
+              <button className="s-resume" onClick={() => p.onAdd()}><span className="dot"><Icon n="plus" /></span><span>Add your first book</span></button>
+            </div>
+          )}
+        </div>
+        <aside className="s-books">
+          <div className="s-hd s-k"><span>{q ? 'Found' : 'All books'}</span><span>{pad(shown.length)}</span></div>
+          <div className="s-list thin-scroll">
+            {q && !shown.length && <p className="muted s-none">No book matches “{find.trim()}”.</p>}
+            {shown.map((b) => {
+              const s = statusOf(b, now, books);
+              const ready = s.kind === 'done';
+              const fresh = ready && !b.openedAt;
+              const heard = b.duration ? Math.floor((b.position / b.duration) * 100) : 0;
+              const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
+              const n = liveVoices(b);
+              return (
+                <button key={b.id} className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : s.text}
+                  onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
+                  <Cover b={b} dir={p.booksDir} />
+                  <b>{b.title}</b>
+                  <span className="m">{b.duration ? hms(b.duration) : '—'}</span>
+                  <small>{[b.author || b.site, n > 1 ? `${n} voices` : ''].filter(Boolean).join(' · ')}</small>
+                  {s.kind === 'fail' ? <span className="m bad">FAILED</span>
+                    : s.kind === 'run' ? <span className="m y"><Arc sm /> {b.status === 'downloading' ? Math.floor(b.progress * 100) : pct}%</span>
+                      : s.kind === 'wait' ? <span className="m">{now.phase === 'paused' || now.phase === 'game' ? 'PAUSED' : 'QUEUED'}</span>
+                        : fresh ? <span className="m y" title="Finished transcribing, not opened yet">NEW</span>
+                          : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {books.length > 0 && (
+            <div className="s-dots-wrap">
+              <div className="row s-k"><span>Library heard</span><span>{hms(heardAll)} / {hms(totalAll)}</span></div>
+              <div className="s-dots" aria-hidden="true">{Array.from({ length: 120 }, (_, i) => <i key={i} className={i < lit ? 'on' : ''}></i>)}</div>
+            </div>
+          )}
+        </aside>
       </div>
+      <footer className="s-player player">
+        <div className="who">
+          {hero ? <><b>{hero.title}</b><span className="s-k">{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hms(hero.position)}</span></> : <span className="s-k">Nothing playing</span>}
+        </div>
+        <div className="s-keys">
+          <button className="s-key go" disabled={!hero} aria-label={hero ? `Resume ${hero.title}` : 'Resume'} onClick={() => hero && p.onOpen(hero.id, true)}><Icon n="play" /><small>PLAY</small></button>
+        </div>
+        <div className="s-r">
+          <span title={eng.title}><span className="s-k">Engine</span><b className={eng.tone}>● {eng.text}</b></span>
+          {queued > 0 && <span><span className="s-k">Queue</span><b>{queued}</b></span>}
+          {gpu && <span><span className="s-k">GPU</span><b>{gpu}</b></span>}
+        </div>
+      </footer>
       {menu && <Menu x={menu.x} y={menu.y} alignRight={menu.right} label={menu.book.title} onClose={closeMenu} items={bookItems(menu.book)} />}
       {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
