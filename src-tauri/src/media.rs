@@ -18,7 +18,7 @@ pub fn cmd(program: impl AsRef<OsStr>) -> Command {
     c
 }
 
-/// Fonema's own tools folder (app local data), where Get yt-dlp puts yt-dlp.exe.
+/// Fonema's own tools folder (app local data): yt-dlp, FFmpeg and uv land here (setup.rs).
 static TOOLS: OnceLock<PathBuf> = OnceLock::new();
 const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
 const YTDLP_MISSING: &str = "yt-dlp is missing. Get it with one click: Get yt-dlp here or in Settings › Sources.";
@@ -27,16 +27,29 @@ pub fn set_tools_dir(dir: PathBuf) {
     let _ = TOOLS.set(dir);
 }
 
-fn own_ytdlp() -> Option<PathBuf> {
-    TOOLS.get().map(|d| d.join("yt-dlp.exe")).filter(|p| p.exists())
+pub fn tools_dir() -> Option<&'static PathBuf> {
+    TOOLS.get()
+}
+
+fn own(name: &str) -> Option<PathBuf> {
+    TOOLS.get().map(|d| d.join(format!("{name}.exe"))).filter(|p| p.exists())
 }
 
 /// Fonema's own copy when it has one (the one it can update), else the PC's.
-fn ytdlp() -> Command {
-    match own_ytdlp() {
+pub fn tool(name: &str) -> Command {
+    match own(name) {
         Some(p) => cmd(p),
-        None => cmd("yt-dlp"),
+        None => cmd(name),
     }
+}
+
+/// True when the tool runs here, from Fonema's folder or the PC's PATH.
+pub fn has_tool(name: &str, arg: &str) -> bool {
+    tool(name).arg(arg).output().map(|o| o.status.success()).unwrap_or(false)
+}
+
+fn ytdlp() -> Command {
+    tool("yt-dlp")
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -56,7 +69,7 @@ pub fn ytdlp_status() -> Tool {
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
-    Tool { version, own: own_ytdlp().is_some() }
+    Tool { version, own: own("yt-dlp").is_some() }
 }
 
 /// Downloads the latest official yt-dlp.exe into the tools folder; also how it updates.
@@ -64,18 +77,7 @@ pub fn get_ytdlp() -> Result<Tool, String> {
     let dir = TOOLS.get().ok_or("Fonema has no tools folder")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let part = dir.join("yt-dlp.exe.part");
-    // curl.exe ships with Windows 10 and 11, so no HTTP library is needed
-    let out = cmd("curl.exe")
-        .args(["-L", "-f", "-sS", "--retry", "2", "-o"])
-        .arg(&part)
-        .arg(YTDLP_URL)
-        .output()
-        .map_err(|_| "Windows’ curl is missing, so Fonema can’t download. Install yt-dlp yourself: winget install yt-dlp".to_string())?;
-    if !out.status.success() {
-        let _ = std::fs::remove_file(&part);
-        let why = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").trim().to_string();
-        return Err(format!("The download didn’t finish. Check the internet and try again. {why}").trim().to_string());
-    }
+    download_file(YTDLP_URL, &part)?;
     std::fs::rename(&part, dir.join("yt-dlp.exe"))
         .map_err(|_| "yt-dlp is busy getting a book. Try again when it’s done.".to_string())?;
     let t = ytdlp_status();
@@ -83,6 +85,22 @@ pub fn get_ytdlp() -> Result<Tool, String> {
         return Err("yt-dlp downloaded but doesn’t run. Try again.".into());
     }
     Ok(t)
+}
+
+/// One file from the internet with Windows' own curl.exe (Windows 10 and 11 ship it), so no HTTP library is needed.
+pub fn download_file(url: &str, to: &Path) -> Result<(), String> {
+    let out = cmd("curl.exe")
+        .args(["-L", "-f", "-sS", "--retry", "3", "-o"])
+        .arg(to)
+        .arg(url)
+        .output()
+        .map_err(|_| "Windows’ curl is missing, so Fonema can’t download what it needs.".to_string())?;
+    if !out.status.success() {
+        let _ = std::fs::remove_file(to);
+        let why = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").trim().to_string();
+        return Err(format!("The download didn’t finish. Check the internet and try again. {why}").trim().to_string());
+    }
+    Ok(())
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -277,11 +295,11 @@ fn fetch(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMut(f64))
 
 /// Duration, chapters and tags of a local file (M4B chapters included).
 pub fn probe_file(path: &Path) -> Result<Found, String> {
-    let out = cmd("ffprobe")
+    let out = tool("ffprobe")
         .args(["-v", "error", "-print_format", "json", "-show_format", "-show_chapters"])
         .arg(path)
         .output()
-        .map_err(|_| "ffprobe is missing. Install FFmpeg, then try again.".to_string())?;
+        .map_err(|_| "FFmpeg is missing. Settings › Setup gets it.".to_string())?;
     if !out.status.success() {
         return Err("This file has no audio Fonema can read.".into());
     }
@@ -308,13 +326,13 @@ pub fn probe_file(path: &Path) -> Result<Found, String> {
 
 /// Cuts [start, start+len) to a 16 kHz mono WAV for the worker.
 pub fn cut_wav(audio: &Path, start: f64, len: f64, out: &Path) -> Result<(), String> {
-    let st = cmd("ffmpeg")
+    let st = tool("ffmpeg")
         .args(["-v", "error", "-y", "-ss", &format!("{start:.3}"), "-t", &format!("{len:.3}"), "-i"])
         .arg(audio)
         .args(["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"])
         .arg(out)
         .status()
-        .map_err(|_| "FFmpeg is missing. Install it, then try again.".to_string())?;
+        .map_err(|_| "FFmpeg is missing. Settings › Setup gets it.".to_string())?;
     if st.success() {
         Ok(())
     } else {
