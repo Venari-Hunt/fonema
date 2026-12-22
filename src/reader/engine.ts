@@ -1,4 +1,4 @@
-import { clock } from '../shared/format';
+import { clock, hms } from '../shared/format';
 import { getLook } from '../shared/look';
 import { orp, wordAt, type Line, type W } from './domain/shape';
 
@@ -239,12 +239,18 @@ export class Engine {
 
   // writes only what changed: rewriting the same clock and bar every frame cost a style and paint pass each time
   private shown = { pos: '', p: '' };
+  /** the shown chapter's start, and whether the book has chapters (the side panel's readouts) */
+  chapter: [number, boolean] = [0, false];
   private player(t: number) {
     const ps = clock(t);
     if (ps !== this.shown.pos) {
       this.shown.pos = ps;
       const pos = this.app.querySelector('[data-pos]');
       if (pos) pos.textContent = ps;
+      const cpos = this.app.querySelector('[data-cpos]'), rest = this.app.querySelector('[data-rest]'), bp = this.app.querySelector('[data-bookpct]');
+      if (cpos) cpos.textContent = clock(Math.max(0, t - this.chapter[0]));
+      if (rest) rest.textContent = hms(Math.max(0, this.duration - t));
+      if (bp) bp.textContent = (this.duration ? Math.floor((t / this.duration) * 100) : 0) + '%';
       const caught = this.app.querySelector<HTMLElement>('[data-caught]');
       if (caught) caught.hidden = !(this.readyTo < this.duration - 1 && t > this.readyTo - 2);
     }

@@ -3,11 +3,11 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
 import { setLook, useLook, SHOW } from '../shared/look';
 import { voiceName } from '../shared/format';
-import { Icon, Range, Row, Segmented, TitleBar, Toggle } from '../shared/ui';
+import { Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
-export function Settings(p: { settings: S; book?: Book; onSettings: (s: S) => void; onBack: () => void }) {
+export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void }) {
   const l = useLook();
   const [gpu, setGpu] = useState('');
   const [err, setErr] = useState('');
@@ -26,9 +26,9 @@ export function Settings(p: { settings: S; book?: Book; onSettings: (s: S) => vo
   };
 
   return (
-    <div className="app lib-app set-app">
+    <div className="app lib-app set-app stark s-set-app">
       <TitleBar />
-      <header className="bar"><button className="btn btn-ghost btn-sm" onClick={p.onBack}><Icon n="arrow-left" /> Back</button><h1 className="lib-title">Settings</h1><span className="grow"></span></header>
+      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: 'Settings', on: true }]} />
       <div className="lib thin-scroll"><div className="set-col">
         <h3 className="sec-h">Reading</h3>
         <div className="list">
@@ -36,6 +36,18 @@ export function Settings(p: { settings: S; book?: Book; onSettings: (s: S) => vo
           <Row title="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
           <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
           <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
+        </div>
+        <h3 className="sec-h">Look</h3>
+        <div className="list">
+          <Row title="Covers" sub="On the library, the book list and beside the text; books without one get a generated cover"><Toggle label="Covers" on={l.covers} onChange={(v) => setLook('covers', v)} /></Row>
+          <Row title="Cover color" sub="How much of the cover's color tints the black"><Range label="Cover color" min={0} max={30} value={l.wash} show={SHOW.wash} onChange={(v) => setLook('wash', v)} /></Row>
+          <Row title="Book title size" sub="The big title on the library"><Range label="Book title size" min={48} max={160} value={l.hero} show={SHOW.hero} onChange={(v) => setLook('hero', v)} /></Row>
+          <Row title="Chapter ruler" sub="A tick per chapter under the title, the heard part in yellow"><Toggle label="Chapter ruler" on={l.ruler} onChange={(v) => setLook('ruler', v)} /></Row>
+          <Row title="Library dots" sub="How much of the whole library you have heard"><Toggle label="Library dots" on={l.dots} onChange={(v) => setLook('dots', v)} /></Row>
+          <Row title="Nav lights" sub="A small light beside the screen you are on"><Toggle label="Nav lights" on={l.leds} onChange={(v) => setLook('leds', v)} /></Row>
+          <Row title="Key labels" sub="PLAY, -15S, MARK under the player keys"><Toggle label="Key labels" on={l.keylabels} onChange={(v) => setLook('keylabels', v)} /></Row>
+          <Row title="Engine readout" sub="What the graphics card is doing, on the library's player"><Toggle label="Engine readout" on={l.readout} onChange={(v) => setLook('readout', v)} /></Row>
+          <Row title="Side panel" sub="Cover, chapter time and the voices in this part, right of the text"><Toggle label="Side panel" on={l.sidepanel} onChange={(v) => setLook('sidepanel', v)} /></Row>
         </div>
         <h3 className="sec-h">Glow</h3>
         <div className="list">

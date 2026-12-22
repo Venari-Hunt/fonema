@@ -2,7 +2,7 @@
 
 Audiobook read-along app: link or file in, GPU transcription with word timing and speakers, codeshape lines with the spoken word glowing. PC (Windows) first, Android later on the same look.
 
-Conventions and build/run: `CONTRIBUTING.md`. Plan and decisions: vault `02 - Projetos/Fonema/Fonema plan.md` and its Records. Approved look: Global Management `design-system/dist/tool/mock-fonema.html` (match it exactly).
+Conventions and build/run: `CONTRIBUTING.md`. Plan and decisions: vault `02 - Projetos/Fonema/Fonema plan.md` and its Records. Approved look: the Stark mock `proto/mock-techy-3.html` (approved 2026-12-21; match it). `src/styles/stark.css` holds it, over the older soft look in `mock.css`/`app.css`.
 
 ## Architecture
 

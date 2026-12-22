@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, on, type Book, type Now, type RawWord } from '../shared/api';
-import { clock, span, speedOf, voiceName } from '../shared/format';
+import { clock, hms, span, speedOf, voiceName } from '../shared/format';
+import { Cover, useBookColor } from '../shared/cover';
 import { useLook } from '../shared/look';
-import { Arc, Icon, TitleBar } from '../shared/ui';
+import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { shape } from './domain/shape';
 import { Lines } from './components/Lines';
@@ -13,14 +14,18 @@ import { namesFor, suggestNames } from './domain/names';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 
 type Props = {
-  book: Book; now: Now; ahead?: Book;
+  book: Book; now: Now; ahead?: Book; booksDir: string;
+  /** start playing as soon as the audio is ready (the library's Resume and Play) */
+  autoplay?: boolean;
   onLibrary: () => void; onSettings: () => void; onFirstOpen: () => void;
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const PART = 1800;
 
-export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSettings, onFirstOpen }: Props) {
+  const color = useBookColor(booksDir, book);
+  const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
   const [mode, setMode] = useState<'listen' | 'read'>('listen');
   const [raw, setRaw] = useState<RawWord[]>([]);
@@ -44,6 +49,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   const pageRef = useRef<HTMLElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const eng = useRef<Engine | null>(null);
+  const placed = useRef('');
   const count = useRef(0);
 
   // words: load once, then append as pieces arrive
@@ -102,7 +108,8 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     const e = new Engine(app, page, audio);
     e.onLeave = setLeft;
     e.onPlaying = setPlaying;
-    e.onSave = (t) => { api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
+    // never before the audio has jumped to the saved place: an audio that has not loaded reads 0 and would wipe it
+    e.onSave = (t) => { if (placed.current !== book.id) return; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
     eng.current = e;
     return () => { e.onSave(audio.currentTime); e.destroy(); eng.current = null; };
   }, [book.id]);
@@ -113,11 +120,12 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     e.voices = voice;
     e.duration = book.duration;
     e.readyTo = book.status === 'ready' ? book.duration : book.transcribedTo;
+    e.chapter = [chaps[pt.ci]?.start ?? 0, chaps.length > 1];
     e.onChapterNeeded = (t) => {
       const k = partAt(t);
       if (k !== part) setPart(k);
     };
-  }, [voice, book.duration, book.transcribedTo, book.status, partAt, part]);
+  }, [voice, book.duration, book.transcribedTo, book.status, partAt, part, chaps, pt.ci]);
 
   useLayoutEffect(() => {
     const e = eng.current;
@@ -131,7 +139,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !src || started.current === book.id) return;
-    const go = () => { audio.currentTime = book.position || book.startAt; eng.current?.paint(true); };
+    const go = () => { audio.currentTime = book.position || book.startAt; placed.current = book.id; eng.current?.paint(true); if (autoplay) audio.play().catch(() => {}); };
     started.current = book.id;
     if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
   }, [src, book.id, book.position, book.startAt]);
@@ -144,6 +152,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
     const close = () => setPop('');
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();
+      if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); findRef.current?.focus(); }
       if (e.key === ' ' && mode === 'listen' && !(e.target as HTMLElement).closest('input, button, textarea, select')) { e.preventDefault(); eng.current?.togglePlay(); }
     };
     document.addEventListener('click', close);
@@ -281,38 +290,48 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
   const placeText = placeLine ? shaped.words.slice(placeLine.from, Math.min(placeLine.to, placeLine.from + 5)).map((w) => w.w).join(' ') : '';
   const readyPct = book.duration ? ((book.status === 'ready' ? book.duration : book.transcribedTo) / book.duration) * 100 : 0;
   const nowVoice = voice(0);
+  // share of the words each voice speaks in the part on screen, biggest first
+  const here = useMemo(() => {
+    if (lineFrom < 0) return [] as [number, number][];
+    const n = new Map<number, number>();
+    let all = 0;
+    for (let k = lineFrom; k < lineTo; k++) { const L = shaped.lines[k]; const c = L.to - L.from; n.set(L.v, (n.get(L.v) ?? 0) + c); all += c; }
+    return [...n].sort((a, b) => b[1] - a[1]).map(([v, c]) => [v, Math.round((c / (all || 1)) * 100)] as [number, number]).filter(([, s]) => s > 0).slice(0, 4);
+  }, [shaped, lineFrom, lineTo]);
 
   useEffect(() => { if (!book.firstOpened && book.voices.length && raw.length && !waitingAll) onFirstOpen(); }, [book.firstOpened, book.voices.length, raw.length, waitingAll, onFirstOpen]);
 
   return (
-    <div className="app" data-screen={mode} ref={appRef} onContextMenu={contextMenu}>
+    <div className="app stark s-reader" data-screen={mode} ref={appRef} onContextMenu={contextMenu} style={{ '--book': color } as React.CSSProperties}>
       <TitleBar />
-      <header className="bar">
-        <button className="btn btn-ghost btn-sm" onClick={onLibrary}><Icon n="arrow-left" /> Library</button>
-        <div className="book"><b>{book.title}</b><small>{[book.author, book.site].filter(Boolean).join(' · ')}</small></div>
-        <div className="segmented" role="group" aria-label="Mode">
-          <button aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><Icon n="volume-2" c="icon-sm" /> Listen</button>
-          <button aria-pressed={mode === 'read'} onClick={() => { audioRef.current?.pause(); setMode('read'); }}><Icon n="file-text" c="icon-sm" /> Read</button>
-        </div>
+      <Top nav={[{ label: 'Library', onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }]}>
+        <Nav label="Mode" items={[
+          { label: 'Listen', on: mode === 'listen', onClick: () => setMode('listen') },
+          { label: 'Read', on: mode === 'read', onClick: () => { audioRef.current?.pause(); setMode('read'); } },
+        ]} />
         <div className="bar-tools" onClick={(e) => e.stopPropagation()}>
           <div className="look-wrap">
-            <button className="btn btn-ghost btn-sm btn-icon" aria-label="Reading look" aria-expanded={pop === 'look'} onClick={() => setPop(pop === 'look' ? '' : 'look')}><Icon n="sliders-horizontal" /></button>
-            {pop === 'look' && <LookPanel />}
-          </div>
-          <div className="look-wrap">
-            <button className="btn btn-ghost btn-sm btn-icon" aria-label="Find in book" aria-expanded={pop === 'find'} onClick={() => setPop(pop === 'find' ? '' : 'find')}><Icon n="search" /></button>
-            {pop === 'find' && (
-              <div className="sleep-pop look find" role="dialog" aria-label="Find in book">
-                <h3>Find in book</h3>
+            <label className="s-find s-find-book">
+              <Icon n="search" c="icon-sm" />
+              <input ref={findRef} placeholder="Find in book" aria-label="Find in book" value={query}
+                onFocus={() => setPop('find')} onChange={(e) => { setQuery(e.target.value); setPop('find'); }}
+                onKeyDown={(e) => { if (e.key === 'Escape') { setPop(''); e.currentTarget.blur(); } if (e.key === 'Enter' && hits[0]) jump(hits[0].t); }} />
+              <kbd>CTRL F</kbd>
+            </label>
+            {pop === 'find' && query.trim().length >= 2 && (
+              <div className="sleep-pop look find" role="dialog" aria-label="Found in book">
                 <div className="look-body">
-                  <input className="input" autoFocus placeholder="A word or a phrase" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find" />
                   <div className="hits thin-scroll">
-                    {query.trim().length >= 2 && !hits.length && <p className="muted hit-none">Nothing found in the text so far.</p>}
+                    {!hits.length && <p className="muted hit-none">Nothing found in the text so far.</p>}
                     {hits.map((h, i) => <button key={i} className="hit" onClick={() => jump(h.t)}><span className="tnum muted">{clock(h.t)}</span><span>{h.text}</span></button>)}
                   </div>
                 </div>
               </div>
             )}
+          </div>
+          <div className="look-wrap">
+            <button className="btn btn-ghost btn-sm btn-icon" aria-label="Reading look" aria-expanded={pop === 'look'} onClick={() => setPop(pop === 'look' ? '' : 'look')}><Icon n="sliders-horizontal" /></button>
+            {pop === 'look' && <LookPanel />}
           </div>
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label="Bookmarks" aria-expanded={pop === 'marks'} onClick={() => setPop(pop === 'marks' ? '' : 'marks')}><Icon n="bookmark" /></button>
@@ -336,7 +355,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
           </div>
           <button className="btn btn-ghost btn-sm btn-icon" aria-label="Settings" onClick={onSettings}><Icon n="settings" /></button>
         </div>
-      </header>
+      </Top>
 
       <div className="work">
         <Rail book={book} now={now} chaps={chaps} cur={chap} ahead={ahead} onChapter={goChapter} />
@@ -375,6 +394,19 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
           </div>
           {left && mode === 'listen' && <button className="btn btn-sm back-now" onClick={() => eng.current?.backToNow()}><Icon n="play" c="icon-sm" /> Back to now</button>}
         </div>
+        <aside className="s-side">
+          <Cover b={book} dir={booksDir} className="s-side-cover" />
+          <div><span className="s-k">{chaps.length > 1 ? ch.title : 'Book'}</span><b className="tnum"><span data-cpos>{clock(Math.max(0, book.position - ch.start))}</span> / {clock(ch.end - ch.start)}</b></div>
+          {chaps.length > 1 && <div><span className="s-k">Book</span><b className="tnum" data-bookpct>{book.duration ? Math.floor((book.position / book.duration) * 100) : 0}%</b></div>}
+          {here.length > 0 && (
+            <div><span className="s-k">Voices here</span>
+              <div className="s-vc">{here.map(([v, share]) => (
+                <button key={v} data-vi={v} style={{ '--c': `var(--color-${voice(v)[1]})` } as React.CSSProperties} title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}>{voice(v)[0]}<em>{share}%</em></button>
+              ))}</div>
+            </div>
+          )}
+          {book.textShare > 0 && <div><span className="s-k">Match</span><b>{Math.round(book.textShare * 100)}%</b></div>}
+        </aside>
       </div>
 
       <audio ref={audioRef} src={src || undefined} preload="auto" />
@@ -388,19 +420,19 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
           <div className="pl-side end"><Saved ago={savedAgo} /></div>
         </footer>
       ) : (
-        <footer className="player">
-          <div className="pl-side"><button className="now-voice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b><Icon n="pencil" c="icon-sm ve-pen" /></button><small>{chaps.length > 1 && !/\d/.test(ch.title) ? `Chapter ${chap + 1} · ` : ''}{ch.title}</small></div>
-          <div className="pl-mid">
-            <div className="pl-keys">
-              <button className="btn btn-ghost btn-sm btn-icon" aria-label="Back 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) - 15)}><Icon n="undo-2" /></button>
-              <button className="btn-play" aria-label={playing ? 'Pause' : 'Play'} disabled={!src || waitingAll} onClick={(e) => { e.stopPropagation(); eng.current?.togglePlay(); }}><Icon n={playing ? 'pause' : 'play'} /></button>
-              <button className="btn btn-ghost btn-sm btn-icon" aria-label="Forward 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) + 15)}><Icon n="redo-2" /></button>
-            </div>
-            <div className="pl-prog"><span className="tnum" data-pos>{clock(book.position)}</span><div className="scrub" onPointerDown={scrub}><span className="ready" style={{ width: readyPct + '%' }}></span><span className="done" data-done></span><span className="head" data-head></span></div><span className="tnum muted">{clock(book.duration)}</span></div>
+        <footer className="player s-player">
+          <div className="scrub s-scrub" onPointerDown={scrub} title="Drag to move through the book"><span className="ready" style={{ width: readyPct + '%' }}></span><span className="done" data-done></span><span className="head" data-head></span></div>
+          <div className="who"><button className="now-voice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b><Icon n="pencil" c="icon-sm ve-pen" /></button><span className="s-k">{chaps.length > 1 && !/\d/.test(ch.title) ? `Chapter ${chap + 1} · ` : ''}{ch.title} · <span className="tnum" data-pos>{clock(book.position)}</span></span></div>
+          <div className="s-keys">
+            <button className="s-key" aria-label="Back 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) - 15)}><Icon n="undo-2" /><small>-15S</small></button>
+            <button className="s-key go" aria-label={playing ? 'Pause' : 'Play'} disabled={!src || waitingAll} onClick={(e) => { e.stopPropagation(); eng.current?.togglePlay(); }}><Icon n={playing ? 'pause' : 'play'} /><small>{playing ? 'PAUSE' : 'PLAY'}</small></button>
+            <button className="s-key" aria-label="Forward 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) + 15)}><Icon n="redo-2" /><small>+15S</small></button>
+            <button className="s-key" aria-label="Bookmark this line" disabled={!raw.length} onClick={() => addMark()}><Icon n="bookmark" /><small>MARK</small></button>
           </div>
-          <div className="pl-side end">
-            <button className="btn btn-ghost btn-sm" aria-label="Speed" onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}>{speed}×</button>
-            <span className="vol"><Icon n="volume-2" c="icon-sm" /><input className="range" type="range" min={0} max={100} value={vol} aria-label="Volume" onChange={(e) => setVol(+e.target.value)} /></span>
+          <div className="s-r">
+            <button className="s-read-btn" aria-label="Speed" title="Click for the next speed" onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}><span className="s-k">Speed</span><b>{speed.toFixed(speed % 0.5 ? 2 : 1)}×</b></button>
+            <span><span className="s-k">Left</span><b className="tnum" data-rest>{hms(Math.max(0, book.duration - book.position))}</b></span>
+            <span className="vol"><span className="s-k">Volume</span><input className="range" type="range" min={0} max={100} value={vol} aria-label="Volume" onChange={(e) => setVol(+e.target.value)} /></span>
             <Saved ago={savedAgo} />
           </div>
         </footer>

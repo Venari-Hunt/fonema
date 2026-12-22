@@ -71,3 +71,24 @@ export function TitleBar() {
     </div>
   );
 }
+
+export type NavItem = { label: ReactNode; on?: boolean; onClick?: () => void; title?: string };
+
+/** Stark nav: words with a small light, lit on the current one. */
+export const Nav = ({ items, label }: { items: NavItem[]; label: string }) => (
+  <nav className="s-nav" aria-label={label}>
+    {items.map((it, i) => (
+      <button key={i} className={it.on ? 'on' : ''} aria-current={it.on ? 'page' : undefined} title={it.title} onClick={it.onClick}>{it.label}</button>
+    ))}
+  </nav>
+);
+
+/** The Stark top row: logo, nav, then whatever the screen puts on the right. */
+export const Top = ({ nav, children }: { nav: NavItem[]; children?: ReactNode }) => (
+  <header className="s-top bar">
+    <span className="s-logo" aria-hidden="true"><i></i>FONEMA</span>
+    <Nav items={nav} label="Screens" />
+    <span className="grow"></span>
+    {children}
+  </header>
+);
