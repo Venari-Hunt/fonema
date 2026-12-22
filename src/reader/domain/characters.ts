@@ -125,12 +125,37 @@ function keep(words: string[], names: (string | null)[]) {
   return names.map((x) => (x && (n.get(x) ?? 0) >= 2 && !many.has(x) ? x : null));
 }
 
+/** One person under two names: "Gurney Halleck", "Duke Leto" said together at least 3 times. The name said more as a
+ * speaker tag wins ("said Gurney" over "said Halleck"). */
+function aliases(words: string[], who: (string | null)[]) {
+  const said = new Map<string, number>();
+  for (const x of who) if (x) said.set(x, (said.get(x) ?? 0) + 1);
+  const pairs = new Map<string, number>();
+  for (let i = 1; i < words.length; i++) {
+    const a = bare(words[i - 1]), b = bare(words[i]);
+    if (a !== b && said.has(a) && said.has(b) && !/[.!?,;:”"]$/.test(words[i - 1])) pairs.set(a + ' ' + b, (pairs.get(a + ' ' + b) ?? 0) + 1);
+  }
+  const to = new Map<string, string>();
+  const root = (x: string): string => (to.has(x) ? root(to.get(x)!) : x);
+  // each name joins once, the most said pair first: "Duke Leto" wins, a later "Duke Paul" (Paul takes the title) is left
+  const used = new Set<string>();
+  [...pairs].filter(([, c]) => c >= 3).sort((x, y) => y[1] - x[1]).forEach(([k]) => {
+    const [a, b] = k.split(' ');
+    if (used.has(a) || used.has(b)) return;
+    used.add(a).add(b);
+    const [keep, drop] = (said.get(a) ?? 0) >= (said.get(b) ?? 0) ? [a, b] : [b, a];
+    to.set(drop, keep);
+    said.set(keep, (said.get(keep) ?? 0) + (said.get(drop) ?? 0));
+  });
+  return who.map((x) => (x ? root(x) : x));
+}
+
 export type Cast = { names: string[]; /** per word: index into names, or -1 */ of: Int32Array };
 
 /** The cast of a book: for each word, which character says it (only where `main` reads). */
 export function cast(words: string[], speaker: ArrayLike<number>, main: number): Cast {
   const spans = quotes(words);
-  const who = keep(words, speakers(words, spans));
+  const who = aliases(words, keep(words, speakers(words, spans)));
   const names: string[] = [];
   const of = new Int32Array(words.length).fill(-1);
   spans.forEach(([a, b], q) => {
