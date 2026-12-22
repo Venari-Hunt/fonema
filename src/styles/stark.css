@@ -2,7 +2,9 @@
    Pure black, huge book title, thin mono readouts, chapter ruler, quiet book list; from the Hardware variant: nav lights,
    library dot grid, labeled keys, engine readout. Every part has a switch in Settings › Look (html[data-*]). */
 
-.stark { --color-surface: var(--color-void); --pad-x: 48px; background: var(--color-void); isolation: isolate; grid-template-rows: var(--title-bar-h) 64px minmax(0, 1fr) 104px; }
+.stark { --color-surface: var(--color-void); --pad-x: 48px; background: var(--color-void); isolation: isolate; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--title-bar-h) 64px minmax(0, 1fr) 104px; }
+/* .app:not([data-screen]) in app.css outranks .stark and dropped the player row: the library player shrank to 69px */
+.stark.s-lib-app { grid-template-rows: var(--title-bar-h) 64px minmax(0, 1fr) 104px; }
 .stark.s-set-app { grid-template-rows: var(--title-bar-h) 64px minmax(0, 1fr); }
 /* the cover's color washes the black, faintly; --wash is its strength (Settings › Look) */
 .stark::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; transition: opacity calc(var(--motion-slow) * 2) var(--motion-ease);
@@ -21,6 +23,10 @@ html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:h
 .s-logo i { width: 10px; height: 10px; background: var(--color-accent); }
 .s-nav { display: flex; gap: 26px; min-width: 0; font-size: 13px; }
 .s-nav button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 360px; padding: 6px 0; border: 0; background: none; color: var(--color-text-muted); cursor: pointer; white-space: nowrap; }
+/* only a long label (a book title) gives way when the bar is tight; Library, Listen, Read never clip */
+.s-nav button { flex-shrink: 0; }
+.s-nav button.long { flex-shrink: 1; }
+.s-nav-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .s-nav button::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
 .s-nav button:hover { color: var(--color-text); }
 .s-nav button.on { color: var(--color-text); cursor: default; }
@@ -109,13 +115,15 @@ html[data-dots="off"] .s-dots-wrap { display: none; }
 .stark .s-player { position: relative; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; padding: 0 var(--pad-x) 20px; border-top: 1px solid var(--color-rule); }
 .s-player .who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .s-player .who > b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-player .who > .s-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-player .now-voice { align-self: flex-start; font-size: 14px; font-weight: 500; }
 .s-player .now-voice b { font-weight: 500; }
-.s-keys { display: flex; gap: 10px; }
+.s-keys { display: flex; gap: 16px; }
 .s-key { position: relative; width: 48px; height: 48px; padding: 0; border-radius: 10px; border: 1px solid var(--color-border); background: none; display: grid; place-items: center; cursor: pointer; transition: border-color var(--motion-fast) var(--motion-ease-out), background var(--motion-fast) var(--motion-ease-out); }
 .s-key:hover:not(:disabled) { border-color: var(--color-text-muted); }
 .s-key:disabled { opacity: var(--state-disabled-content, 0.4); cursor: default; }
-.s-key small { position: absolute; bottom: -17px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; color: var(--color-text-muted); }
+/* label 8px under its key, 12px tall: with the player bottom padding (20px) the key and label sit centered in the row, 18px above and below */
+.s-key small { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% 0; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; line-height: 12px; letter-spacing: 0.12em; color: var(--color-text-muted); }
 .s-key.go { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
 .s-key.go:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 html[data-keylabels="off"] .s-key small { display: none; }
@@ -140,7 +148,7 @@ html[data-readout="off"] .s-lib-app .s-r { visibility: hidden; }
 .stark .work { grid-template-columns: 260px minmax(0, 1fr) 240px; gap: 0; padding: 0; --rail-w: 12px; }
 html[data-sidepanel="off"] .stark .work { grid-template-columns: 260px minmax(0, 1fr); --rail-w: 252px; }
 html[data-sidepanel="off"] .s-side { display: none; }
-@media (max-width: 1100px) { .stark .work { grid-template-columns: 220px minmax(0, 1fr); --rail-w: 212px; } .s-side { display: none; } }
+
 .stark .rail { gap: 12px; padding: 20px 24px 0 var(--pad-x); background: none; border-radius: 0; border-right: 1px solid var(--color-rule); }
 .stark .rail-head { display: flex; justify-content: space-between; padding: 0 0 12px; border-bottom: 1px solid var(--color-rule); }
 .stark .tx-card { background: none; border: 1px solid var(--color-rule); border-radius: 6px; }
@@ -201,3 +209,20 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
 .ready-toast .toast-title { color: var(--color-accent); }
 .ready-toast .toast-title + p { color: var(--color-text); }
 .ready-toast .toast-drain { height: 2px; }
+
+/* Narrow windows. Kept last so they win over the base rules above (the side panel rule once sat before .s-side and lost:
+   at 960 px the panel wrapped under the text and cut the page in half). */
+@media (max-width: 1100px) {
+  .stark .work { grid-template-columns: 220px minmax(0, 1fr); --rail-w: 212px; }
+  .stark .s-side { display: none; }
+  .stark .s-r { gap: 20px; }
+  .stark .s-player .s-r .sync { display: none; }
+  .stark .s-top { gap: 24px; }
+  .stark .s-find-book { width: 200px; }
+  .stark .s-lib { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; }
+  .stark .s-hero .s-big { display: none; }
+  .stark :is(.s-meta, .s-title, .s-by) { max-width: none; }
+  .stark .s-read { gap: 4px 32px; }
+  .stark .s-read b { font-size: 28px; line-height: 36px; }
+}
+@media (max-width: 900px) { .stark .s-player .s-r .vol { display: none; } }
