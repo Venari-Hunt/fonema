@@ -11,6 +11,10 @@ import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
 import { namesFor, suggestNames } from './domain/names';
+import { cast, mainVoice } from './domain/characters';
+
+/** Character tones: the voice colors not taken by a real voice first. */
+const CHAR_COLORS = ['violet', 'teal', 'warning', 'positive', 'negative', 'accent', 'info'];
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { setPlaying as tellPlaying, setReader, type ReaderPlace } from '../shared/updates';
 import { setSleepPlayer, useSleep } from '../shared/sleep';
@@ -140,14 +144,31 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   useEffect(() => { if (hasAudio) api.audioUrl(book.id).then(setSrc); }, [book.id, hasAudio]);
 
   // a landed piece only appends to raw: shape just the new words (a reset starts raw over, from [])
+  // Characters from quotes: once the book's text is matched, a quoted line read by the narrator is shown as the person who
+  // says it ("said Paul"), as extra voices after the real ones. Display only: nothing is saved.
+  const nvoices = book.voices.length;
+  const castOn = look.characters && book.status === 'ready' && book.textShare > 0 && nvoices > 0;
+  const people = useMemo(() => {
+    if (!castOn || !raw.length) return null;
+    const spk = raw.map((w) => w[3]);
+    return cast(raw.map((w) => w[0]), spk, mainVoice(spk));
+  }, [castOn, raw]);
+  // a character the owner already named as a real voice ("Jessica") keeps that voice
+  const realNames = book.voices.map((v) => v.name.trim().toLowerCase()).join('\u0001');
+  const shown = useMemo(() => {
+    if (!people || !people.names.length) return raw;
+    const real = realNames.split('\u0001');
+    const to = people.names.map((n, k) => { const r = real.indexOf(n.toLowerCase()); return r >= 0 ? r : nvoices + k; });
+    return raw.map((w, i): RawWord => (people.of[i] >= 0 ? [w[0], w[1], w[2], to[people.of[i]]] : w));
+  }, [raw, people, nvoices, realNames]);
   const last = useRef<{ raw: RawWord[]; out: Shaped } | null>(null);
   const shaped = useMemo(() => {
     const p = last.current;
-    const grew = !!p && p.raw.length > 0 && p.raw.length <= raw.length && raw[p.raw.length - 1] === p.raw[p.raw.length - 1];
-    const out = shape(raw, grew ? p!.out : undefined);
-    last.current = { raw, out };
+    const grew = !!p && p.raw.length > 0 && p.raw.length <= shown.length && shown[p.raw.length - 1] === p.raw[p.raw.length - 1];
+    const out = shape(shown, grew ? p!.out : undefined);
+    last.current = { raw: shown, out };
     return out;
-  }, [raw]);
+  }, [shown]);
   // names read from "said X" in the text, offered in the voice editor (only worked out while it is open)
   const suggested = useMemo(() => (vEdit ? suggestNames(shaped.words) : new Map()), [shaped, !!vEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   const chaps: Chap[] = useMemo(() => {
@@ -170,10 +191,17 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
 
   // keyed on names and colors only: every saved place sends a new book object, and a new `voice` re-rendered all the
   // chapter's words (66 ms every 5 s while playing)
-  const vkey = book.voices.map((v) => `${v.name}\u0001${v.color}`).join('\u0002');
+  const vkey = book.voices.map((v) => `${v.name}\u0001${v.color}`).join('\u0002') + '\u0003' + (people?.names.join('\u0001') ?? '');
   const voice = useMemo(() => {
-    const vs = vkey.split('\u0002').map((x) => x.split('\u0001'));
-    return (v: number): [string, string] => [voiceName(vs[v]?.[0] ?? '', v), vs[v]?.[1] || 'info'];
+    const [real, who] = vkey.split('\u0003');
+    const vs = real.split('\u0002').map((x) => x.split('\u0001'));
+    const names = who ? who.split('\u0001') : [];
+    const used = vs.map((x) => x[1]);
+    const free = CHAR_COLORS.filter((c) => !used.includes(c));
+    const tones = free.length ? free : CHAR_COLORS;
+    return (v: number): [string, string] => v >= vs.length && names[v - vs.length] !== undefined
+      ? [names[v - vs.length], tones[(v - vs.length) % tones.length]]
+      : [voiceName(vs[v]?.[0] ?? '', v), vs[v]?.[1] || 'info'];
   }, [vkey]);
 
   // engine: one per mounted reader; layout effects so it exists before the first bind below

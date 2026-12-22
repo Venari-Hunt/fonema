@@ -25,6 +25,7 @@ export function LookPanel() {
             <R label="Text size"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
             <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>
             <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>
+            <R label="Characters"><Toggle label="Characters from quotes" on={l.characters} onChange={(v) => setLook('characters', v)} /></R>
             <R label="Flag words"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></R>
           </div>
         )}
