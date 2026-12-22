@@ -15,5 +15,6 @@ Conventions and build/run: `CONTRIBUTING.md`. Plan and decisions: vault `02 - Pr
 - `docs/README.md` — index.
 - `docs/transcription.md` — transcription engine, speed, Brazilian Portuguese result.
 - `docs/app.md` — the PC app: books folder, queue, reader engine, how to check it (always muted).
+- `docs/updates.md` — installed app on this PC, `scripts/update.ps1`, the hourly "Fonema update" task.
 
 Inbox: C:\Claude\Vault Claude\02 - Projetos\Fonema\Notas para Claude.md ("the file"); Board.md + History.md in the same folder.

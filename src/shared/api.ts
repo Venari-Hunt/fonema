@@ -25,7 +25,13 @@ export type Found = { title: string; author: string; site: string; duration: num
 export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game'; note: string };
 export type Settings = {
   booksDir: string; python: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
-  wifiSync: boolean; cookiesFrom: string; look: Record<string, unknown>;
+  wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; look: Record<string, unknown>;
+};
+export type UpdatePhase = 'idle' | 'checking' | 'waiting' | 'building' | 'ready' | 'installing' | 'failed';
+/** state is what scripts/update.ps1 last wrote, null before its first run. */
+export type UpdateInfo = {
+  version: string; commit: string;
+  state: { phase: UpdatePhase; note: string; version: string; checkedAt: string } | null;
 };
 export type NewBook = {
   source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];
@@ -59,6 +65,9 @@ export const api = {
   setPaused: (paused: boolean) => invoke<void>('set_paused', { paused }),
   /** Transcribe even though a game runs; holds until no game is running. */
   startDespiteGame: () => invoke<void>('start_despite_game'),
+  updateInfo: () => invoke<UpdateInfo>('update_info'),
+  checkUpdate: () => invoke<void>('check_update'),
+  installUpdate: () => invoke<void>('install_update'),
 };
 
 export const on = {
