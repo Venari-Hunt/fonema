@@ -12,6 +12,8 @@ pub struct Settings {
     pub wifi_sync: bool,
     /// Browser whose YouTube login yt-dlp may use ("" = none); the owner turns it on.
     pub cookies_from: String,
+    /// The hourly task builds and installs new versions (scripts/update.ps1 reads this).
+    pub auto_update: bool,
     /// Reading look: owned by the UI, stored as is.
     pub look: serde_json::Value,
 }
@@ -28,6 +30,7 @@ impl Default for Settings {
             start_default: "stream".into(),
             wifi_sync: false,
             cookies_from: String::new(),
+            auto_update: true,
             look: serde_json::Value::Object(Default::default()),
         }
     }

@@ -5,6 +5,7 @@ import { setLook, useLook, SHOW } from '../shared/look';
 import { voiceName } from '../shared/format';
 import { Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
+import { Updates } from './Updates';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
 export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void }) {
@@ -95,6 +96,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Books folder" sub={<><span className="path">{p.settings.booksDir}</span> · Syncthing can mirror it to your phone</>}><button className="btn btn-sm" onClick={pickFolder}><Icon n="folder" c="icon-sm" /> Change</button></Row>
           <Row title="Wi-Fi sync" sub="Comes with the phone app"><Toggle label="Wi-Fi sync" on={false} disabled onChange={() => {}} /></Row>
         </div>
+        <Updates auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
         {err && <p className="set-err" role="alert">{err}</p>}
       </div></div>
     </div>

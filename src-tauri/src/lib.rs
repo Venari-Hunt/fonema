@@ -5,6 +5,7 @@ mod library;
 mod media;
 mod settings;
 mod transcribe;
+mod update;
 
 use library::{Book, Chapter, Word};
 use serde::Deserialize;
@@ -400,7 +401,10 @@ pub fn run() {
             set_book_text,
             now,
             set_paused,
-            start_despite_game
+            start_despite_game,
+            update::update_info,
+            update::check_update,
+            update::install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fonema");
