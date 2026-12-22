@@ -102,6 +102,14 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Books folder" sub={<><span className="path">{p.settings.booksDir}</span> · Syncthing can mirror it to your phone</>}><button className="btn btn-sm" onClick={pickFolder}><Icon n="folder" c="icon-sm" /> Change</button></Row>
           <Row title="Wi-Fi sync" sub="Comes with the phone app"><Toggle label="Wi-Fi sync" on={false} disabled onChange={() => {}} /></Row>
         </div>
+        <h3 className="sec-h">Are you still there</h3>
+        <div className="list">
+          <Row title="Ask if I'm still listening" sub="While a book plays and no key or mouse is used anywhere on the PC. Never while a sleep timer runs"><Toggle label="Ask if I'm still listening" on={l.askIdle} onChange={(v) => setLook('askIdle', v)} /></Row>
+          <Row title="Ask after"><Range label="Ask after minutes" min={5} max={90} step={5} value={l.askAfter} show={SHOW.askAfter} onChange={(v) => setLook('askAfter', v)} /></Row>
+          <Row title="Time to answer" sub="Then the voice fades out and it pauses"><Range label="Time to answer in seconds" min={15} max={180} step={15} value={l.askAnswer} show={SHOW.askAnswer} onChange={(v) => setLook('askAnswer', v)} /></Row>
+          <Row title="Soft chime when it asks"><Toggle label="Soft chime when it asks" on={l.askChime} onChange={(v) => setLook('askChime', v)} /></Row>
+          <Row title="Go back to where things went quiet" sub="Instead of staying where it paused"><Toggle label="Go back to where things went quiet" on={l.askBack} onChange={(v) => setLook('askBack', v)} /></Row>
+        </div>
         <h3 className="sec-h">Window</h3>
         <div className="list">
           <Row title="Remember size and place" sub="Fonema opens where and as big as it was when you closed it"><Toggle label="Remember size and place" on={p.settings.rememberWindow} onChange={(v) => set({ rememberWindow: v })} /></Row>

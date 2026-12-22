@@ -4,6 +4,7 @@
  * (place, look, voices) lives in this page only.
  *
  * URL options: ?open=<book id> opens the reader on it (through the after-update restore), ?screen=settings opens Settings,
+ * ?idle=<seconds> is what Windows says about the last input (to see Still listening?),
  * ?fresh drops the look saved in this browser.
  */
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
@@ -46,6 +47,7 @@ mockIPC(async (cmd, args) => {
     case 'update_book': { const b = book(a.id as string); Object.assign(b, a.patch); return b; }
     case 'now': return { book: '', phase: 'idle', note: '' };
     case 'gpu_name': return 'Mock GPU';
+    case 'idle_seconds': return +(q.get('idle') ?? 0);
     case 'alike_voices': return [];
     case 'take_restore': { const r = restore; restore = null; return r; }
     case 'plugin:event|listen': return Math.floor(Math.random() * 1e9);
