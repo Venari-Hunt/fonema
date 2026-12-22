@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fonema: techy round 2</title>
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<style>
+  /* Mock only. Owner, 2026-12-21: closest were Anduril, Teenage Engineering and Linear, plus A's stats.
+     Colors are the app's tokens; --color-void is the app's own (app.css). */
+  :root { --color-void: #000000; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-sunken); color: var(--color-text); font-family: var(--font-family); }
+  .pick { position: sticky; top: 0; z-index: 9; display: flex; gap: 8px; align-items: center; padding: 12px 24px; background: var(--color-sunken); border-bottom: 1px solid var(--color-border); }
+  .pick b { margin-right: 12px; }
+  .pick button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--color-border); background: none; color: var(--color-text-muted); cursor: pointer; }
+  .pick button[aria-pressed="true"] { color: var(--color-accent-ink); border-color: var(--color-accent-ink); background: var(--color-accent-soft); }
+  .pick .note { margin-left: auto; color: var(--color-text-muted); font-size: 13px; }
+  .stage { padding: 24px; display: flex; flex-direction: column; gap: 16px; align-items: center; }
+  .cap { width: 1280px; color: var(--color-text-muted); font-size: 13px; margin: 0; }
+  .frame { width: 1280px; height: 780px; border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden; position: relative; }
+  .mono { font-family: var(--font-mono); }
+  .k { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); }
+  .disp { font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+  .titlebar { height: 32px; display: flex; align-items: center; padding: 0 14px; font-size: 12px; color: var(--color-text-muted); }
+  .titlebar .sp { flex: 1; }
+  img.cv { display: block; object-fit: cover; }
+  [hidden] { display: none !important; }
+
+  /* ---------- D: Stark ---------- */
+  .D { background: var(--color-void); display: grid; grid-template-rows: 32px 64px 1fr 72px; }
+  .D .top { display: flex; align-items: center; gap: 40px; padding: 0 48px; }
+  .D .logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.22em; }
+  .D .logo i { width: 10px; height: 10px; background: var(--color-accent); display: inline-block; }
+  .D .nav { display: flex; gap: 28px; font-size: 13px; color: var(--color-text-muted); }
+  .D .nav .on { color: var(--color-text); }
+  .D .top .sp { flex: 1; }
+  .D .add { font-size: 13px; padding: 8px 16px; border: 1px solid var(--color-text); border-radius: 999px; }
+  .D .body { padding: 24px 48px 0; display: grid; grid-template-columns: 1fr 340px; gap: 48px; overflow: hidden; }
+  .D .hero .k { display: flex; gap: 24px; }
+  .D h1 { margin: 18px 0 0; font-size: 104px; line-height: 0.9; letter-spacing: -0.045em; font-weight: 700; }
+  .D .by { margin-top: 14px; color: var(--color-text-muted); font-size: 15px; }
+  .D .read { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 56px; margin-top: 40px; }
+  .D .read b { font-family: var(--font-mono); font-size: 32px; font-weight: 400; letter-spacing: -0.02em; }
+  .D .line { position: relative; height: 1px; background: var(--color-border); margin-top: 36px; }
+  .D .line i { position: absolute; left: 0; top: -1px; height: 3px; width: 0.7%; background: var(--color-accent); }
+  .D .line s { position: absolute; left: 0.7%; top: -5px; width: 1px; height: 11px; background: var(--color-accent); }
+  .D .marks { display: flex; justify-content: space-between; margin-top: 10px; }
+  .D .resume { display: inline-flex; align-items: center; gap: 14px; margin-top: 40px; font-size: 15px; }
+  .D .resume span:first-child { width: 48px; height: 48px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); display: grid; place-items: center; font-size: 16px; }
+  .D aside { border-left: 1px solid var(--color-rule); padding-left: 32px; display: flex; flex-direction: column; }
+  .D aside .k { padding-bottom: 14px; border-bottom: 1px solid var(--color-rule); display: flex; justify-content: space-between; }
+  .D .bk { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 16px 0; border-bottom: 1px solid var(--color-rule); }
+  .D .bk b { font-size: 14px; font-weight: 500; }
+  .D .bk small { color: var(--color-text-muted); font-size: 12px; }
+  .D .bk .m { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); text-align: right; }
+  .D .bk .new { color: var(--color-accent-ink); }
+  .D .cover { position: absolute; right: 420px; top: 120px; width: 210px; height: 300px; opacity: 0.9; }
+  .D footer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 48px; border-top: 1px solid var(--color-rule); }
+  .D footer .r { text-align: right; }
+
+  /* ---------- E: Hardware ---------- */
+  .E { background: var(--color-ground); display: grid; grid-template-rows: 32px 1fr; }
+  .E .wrap { padding: 8px 24px 24px; display: grid; grid-template-columns: 300px 1fr; grid-template-rows: 1fr 168px; gap: 12px; overflow: hidden; }
+  .E .mod { position: relative; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 18px; overflow: hidden; }
+  .E .mod > .k:first-child { display: flex; justify-content: space-between; margin-bottom: 14px; }
+  .E .screw { position: absolute; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--color-control-border); }
+  .E .s1 { top: 8px; left: 8px; } .E .s2 { top: 8px; right: 8px; } .E .s3 { bottom: 8px; left: 8px; } .E .s4 { bottom: 8px; right: 8px; }
+  .E .brand { display: flex; align-items: baseline; gap: 10px; }
+  .E .brand b { font-size: 28px; letter-spacing: -0.03em; font-weight: 700; }
+  .E .brand em { font-style: normal; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+  .E .menu { margin-top: 22px; display: flex; flex-direction: column; gap: 2px; }
+  .E .menu a { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; padding: 9px 10px; border-radius: 8px; font-size: 14px; color: var(--color-text-muted); }
+  .E .menu a.on { background: var(--color-raised); color: var(--color-text); }
+  .E .menu a .n { font-family: var(--font-mono); font-size: 11px; }
+  .E .menu a .led { width: 6px; height: 6px; border-radius: 50%; background: var(--color-border); }
+  .E .menu a.on .led { background: var(--color-accent); }
+  .E .grill { display: grid; grid-template-columns: repeat(18, 1fr); gap: 7px; margin-top: 28px; }
+  .E .grill i { aspect-ratio: 1; border-radius: 50%; background: var(--color-sunken); }
+  .E .grill i.on { background: var(--color-accent); }
+  .E .main { display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+  .E .now { display: grid; grid-template-columns: 112px 1fr 240px; gap: 22px; }
+  .E .now img { width: 112px; height: 152px; border-radius: 6px; }
+  .E .now h2 { margin: 6px 0 2px; font-size: 34px; letter-spacing: -0.03em; }
+  .E .lcd { margin-top: 14px; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-sunken); }
+  .E .lcd div { padding: 10px 12px; border-right: 1px solid var(--color-border); }
+  .E .lcd div:last-child { border-right: 0; }
+  .E .lcd b { display: block; font-family: var(--font-mono); font-size: 20px; font-weight: 400; margin-top: 2px; }
+  .E .knobs { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
+  .E .knob { width: 64px; height: 64px; border-radius: 50%; background: var(--color-raised); border: 1px solid var(--color-control-border); position: relative; }
+  .E .knob::after { content: ""; position: absolute; left: 50%; top: 8px; width: 2px; height: 14px; background: var(--color-accent); translate: -50% 0; rotate: 0deg; transform-origin: 50% 24px; }
+  .E table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .E th { text-align: left; padding: 0 10px 8px; font-weight: 400; }
+  .E td { padding: 10px; border-top: 1px solid var(--color-rule); }
+  .E td.m { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); }
+  .E td.r, .E th.r { text-align: right; }
+  .E td small { display: block; color: var(--color-text-muted); font-size: 12px; }
+  .E .tag { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; color: var(--color-on-accent); background: var(--color-accent); padding: 1px 5px; border-radius: 3px; margin-left: 8px; vertical-align: 2px; }
+  .E .deck { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 420px; gap: 24px; align-items: center; }
+  .E .keys { display: flex; gap: 10px; }
+  .E .key { width: 64px; height: 64px; border-radius: 12px; background: var(--color-raised); border: 1px solid var(--color-control-border); display: grid; place-items: center; font-size: 18px; color: var(--color-text); position: relative; }
+  .E .key small { position: absolute; bottom: -18px; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--color-text-muted); }
+  .E .key.go { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+  .E .strip { display: flex; gap: 3px; height: 44px; align-items: end; margin-top: 10px; }
+  .E .strip i { flex: 1; background: var(--color-border); border-radius: 1px; }
+  .E .strip i.h { background: var(--color-accent); }
+</style>
+</head>
+<body>
+<div class="pick">
+  <b>Fonema: techy round 2</b>
+  <button data-d="D" aria-pressed="true">D · Stark</button>
+  <button data-d="E" aria-pressed="false">E · Hardware</button>
+  <span class="note">From your picks: Anduril, Teenage Engineering, Linear, plus A's stats.</span>
+</div>
+<div class="stage">
+
+<p class="cap" data-for="D">D · Stark (Anduril + Linear): pure black, the book title huge, tiny mono labels, readouts as big thin numbers, one yellow mark for where you are. The library is a quiet list on the right.</p>
+<div class="frame D" data-for="D">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span class="on">Library</span><span>Queue</span><span>Settings</span></span>
+    <span class="sp"></span><span class="k">⌕ Find</span><span class="add">+ Add book</span>
+  </div>
+  <div class="body">
+    <div class="hero">
+      <div class="k"><span>Now reading</span><span>Chapter 01 / 49</span><span>Saved 2 s ago</span></div>
+      <h1 class="disp">Dune</h1>
+      <div class="by">Frank Herbert · narrated, 15 voices · matched to the book text</div>
+      <div class="read">
+        <span class="k">Heard</span><span class="k">Left</span><span class="k">Voices</span><span class="k">Matched</span>
+        <b>00:08:55</b><b>20:52:20</b><b>15</b><b>90%</b>
+      </div>
+      <div class="line"><i></i><s></s></div>
+      <div class="marks k"><span>0:00</span><span>Ch 10</span><span>Ch 20</span><span>Ch 30</span><span>Ch 40</span><span>21:01:15</span></div>
+      <div class="resume"><span>▶</span><span>Resume Chapter 01</span></div>
+    </div>
+    <aside>
+      <div class="k"><span>All books</span><span>05</span></div>
+      <div class="bk"><b>Dune</b><span class="m">21:01:15</span><small>Frank Herbert</small><span class="m">1%</span></div>
+      <div class="bk"><b>The Adventures of Sherlock Holmes</b><span class="m">3:42:51</span><small>Arthur Conan Doyle · 4 voices</small><span class="m">—</span></div>
+      <div class="bk"><b>Cantiga de Esponsais</b><span class="m">0:11:04</span><small>Machado de Assis</small><span class="m new">NEW</span></div>
+      <div class="bk"><b>The Sign of the Four, ch. 2</b><span class="m">0:11:20</span><small>Arthur Conan Doyle · 3 voices</small><span class="m">—</span></div>
+      <div class="bk"><b>A Scandal in Bohemia</b><span class="m">1:05:12</span><small>Arthur Conan Doyle</small><span class="m">8%</span></div>
+    </aside>
+  </div>
+  <footer><span class="k">Narrator · Chapter 01</span><span class="k">◂◂ 15 &nbsp;&nbsp; ▶ &nbsp;&nbsp; 15 ▸▸</span><span class="k r">1.0× · Engine idle · RTX 4060 Ti</span></footer>
+</div>
+
+<p class="cap" data-for="E" hidden>E · Hardware (Teenage Engineering + Linear): the app as a device. Labeled modules with screws, an LCD strip for the stats, a speaker-dot grid that fills as the library is heard, physical keys for playback, a knob for speed.</p>
+<div class="frame E" data-for="E" hidden>
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="wrap">
+    <div class="mod" style="grid-row: 1 / 3">
+      <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
+      <div class="brand"><b>fonema</b><em>FN-1 · read-along</em></div>
+      <div class="menu">
+        <a class="on"><span class="led"></span>Library<span class="n">05</span></a>
+        <a><span class="led"></span>Queue<span class="n">00</span></a>
+        <a><span class="led"></span>Find in books<span class="n">⌃F</span></a>
+        <a><span class="led"></span>Voices<span class="n">23</span></a>
+        <a><span class="led"></span>Settings<span class="n">⌃,</span></a>
+      </div>
+      <div class="k" style="margin-top:28px">Library heard</div>
+      <div class="grill" id="grill"></div>
+      <div class="k" style="margin-top:20px;display:flex;justify-content:space-between"><span>Engine</span><span style="color:var(--color-positive)">● Ready</span></div>
+      <div class="k" style="margin-top:6px;display:flex;justify-content:space-between"><span>GPU</span><span>RTX 4060 Ti</span></div>
+      <div class="k" style="margin-top:6px;display:flex;justify-content:space-between"><span>Speed</span><span>289×</span></div>
+    </div>
+    <div class="main">
+      <div class="mod now">
+        <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
+        <img class="cv" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt="">
+        <div>
+          <span class="k">Now reading · CH 01 / 49</span>
+          <h2>Dune</h2>
+          <span style="color:var(--color-text-muted);font-size:13px">Frank Herbert · matched to the book text</span>
+          <div class="lcd"><div><span class="k">Heard</span><b>00:08:55</b></div><div><span class="k">Left</span><b>20:52:20</b></div><div><span class="k">Voices</span><b>15</b></div><div><span class="k">Match</span><b>90%</b></div></div>
+        </div>
+        <div class="knobs"><span class="k">Saved 2 s ago</span><span style="display:flex;flex-direction:column;align-items:center;gap:6px"><span class="knob"></span><span class="k">Speed 1.0×</span></span></div>
+      </div>
+      <div class="mod" style="padding-top:14px">
+        <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
+        <table>
+          <thead><tr><th class="k">Title</th><th class="k">Voices</th><th class="k">Text</th><th class="k">Heard</th><th class="k r">Length</th></tr></thead>
+          <tbody>
+            <tr><td>The Adventures of Sherlock Holmes<small>Arthur Conan Doyle</small></td><td class="m">4</td><td class="m">92%</td><td class="m">—</td><td class="m r">3:42:51</td></tr>
+            <tr><td>Cantiga de Esponsais<span class="tag">NEW</span><small>Machado de Assis</small></td><td class="m">1</td><td class="m">—</td><td class="m">—</td><td class="m r">0:11:04</td></tr>
+            <tr><td>The Sign of the Four, ch. 2<small>Arthur Conan Doyle</small></td><td class="m">3</td><td class="m">96%</td><td class="m">—</td><td class="m r">0:11:20</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mod deck" style="grid-column: 2">
+      <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
+      <div><div class="k" style="display:flex;justify-content:space-between"><span>Narrator · Chapter 01</span><span>00:08:55 / 21:01:15</span></div><div class="strip" id="strip"></div></div>
+      <div class="keys"><span class="key">⟲<small>-15S</small></span><span class="key go">▶<small>PLAY</small></span><span class="key">⟳<small>+15S</small></span><span class="key">☰<small>MARK</small></span><span class="key">⌕<small>FIND</small></span></div>
+    </div>
+  </div>
+</div>
+
+</div>
+<script>
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const g = document.getElementById('grill'); for (let i = 0; i < 18 * 7; i++) { const d = document.createElement('i'); if (i < 9) d.className = 'on'; g.append(d); }
+  const s = document.getElementById('strip'); for (let i = 0; i < 110; i++) { const b = document.createElement('i'); b.style.height = (20 + rnd() * 80) + '%'; if (i < 2) b.className = 'h'; s.append(b); }
+  const show = (d) => {
+    document.querySelectorAll('.pick button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === d)));
+    document.querySelectorAll('[data-for]').forEach((el) => { el.hidden = el.dataset.for !== d; });
+  };
+  document.querySelectorAll('.pick button').forEach((b) => b.addEventListener('click', () => show(b.dataset.d)));
+  if (location.hash) show(location.hash.slice(1));
+</script>
+</body>
+</html>
