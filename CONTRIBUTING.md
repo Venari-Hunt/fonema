@@ -1,5 +1,7 @@
 # Contributing
 
+Fonema is under the [Functional Source License 1.1](LICENSE.md). Your first pull request asks you to sign the [Contributor License Agreement](CLA.md) by a comment; it lets the maintainer ship your change in every Fonema release, paid ones included.
+
 ## Build and run
 
 Stack: Tauri 2 (Rust core + Vite/React web UI). Needs Rust (stable, MSVC), Node, and the CUDA toolkit for GPU transcription.
