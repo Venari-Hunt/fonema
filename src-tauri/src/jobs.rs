@@ -264,6 +264,31 @@ pub static UPDATING: AtomicBool = AtomicBool::new(false);
 pub static PARKED: AtomicBool = AtomicBool::new(false);
 
 /// The one background queue: downloads, then transcribes piece by piece, oldest book first.
+/// A stretch to hear again (Re-time from audio, `sync_retime`): audio seconds from..from+len of book `id`.
+pub struct RetimeAsk {
+    pub id: String,
+    pub from: f64,
+    pub len: f64,
+    pub reply: std::sync::mpsc::Sender<Result<Vec<library::Word>, String>>,
+}
+
+/// Runs the worker on one stretch; the heard words come back in book time.
+fn hear_again(s: &Shared, python: &str, script: &Path, worker: &mut Option<Worker>, ask: &RetimeAsk) -> Result<Vec<library::Word>, String> {
+    let books = s.books_dir();
+    let b = library::load_book(&books, &ask.id)?;
+    let dir = library::book_dir(&books, &b.id);
+    if worker.is_none() {
+        *worker = Some(Worker::start(python, script)?);
+    }
+    let wav = std::env::temp_dir().join(format!("fonema-retime-{}.wav", b.id));
+    let len = ask.len.min((b.duration - ask.from).max(0.5));
+    media::cut_wav(&dir.join(&b.audio), ask.from, len, &wav)?;
+    let piece = worker.as_mut().unwrap().run(&wav, lang_code(&b.language), false);
+    let _ = std::fs::remove_file(&wav);
+    let piece = piece.inspect_err(|_| *worker = None)?;
+    Ok(piece.words.into_iter().map(|(t, a, e, _)| (t, ask.from + a, ask.from + e, 0)).collect())
+}
+
 pub fn run(app: AppHandle, s: Arc<Shared>) {
     let script = s.worker_script.clone();
     let mut worker: Option<Worker> = None;
@@ -277,6 +302,17 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         let paused = s.paused.load(Ordering::SeqCst) || updating;
         if !updating {
             PARKED.store(false, Ordering::SeqCst);
+        }
+        let ask = s.retime.lock().unwrap().take();
+        if let Some(ask) = ask {
+            let r = if updating {
+                Err("Fonema is getting ready to update. Try again after it restarts.".to_string())
+            } else {
+                hear_again(&s, &settings.python, &script, &mut worker, &ask)
+            };
+            let _ = ask.reply.send(r);
+            idle_since = Instant::now();
+            continue;
         }
         let running = if job.is_some() && settings.pause_for_games { crate::busy::game_running() } else { None };
         // "Start anyway" holds until no game runs

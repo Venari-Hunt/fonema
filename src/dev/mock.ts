@@ -50,6 +50,7 @@ mockIPC(async (cmd, args) => {
     case 'idle_seconds': return +(q.get('idle') ?? 0);
     case 'alike_voices': return [];
     case 'sync_info': return [1, true];
+    case 'sync_retime': return new Promise((r) => setTimeout(() => r(2), 1500));
     case 'take_restore': { const r = restore; restore = null; return r; }
     case 'plugin:event|listen': return Math.floor(Math.random() * 1e9);
     case 'plugin:app|version': return '0.0.0-mock';
