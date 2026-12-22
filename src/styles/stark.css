@@ -194,3 +194,10 @@ html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:h
 .overlay .dlg .list { background: none; }
 .overlay .drop.has { background: none; border-color: var(--color-border); }
 html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
+
+/* "Book ready" moment (ReadyToast): Stark card, accent light instead of a check, so ready never reads as heard. Sits above the player. */
+.toast.flat.ready-toast { position: fixed; overflow: hidden; bottom: 124px; background: var(--color-void); border: 1px solid var(--color-rule); border-radius: 6px; }
+.ready-toast > .icon { color: var(--color-accent); }
+.ready-toast .toast-title { color: var(--color-accent); }
+.ready-toast .toast-title + p { color: var(--color-text); }
+.ready-toast .toast-drain { height: 2px; }
