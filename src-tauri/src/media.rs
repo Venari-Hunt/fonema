@@ -35,7 +35,7 @@ fn own_ytdlp() -> Option<PathBuf> {
 fn ytdlp() -> Command {
     match own_ytdlp() {
         Some(p) => cmd(p),
-        None => ytdlp(),
+        None => cmd("yt-dlp"),
     }
 }
 
