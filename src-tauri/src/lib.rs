@@ -70,6 +70,32 @@ fn get_words(s: S, id: String, from: usize) -> Vec<Word> {
     w.into_iter().skip(from).collect()
 }
 
+/// Where the book text match guessed the timing ({n, ranges}), or null before a match. A book matched before this file
+/// existed gets it worked out once here, from the same inputs the match used.
+#[tauri::command]
+async fn get_guessed(s: State<'_, Arc<Shared>>, id: String) -> Result<Option<serde_json::Value>, String> {
+    let books = s.books_dir();
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = library::book_dir(&books, &id);
+        let file = dir.join("words.guessed.json");
+        if let Ok(t) = std::fs::read_to_string(&file) {
+            return serde_json::from_str(&t).ok();
+        }
+        let b = library::load_book(&books, &id).ok()?;
+        if b.text_file.is_empty() || b.text_share <= 0.0 {
+            return None;
+        }
+        let heard: Vec<Word> = serde_json::from_str(&std::fs::read_to_string(dir.join("words.heard.json")).ok()?).ok()?;
+        let book = align::book_text(&dir.join(&b.text_file)).ok()?;
+        let m = align::align(&heard, &book.words, &book.marks)?;
+        let v = serde_json::json!({ "n": m.words.len(), "ranges": m.guessed });
+        let _ = library::write_atomic(&file, &v.to_string());
+        Some(v)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn probe_link(s: State<'_, Arc<Shared>>, url: String) -> Result<media::Found, String> {
     let cookies = s.settings.lock().unwrap().cookies_from.clone();
@@ -408,6 +434,7 @@ pub fn run() {
             get_book,
             audio_path,
             get_words,
+            get_guessed,
             probe_link,
             probe_file,
             gpu_name,

@@ -15,6 +15,9 @@ pub struct Matched {
     pub share: f64,
     /// The book's own chapters, timed where their first words are heard.
     pub chapters: Vec<Chapter>,
+    /// Word ranges (start, end exclusive) the transcript did not hear, timed by sharing the time around them: where the
+    /// glow can drift (docs/sync-fix.md, step 2).
+    pub guessed: Vec<(usize, usize)>,
 }
 
 /// Everything a book file gives besides its words (owner, 2026-12-21: "getting the data out of the epub").
@@ -562,6 +565,7 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Opti
     }
 
     let mut out: Vec<Word> = heard[..first.0].to_vec();
+    let mut guessed = Vec::new();
     for k in 0..pairs.len() {
         let (x, y) = pairs[k];
         let h = &heard[x];
@@ -590,6 +594,7 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Opti
         let chars: Vec<f64> = gap_b.iter().map(|w| w.chars().count().max(1) as f64).collect();
         let total: f64 = chars.iter().sum();
         let mut t = t0;
+        guessed.push((out.len(), out.len() + gap_b.len()));
         for (i, w) in gap_b.iter().enumerate() {
             let d = (t1 - t0) * chars[i] / total;
             let spk = if gap_a.is_empty() { h.3 } else { gap_a[(i * gap_a.len() / gap_b.len()).min(gap_a.len() - 1)].3 };
@@ -600,7 +605,7 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Opti
     out.extend_from_slice(&heard[last.0 + 1..]);
     fix_names(&mut out, book);
     let chapters = chapters_at(heard, pairs, marks);
-    Some(Matched { words: out, share, chapters })
+    Some(Matched { words: out, share, chapters, guessed })
 }
 
 /// Heard words left in (an intro, a stretch the matcher couldn't place) still carry the transcriber's guesses at names
@@ -719,6 +724,19 @@ mod tests {
         assert!(m.words.iter().any(|w| w.0 == "mantelpiece,"));
         assert!(m.share > 0.9);
         assert!(m.words.windows(2).all(|p| p[1].1 >= p[0].1));
+    }
+
+    #[test]
+    fn marks_the_words_whose_timing_was_guessed() {
+        let story = "it was the best of times it was the worst of times it was the age of wisdom it was the age of foolishness it was the epoch of belief";
+        // the transcript missed "worst of" in the book's "the worst of times"
+        let book = tokens(story);
+        let h = heard(&story.replacen("worst of ", "", 1));
+        let m = align(&h, &book, &[]).expect("matched");
+        assert_eq!(m.guessed.len(), 1);
+        let (a, b) = m.guessed[0];
+        let got: Vec<&str> = m.words[a..b].iter().map(|w| w.0.as_str()).collect();
+        assert_eq!(got, ["worst", "of"]);
     }
 
     #[test]

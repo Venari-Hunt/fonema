@@ -39,6 +39,8 @@ export class Engine {
   saveT = 0;
   duration = 0;
   readyTo = 0;
+  /** word ranges whose timing the book text match guessed (start, end exclusive), marked on bind */
+  guessed: [number, number][] = [];
   voices: Voices = () => ['', 'info'];
   onChapterNeeded: (t: number) => void = () => {};
   onSave: (t: number) => void = () => {};
@@ -97,6 +99,8 @@ export class Engine {
     // without clearing them left those words glowing for good
     this.page.querySelectorAll<HTMLElement>('.w.cw, .w.cs, .w[style]').forEach((el) => { el.classList.remove('cw', 'cs'); el.style.removeProperty('--gl'); });
     this.page.querySelectorAll('.ln.cur').forEach((el) => el.classList.remove('cur'));
+    this.page.querySelectorAll('.w.gs').forEach((el) => el.classList.remove('gs'));
+    for (const [a, b] of this.guessed) for (let k = a; k < b; k++) this.els[k]?.classList.add('gs');
     this.cur = -1;
     this.sent = -1;
     this.curLine = -1;
@@ -104,6 +108,8 @@ export class Engine {
   }
 
   get t() { return this.audio.currentTime; }
+  /** where the glow is: later than the audio by Glow timing, for headphones that play late (owner, 2026-12-22) */
+  get gt() { return this.audio.currentTime - getLook().syncms / 1000; }
 
   private loop = () => {
     cancelAnimationFrame(this.raf);
@@ -130,7 +136,7 @@ export class Engine {
   }
 
   paint(jump: boolean) {
-    const t = this.t, words = this.words;
+    const t = this.gt, words = this.words;
     const i = wordAt(words, t);
     if (i !== this.cur || jump) {
       const prev = this.cur;
@@ -184,7 +190,7 @@ export class Engine {
     }
     if (this.follow && this.glide()) this.glideTo(t);
     if (jump) this.shown = { pos: '', p: '' };
-    this.player(t);
+    this.player(this.t);
   }
 
   // The trail fades here, not in a CSS animation: WebView2 left finished --gl animations stuck at their start value, so
