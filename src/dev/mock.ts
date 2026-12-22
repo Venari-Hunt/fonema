@@ -1,0 +1,60 @@
+/**
+ * Mock mode (`npm run mock`, docs/mock.md): stands in for the Rust side so the UI runs in a plain browser for screenshots
+ * and checks, never touching the real app or its books. Books are read from /mock-books/ (vite.config.ts); every change
+ * (place, look, voices) lives in this page only.
+ *
+ * URL options: ?open=<book id> opens the reader on it (through the after-update restore), ?screen=settings opens Settings,
+ * ?fresh drops the look saved in this browser.
+ */
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import type { Book, Settings } from '../shared/api';
+
+const q = new URLSearchParams(location.search);
+if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
+
+const books: Book[] = await fetch('/mock-books/_list').then((r) => r.json());
+let settings: Settings = {
+  booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
+  wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true,
+  look: JSON.parse(localStorage.getItem('fonema-mock-look') || '{}'),
+} as Settings;
+
+const words = new Map<string, unknown[]>();
+const wordsOf = async (id: string) => {
+  if (!words.has(id)) words.set(id, await fetch(`/mock-books/${encodeURIComponent(id)}/words.json`).then((r) => (r.ok ? r.json() : [])));
+  return words.get(id)!;
+};
+const book = (id: string) => books.find((b) => b.id === id)!;
+
+let restore: unknown = null;
+const open = q.get('open');
+if (open && books.some((b) => b.id === open)) restore = { at: Date.now(), from: 'mock', screen: { s: 'reader', id: open }, reader: null };
+if (q.get('screen') === 'settings') restore = { at: Date.now(), from: 'mock', screen: { s: 'settings', back: { s: 'library' } }, reader: null };
+
+mockWindows('main');
+let full = false;
+mockIPC(async (cmd, args) => {
+  const a = (args ?? {}) as Record<string, unknown>;
+  switch (cmd) {
+    case 'get_settings': return settings;
+    case 'set_settings': settings = a.settings as Settings; localStorage.setItem('fonema-mock-look', JSON.stringify(settings.look)); return null;
+    case 'list_books': return books;
+    case 'get_book': return book(a.id as string);
+    case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
+    case 'get_guessed': return null;
+    case 'audio_path': return `/mock-books/${encodeURIComponent(a.id as string)}/${book(a.id as string).audio}`;
+    case 'update_book': { const b = book(a.id as string); Object.assign(b, a.patch); return b; }
+    case 'now': return { book: '', phase: 'idle', note: '' };
+    case 'gpu_name': return 'Mock GPU';
+    case 'alike_voices': return [];
+    case 'take_restore': { const r = restore; restore = null; return r; }
+    case 'plugin:event|listen': return Math.floor(Math.random() * 1e9);
+    case 'plugin:app|version': return '0.0.0-mock';
+    case 'plugin:window|is_fullscreen': return full;
+    case 'plugin:window|set_fullscreen': full = !!a.value; return null;
+    case 'plugin:window|is_maximized': return false;
+    default: return null;
+  }
+});
+// the real app turns a file path into an asset URL; here the path already is a URL
+(window as unknown as { __TAURI_INTERNALS__: { convertFileSrc: (p: string) => string } }).__TAURI_INTERNALS__.convertFileSrc = (p) => p;

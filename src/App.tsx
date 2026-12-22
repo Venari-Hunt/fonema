@@ -53,6 +53,7 @@ export function App() {
         !!s && (s.s === 'library' || (s.s === 'reader' && all.some((b) => b.id === s.id)) || (s.s === 'settings' && known(s.back)));
       if (place && all.some((b) => b.id === place.book)) setResume(place);
       if (known(was)) { if (was.s === 'reader') setAutoplay(!!place?.playing); setScreen(was); }
+      if (r.from === 'mock') return; // mock mode's ?open= jump (src/dev/mock.ts) is no update
       const bk = place ? all.find((b) => b.id === place.book) : undefined;
       const version = await getVersion().catch(() => '');
       setUpdated({ version, where: bk ? `Back where you were: ${bk.title}, ${clock(place!.position)}${place!.playing ? ', playing on' : ''}.` : 'Everything is where you left it.' });
