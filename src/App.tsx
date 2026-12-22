@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ReadyToast } from './shared/ReadyToast';
 import { api, on, type Book, type Now, type Settings as S } from './shared/api';
 import { initLook } from './shared/look';
 import { Library } from './library/Library';
@@ -17,15 +18,24 @@ export function App() {
   const [adding, setAdding] = useState<{ link?: string } | null>(null);
   const [autoplay, setAutoplay] = useState(false);
   const [first, setFirst] = useState(false);
+  const [readyId, setReadyId] = useState('');
+  const status = useRef(new Map<string, Book['status']>());
+  const closeReady = useCallback(() => setReadyId(''), []);
 
   useEffect(() => {
     api.settings().then((s) => {
       setSettings(s);
       initLook(s.look, (look) => api.settings().then((cur) => api.saveSettings({ ...cur, look })));
     });
-    api.books().then(setBooks);
+    api.books().then((all) => { all.forEach((b) => status.current.set(b.id, b.status)); setBooks(all); });
     api.now().then(setNow);
     const un = [
+      on.book((b) => {
+        // the moment a book finishes transcribing (not on first sight, so an old ready book never toasts)
+        const was = status.current.get(b.id);
+        if (was && was !== 'ready' && b.status === 'ready') setReadyId(b.id);
+        status.current.set(b.id, b.status);
+      }),
       on.book((b) => setBooks((all) => {
         const i = all.findIndex((x) => x.id === b.id);
         if (i < 0) return [b, ...all];
@@ -45,21 +55,31 @@ export function App() {
     setScreen({ s: 'reader', id });
   };
   const onFirstOpen = useCallback(() => setFirst(true), []);
+  // the library row carries it from here, so a toast never comes back stale
+  useEffect(() => { if (screen.s === 'library') setReadyId(''); }, [screen.s]);
 
   if (!settings) return null;
   const current = screen.s === 'reader' ? books.find((b) => b.id === screen.id) : undefined;
   const lastOpened = [...books].sort((a, b) => b.openedAt - a.openedAt)[0];
 
+  // The library shows "ready" in the book's own row (NEW tag); elsewhere the moment is a toast.
+  const readyBook = screen.s !== 'library' ? books.find((b) => b.id === readyId) : undefined;
+  const ready = readyBook && (
+    <ReadyToast key={readyBook.id} book={readyBook} current={screen.s === 'reader' && screen.id === readyBook.id}
+      onOpen={() => { closeReady(); open(readyBook.id); }} onClose={closeReady} />
+  );
+
   if (screen.s === 'settings') {
     const back = screen.back;
     const bk = back.s === 'reader' ? books.find((b) => b.id === back.id) : lastOpened?.openedAt ? lastOpened : undefined;
-    return <Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} />;
+    return <>{ready}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} /></>;
   }
   if (screen.s === 'reader' && current) {
     return (
       <>
         <Reader key={current.id} book={current} now={now} ahead={books.find((b) => b.id === now.book)}
           autoplay={autoplay} booksDir={settings.booksDir} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: screen })} onFirstOpen={onFirstOpen} />
+        {ready}
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}
       </>
     );
