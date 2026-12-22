@@ -253,6 +253,16 @@ async fn probe_link(s: State<'_, Arc<Shared>>, url: String) -> Result<media::Fou
 }
 
 #[tauri::command]
+async fn ytdlp_status() -> Result<media::Tool, String> {
+    tauri::async_runtime::spawn_blocking(media::ytdlp_status).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn get_ytdlp() -> Result<media::Tool, String> {
+    tauri::async_runtime::spawn_blocking(media::get_ytdlp).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn probe_file(path: String) -> Result<media::Found, String> {
     tauri::async_runtime::spawn_blocking(move || media::probe_file(&PathBuf::from(path)))
         .await
@@ -558,6 +568,7 @@ pub fn run() {
         )
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
+            media::set_tools_dir(app.path().app_local_data_dir()?.join("tools"));
             let dev_script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("worker").join("worker.py");
             let worker_script = app
                 .path()
@@ -614,6 +625,8 @@ pub fn run() {
             take_restore,
             probe_link,
             probe_file,
+            ytdlp_status,
+            get_ytdlp,
             gpu_name,
             add_book,
             update_book,

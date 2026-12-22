@@ -7,6 +7,7 @@ import { Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui
 import { COLORS, useHear } from '../first/FirstOpen';
 import { Updates } from './Updates';
 import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
+import { useYtdlp } from '../shared/ytdlp';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
 const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White']];
@@ -103,6 +104,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         </div>
         <h3 className="sec-h">Sources</h3>
         <div className="list">
+          <YtdlpRow />
           <Row title="YouTube login" sub="When YouTube asks this PC to sign in, Fonema can borrow your browser’s login to get the audio">
             <span className="select-wrap"><select className="input" aria-label="YouTube login" value={p.settings.cookiesFrom} onChange={(e) => set({ cookiesFrom: e.target.value })}><option value="">Don’t use</option><option value="firefox">Firefox</option><option value="edge">Edge</option><option value="chrome">Chrome</option></select><Icon n="chevron-down" c="icon-sm" /></span>
           </Row>
@@ -205,3 +207,18 @@ const VoicePick = (p: { label: string; value: number; options: number[]; name: (
     </select><Icon n="chevron-down" c="icon-sm" />
   </span>
 );
+
+/** yt-dlp gets the audio from links; Fonema keeps its own copy current. */
+function YtdlpRow() {
+  const yt = useYtdlp();
+  const v = yt.tool?.version;
+  const sub = yt.err || (yt.busy ? 'Downloading the latest yt-dlp…'
+    : yt.tool === null ? 'Looking for it…'
+    : !v ? 'Gets the audio from YouTube and other links. Not on this PC yet'
+    : `Version ${v}${yt.tool.own ? '' : ' · installed on this PC'}. Update it when YouTube links stop working`);
+  return (
+    <Row title="yt-dlp" sub={sub}>
+      <button className={`btn btn-sm${v ? '' : ' btn-primary'}`} disabled={yt.busy || yt.tool === null} onClick={yt.get}>{yt.busy ? 'Downloading…' : v ? 'Update' : 'Get yt-dlp'}</button>
+    </Row>
+  );
+}
