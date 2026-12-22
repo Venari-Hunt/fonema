@@ -273,3 +273,10 @@ html[data-font="serif"] .lines, html[data-font="serif"] .rsvp-word, html[data-fo
 
 .stat-picks { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); justify-content: flex-end; }
 html[data-font="serif"] .lines .gut, html[data-font="serif"] .lines .voice { font-family: var(--font-mono); }
+
+/* Layout (Settings › Look): no chapter list; text column width */
+html[data-rail="off"] .stark .rail { display: none; }
+html[data-rail="off"] .stark .work { grid-template-columns: minmax(0, 1fr) 240px; --rail-w: -248px; }
+html[data-rail="off"][data-sidepanel="off"] .stark .work { grid-template-columns: minmax(0, 1fr); --rail-w: -8px; }
+@media (max-width: 1100px) { html[data-rail="off"] .stark .work { grid-template-columns: minmax(0, 1fr); --rail-w: -8px; } }
+.col { max-width: calc(max(800px, var(--read-size, 20px) * 40) * var(--col-w, 1)); }
