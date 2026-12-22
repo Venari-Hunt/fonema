@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fonema: Stark</title>
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<style>
+  /* Mock only. Owner, 2026-12-21: "Stark is more of what I was looking for, Hardware is more aesthetically
+     interesting. Refine into a single thing, lean more into Stark." App tokens only; --color-void is app.css's. */
+  :root { --color-void: #000000; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-sunken); color: var(--color-text); font-family: var(--font-family); }
+  .pick { position: sticky; top: 0; z-index: 9; display: flex; gap: 8px; align-items: center; padding: 12px 24px; background: var(--color-sunken); border-bottom: 1px solid var(--color-border); }
+  .pick b { margin-right: 12px; }
+  .pick button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--color-border); background: none; color: var(--color-text-muted); cursor: pointer; }
+  .pick button[aria-pressed="true"] { color: var(--color-accent-ink); border-color: var(--color-accent-ink); background: var(--color-accent-soft); }
+  .pick .note { margin-left: auto; color: var(--color-text-muted); font-size: 13px; }
+  .stage { padding: 24px; display: flex; justify-content: center; }
+  [hidden] { display: none !important; }
+
+  .app { width: 1280px; height: 800px; background: var(--color-void); border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden; display: grid; grid-template-rows: 32px 64px 1fr 104px; position: relative; isolation: isolate; }
+  /* Cover color, subtle: a soft wash from the book's own cover over the black (in the app, read from the cover image). */
+  .app::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(760px 520px at 62% 26%, color-mix(in srgb, var(--book) 13%, transparent), transparent 70%), radial-gradient(500px 300px at 10% 100%, color-mix(in srgb, var(--book) 6%, transparent), transparent 70%); }
+  .cover { display: block; object-fit: cover; border-radius: 3px; }
+  .gen { display: flex; flex-direction: column; justify-content: space-between; padding: 6px; border-radius: 3px; background: color-mix(in srgb, var(--tone) 26%, var(--color-raised)); color: var(--color-text); font-family: var(--font-mono); font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.2; overflow: hidden; }
+  .gen i { display: block; width: 8px; height: 8px; background: var(--tone); }
+  .k { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); }
+  .disp { font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+  .titlebar { display: flex; align-items: center; padding: 0 14px; font-size: 12px; color: var(--color-text-muted); }
+  .titlebar .sp { flex: 1; }
+
+  /* Top: logo square, nav with LEDs (Hardware), find, add. */
+  .top { display: flex; align-items: center; gap: 36px; padding: 0 48px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.22em; }
+  .logo i { width: 10px; height: 10px; background: var(--color-accent); }
+  .nav { display: flex; gap: 26px; font-size: 13px; color: var(--color-text-muted); }
+  .nav span { display: inline-flex; align-items: center; gap: 8px; }
+  .nav span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
+  .nav .on { color: var(--color-text); }
+  .nav .on::before { background: var(--color-accent); }
+  .top .sp { flex: 1; }
+  .find { display: flex; align-items: center; gap: 10px; width: 240px; padding: 7px 12px; border: 1px solid var(--color-rule); border-radius: 6px; color: var(--color-text-muted); font-size: 13px; }
+  .find kbd { margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--color-text-muted); }
+  .add { font-size: 13px; padding: 8px 16px; border: 1px solid var(--color-text); border-radius: 999px; }
+
+  /* Library */
+  .lib { padding: 28px 48px 0; display: grid; grid-template-columns: 1fr 360px; gap: 56px; overflow: visible; min-height: 0; }
+  .hero { position: relative; }
+  .hero .big { position: absolute; right: 0; top: 0; width: 172px; height: 254px; border-radius: 4px; box-shadow: 0 0 90px color-mix(in srgb, var(--book) 30%, transparent); }
+  .hero .read, .hero .ruler, .hero .marks { margin-right: 0; }
+  .hero h1, .hero .by { max-width: calc(100% - 200px); }
+  .meta { display: flex; gap: 24px; }
+  h1 { margin: 18px 0 0; font-size: 112px; line-height: 0.9; letter-spacing: -0.045em; font-weight: 700; }
+  .by { margin-top: 14px; color: var(--color-text-muted); font-size: 15px; }
+  .read { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 56px; margin-top: 40px; }
+  .read b { font-family: var(--font-mono); font-size: 32px; font-weight: 400; letter-spacing: -0.02em; }
+  .read b small { font-size: 14px; color: var(--color-text-muted); margin-left: 2px; }
+  /* Chapter ruler: one tick per chapter, heard part yellow, where you are marked. */
+  .ruler { position: relative; display: flex; align-items: end; gap: 0; height: 22px; margin-top: 36px; border-bottom: 1px solid var(--color-border); }
+  .ruler i { flex: var(--w); border-left: 1px solid var(--color-border); height: 8px; }
+  .ruler i.tall { height: 14px; }
+  .ruler .head { position: absolute; left: 0.7%; bottom: -1px; width: 1px; height: 22px; background: var(--color-accent); }
+  .ruler .heard { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0.7%; background: var(--color-accent); }
+  .marks { display: flex; justify-content: space-between; margin-top: 10px; }
+  .go { display: flex; align-items: center; gap: 28px; margin-top: 40px; }
+  .resume { display: inline-flex; align-items: center; gap: 14px; font-size: 15px; }
+  .resume span:first-child { width: 52px; height: 52px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); display: grid; place-items: center; font-size: 17px; }
+  .go .alt { font-size: 13px; color: var(--color-text-muted); }
+
+  aside { border-left: 1px solid var(--color-rule); padding-left: 32px; display: flex; flex-direction: column; min-height: 0; }
+  aside .hd { padding-bottom: 14px; border-bottom: 1px solid var(--color-rule); display: flex; justify-content: space-between; }
+  .bk { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 12px; padding: 15px 0; border-bottom: 1px solid var(--color-rule); }
+  .bk .cover, .bk .gen { grid-row: 1 / 3; width: 34px; height: 48px; }
+  .bk.cur b::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 8px; border-radius: 50%; background: var(--color-accent); vertical-align: 2px; }
+      .bk b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk small { color: var(--color-text-muted); font-size: 12px; }
+  .bk .m { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); text-align: right; }
+  .bk .m.y { color: var(--color-accent-ink); }
+  /* Hardware touch: the dot grid shows how much of the library is heard. */
+  .grill { margin-top: auto; padding: 18px 0 20px; }
+  .grill .dots { display: grid; grid-template-columns: repeat(30, 1fr); gap: 5px; margin-top: 10px; }
+  .grill .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--color-raised); }
+  .grill .dots i.on { background: var(--color-accent); }
+  .grill .row { display: flex; justify-content: space-between; }
+
+  /* Player: Hardware keys, Stark styling. */
+  .player { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 48px; border-top: 1px solid var(--color-rule); }
+  .player .who { display: flex; flex-direction: column; gap: 4px; }
+  .player .who b { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .player .who b::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--v, var(--color-info)); }
+  .keys { display: flex; gap: 10px; }
+  .key { position: relative; width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--color-border); display: grid; place-items: center; font-size: 15px; }
+  .key small { position: absolute; bottom: -16px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; color: var(--color-text-muted); }
+  .key.go2 { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+  .player .r { display: flex; justify-content: flex-end; gap: 28px; text-align: right; }
+  .player .r b { display: block; font-family: var(--font-mono); font-size: 14px; font-weight: 400; margin-top: 2px; }
+  .player .r .ok { color: var(--color-positive); }
+
+  /* Reader */
+  .rd { display: grid; grid-template-columns: 260px 1fr 240px; gap: 0; overflow: visible; min-height: 0; }
+  .rail { padding: 20px 24px 0 48px; border-right: 1px solid var(--color-rule); overflow: hidden; }
+  .rail .hd { display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--color-rule); }
+  .ch { display: grid; grid-template-columns: 28px 1fr auto; padding: 8px 0; font-size: 13px; color: var(--color-text-muted); }
+  .ch .n, .ch .m { font-family: var(--font-mono); font-size: 11px; }
+  .ch.cur { color: var(--color-text); }
+  .ch.cur .n { color: var(--color-accent-ink); }
+  .text { position: relative; padding: 40px 56px; overflow: hidden; font-family: var(--font-mono); font-size: 20px; line-height: 36px; }
+  .text .ln { display: grid; grid-template-columns: 56px 1fr; color: color-mix(in srgb, var(--color-text) 24%, transparent); }
+  .text .ln .t { font-size: 11px; color: var(--color-text-muted); opacity: 0.6; }
+  .text .ln.now { color: var(--color-text); }
+  .text .ln.now .t { color: var(--color-accent-ink); opacity: 1; }
+  .text .w { text-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 70%, transparent); color: var(--color-accent-ink); }
+  .text .who { display: block; margin: 16px 0 4px 56px; }
+  .text .who.jes { color: var(--color-teal); }
+  .side { padding: 20px 48px 0 24px; border-left: 1px solid var(--color-rule); display: flex; flex-direction: column; gap: 22px; }
+  .side .cover { width: 120px; height: 176px; box-shadow: 0 20px 60px color-mix(in srgb, var(--book) 30%, transparent); }
+  .side b { display: block; font-family: var(--font-mono); font-size: 18px; font-weight: 400; margin-top: 4px; }
+  .side .vc { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .side .vc span { display: flex; align-items: center; gap: 8px; }
+  .side .vc span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .side .vc em { margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+</style>
+</head>
+<body>
+<div class="pick">
+  <b>Fonema: Stark</b>
+  <button data-d="L" aria-pressed="true">Library</button>
+  <button data-d="R" aria-pressed="false">Reader</button>
+  <span class="note">Stark base; from Hardware: LEDs, dot grid, labeled keys, engine readout. Every part can get a setting.</span>
+</div>
+<div class="stage">
+
+<div class="app" data-for="L" style="--book: var(--color-warning)">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span class="on">Library</span><span>Queue</span><span>Voices</span><span>Settings</span></span>
+    <span class="sp"></span><span class="find">⌕ Find a book or paste a link <kbd>CTRL K</kbd></span><span class="add">+ Add book</span>
+  </div>
+  <div class="lib">
+    <div class="hero">
+      <img class="cover big" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt="">
+      <div class="meta k"><span>Now reading</span><span>Chapter 01 / 49</span><span>Saved 2 s ago</span></div>
+      <h1 class="disp">Dune</h1>
+      <div class="by">Frank Herbert · 15 voices · matched to the book text</div>
+      <div class="read">
+        <span class="k">Heard</span><span class="k">Left</span><span class="k">Voices</span><span class="k">Matched</span>
+        <b>00:08:55</b><b>20:52:20</b><b>15</b><b>90<small>%</small></b>
+      </div>
+      <div class="ruler" id="ruler"><span class="heard"></span><span class="head"></span></div>
+      <div class="marks k"><span>0:00</span><span>CH 10</span><span>CH 20</span><span>CH 30</span><span>CH 40</span><span>21:01:15</span></div>
+      <div class="go"><span class="resume"><span>▶</span><span>Resume Chapter 01</span></span><span class="alt">or pick a chapter</span></div>
+    </div>
+    <aside>
+      <div class="hd k"><span>All books</span><span>05</span></div>
+      <div class="bk cur"><img class="cover" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt=""><b>Dune</b><span class="m">21:01:15</span><small>Frank Herbert</small><span class="m y">1%</span></div>
+      <div class="bk"><span class="gen" style="--tone:var(--color-warning)"><i></i><span>Sherlock Holmes</span><span>Doyle</span></span><b>The Adventures of Sherlock Holmes</b><span class="m">3:42:51</span><small>Arthur Conan Doyle · 4 voices</small><span class="m">—</span></div>
+      <div class="bk new"><span class="gen" style="--tone:var(--color-info)"><i></i><span>Cantiga de Esponsais</span><span>Machado</span></span><b>Cantiga de Esponsais</b><span class="m">0:11:04</span><small>Machado de Assis</small><span class="m y">NEW</span></div>
+      <div class="bk"><span class="gen" style="--tone:var(--color-teal)"><i></i><span>Sign of the Four</span><span>Doyle</span></span><b>The Sign of the Four, ch. 2</b><span class="m">0:11:20</span><small>Arthur Conan Doyle · 3 voices</small><span class="m">—</span></div>
+      <div class="bk"><span class="gen" style="--tone:var(--color-violet)"><i></i><span>A Scandal in Bohemia</span><span>Doyle</span></span><b>A Scandal in Bohemia</b><span class="m">1:05:12</span><small>Arthur Conan Doyle</small><span class="m">8%</span></div>
+      <div class="grill"><div class="row k"><span>Library heard</span><span>00:13:49 / 26:12:02</span></div><div class="dots" id="dots"></div></div>
+    </aside>
+  </div>
+  <div class="player">
+    <div class="who"><b>Narrator</b><span class="k">Dune · Chapter 01</span></div>
+    <div class="keys"><span class="key">⟲<small>-15S</small></span><span class="key go2">▶<small>PLAY</small></span><span class="key">⟳<small>+15S</small></span><span class="key">☰<small>MARK</small></span></div>
+    <div class="r"><span><span class="k">Speed</span><b>1.0×</b></span><span><span class="k">Engine</span><b class="ok">● Idle</b></span><span><span class="k">GPU</span><b>4060 Ti</b></span></div>
+  </div>
+</div>
+
+<div class="app" data-for="R" hidden style="--book: var(--color-warning)">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span>Library</span><span class="on">Dune</span></span>
+    <span class="sp"></span><span class="nav"><span class="on">Listen</span><span>Read</span></span><span class="find" style="width:200px">⌕ Find in book <kbd>CTRL F</kbd></span>
+  </div>
+  <div class="rd">
+    <div class="rail">
+      <div class="hd k"><span>Chapters</span><span>49</span></div>
+      <div class="ch"><span class="n">00</span><span>Intro</span><span class="m">1m</span></div>
+      <div class="ch cur"><span class="n">01</span><span>Chapter 01</span><span class="m">29m</span></div>
+      <div class="ch"><span class="n">02</span><span>Chapter 02</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">03</span><span>Chapter 03</span><span class="m">17m</span></div>
+      <div class="ch"><span class="n">04</span><span>Chapter 04</span><span class="m">23m</span></div>
+      <div class="ch"><span class="n">05</span><span>Chapter 05</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">06</span><span>Chapter 06</span><span class="m">16m</span></div>
+      <div class="ch"><span class="n">07</span><span>Chapter 07</span><span class="m">27m</span></div>
+      <div class="ch"><span class="n">08</span><span>Chapter 08</span><span class="m">22m</span></div>
+      <div class="ch"><span class="n">09</span><span>Chapter 09</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">10</span><span>Chapter 10</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">11</span><span>Chapter 11</span><span class="m">13m</span></div>
+      <div class="ch"><span class="n">12</span><span>Chapter 12</span><span class="m">39m</span></div>
+      <div class="ch"><span class="n">13</span><span>Chapter 13</span><span class="m">12m</span></div>
+    </div>
+    <div class="text">
+      <div class="ln"><span class="t">9:09</span><span>Paul said.</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:11</span><span>“She was my teacher at the Bene Gesserit school.</span></div>
+      <div class="ln"><span class="t">9:14</span><span>Now, she’s the Emperor’s Truthsayer.</span></div>
+      <div class="ln now"><span class="t">9:17</span><span>And Paul… <span class="w">she</span> hesitated.</span></div>
+      <div class="ln"><span class="t">9:18</span><span>“You must tell her about your dreams.”</span></div>
+      <span class="who k" style="color:var(--color-warning)">Voice 4</span>
+      <div class="ln"><span class="t">9:20</span><span>“I will. Is she the reason we got Arrakis?”</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:24</span><span>“We did not get Arrakis.”</span></div>
+      <span class="who k" style="color:var(--color-info)">Narrator</span>
+      <div class="ln"><span class="t">9:26</span><span>Jessica flicked dust from a pair of trousers,</span></div>
+      <div class="ln"><span class="t">9:29</span><span>hung them with the jacket on the dressing stand</span></div>
+    </div>
+    <div class="side">
+      <img class="cover" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt="">
+      <div><span class="k">Chapter 01</span><b>08:55 / 29:12</b></div>
+      <div><span class="k">Book</span><b>1%</b></div>
+      <div><span class="k">Voices here</span>
+        <div class="vc"><span style="--c:var(--color-info)">Narrator<em>71%</em></span><span style="--c:var(--color-teal)">Jessica<em>18%</em></span><span style="--c:var(--color-warning)">Voice 4<em>11%</em></span></div>
+      </div>
+      <div><span class="k">Match</span><b>90%</b></div>
+    </div>
+  </div>
+  <div class="player">
+    <div class="who" style="--v: var(--color-teal)"><b>Jessica</b><span class="k">Chapter 01 · 08:55</span></div>
+    <div class="keys"><span class="key">⟲<small>-15S</small></span><span class="key go2">❚❚<small>PAUSE</small></span><span class="key">⟳<small>+15S</small></span><span class="key">☰<small>MARK</small></span></div>
+    <div class="r"><span><span class="k">Speed</span><b>1.0×</b></span><span><span class="k">Left</span><b>20:52:20</b></span></div>
+  </div>
+</div>
+
+</div>
+<script>
+  // Chapter ruler: tick widths follow real Dune chapter lengths (minutes), every 10th tick taller.
+  const mins = [1,29,21,17,23,10,16,27,22,10,21,13,39,12,8,53,54,31,13,26,7,34,20,18,25,30,22,15,19,28,24,17,33,21,16,26,14,29,23,18,22,31,12,27,19,24,30,16,20];
+  const r = document.getElementById('ruler');
+  mins.forEach((m, i) => { const t = document.createElement('i'); t.style.setProperty('--w', m); if (i % 10 === 0) t.className = 'tall'; r.prepend(t); });
+  [...r.querySelectorAll('i')].reverse().forEach((t) => r.prepend(t));
+  const d = document.getElementById('dots'); for (let i = 0; i < 30 * 4; i++) { const x = document.createElement('i'); if (i < 2) x.className = 'on'; d.append(x); }
+  const show = (k) => {
+    document.querySelectorAll('.pick button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === k)));
+    document.querySelectorAll('[data-for]').forEach((el) => { el.hidden = el.dataset.for !== k; });
+  };
+  document.querySelectorAll('.pick button').forEach((b) => b.addEventListener('click', () => show(b.dataset.d)));
+  if (location.hash) show(location.hash.slice(1));
+</script>
+</body>
+</html>
