@@ -26,34 +26,43 @@ export function Settings(p: { settings: S; book?: Book; onSettings: (s: S) => vo
   };
 
   return (
-    <div className="app">
+    <div className="app lib-app set-app">
       <TitleBar />
       <header className="bar"><button className="btn btn-ghost btn-sm" onClick={p.onBack}><Icon n="arrow-left" /> Back</button><h1 className="lib-title">Settings</h1><span className="grow"></span></header>
       <div className="lib thin-scroll"><div className="set-col">
         <h3 className="sec-h">Reading</h3>
         <div className="list">
           <Row title="Text layout" sub="Lines: one idea per line. Book: plain paragraphs. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Book'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></Row>
-          <Row title="One word: words before" sub="Already said, dimmed, left of the word"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></Row>
-          <Row title="One word: how many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
-          <Row title="One word: words after" sub="Coming next, dimmed, right of the word"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></Row>
-          <Row title="One word: how many after"><Range label="How many words after" min={1} max={5} value={l.nextn} show={SHOW.nextn} onChange={(v) => setLook('nextn', v)} /></Row>
-          <Row title="One word: their brightness"><Range label="Brightness of words before and after" min={10} max={100} value={l.side} show={SHOW.side} onChange={(v) => setLook('side', v)} /></Row>
-          <Row title="One word: pause on mouse" sub="Moving the mouse pauses and shows what was just said"><Toggle label="Pause when the mouse moves" on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></Row>
-          <Row title="One word: resume after" sub="Seconds without mouse movement"><Range label="Resume after seconds" min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>
+          <Row title="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
+          <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
+        </div>
+        <h3 className="sec-h">Glow</h3>
+        <div className="list">
           <Row title="Bright words" sub="The rest stay muted while you listen"><Segmented label="Bright words" value={l.bright} options={[['line', 'Line'], ['sentence', 'Sentence'], ['spoken', 'Spoken so far'], ['all', 'All']]} onChange={(v) => setLook('bright', v)} /></Row>
           <Row title="Other words" sub="How bright the words outside the bright set stay"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} show={SHOW.dim} onChange={(v) => setLook('dim', v)} /></Row>
           <Row title="Glow" sub="How the spoken word lights up"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word only']]} onChange={(v) => setLook('v', v)} /></Row>
           <Row title="Glow strength" sub="Drawn behind the letters"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></Row>
           <Row title="Trail" sub="How long a spoken word keeps its glow"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></Row>
-          <Row title="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
-          <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
-          <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
-          <Row title="Focus mode" sub="Keeps your eye on the spoken line: each part below has its own switch"><Toggle label="Focus mode" on={l.focus} onChange={(v) => setLook('focus', v)} /></Row>
+        </div>
+        <h3 className="sec-h">Focus mode</h3>
+        <div className="list">
+          <Row title="Use Focus mode" sub="Keeps your eye on the spoken line; each part below has its own switch"><Toggle label="Focus mode" on={l.focus} onChange={(v) => setLook('focus', v)} /></Row>
           <Row title="Hide edges while playing" sub="Rail, player and time stamps fade out; the mouse brings them back"><Toggle label="Hide edges while playing" on={l.chrome} onChange={(v) => setLook('chrome', v)} /></Row>
           <Row title="Glide with the voice" sub="The text moves up slowly and evenly instead of a step per line"><Toggle label="Glide with the voice" on={l.glide} onChange={(v) => setLook('glide', v)} /></Row>
           <Row title="Focus band" sub="Lines fade the farther they are from the center"><Toggle label="Focus band" on={l.band} onChange={(v) => setLook('band', v)} /></Row>
           <Row title="Band height"><Range label="Focus band height" min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></Row>
           <Row title="Follow the voice" sub="Keeps the spoken line at the center"><Toggle label="Follow the voice" on={l.follow} onChange={(v) => setLook('follow', v)} /></Row>
+        </div>
+        <h3 className="sec-h">One word <span className="muted">when Text layout is One word</span></h3>
+        <div className="list">
+          <Row title="Words before" sub="Already said, dimmed, left of the word"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></Row>
+          <Row title="How many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
+          <Row title="Words after" sub="Coming next, dimmed, right of the word"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></Row>
+          <Row title="How many after"><Range label="How many words after" min={1} max={5} value={l.nextn} show={SHOW.nextn} onChange={(v) => setLook('nextn', v)} /></Row>
+          <Row title="Brightness of words around"><Range label="Brightness of words before and after" min={10} max={100} value={l.side} show={SHOW.side} onChange={(v) => setLook('side', v)} /></Row>
+          <Row title="Pause on mouse" sub="Moving the mouse pauses and shows what was just said"><Toggle label="Pause when the mouse moves" on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></Row>
+          <Row title="Resume after" sub="Seconds without mouse movement"><Range label="Resume after seconds" min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>
         </div>
         {p.book && <Speakers book={p.book} />}
         <h3 className="sec-h">Transcribing</h3>

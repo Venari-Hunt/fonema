@@ -156,3 +156,21 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 .ve-chips .btn { gap: var(--space-xs); }
 .ve-alike { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); padding-top: var(--space-sm); border-top: var(--comp-border-hair) solid var(--color-rule); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .ve-alike > span { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap; }
+
+/* Taste pass (owner, 2026-12-21): one centered column on wide windows, so the eye doesn't cross 1900 px per row. */
+.lib-app { --lib-w: 1040px; --lib-pad: max(var(--space-xl), calc((100vw - var(--lib-w)) / 2)); }
+.lib-app > .bar, .lib-app > .lib { padding-inline: var(--lib-pad); }
+.lib-app .list-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Ready is the normal state, so it gets no badge; "New" marks a finished book not opened yet (not the same as listened). */
+.new-tag { display: inline-flex; align-items: center; height: 20px; padding-inline: var(--space-sm); border-radius: var(--radius-pill); color: var(--color-accent-ink); font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; border: 1px solid var(--color-selected-edge); }
+.lib-app .len { min-width: 96px; text-align: end; }
+/* Chapters: one line each (name, then length), 36 px rows, so 2x more fit; marks only for not-yet-transcribed chapters. */
+.chap { grid-template-columns: 24px minmax(0, 1fr) auto; min-height: 36px; padding-block: var(--space-xs); }
+.chap .chap-len { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.chapters { gap: 0; }
+.set-app { --lib-w: 880px; }
+.set-app > .lib > .set-col { max-width: none; }
+/* Add book: a darker scrim, so the library behind doesn't compete with the dialog. */
+.overlay { background: var(--color-scrim); }
+/* Segmented with icons: icon centered on the label, not sitting on the text baseline. */
+.segmented > button:has(> .icon) { display: inline-flex; align-items: center; gap: var(--space-xs); }

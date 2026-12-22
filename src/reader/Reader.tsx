@@ -389,7 +389,7 @@ export function Reader({ book, now, ahead, onLibrary, onSettings, onFirstOpen }:
         </footer>
       ) : (
         <footer className="player">
-          <div className="pl-side"><button className="now-voice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b><Icon n="pencil" c="icon-sm ve-pen" /></button><small>{chaps.length > 1 ? `Chapter ${chap + 1} · ` : ''}{ch.title}</small></div>
+          <div className="pl-side"><button className="now-voice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b><Icon n="pencil" c="icon-sm ve-pen" /></button><small>{chaps.length > 1 && !/\d/.test(ch.title) ? `Chapter ${chap + 1} · ` : ''}{ch.title}</small></div>
           <div className="pl-mid">
             <div className="pl-keys">
               <button className="btn btn-ghost btn-sm btn-icon" aria-label="Back 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) - 15)}><Icon n="undo-2" /></button>

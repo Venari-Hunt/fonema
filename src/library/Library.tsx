@@ -26,6 +26,12 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
 }
 
 const ICON = { done: 'circle-check', wait: 'clock', fail: 'triangle-alert' } as const;
+
+/** Plain facts for the row's second line once a book is ready: no badge, since ready is the normal state. */
+const readyFacts = (b: Book) => {
+  const n = b.voices.filter((v) => v.mergedInto == null).length;
+  return [n > 1 ? `${n} voices` : '', b.textShare > 0 ? 'matched to the book text' : ''].filter(Boolean);
+};
 const TONE = { run: '', done: 'positive', wait: 'neutral', fail: 'negative' } as const;
 
 function Cover({ b, dir, big }: { b: Book; dir: string; big?: boolean }) {
@@ -56,7 +62,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
     { icon: 'trash-2', label: 'Remove book…', danger: true, onClick: () => setRemoving(b) },
   ];
   return (
-    <div className="app">
+    <div className="app lib-app">
       <TitleBar />
       <header className="bar">
         <h1 className="lib-title">Library</h1><span className="grow"></span>
@@ -93,7 +99,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                 <div className="cont-main">
                   <p className="muted cont-k">Continue</p>
                   <h2>{last.title}</h2>
-                  <p className="muted">{lastChap ? `${lastChap.title} · ` : ''}{clock(last.position)} of {clock(last.duration)}</p>
+                  <p className="muted">{lastChap ? `${lastChap.title} · ` : ''}{clock(last.position)} of {clock(last.duration)} · {span(Math.max(0, last.duration - last.position))} left</p>
                   <div className="cont-bar"><span style={{ width: (last.duration ? (last.position / last.duration) * 100 : 0) + '%' }}></span></div>
                 </div>
                 <button className="btn btn-primary" onClick={() => p.onOpen(last.id)}><Icon n="play" /> Resume</button>
@@ -104,15 +110,19 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
             <div className="list books">
               {shown.map((b) => {
                 const s = statusOf(b, now, books);
-                const by = [b.author, b.site].filter(Boolean).join(' · ');
+                const ready = s.kind === 'done';
+                const fresh = ready && !b.openedAt;
+                const started = b.position > 30 && b.duration > 0;
+                const by = [b.author, b.site, ...(ready ? readyFacts(b) : [])].filter(Boolean).join(' · ');
                 return (
                   <div key={b.id} className="list-row interactive" role="button" tabIndex={0} onClick={() => p.onOpen(b.id)} onKeyDown={(e) => { if (e.key === 'Enter') p.onOpen(b.id); }}
                     onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
                     <Cover b={b} dir={p.booksDir} />
                     <span className="list-main"><span className="list-title">{b.title}</span><span className="list-sub">{by}</span></span>
                     <span className="list-trail">
-                      <span className="badge" style={tone(TONE[s.kind] || 'neutral')} title={s.text}>{s.kind === 'run' ? <Arc sm /> : <Icon n={ICON[s.kind]} c="icon-sm" />}<span className="badge-text">{s.text}</span></span>
-                      <span className="len tnum">{b.duration ? span(b.duration) : ''}</span>
+                      {fresh && <span className="new-tag" title="Finished transcribing, not opened yet">New</span>}
+                      {!ready && <span className="badge" style={tone(TONE[s.kind] || 'neutral')} title={s.text}>{s.kind === 'run' ? <Arc sm /> : <Icon n={ICON[s.kind]} c="icon-sm" />}<span className="badge-text">{s.text}</span></span>}
+                      <span className="len tnum">{!b.duration ? '' : started ? `${span(b.duration - b.position)} left` : span(b.duration)}</span>
                       {s.kind === 'fail' && <button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); api.updateBook(b.id, { retry: true }); }}><Icon n="refresh-cw" c="icon-sm" /> Try again</button>}
                       <button className="btn btn-ghost btn-sm btn-icon" aria-label={`More for ${b.title}`} aria-haspopup="menu"
                         onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ book: b, x: r.right, y: r.bottom + 4, right: true }); }}
