@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { api, on, type Book, type Now, type RawWord } from '../shared/api';
 import { clock, hms, span, speedOf, voiceName } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
-import { useLook } from '../shared/look';
+import { setLook, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { shape, type Shaped } from './domain/shape';
@@ -79,6 +79,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSett
     const un = on.wordsReset((id) => { if (id === book.id) pull(); });
     return () => { live = false; un.then((f) => f()); };
   }, [book.id]);
+
+  // keep screen on: only while playing with the SCREEN key on; let go when paused or the reader closes
+  const awake = playing && look.screenon;
+  useEffect(() => { if (!awake) return; api.keepAwake(true); return () => { api.keepAwake(false); }; }, [awake]);
 
   // a paused reader shows a new Glow timing at once (playing, the next frame does)
   useEffect(() => { const e = eng.current; if (e?.audio.paused) e.paint(true); }, [look.syncms]);
@@ -452,6 +456,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSett
             <button className="s-key go" aria-label={playing ? 'Pause' : 'Play'} disabled={!src || waitingAll} onClick={(e) => { e.stopPropagation(); eng.current?.togglePlay(); }}><Icon n={playing ? 'pause' : 'play'} /><small>{playing ? 'PAUSE' : 'PLAY'}</small></button>
             <button className="s-key" aria-label="Forward 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) + 15)}><Icon n="redo-2" /><small>+15S</small></button>
             <button className="s-key" aria-label="Bookmark this line" disabled={!raw.length} onClick={() => addMark()}><Icon n="bookmark" /><small>MARK</small></button>
+            <button className={`s-key led${look.screenon ? ' on' : ''}`} aria-label="Keep screen on while playing" aria-pressed={look.screenon} title="Keep screen on while playing" onClick={() => setLook('screenon', !look.screenon)}><Icon n="sun" /><small>SCREEN</small></button>
           </div>
           <div className="s-r">
             <button className="s-read-btn" aria-label="Speed" title="Click for the next speed" onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}><span className="s-k">Speed</span><b>{speed.toFixed(speed % 0.5 ? 2 : 1)}×</b></button>
