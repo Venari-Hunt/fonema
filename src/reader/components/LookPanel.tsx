@@ -21,8 +21,8 @@ export function LookPanel() {
             <R label="Glow"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word']]} onChange={(v) => setLook('v', v)} /></R>
             <R label="Glow strength"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></R>
             <R label="Trail"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></R>
-        <R label="Glow timing"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></R>
-            <R label="Text size"><Range label="Text size" min={16} max={28} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
+            <R label="Glow timing"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></R>
+            <R label="Text size"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
             <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>
             <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>
             <R label="Flag words"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></R>
@@ -41,7 +41,7 @@ export function LookPanel() {
         )}
         {tab === 'word' && (
           <div className="look-pane">
-            <R label="Word size"><Range label="Word size" min={32} max={96} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></R>
+            <R label="Word size"><Range label="Word size" min={32} max={160} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></R>
             <R label="Words before"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></R>
             <R label="How many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></R>
             <R label="Words after"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></R>

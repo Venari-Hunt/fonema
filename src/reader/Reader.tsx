@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { api, on, type Book, type Now, type RawWord } from '../shared/api';
 import { clock, hms, span, speedOf, voiceName } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
-import { setLook, useLook } from '../shared/look';
+import { getLook, setLook, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { shape, type Shaped } from './domain/shape';
@@ -181,6 +181,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, onLibrary, onSett
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();
       if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); findRef.current?.focus(); }
+      // Ctrl + / Ctrl −: the text size of the layout on screen (owner, 2026-12-22: bigger text in every mode)
+      if (e.ctrlKey && ['+', '=', '-', '_'].includes(e.key)) {
+        e.preventDefault();
+        const l = getLook(), up = e.key === '+' || e.key === '=';
+        if (l.layout === 'word' && mode === 'listen') setLook('wsize', Math.min(160, Math.max(32, l.wsize + (up ? 8 : -8))));
+        else setLook('size', Math.min(48, Math.max(16, l.size + (up ? 2 : -2))));
+      }
       if (e.key === ' ' && mode === 'listen' && !(e.target as HTMLElement).closest('input, button, textarea, select')) { e.preventDefault(); eng.current?.togglePlay(); }
     };
     document.addEventListener('click', close);
