@@ -20,4 +20,4 @@ Installed Fonema updates itself from GitHub releases (the repo is public since 2
 
 ## Install on a new PC
 
-Download the latest `Fonema_<version>_x64-setup.exe` from the repo's Releases page and run it. Uninstall from Windows' Apps list.
+Download the latest `Fonema_<version>_x64-setup.exe` from https://github.com/Venari-Hunt/fonema/releases/latest and run it. Uninstall from Windows' Apps list.
