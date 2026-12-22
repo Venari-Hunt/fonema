@@ -45,7 +45,7 @@ html[data-leds="off"] .s-nav button::before { display: none; }
 /* library: hero book on the left, the book list on the right */
 .s-lib { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; padding: 28px var(--pad-x) 0; min-height: 0; }
 .s-main { min-height: 0; overflow: auto; overflow-x: hidden; padding-bottom: var(--space-xl); }
-.s-hero { position: relative; min-height: 254px; }
+.s-hero { position: relative; min-height: 254px; container: hero / inline-size; }
 .s-hero .s-big { position: absolute; right: 0; top: 0; width: 172px; height: 254px; border-radius: 4px; box-shadow: 0 0 90px color-mix(in srgb, var(--book) 30%, transparent); }
 .s-hero .s-big.gen { padding: 14px; font-size: 13px; }
 .s-hero .s-big.gen i { width: 16px; height: 16px; }
@@ -220,9 +220,15 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
   .stark .s-top { gap: 24px; }
   .stark .s-find-book { width: 200px; }
   .stark .s-lib { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; }
+}
+@media (max-width: 900px) { .stark .s-player .s-r .vol { display: none; } }
+/* The hero measures itself, not the window: the readouts (Heard, Left, Voices, Matched) need ~580px plus 200px beside the
+   cover. A window breakpoint missed widths like 1106px, where the cover sat on Voices and Matched. */
+@container hero (max-width: 800px) {
   .stark .s-hero .s-big { display: none; }
   .stark :is(.s-meta, .s-title, .s-by) { max-width: none; }
+}
+@container hero (max-width: 600px) {
   .stark .s-read { gap: 4px 32px; }
   .stark .s-read b { font-size: 28px; line-height: 36px; }
 }
-@media (max-width: 900px) { .stark .s-player .s-r .vol { display: none; } }
