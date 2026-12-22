@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fonema: sleep timer, screen on, still listening</title>
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<style>
+  /* Mock only. Owner, 2026-12-21: "Stark is more of what I was looking for, Hardware is more aesthetically
+     interesting. Refine into a single thing, lean more into Stark." App tokens only; --color-void is app.css's. */
+  :root { --color-void: #000000; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-sunken); color: var(--color-text); font-family: var(--font-family); }
+  .pick { position: sticky; top: 0; z-index: 9; display: flex; gap: 8px; align-items: center; padding: 12px 24px; background: var(--color-sunken); border-bottom: 1px solid var(--color-border); }
+  .pick b { margin-right: 12px; }
+  .pick button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--color-border); background: none; color: var(--color-text-muted); cursor: pointer; }
+  .pick button[aria-pressed="true"] { color: var(--color-accent-ink); border-color: var(--color-accent-ink); background: var(--color-accent-soft); }
+  .pick .note { margin-left: auto; color: var(--color-text-muted); font-size: 13px; }
+  .stage { padding: 24px; display: flex; justify-content: center; }
+  [hidden] { display: none !important; }
+
+  .app { width: 1280px; height: 800px; background: var(--color-void); border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden; display: grid; grid-template-rows: 32px 64px 1fr 104px; position: relative; isolation: isolate; }
+  /* Cover color, subtle: a soft wash from the book's own cover over the black (in the app, read from the cover image). */
+  .app::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(760px 520px at 62% 26%, color-mix(in srgb, var(--book) 13%, transparent), transparent 70%), radial-gradient(500px 300px at 10% 100%, color-mix(in srgb, var(--book) 6%, transparent), transparent 70%); }
+  .cover { display: block; object-fit: cover; border-radius: 3px; }
+  .gen { display: flex; flex-direction: column; justify-content: space-between; padding: 6px; border-radius: 3px; background: color-mix(in srgb, var(--tone) 26%, var(--color-raised)); color: var(--color-text); font-family: var(--font-mono); font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.2; overflow: hidden; }
+  .gen i { display: block; width: 8px; height: 8px; background: var(--tone); }
+  .k { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); }
+  .disp { font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; }
+  .titlebar { display: flex; align-items: center; padding: 0 14px; font-size: 12px; color: var(--color-text-muted); }
+  .titlebar .sp { flex: 1; }
+
+  /* Top: logo square, nav with LEDs (Hardware), find, add. */
+  .top { display: flex; align-items: center; gap: 36px; padding: 0 48px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.22em; }
+  .logo i { width: 10px; height: 10px; background: var(--color-accent); }
+  .nav { display: flex; gap: 26px; font-size: 13px; color: var(--color-text-muted); }
+  .nav span { display: inline-flex; align-items: center; gap: 8px; }
+  .nav span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
+  .nav .on { color: var(--color-text); }
+  .nav .on::before { background: var(--color-accent); }
+  .top .sp { flex: 1; }
+  .find { display: flex; align-items: center; gap: 10px; width: 240px; padding: 7px 12px; border: 1px solid var(--color-rule); border-radius: 6px; color: var(--color-text-muted); font-size: 13px; }
+  .find kbd { margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--color-text-muted); }
+  .add { font-size: 13px; padding: 8px 16px; border: 1px solid var(--color-text); border-radius: 999px; }
+
+  /* Library */
+  .lib { padding: 28px 48px 0; display: grid; grid-template-columns: 1fr 360px; gap: 56px; overflow: visible; min-height: 0; }
+  .hero { position: relative; }
+  .hero .big { position: absolute; right: 0; top: 0; width: 172px; height: 254px; border-radius: 4px; box-shadow: 0 0 90px color-mix(in srgb, var(--book) 30%, transparent); }
+  .hero .read, .hero .ruler, .hero .marks { margin-right: 0; }
+  .hero h1, .hero .by { max-width: calc(100% - 200px); }
+  .meta { display: flex; gap: 24px; }
+  h1 { margin: 18px 0 0; font-size: 112px; line-height: 0.9; letter-spacing: -0.045em; font-weight: 700; }
+  .by { margin-top: 14px; color: var(--color-text-muted); font-size: 15px; }
+  .read { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 56px; margin-top: 40px; }
+  .read b { font-family: var(--font-mono); font-size: 32px; font-weight: 400; letter-spacing: -0.02em; }
+  .read b small { font-size: 14px; color: var(--color-text-muted); margin-left: 2px; }
+  /* Chapter ruler: one tick per chapter, heard part yellow, where you are marked. */
+  .ruler { position: relative; display: flex; align-items: end; gap: 0; height: 22px; margin-top: 36px; border-bottom: 1px solid var(--color-border); }
+  .ruler i { flex: var(--w); border-left: 1px solid var(--color-border); height: 8px; }
+  .ruler i.tall { height: 14px; }
+  .ruler .head { position: absolute; left: 0.7%; bottom: -1px; width: 1px; height: 22px; background: var(--color-accent); }
+  .ruler .heard { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0.7%; background: var(--color-accent); }
+  .marks { display: flex; justify-content: space-between; margin-top: 10px; }
+  .go { display: flex; align-items: center; gap: 28px; margin-top: 40px; }
+  .resume { display: inline-flex; align-items: center; gap: 14px; font-size: 15px; }
+  .resume span:first-child { width: 52px; height: 52px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); display: grid; place-items: center; font-size: 17px; }
+  .go .alt { font-size: 13px; color: var(--color-text-muted); }
+
+  aside { border-left: 1px solid var(--color-rule); padding-left: 32px; display: flex; flex-direction: column; min-height: 0; }
+  aside .hd { padding-bottom: 14px; border-bottom: 1px solid var(--color-rule); display: flex; justify-content: space-between; }
+  .bk { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 12px; padding: 15px 0; border-bottom: 1px solid var(--color-rule); }
+  .bk .cover, .bk .gen { grid-row: 1 / 3; width: 34px; height: 48px; }
+  .bk.cur b::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 8px; border-radius: 50%; background: var(--color-accent); vertical-align: 2px; }
+      .bk b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk small { color: var(--color-text-muted); font-size: 12px; }
+  .bk .m { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); text-align: right; }
+  .bk .m.y { color: var(--color-accent-ink); }
+  /* Hardware touch: the dot grid shows how much of the library is heard. */
+  .grill { margin-top: auto; padding: 18px 0 20px; }
+  .grill .dots { display: grid; grid-template-columns: repeat(30, 1fr); gap: 5px; margin-top: 10px; }
+  .grill .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--color-raised); }
+  .grill .dots i.on { background: var(--color-accent); }
+  .grill .row { display: flex; justify-content: space-between; }
+
+  /* Player: Hardware keys, Stark styling. */
+  .player { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 48px; border-top: 1px solid var(--color-rule); }
+  .player .who { display: flex; flex-direction: column; gap: 4px; }
+  .player .who b { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .player .who b::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--v, var(--color-info)); }
+  .keys { display: flex; gap: 10px; }
+  .key { position: relative; width: 48px; height: 48px; border-radius: 10px; border: 1px solid var(--color-border); display: grid; place-items: center; font-size: 15px; }
+  .key small { position: absolute; bottom: -16px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; color: var(--color-text-muted); }
+  .key.go2 { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); }
+  .player .r { display: flex; justify-content: flex-end; gap: 28px; text-align: right; }
+  .player .r b { display: block; font-family: var(--font-mono); font-size: 14px; font-weight: 400; margin-top: 2px; }
+  .player .r .ok { color: var(--color-positive); }
+
+  /* Reader */
+  .rd { display: grid; grid-template-columns: 260px 1fr 240px; gap: 0; overflow: visible; min-height: 0; }
+  .rail { padding: 20px 24px 0 48px; border-right: 1px solid var(--color-rule); overflow: hidden; }
+  .rail .hd { display: flex; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--color-rule); }
+  .ch { display: grid; grid-template-columns: 28px 1fr auto; padding: 8px 0; font-size: 13px; color: var(--color-text-muted); }
+  .ch .n, .ch .m { font-family: var(--font-mono); font-size: 11px; }
+  .ch.cur { color: var(--color-text); }
+  .ch.cur .n { color: var(--color-accent-ink); }
+  .text { position: relative; padding: 40px 56px; overflow: hidden; font-family: var(--font-mono); font-size: 20px; line-height: 36px; }
+  .text .ln { display: grid; grid-template-columns: 56px 1fr; color: color-mix(in srgb, var(--color-text) 24%, transparent); }
+  .text .ln .t { font-size: 11px; color: var(--color-text-muted); opacity: 0.6; }
+  .text .ln.now { color: var(--color-text); }
+  .text .ln.now .t { color: var(--color-accent-ink); opacity: 1; }
+  .text .w { text-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 70%, transparent); color: var(--color-accent-ink); }
+  .text .who { display: block; margin: 16px 0 4px 56px; }
+  .text .who.jes { color: var(--color-teal); }
+  .side { padding: 20px 48px 0 24px; border-left: 1px solid var(--color-rule); display: flex; flex-direction: column; gap: 22px; }
+  .side .cover { width: 120px; height: 176px; box-shadow: 0 20px 60px color-mix(in srgb, var(--book) 30%, transparent); }
+  .side b { display: block; font-family: var(--font-mono); font-size: 18px; font-weight: 400; margin-top: 4px; }
+  .side .vc { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .side .vc span { display: flex; align-items: center; gap: 8px; }
+  .side .vc span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .side .vc em { margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
+
+  /* ---- Sleep mock (2026-12-22). Not reviewed yet. ---- */
+  .pick .note { max-width: 520px; text-align: right; }
+  .player .keys { align-items: center; }
+  .keys .gap { width: 14px; }
+  /* moon and screen keys: a small LED when on, the timer's ring around the moon while it runs */
+  .key.led::after { content: ""; position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
+  .key.led.on::after { background: var(--color-accent); }
+  .key.on { color: var(--color-accent-ink); border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-border)); }
+  .key.ring { border-color: transparent; background: conic-gradient(var(--color-accent) calc(var(--p) * 1%), var(--color-border) 0) border-box; }
+  .key.ring::before { content: ""; position: absolute; inset: 2px; border-radius: 8px; background: var(--color-void); z-index: -1; }
+  .key.ring { isolation: isolate; }
+  .key .cd { position: absolute; top: -18px; font-family: var(--font-mono); font-size: 10px; color: var(--color-accent-ink); letter-spacing: 0.04em; }
+
+  /* popover above the moon key */
+  .pop { position: absolute; right: 290px; bottom: 112px; width: 400px; padding: 20px; border-radius: 12px; background: var(--color-surface); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 18px; z-index: 5; }
+  .pop::after { content: ""; position: absolute; bottom: -7px; left: var(--ax, 50%); width: 12px; height: 12px; background: var(--color-surface); border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); transform: translateX(-50%) rotate(45deg); }
+  .pop .hd { display: flex; align-items: center; justify-content: space-between; }
+  .pop .hd b { font-size: 15px; font-weight: 600; }
+  .pop .x { color: var(--color-text-muted); font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text-muted); }
+  .chip.on { color: var(--color-accent-ink); border-color: var(--color-accent-ink); background: var(--color-accent-soft); }
+  /* the ruler wheel: drag or scroll a minute at a time; the value and the end time above it */
+  .wheelbox { display: flex; flex-direction: column; gap: 10px; }
+  .wheelbox .val { display: flex; align-items: baseline; justify-content: space-between; }
+  .wheelbox .val b { font-family: var(--font-mono); font-size: 40px; font-weight: 400; letter-spacing: -0.02em; }
+  .wheelbox .val b small { font-size: 15px; color: var(--color-text-muted); margin-left: 4px; }
+  .wheelbox .val span { font-size: 13px; color: var(--color-text-muted); }
+  .wheelbox .val span em { font-style: normal; font-family: var(--font-mono); color: var(--color-text); }
+  .ridges { position: relative; height: 40px; border-radius: 8px; border: 1px solid var(--color-border); background: repeating-linear-gradient(90deg, var(--color-border) 0 1px, transparent 1px 12px); -webkit-mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
+  .ridges::after { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 2px; background: var(--color-accent); transform: translateX(-50%); }
+  .sub { display: flex; flex-direction: column; gap: 10px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+  .opt small { display: block; color: var(--color-text-muted); font-size: 12px; margin-top: 2px; }
+  .sw { flex: none; width: 36px; height: 20px; border-radius: 999px; background: var(--color-border); position: relative; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-text-muted); }
+  .sw.on { background: var(--color-accent); }
+  .sw.on::after { left: 19px; background: var(--color-on-accent); }
+  .ends { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ends span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 8px; border: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-muted); text-align: center; }
+  .ends span i { font-style: normal; font-size: 16px; }
+  .ends span.on { color: var(--color-accent-ink); border-color: var(--color-accent-ink); background: var(--color-accent-soft); }
+  .acts { display: flex; justify-content: flex-end; gap: 10px; }
+  .btn { font-size: 13px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text); }
+  .btn.pri { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+  .btn.ghost { border-color: transparent; color: var(--color-text-muted); }
+  .count { text-align: center; padding: 6px 0 2px; }
+  .count b { display: block; font-family: var(--font-mono); font-size: 56px; font-weight: 400; letter-spacing: -0.03em; color: var(--color-accent-ink); }
+  .count span { font-size: 13px; color: var(--color-text-muted); }
+  .bar { height: 2px; background: var(--color-border); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: var(--p); background: var(--color-accent); }
+
+  /* the last 30 s: the text dims with the volume */
+  .app.fading .text { opacity: 0.45; }
+  .fadechip { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 999px; background: var(--color-surface); border: 1px solid var(--color-border); font-size: 13px; z-index: 5; }
+  .fadechip .btn { padding: 6px 14px; }
+
+  /* still listening? */
+  .scrim { position: absolute; inset: 32px 0 0; background: var(--color-scrim); display: grid; place-items: center; z-index: 6; }
+  .ask { width: 440px; padding: 28px; border-radius: 14px; background: var(--color-surface); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 16px; }
+  .ask .k { color: var(--color-accent-ink); }
+  .ask h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .ask p { margin: 0; color: var(--color-text-muted); font-size: 14px; line-height: 1.5; }
+  .ask p em { font-style: normal; font-family: var(--font-mono); color: var(--color-text); }
+  .ask .acts { justify-content: flex-start; margin-top: 4px; }
+  .ask .hint { font-size: 12px; color: var(--color-text-muted); }
+
+  /* settings */
+  .set { grid-row: 3 / 5; padding: 32px 48px; overflow: hidden; display: grid; grid-template-columns: 220px 640px; gap: 56px; }
+  .set .menu { display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--color-text-muted); }
+  .set .menu .on { color: var(--color-text); }
+  .set h3 { margin: 0 0 6px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); font-weight: 400; }
+  .set .row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--color-rule); font-size: 14px; }
+  .set .row small { display: block; margin-top: 3px; font-size: 12px; color: var(--color-text-muted); }
+  .set .rng { display: grid; grid-template-columns: 160px 48px; align-items: center; gap: 12px; text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); }
+  .set .rng i { display: block; width: 160px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--color-accent) var(--p), var(--color-border) 0); position: relative; }
+  .set .rng i::after { content: ""; position: absolute; left: var(--p); top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--color-text); transform: translate(-50%, -50%); }
+  .set .gap { height: 28px; }
+</style>
+</head>
+<body>
+<div class="pick">
+  <b>Fonema: sleep</b>
+  <button data-d="A" aria-pressed="true">Set timer</button>
+  <button data-d="B" aria-pressed="false">Timer running</button>
+  <button data-d="C" aria-pressed="false">Last 30 s</button>
+  <button data-d="D" aria-pressed="false">Still listening?</button>
+  <button data-d="S" aria-pressed="false">Settings</button>
+  <span class="note">Moon and screen keys join the player (LED = on). Timer like Noctívago's, plus End of chapter, fade out, go back 30 s.</span>
+</div>
+<div class="stage">
+<div class="app" data-for="A" style="--book: var(--color-warning)">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span>Library</span><span class="on">Dune</span></span>
+    <span class="sp"></span><span class="nav"><span class="on">Listen</span><span>Read</span></span><span class="find" style="width:200px">⌕ Find in book <kbd>CTRL F</kbd></span>
+  </div>
+  <div class="rd">
+    <div class="rail">
+      <div class="hd k"><span>Chapters</span><span>49</span></div>
+      <div class="ch"><span class="n">00</span><span>Intro</span><span class="m">1m</span></div>
+      <div class="ch cur"><span class="n">01</span><span>Chapter 01</span><span class="m">29m</span></div>
+      <div class="ch"><span class="n">02</span><span>Chapter 02</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">03</span><span>Chapter 03</span><span class="m">17m</span></div>
+      <div class="ch"><span class="n">04</span><span>Chapter 04</span><span class="m">23m</span></div>
+      <div class="ch"><span class="n">05</span><span>Chapter 05</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">06</span><span>Chapter 06</span><span class="m">16m</span></div>
+      <div class="ch"><span class="n">07</span><span>Chapter 07</span><span class="m">27m</span></div>
+      <div class="ch"><span class="n">08</span><span>Chapter 08</span><span class="m">22m</span></div>
+      <div class="ch"><span class="n">09</span><span>Chapter 09</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">10</span><span>Chapter 10</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">11</span><span>Chapter 11</span><span class="m">13m</span></div>
+      <div class="ch"><span class="n">12</span><span>Chapter 12</span><span class="m">39m</span></div>
+      <div class="ch"><span class="n">13</span><span>Chapter 13</span><span class="m">12m</span></div>
+    </div>
+    <div class="text">
+      <div class="ln"><span class="t">9:09</span><span>Paul said.</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:11</span><span>“She was my teacher at the Bene Gesserit school.</span></div>
+      <div class="ln"><span class="t">9:14</span><span>Now, she’s the Emperor’s Truthsayer.</span></div>
+      <div class="ln now"><span class="t">9:17</span><span>And Paul… <span class="w">she</span> hesitated.</span></div>
+      <div class="ln"><span class="t">9:18</span><span>“You must tell her about your dreams.”</span></div>
+      <span class="who k" style="color:var(--color-warning)">Voice 4</span>
+      <div class="ln"><span class="t">9:20</span><span>“I will. Is she the reason we got Arrakis?”</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:24</span><span>“We did not get Arrakis.”</span></div>
+      <span class="who k" style="color:var(--color-info)">Narrator</span>
+      <div class="ln"><span class="t">9:26</span><span>Jessica flicked dust from a pair of trousers,</span></div>
+      <div class="ln"><span class="t">9:29</span><span>hung them with the jacket on the dressing stand</span></div>
+    </div>
+    <div class="side">
+      <img class="cover" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt="">
+      <div><span class="k">Chapter 01</span><b>08:55 / 29:12</b></div>
+      <div><span class="k">Book</span><b>1%</b></div>
+      <div><span class="k">Voices here</span>
+        <div class="vc"><span style="--c:var(--color-info)">Narrator<em>71%</em></span><span style="--c:var(--color-teal)">Jessica<em>18%</em></span><span style="--c:var(--color-warning)">Voice 4<em>11%</em></span></div>
+      </div>
+      <div><span class="k">Match</span><b>90%</b></div>
+    </div>
+  </div>
+  <div class="player">
+    <div class="who" style="--v: var(--color-teal)"><b>Jessica</b><span class="k">Chapter 01 · 08:55</span></div>
+    <div class="keys"><span class="key">⟲<small>-15S</small></span><span class="key go2">❚❚<small>PAUSE</small></span><span class="key">⟳<small>+15S</small></span><span class="key">☰<small>MARK</small></span><span class="gap"></span><span class="key led on">☾<small>SLEEP</small></span><span class="key led on" title="Keep screen on while playing">☀<small>SCREEN</small></span></div>
+    <div class="r"><span><span class="k">Speed</span><b>1.0×</b></span><span><span class="k">Left</span><b>20:52:20</b></span></div>
+  </div>
+  <div class="pop" style="--ax: 152px">
+    <div class="hd"><b>Sleep timer</b><span class="x">✕</span></div>
+    <div class="chips"><span class="chip">15m</span><span class="chip on">30m</span><span class="chip">45m</span><span class="chip">1h</span><span class="chip">1h 30m</span><span class="chip">End of chapter</span></div>
+    <div class="wheelbox">
+      <div class="val"><b>30<small>min</small></b><span>ends at <em>01:12</em></span></div>
+      <div class="ridges" title="Drag or scroll: a minute per ridge"></div>
+    </div>
+    <div class="sub">
+      <span class="k">When it ends</span>
+      <div class="ends"><span class="on"><i>❚❚</i>Pause</span><span><i>◐</i>Screen off</span><span><i>☾</i>Sleep PC</span><span><i>⏻</i>Shut down</span></div>
+      <div class="opt"><span>Fade out<small>The voice gets quieter over the last 30 s</small></span><span class="sw on"></span></div>
+      <div class="opt"><span>Go back 30 s<small>You start again a little before you drifted off</small></span><span class="sw on"></span></div>
+    </div>
+    <div class="acts"><span class="btn pri">Start · 30 min</span></div>
+  </div>
+</div>
+<div class="app" data-for="B" hidden style="--book: var(--color-warning)">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span>Library</span><span class="on">Dune</span></span>
+    <span class="sp"></span><span class="nav"><span class="on">Listen</span><span>Read</span></span><span class="find" style="width:200px">⌕ Find in book <kbd>CTRL F</kbd></span>
+  </div>
+  <div class="rd">
+    <div class="rail">
+      <div class="hd k"><span>Chapters</span><span>49</span></div>
+      <div class="ch"><span class="n">00</span><span>Intro</span><span class="m">1m</span></div>
+      <div class="ch cur"><span class="n">01</span><span>Chapter 01</span><span class="m">29m</span></div>
+      <div class="ch"><span class="n">02</span><span>Chapter 02</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">03</span><span>Chapter 03</span><span class="m">17m</span></div>
+      <div class="ch"><span class="n">04</span><span>Chapter 04</span><span class="m">23m</span></div>
+      <div class="ch"><span class="n">05</span><span>Chapter 05</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">06</span><span>Chapter 06</span><span class="m">16m</span></div>
+      <div class="ch"><span class="n">07</span><span>Chapter 07</span><span class="m">27m</span></div>
+      <div class="ch"><span class="n">08</span><span>Chapter 08</span><span class="m">22m</span></div>
+      <div class="ch"><span class="n">09</span><span>Chapter 09</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">10</span><span>Chapter 10</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">11</span><span>Chapter 11</span><span class="m">13m</span></div>
+      <div class="ch"><span class="n">12</span><span>Chapter 12</span><span class="m">39m</span></div>
+      <div class="ch"><span class="n">13</span><span>Chapter 13</span><span class="m">12m</span></div>
+    </div>
+    <div class="text">
+      <div class="ln"><span class="t">9:09</span><span>Paul said.</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:11</span><span>“She was my teacher at the Bene Gesserit school.</span></div>
+      <div class="ln"><span class="t">9:14</span><span>Now, she’s the Emperor’s Truthsayer.</span></div>
+      <div class="ln now"><span class="t">9:17</span><span>And Paul… <span class="w">she</span> hesitated.</span></div>
+      <div class="ln"><span class="t">9:18</span><span>“You must tell her about your dreams.”</span></div>
+      <span class="who k" style="color:var(--color-warning)">Voice 4</span>
+      <div class="ln"><span class="t">9:20</span><span>“I will. Is she the reason we got Arrakis?”</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:24</span><span>“We did not get Arrakis.”</span></div>
+      <span class="who k" style="color:var(--color-info)">Narrator</span>
+      <div class="ln"><span class="t">9:26</span><span>Jessica flicked dust from a pair of trousers,</span></div>
+      <div class="ln"><span class="t">9:29</span><span>hung them with the jacket on the dressing stand</span></div>
+    </div>
+    <div class="side">
+      <img class="cover" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt="">
+      <div><span class="k">Chapter 01</span><b>08:55 / 29:12</b></div>
+      <div><span class="k">Book</span><b>1%</b></div>
+      <div><span class="k">Voices here</span>
+        <div class="vc"><span style="--c:var(--color-info)">Narrator<em>71%</em></span><span style="--c:var(--color-teal)">Jessica<em>18%</em></span><span style="--c:var(--color-warning)">Voice 4<em>11%</em></span></div>
+      </div>
+      <div><span class="k">Match</span><b>90%</b></div>
+    </div>
+  </div>
+  <div class="player">
+    <div class="who" style="--v: var(--color-teal)"><b>Jessica</b><span class="k">Chapter 01 · 08:55</span></div>
+    <div class="keys"><span class="key">⟲<small>-15S</small></span><span class="key go2">❚❚<small>PAUSE</small></span><span class="key">⟳<small>+15S</small></span><span class="key">☰<small>MARK</small></span><span class="gap"></span><span class="key ring led on" style="--p:22"><span class="cd">23:41</span>☾<small>SLEEP</small></span><span class="key led on" title="Keep screen on while playing">☀<small>SCREEN</small></span></div>
+    <div class="r"><span><span class="k">Speed</span><b>1.0×</b></span><span><span class="k">Left</span><b>20:52:20</b></span></div>
+  </div>
+  <div class="pop" style="--ax: 152px">
+    <div class="hd"><b>Sleep timer</b><span class="x">✕</span></div>
+    <div class="count"><b>23:41</b><span>then pause and go back 30 s, at 01:12</span></div>
+    <div class="bar" style="--p:22%"><i></i></div>
+    <div class="acts"><span class="btn ghost">Cancel timer</span><span class="btn">+15 min</span></div>
+  </div>
+</div>
+<div class="app fading" data-for="C" hidden style="--book: var(--color-warning)">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span>Library</span><span class="on">Dune</span></span>
+    <span class="sp"></span><span class="nav"><span class="on">Listen</span><span>Read</span></span><span class="find" style="width:200px">⌕ Find in book <kbd>CTRL F</kbd></span>
+  </div>
+  <div class="rd">
+    <div class="rail">
+      <div class="hd k"><span>Chapters</span><span>49</span></div>
+      <div class="ch"><span class="n">00</span><span>Intro</span><span class="m">1m</span></div>
+      <div class="ch cur"><span class="n">01</span><span>Chapter 01</span><span class="m">29m</span></div>
+      <div class="ch"><span class="n">02</span><span>Chapter 02</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">03</span><span>Chapter 03</span><span class="m">17m</span></div>
+      <div class="ch"><span class="n">04</span><span>Chapter 04</span><span class="m">23m</span></div>
+      <div class="ch"><span class="n">05</span><span>Chapter 05</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">06</span><span>Chapter 06</span><span class="m">16m</span></div>
+      <div class="ch"><span class="n">07</span><span>Chapter 07</span><span class="m">27m</span></div>
+      <div class="ch"><span class="n">08</span><span>Chapter 08</span><span class="m">22m</span></div>
+      <div class="ch"><span class="n">09</span><span>Chapter 09</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">10</span><span>Chapter 10</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">11</span><span>Chapter 11</span><span class="m">13m</span></div>
+      <div class="ch"><span class="n">12</span><span>Chapter 12</span><span class="m">39m</span></div>
+      <div class="ch"><span class="n">13</span><span>Chapter 13</span><span class="m">12m</span></div>
+    </div>
+    <div class="text">
+      <div class="ln"><span class="t">9:09</span><span>Paul said.</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:11</span><span>“She was my teacher at the Bene Gesserit school.</span></div>
+      <div class="ln"><span class="t">9:14</span><span>Now, she’s the Emperor’s Truthsayer.</span></div>
+      <div class="ln now"><span class="t">9:17</span><span>And Paul… <span class="w">she</span> hesitated.</span></div>
+      <div class="ln"><span class="t">9:18</span><span>“You must tell her about your dreams.”</span></div>
+      <span class="who k" style="color:var(--color-warning)">Voice 4</span>
+      <div class="ln"><span class="t">9:20</span><span>“I will. Is she the reason we got Arrakis?”</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:24</span><span>“We did not get Arrakis.”</span></div>
+      <span class="who k" style="color:var(--color-info)">Narrator</span>
+      <div class="ln"><span class="t">9:26</span><span>Jessica flicked dust from a pair of trousers,</span></div>
+      <div class="ln"><span class="t">9:29</span><span>hung them with the jacket on the dressing stand</span></div>
+    </div>
+    <div class="side">
+      <img class="cover" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt="">
+      <div><span class="k">Chapter 01</span><b>08:55 / 29:12</b></div>
+      <div><span class="k">Book</span><b>1%</b></div>
+      <div><span class="k">Voices here</span>
+        <div class="vc"><span style="--c:var(--color-info)">Narrator<em>71%</em></span><span style="--c:var(--color-teal)">Jessica<em>18%</em></span><span style="--c:var(--color-warning)">Voice 4<em>11%</em></span></div>
+      </div>
+      <div><span class="k">Match</span><b>90%</b></div>
+    </div>
+  </div>
+  <div class="player">
+    <div class="who" style="--v: var(--color-teal)"><b>Jessica</b><span class="k">Chapter 01 · 08:55</span></div>
+    <div class="keys"><span class="key">⟲<small>-15S</small></span><span class="key go2">❚❚<small>PAUSE</small></span><span class="key">⟳<small>+15S</small></span><span class="key">☰<small>MARK</small></span><span class="gap"></span><span class="key ring led on" style="--p:99"><span class="cd">0:18</span>☾<small>SLEEP</small></span><span class="key led on" title="Keep screen on while playing">☀<small>SCREEN</small></span></div>
+    <div class="r"><span><span class="k">Speed</span><b>1.0×</b></span><span><span class="k">Left</span><b>20:52:20</b></span></div>
+  </div><div class="fadechip">Fading out · pausing in 0:18 <span class="btn">+15 min</span><span class="btn ghost">Keep playing</span></div>
+</div>
+<div class="app" data-for="D" hidden style="--book: var(--color-warning)">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span>Library</span><span class="on">Dune</span></span>
+    <span class="sp"></span><span class="nav"><span class="on">Listen</span><span>Read</span></span><span class="find" style="width:200px">⌕ Find in book <kbd>CTRL F</kbd></span>
+  </div>
+  <div class="rd">
+    <div class="rail">
+      <div class="hd k"><span>Chapters</span><span>49</span></div>
+      <div class="ch"><span class="n">00</span><span>Intro</span><span class="m">1m</span></div>
+      <div class="ch cur"><span class="n">01</span><span>Chapter 01</span><span class="m">29m</span></div>
+      <div class="ch"><span class="n">02</span><span>Chapter 02</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">03</span><span>Chapter 03</span><span class="m">17m</span></div>
+      <div class="ch"><span class="n">04</span><span>Chapter 04</span><span class="m">23m</span></div>
+      <div class="ch"><span class="n">05</span><span>Chapter 05</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">06</span><span>Chapter 06</span><span class="m">16m</span></div>
+      <div class="ch"><span class="n">07</span><span>Chapter 07</span><span class="m">27m</span></div>
+      <div class="ch"><span class="n">08</span><span>Chapter 08</span><span class="m">22m</span></div>
+      <div class="ch"><span class="n">09</span><span>Chapter 09</span><span class="m">10m</span></div>
+      <div class="ch"><span class="n">10</span><span>Chapter 10</span><span class="m">21m</span></div>
+      <div class="ch"><span class="n">11</span><span>Chapter 11</span><span class="m">13m</span></div>
+      <div class="ch"><span class="n">12</span><span>Chapter 12</span><span class="m">39m</span></div>
+      <div class="ch"><span class="n">13</span><span>Chapter 13</span><span class="m">12m</span></div>
+    </div>
+    <div class="text">
+      <div class="ln"><span class="t">9:09</span><span>Paul said.</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:11</span><span>“She was my teacher at the Bene Gesserit school.</span></div>
+      <div class="ln"><span class="t">9:14</span><span>Now, she’s the Emperor’s Truthsayer.</span></div>
+      <div class="ln now"><span class="t">9:17</span><span>And Paul… <span class="w">she</span> hesitated.</span></div>
+      <div class="ln"><span class="t">9:18</span><span>“You must tell her about your dreams.”</span></div>
+      <span class="who k" style="color:var(--color-warning)">Voice 4</span>
+      <div class="ln"><span class="t">9:20</span><span>“I will. Is she the reason we got Arrakis?”</span></div>
+      <span class="who k jes">Jessica</span>
+      <div class="ln"><span class="t">9:24</span><span>“We did not get Arrakis.”</span></div>
+      <span class="who k" style="color:var(--color-info)">Narrator</span>
+      <div class="ln"><span class="t">9:26</span><span>Jessica flicked dust from a pair of trousers,</span></div>
+      <div class="ln"><span class="t">9:29</span><span>hung them with the jacket on the dressing stand</span></div>
+    </div>
+    <div class="side">
+      <img class="cover" src="file:///C:/Users/jluca/Fonema/dune-by-frank-herbert-full-audiobook-dune-saga-1/cover.jpg" alt="">
+      <div><span class="k">Chapter 01</span><b>08:55 / 29:12</b></div>
+      <div><span class="k">Book</span><b>1%</b></div>
+      <div><span class="k">Voices here</span>
+        <div class="vc"><span style="--c:var(--color-info)">Narrator<em>71%</em></span><span style="--c:var(--color-teal)">Jessica<em>18%</em></span><span style="--c:var(--color-warning)">Voice 4<em>11%</em></span></div>
+      </div>
+      <div><span class="k">Match</span><b>90%</b></div>
+    </div>
+  </div>
+  <div class="player">
+    <div class="who" style="--v: var(--color-teal)"><b>Jessica</b><span class="k">Chapter 01 · 08:55</span></div>
+    <div class="keys"><span class="key">⟲<small>-15S</small></span><span class="key go2">❚❚<small>PAUSE</small></span><span class="key">⟳<small>+15S</small></span><span class="key">☰<small>MARK</small></span><span class="gap"></span><span class="key led">☾<small>SLEEP</small></span><span class="key led on" title="Keep screen on while playing">☀<small>SCREEN</small></span></div>
+    <div class="r"><span><span class="k">Speed</span><b>1.0×</b></span><span><span class="k">Left</span><b>20:52:20</b></span></div>
+  </div>
+  <div class="scrim"><div class="ask">
+    <span class="k">No keys or mouse for 20 min</span>
+    <h2>Still listening?</h2>
+    <p>Fonema pauses in <em>0:42</em> and goes back to <em>08:12</em>, where things went quiet, so you lose nothing.</p>
+    <div class="bar" style="--p:70%"><i></i></div>
+    <div class="acts"><span class="btn pri">I'm here</span><span class="btn">Pause now</span></div>
+    <span class="hint">Any key or a mouse move counts as here. A soft chime played when this opened.</span>
+  </div></div>
+</div>
+
+<div class="app" data-for="S" hidden style="--book: var(--color-warning)">
+  <div class="titlebar"><span class="sp"></span>— ▢ ✕</div>
+  <div class="top">
+    <span class="logo"><i></i>FONEMA</span>
+    <span class="nav"><span>Library</span><span>Queue</span><span>Voices</span><span class="on">Settings</span></span>
+  </div>
+  <div class="set">
+    <div class="menu"><span>Reading</span><span>Look</span><span>Glow</span><span class="on">Listening</span><span>Transcribing</span><span>Sources</span><span>Updates</span></div>
+    <div>
+      <h3>Are you still there</h3>
+      <div class="row"><span>Ask if I'm still listening<small>When no key or mouse is used anywhere on the PC</small></span><span class="sw on"></span></div>
+      <div class="row"><span>Ask after</span><span class="rng"><i style="--p:30%"></i>20 min</span></div>
+      <div class="row"><span>Time to answer<small>Then it fades out and pauses</small></span><span class="rng"><i style="--p:40%"></i>60 s</span></div>
+      <div class="row"><span>Soft chime when it asks</span><span class="sw on"></span></div>
+      <div class="row"><span>Go back to where things went quiet<small>Instead of where it paused</small></span><span class="sw on"></span></div>
+      <div class="row"><span>Pause when the PC locks or sleeps</span><span class="sw on"></span></div>
+      <div class="gap"></div>
+      <h3>Sleep timer and screen</h3>
+      <div class="row"><span>Keep screen on while playing<small>Same as the ☀ key on the player</small></span><span class="sw on"></span></div>
+      <div class="row"><span>Fade out length</span><span class="rng"><i style="--p:25%"></i>30 s</span></div>
+      <div class="row"><span>Go back on stop</span><span class="rng"><i style="--p:25%"></i>30 s</span></div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+  const show = (k) => {
+    document.querySelectorAll('.pick button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === k)));
+    document.querySelectorAll('[data-for]').forEach((el) => { el.hidden = el.dataset.for !== k; });
+  };
+  document.querySelectorAll('.pick button').forEach((b) => b.addEventListener('click', () => show(b.dataset.d)));
+  if (location.hash) show(location.hash.slice(1));
+</script>
+</body>
+</html>
