@@ -48,7 +48,7 @@ export type Look = typeof LOOK_DEFAULTS;
 
 let look: Look = { ...LOOK_DEFAULTS };
 const subs = new Set<() => void>();
-let onSave: ((l: Look) => void) | null = null;
+let onSave: ((l: Look) => unknown) | null = null;
 let saveT: ReturnType<typeof setTimeout> | undefined;
 
 /** Puts the look on <html>, the same attributes and variables the mock's CSS reads. */
@@ -73,7 +73,7 @@ export function apply(l: Look) {
   r.style.setProperty('--read-lh', Math.ceil((l.size * 1.6) / 4) * 4 + 'px');
 }
 
-export function initLook(saved: Record<string, unknown>, save: (l: Look) => void) {
+export function initLook(saved: Record<string, unknown>, save: (l: Look) => unknown) {
   look = { ...LOOK_DEFAULTS, ...(saved as Partial<Look>) };
   onSave = save;
   apply(look);
@@ -85,7 +85,15 @@ export function setLook<K extends keyof Look>(k: K, v: Look[K]) {
   apply(look);
   subs.forEach((f) => f());
   clearTimeout(saveT);
-  saveT = setTimeout(() => onSave?.(look), 400);
+  saveT = setTimeout(() => { saveT = undefined; onSave?.(look); }, 400);
+}
+
+/** Saves a look change still waiting for its 400 ms now (before an update closes the app). */
+export async function flushLook() {
+  if (saveT === undefined) return;
+  clearTimeout(saveT);
+  saveT = undefined;
+  await onSave?.(look);
 }
 
 /** How each slider's value reads next to it, in the unit it acts in. */

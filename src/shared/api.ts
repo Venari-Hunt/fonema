@@ -45,6 +45,10 @@ export const api = {
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),
   /** word ranges whose timing the book text match guessed; n is the word count they belong to */
+  /** before an update: stop the transcriber at a piece boundary (true when it stopped in time); false lets it go on */
+  prepareUpdate: (on: boolean) => invoke<boolean>('prepare_update', { on }),
+  saveRestore: (state: unknown) => invoke<void>('save_restore', { state }),
+  takeRestore: () => invoke<unknown>('take_restore'),
   keepAwake: (on: boolean) => invoke<void>('keep_awake', { on }),
   guessed: (id: string) => invoke<{ n: number; ranges: [number, number][] } | null>('get_guessed', { id }),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
