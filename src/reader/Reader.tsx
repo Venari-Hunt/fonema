@@ -6,6 +6,7 @@ import { getLook, setLook, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { shape, type Shaped } from './domain/shape';
+import { bookmark } from './domain/marks';
 import { Lines } from './components/Lines';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap, type Part } from './components/Rail';
@@ -425,12 +426,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
   };
 
+  const bookmarks = book.marks.filter((m) => m.kind === 'bookmark');
   const lineText = (li: number) => { const L = shaped.lines[li]; return L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : ''; };
   const addMark = (at?: { t: number; li: number }) => {
     const t = at?.t ?? audioRef.current?.currentTime ?? 0;
     const li = at?.li ?? shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0;
     const text = lineText(li) || clock(t);
-    api.updateBook(book.id, { bookmarks: [...book.bookmarks, { t, text }].sort((a, b) => a.t - b.t) });
+    api.updateBook(book.id, { mark: bookmark(t, text) });
   };
 
   const addBookText = async () => {
@@ -569,11 +571,11 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
                 <div className="look-body">
                   <button className="btn btn-sm add-mark" onClick={() => addMark()} disabled={!raw.length}><Icon n="plus" c="icon-sm" /> Bookmark this line</button>
                   <div className="hits thin-scroll">
-                    {!book.bookmarks.length && <p className="muted hit-none">No bookmarks yet.</p>}
-                    {book.bookmarks.map((b, i) => (
-                      <div key={i} className="hit-row">
-                        <button className="hit" onClick={() => jump(b.t)}><span className="tnum muted">{clock(b.t)}</span><span>{b.text}</span></button>
-                        <button className="btn btn-ghost btn-sm btn-icon" aria-label="Remove bookmark" onClick={() => api.updateBook(book.id, { bookmarks: book.bookmarks.filter((_, k) => k !== i) })}><Icon n="x" /></button>
+                    {!bookmarks.length && <p className="muted hit-none">No bookmarks yet.</p>}
+                    {bookmarks.map((b) => (
+                      <div key={b.id} className="hit-row">
+                        <button className="hit" onClick={() => jump(b.t0)}><span className="tnum muted">{clock(b.t0)}</span><span>{b.text}</span></button>
+                        <button className="btn btn-ghost btn-sm btn-icon" aria-label="Remove bookmark" onClick={() => api.updateBook(book.id, { unmark: b.id })}><Icon n="x" /></button>
                       </div>
                     ))}
                   </div>

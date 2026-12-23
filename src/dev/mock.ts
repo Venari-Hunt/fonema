@@ -9,13 +9,16 @@
  * look-up gives (?link=ok finds one),
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
+import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import type { Book, Settings } from '../shared/api';
+import type { Book, Mark, Settings } from '../shared/api';
 
 const q = new URLSearchParams(location.search);
 if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
 
 const books: Book[] = q.has('empty') ? [] : await fetch('/mock-books/_list').then((r) => r.json());
+// a book.json not saved since 2026-12-23 still has bookmarks instead of marks (src-tauri/src/marks.rs turns them)
+for (const b of books as (Book & { bookmarks?: { t: number; text: string }[] })[]) b.marks ??= (b.bookmarks ?? []).map((m, i) => ({ id: `b${i}`, kind: 'bookmark', t0: m.t, t1: m.t, label: '', note: '', text: m.text, made: 0 }));
 const fail = q.get('fail');
 if (fail) books.slice(0, 2).forEach((b, i) => Object.assign(b, { status: 'failed', error: fail, transcribedTo: i ? b.duration / 3 : 0, audio: i ? b.audio : '' }));
 let settings: Settings = {
@@ -76,7 +79,7 @@ mockIPC(async (cmd, args) => {
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
     case 'get_guessed': return null;
     case 'audio_path': return `/mock-books/${encodeURIComponent(a.id as string)}/${book(a.id as string).audio}`;
-    case 'update_book': { const b = book(a.id as string); const patch = a.patch as Record<string, unknown>; Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), patch]; return b; }
+    case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [mark] : [])].sort((x, y) => x.t0 - y.t0); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
     case 'now': return { book: '', phase: 'idle', note: '' };
     // ?setup=running | failed | nogpu shows a new PC's setup (docs/setup.md); default: all here
     case 'setup_status': return setupMock();
@@ -88,7 +91,6 @@ mockIPC(async (cmd, args) => {
     case 'sync_info': return [1, true];
     case 'sync_retime': return new Promise((r) => setTimeout(() => r(2), 1500));
     case 'take_restore': { const r = restore; restore = null; return r; }
-    case 'plugin:event|listen': return Math.floor(Math.random() * 1e9);
     case 'plugin:app|version': return '0.0.0-mock';
     case 'plugin:window|is_fullscreen': return full;
     case 'plugin:window|set_fullscreen': full = !!a.value; return null;
@@ -101,6 +103,6 @@ mockIPC(async (cmd, args) => {
     case 'compress_status': return { now: null, saved: 0 };
     default: return null;
   }
-});
+}, { shouldMockEvents: true });
 // the real app turns a file path into an asset URL; here the path already is a URL
 (window as unknown as { __TAURI_INTERNALS__: { convertFileSrc: (p: string) => string } }).__TAURI_INTERNALS__.convertFileSrc = (p) => p;

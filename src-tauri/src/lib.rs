@@ -7,6 +7,7 @@ mod data;
 mod jobs;
 mod library;
 mod log;
+mod marks;
 mod media;
 mod settings;
 mod setup;
@@ -419,7 +420,9 @@ struct BookPatch {
     start_at: Option<f64>,
     position: Option<f64>,
     read_at: Option<f64>,
-    bookmarks: Option<Vec<library::Bookmark>>,
+    /// one mark to add or change, and the id of one to remove
+    mark: Option<marks::Mark>,
+    unmark: Option<String>,
     opened: Option<bool>,
     retry: Option<bool>,
 }
@@ -427,6 +430,7 @@ struct BookPatch {
 #[tauri::command]
 fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Book, String> {
     let (opened, retry) = (patch.opened == Some(true), patch.retry == Some(true));
+    let mut unsaved = Ok(());
     let b = jobs::update_book(&app, &s, &id, |b| {
         // names and colors only: merges and times are the app’s, and a stale page must not undo a join made meanwhile
         if let Some(v) = patch.voices {
@@ -453,8 +457,11 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         if let Some(v) = patch.read_at {
             b.read_at = v;
         }
-        if let Some(v) = patch.bookmarks {
-            b.bookmarks = v;
+        if let Some(m) = patch.mark {
+            unsaved = marks::put(&mut b.marks, m);
+        }
+        if let Some(id) = patch.unmark {
+            b.marks.retain(|m| m.id != id);
         }
         if patch.opened == Some(true) {
             b.opened_at = library::now();
@@ -464,6 +471,7 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
             b.status = if b.audio.is_empty() { "downloading".into() } else { "transcribing".into() };
         }
     })?;
+    unsaved?;
     if opened || retry {
         log::book(&b, if opened { "opened" } else { "try again" });
     }
