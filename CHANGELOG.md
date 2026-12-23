@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-23
+
+- Listen and Read share one place. Read mode now opens on the line you were hearing (or on the line you read to last, if that is further on) instead of "line 1", and the place you read to is saved with the book. Back in Listen, or when you open the book again, a note above the player says "You read ahead to 1:23:45" with the line's first words and a Continue there button; the x keeps listening where the audio stopped. The note goes away once the audio reaches that line. A piece landing while you read no longer pulls the page back to the audio. A book without chapters lists its 30-minute parts in the rail ("0:00 – 30:00"), and a long chapter shows its parts under it, so you can always see where you are and jump there. A reader (Dudu) often started listening and ended up just reading, worst in long or chapterless books.
+
 ## 2026-12-22
 
 - Fixed at 1440×900: on a new PC the empty library's "Add your first book" button sat under the player while setup showed; the button now comes first and setup under it. Settings hints (Glow timing, Characters from quotes, Update by itself) wrap to 2 lines instead of cutting off with "…"; hover shows the whole hint. Checked at 960×1032, 1280×800, 1440×900 and 1920×1080. Mock mode gets `?empty` for an empty library.

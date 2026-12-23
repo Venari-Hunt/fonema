@@ -10,6 +10,8 @@ export type Book = {
   duration: number; chapters: Chapter[]; language: string; findSpeakers: boolean; waitAll: boolean;
   status: Status; error: string; progress: number; transcribedTo: number; voices: Voice[];
   showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
+  /** where Read mode left off (the place line's start, seconds); 0 = none */
+  readAt: number;
   bookmarks: Bookmark[]; openedAt: number; createdAt: number; tone: string;
   /** cover image file name in the book's folder, empty when the book text had none */
   cover: string;
@@ -37,7 +39,7 @@ export type NewBook = {
   textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
 };
 export type BookPatch = Partial<{
-  voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number;
+  voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number;
   bookmarks: Bookmark[]; opened: boolean; retry: boolean;
 }>;
 

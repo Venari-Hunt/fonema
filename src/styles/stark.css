@@ -165,6 +165,9 @@ html[data-sidepanel="off"] .s-side { display: none; }
 .stark .chap.cur .num { color: var(--color-accent-ink); }
 .stark .chap .chap-name { font-size: 13px; color: inherit; }
 .stark .chap.cur .chap-name { font-weight: 500; }
+.stark .chap-parts { list-style: none; margin: 0 0 4px; padding: 0; }
+.stark .chap.part { min-height: 28px; padding: 4px 0; }
+.stark .chap.part .chap-name { font-size: 12px; }
 .stark .page-r { background: transparent; border-radius: 0; }
 .stark .rsvp { background: transparent; border-radius: 0; }
 .stark .ch-label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; }
