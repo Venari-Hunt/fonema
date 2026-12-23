@@ -1,0 +1,256 @@
+<!doctype html>
+<!-- First-run intro mock (Board: App checklist gap 3). Built by proto/build-intro.mjs into mock-intro.html, on the app's own CSS.
+     URL: ?step=1|2|3  &setup=running|done|failed|nogpu  &link=ok|busy|error|offline  &bare (no mock bar)
+     Sample: The Time Machine, H. G. Wells, read by Mark Nelson for LibriVox (public domain); words and times are Fonema's own. -->
+<html lang="en" data-iconset="solid" data-density="compact" data-v="A" data-focus="off" data-layout="lines" data-bright="sentence">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema first-run intro (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body > svg { position: absolute; width: 0; height: 0; }
+:root { --dim: 0.6; --glow: 1.5; --trail: 2s; --read-size: 22px; --read-lh: calc(var(--read-size) * 1.6); }
+.in-app { height: 100vh; overflow: hidden; display: grid; grid-template-rows: var(--title-bar-h) 64px minmax(0, 1fr) 104px !important; }
+.in-skip { padding: 8px 0; font-size: 13px; }
+.in-step { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); gap: 32px 80px; align-content: start; min-height: 0; overflow: auto; padding: 72px var(--pad-x) 32px; }
+.in-step[hidden] { display: none; }
+.in-step h1 { margin: 0; font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; font-size: 64px; line-height: 64px; letter-spacing: -0.04em; font-weight: 700; text-wrap: balance; }
+.in-step h1:focus { outline: none; }
+.in-lead { margin: 24px 0 0; max-width: 48ch; color: var(--color-text-muted); font-size: 16px; line-height: 24px; text-wrap: pretty; }
+.in-try { list-style: none; margin: 32px 0 0; padding: 0; max-width: 440px; }
+.in-try li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--color-rule); font-size: 15px; color: var(--color-text); }
+.in-try .ring { justify-self: center; width: 18px; height: 18px; box-sizing: border-box; border: 2px solid var(--color-text-muted); border-radius: 50%; }
+.in-try .icon { display: none; color: var(--color-positive); }
+.in-try li.done .icon { display: block; }
+.in-try li.done .ring { display: none; }
+.in-try .range-row { grid-column: 2; padding-top: 8px; }
+.in-stage { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.in-form { max-width: 640px; }
+.in-form .segmented { align-self: flex-start; }
+.in-form .input { width: 100%; box-sizing: border-box; }
+.in-form .field { display: flex; flex-direction: column; gap: 8px; }
+.in-form .field > label { font-family: var(--font-mono); font-size: 10.5px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); }
+.in-form .found { margin-top: 0; }
+.in-page { height: 400px; overflow: hidden; font-size: var(--read-size); line-height: var(--lh); position: relative; }
+.in-page .w { scroll-margin: 40px; }
+.in-play { display: flex; align-items: center; gap: 24px; padding-left: 72px; }
+.in-clock { font-family: var(--font-mono); font-size: 13px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.in-free { display: flex; flex-direction: column; }
+.in-free .s-bk[aria-pressed="true"] b { color: var(--color-accent-ink); }
+.in-free .s-hd { padding-bottom: 12px; }
+.in-cmp { display: flex; flex-direction: column; gap: 16px; }
+.in-cmp p { margin: 0; padding-left: 16px; border-left: 1px solid var(--color-border); font-size: 22px; line-height: 36px; min-height: 72px; }
+.in-cmp mark { background: none; color: var(--color-negative); text-decoration: underline wavy 1px; text-underline-offset: 6px; }
+.in-cmp.fixed mark { color: var(--color-positive); text-decoration: underline 2px; }
+.in-note { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.stark .in-foot { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 0 var(--pad-x); border-top: 1px solid var(--color-rule); }
+.in-bar { position: absolute; left: 0; top: -1px; height: 2px; background: var(--color-accent); }
+.in-setup { justify-self: start; display: grid; gap: 4px; min-width: 0; padding: 8px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.in-setup b { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: 14px; line-height: 20px; }
+.in-setup .ok { color: var(--color-positive); } .in-setup .bad { color: var(--color-negative); }
+.in-setup:hover b { color: var(--color-accent-ink); }
+.in-setup:focus-visible, .in-skip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.in-go { display: flex; gap: 8px; }
+.in-parts[hidden] { display: none; }
+.stark .in-foot .in-parts { position: absolute; left: var(--pad-x); bottom: calc(100% + 8px); width: 480px; max-width: calc(100vw - 2 * var(--pad-x)); z-index: 5; background: var(--color-void); border: 1px solid var(--color-border); border-radius: 6px; padding: 4px 16px; }
+.in-end { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: start; gap: 16px; background: var(--color-void); }
+.in-end[hidden] { display: none; }
+.in-mock { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); }
+.in-mock select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; }
+@media (max-width: 1100px) {
+  .in-step { grid-template-columns: minmax(0, 1fr); padding-top: 40px; }
+  .in-step h1 { font-size: 48px; line-height: 48px; }
+  .in-lead { margin-top: 16px; } .in-try { margin-top: 16px; }
+  .in-page { height: 288px; }
+}
+@media (min-width: 1101px) and (max-height: 860px) { .in-step { padding-top: 40px; } .in-page { height: 336px; } }
+@media (prefers-reduced-motion: no-preference) { .in-step:not([hidden]) > * { animation: in-up 320ms var(--motion-ease-out) both; } .in-step > :nth-child(2) { animation-delay: 60ms; } @keyframes in-up { from { opacity: 0; translate: 0 12px; } } }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div class="app stark in-app" data-screen="listen">
+  <div class="title-bar"><div class="title-bar-start"><svg class="icon title-bar-icon"><use href="#i-file-text"/></svg><span class="title-bar-name">Fonema</span></div>
+    <div class="in-mock" id="mock">MOCK
+      <label>setup <select id="m-setup"><option>running<option>done<option>failed<option>nogpu</select></label>
+      <label>link <select id="m-link"><option>ok<option>busy<option>error<option>offline</select></label></div>
+    <div class="title-bar-end"><span class="caps"><button class="cap" aria-label="Full screen">&#xE740;</button><button class="cap" aria-label="Minimize">&#xE921;</button><button class="cap" aria-label="Maximize">&#xE922;</button><button class="cap close" aria-label="Close">&#xE8BB;</button></span></div></div>
+  <header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span>
+    <nav class="s-nav" aria-label="Intro" id="nav"><button>Read along</button><button>Your book</button><button>Its text</button></nav>
+    <span class="grow"></span><button class="s-alt in-skip" id="skip">Skip intro</button></header>
+
+  <main class="in-step" data-step="1">
+    <div><h1 tabindex="-1">Read along with the voice</h1>
+      <p class="in-lead">Fonema turns an audiobook into text and lights each word as it is spoken. Try it on this page.</p>
+      <ul class="in-try">
+        <li data-did="play"><span class="ring"></span><svg class="icon"><use href="#i-circle-check"/></svg><span>Press Play, or the Space key</span></li>
+        <li data-did="jump"><span class="ring"></span><svg class="icon"><use href="#i-circle-check"/></svg><span>Click any word to jump there</span></li>
+        <li data-did="size"><span class="ring"></span><svg class="icon"><use href="#i-circle-check"/></svg><span>Make the text your size</span>
+          <span class="range-row"><input class="range" id="size" type="range" min="16" max="48" value="22" aria-label="Text size"><output class="range-val tnum" id="size-v">22 px</output></span></li>
+      </ul></div>
+    <div class="in-stage">
+      <div class="in-page lines" id="page" aria-label="Sample text"></div>
+      <div class="in-play"><button class="s-resume" id="play"><span class="dot"><svg class="icon"><use href="#i-play"/></svg></span><span>Play</span></button><span class="in-clock" id="clock">0:00 / 0:23</span></div>
+    </div>
+  </main>
+
+  <main class="in-step" data-step="2" hidden>
+    <div><h1 tabindex="-1" id="h2"></h1>
+      <p class="in-lead" id="lead2"></p></div>
+    <div class="in-stage in-form" id="add"></div>
+  </main>
+
+  <main class="in-step" data-step="3" hidden>
+    <div><h1 tabindex="-1">Give it the book’s text</h1>
+      <p class="in-lead">Optional. Without it, words are as heard and names can come out misspelled. With it, they match the book.</p>
+      <p class="in-lead" id="found3"></p></div>
+    <div class="in-stage in-form">
+      <div class="in-cmp" id="cmp"><div class="segmented" role="group" aria-label="Sample"><button aria-pressed="true">As heard</button><button aria-pressed="false">With the book’s text</button></div><p id="cmp-t" aria-live="polite"></p></div>
+      <div class="field"><label>Book text</label><div id="text"></div></div>
+      <p class="in-note" id="note3"></p>
+    </div>
+  </main>
+
+  <footer class="in-foot"><span class="in-bar" id="bar"></span>
+    <button class="in-setup" id="setup" aria-expanded="false" aria-controls="parts"><span class="s-k" id="set-k"></span><b id="set-b"></b></button>
+    <div class="in-parts list" id="parts" hidden></div>
+    <div class="in-go"><button class="btn" id="back"><svg class="icon icon-sm"><use href="#i-arrow-left"/></svg> Back</button><button class="btn" id="next"></button></div>
+  </footer>
+</div>
+<div class="in-end stark" id="end" hidden><span class="s-k">Mock ends here</span><h1 id="end-t" style="margin:0;font-size:40px;line-height:44px"></h1><button class="btn" id="again"><svg class="icon"><use href="#i-refresh-cw"/></svg> Replay the intro</button></div>
+<audio id="a" preload="auto" src="data:audio/ogg;base64,/*CLIP*/"></audio>
+<script>
+const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search);
+const ic = (n, c = '') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+if (q.has('bare')) $('#mock').style.visibility = 'hidden';
+let step = +(q.get('step') || 1), kind = 'link', url = '', book = null, text = '', played = false;
+$('#m-setup').value = q.get('setup') || 'running'; $('#m-link').value = q.get('link') || 'ok';
+
+// [indent, words with start times in the clip]
+const OFF = 25.4;
+const LINES = [
+  [0, 'The 25.52 Time 25.76 Traveler, 26.24'], [1, 'for 27.04 so 27.28 it 27.52 will 27.68 be 27.84 convenient 28.00'], [1, 'to 28.48 speak 28.56 of 28.80 him, 28.88'],
+  [1, 'was 29.12 expounding 29.68 a 30.24 recondite 30.40 matter 31.28 to 31.68 us. 31.84'], [0, 'His 32.32 gray 32.64 eyes 32.96 shone 33.36 and 33.76 twinkled, 33.92'],
+  [1, 'and 34.80 his 35.04 usually 35.20 pale 35.84 face 36.32 was 36.64 flushed 36.80 and 37.44 animated. 37.68'], [0, 'The 38.96 fire 39.28 burned 39.76 brightly, 40.24'],
+  [1, 'and 40.88 the 41.04 soft 41.20 radiance 41.52 of 42.08 the 42.16 incandescent 42.40 lights 43.20'], [1, 'in 43.44 the 43.60 lilies 43.68 of 44.16 silver 44.40'],
+  [2, 'caught 45.04 the 45.44 bubbles 45.60 that 46.08 flashed 46.24 and 46.80 passed 47.04 in 47.44 our 47.68 glasses. 47.92']];
+const W = []; let sn = 0;
+$('#page').innerHTML = `<div class="voice" style="--tone:var(--color-info)"><span></span><span class="vname">Mark Nelson, LibriVox</span></div>` + LINES.map(([ind, s], li) => {
+  const p = s.split(' '), ws = [];
+  for (let i = 0; i < p.length; i += 2) { W.push({ t: +p[i + 1] - OFF, l: li, s: sn }); ws.push(`<span class="w" data-i="${W.length - 1}">${p[i]}</span>`); if (/\.$/.test(p[i])) sn++; }
+  const t0 = W[W.length - ws.length].t;
+  return `<div class="ln" style="--ind:${ind};--tone:var(--color-info)"><button class="gut" tabindex="-1" data-t="${t0}">0:${String(Math.floor(t0)).padStart(2, '0')}</button><p class="txt">${ws.join(' ')}</p></div>`;
+}).join('');
+const els = [...document.querySelectorAll('.w')], lns = [...document.querySelectorAll('.ln')], a = $('#a');
+let cur = -1;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const follow = () => { const P = $('#page'), L = lns[W[Math.max(cur, 0)].l]; P.scrollTo({ top: L.offsetTop + L.offsetHeight / 2 - P.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' }); };
+function paint() {
+  const t = a.currentTime, i = W.findLastIndex((w) => w.t <= t + 0.02);
+  $('#clock').textContent = `0:${String(Math.floor(t)).padStart(2, '0')} / 0:23`;
+  if (i === cur) return;
+  const wasLine = cur < 0 ? -1 : W[cur].l; cur = i;
+  els.forEach((e, k) => { e.classList.toggle('cw', k === i); e.classList.toggle('sp', k <= i); e.classList.toggle('cs', W[k].s === (i < 0 ? 0 : W[i].s)); });
+  lns.forEach((e, k) => e.classList.toggle('cur', i >= 0 && k === W[i].l));
+  if (i >= 0 && W[i].l !== wasLine) follow();
+}
+const loop = () => { paint(); if (!a.paused) requestAnimationFrame(loop); };
+const did = (k) => { const li = $(`[data-did=${k}]`); li.classList.add('done'); played = true; foot(); };
+const toggle = () => { if (a.paused) { if (a.ended) a.currentTime = 0; a.play(); did('play'); } else a.pause(); };
+const label = () => { $('#play').lastElementChild.textContent = a.paused ? (a.ended ? 'Play again' : 'Play') : 'Pause'; $('#play use').setAttribute('href', a.paused ? '#i-play' : '#i-pause'); loop(); };
+['play', 'pause', 'ended'].forEach((e) => a.addEventListener(e, label));
+$('#play').onclick = toggle;
+$('#page').onclick = (e) => { const w = e.target.closest('.w'), g = e.target.closest('.gut'); if (!w && !g) return; a.currentTime = w ? W[+w.dataset.i].t : +g.dataset.t; did('jump'); if (a.paused) toggle(); else paint(); };
+$('#size').oninput = (e) => { document.documentElement.style.setProperty('--read-size', e.target.value + 'px'); $('#size-v').textContent = e.target.value + ' px'; did('size'); follow(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#parts').hidden) { parts(false); $('#setup').focus(); } if (e.key === ' ' && step === 1 && !e.target.closest('button, input, select')) { e.preventDefault(); toggle(); } });
+
+// step 2
+const FREE = [
+  { title: 'The Time Machine', by: 'H. G. Wells', len: '3:39:46', ch: 12, tone: 'info', url: 'https://archive.org/download/timemachine_sjm_librivox/TimeMachineV1_64kb_librivox.m4b' },
+  { title: 'The Adventures of Sherlock Holmes', by: 'Sir Arthur Conan Doyle', len: '11:14:47', ch: 12, tone: 'violet', url: 'https://archive.org/download/adventures_sherlockholmes_1007_librivox/AdventuresOfSherlockHolmes_librivox.m4b' },
+  { title: 'O Alienista', by: 'Machado de Assis · in Portuguese', len: '1:58:45', ch: 9, tone: 'teal', url: 'https://archive.org/download/o_alienista_0904_librivox/portugueseoAlienista_librivox.m4b' }];
+let looking = 0, look = '';
+function lookUp(v) {
+  url = v; book = null; look = ''; clearTimeout(looking);
+  if (!/^https?:\/\/\S+\.\S+/.test(v)) return add2();
+  look = 'busy'; add2();
+  const m = $('#m-link').value;
+  if (m === 'busy') return;
+  looking = setTimeout(() => { if (m === 'ok') { look = ''; book = FREE.find((f) => f.url === v) || { title: 'The book at your link', by: 'YouTube', len: '9:12:40', ch: 1, tone: 'violet' }; } else look = m; all(); }, 900);
+}
+const cover = (b) => `<span class="gen cover" style="--tone:var(--color-${b.tone})"><i></i><span>${b.title}</span></span>`;
+function add2() {
+  const had = document.activeElement?.id === 'lnk';
+  const nogpu = $('#m-setup').value === 'nogpu';
+  $('#h2').textContent = nogpu ? 'This PC can’t transcribe' : 'Add your first book';
+  $('#lead2').textContent = nogpu ? 'Fonema turns speech into text on an NVIDIA graphics card, and this PC has none. Books transcribed on another PC open and play here.' : 'Paste a link from YouTube or most video and podcast sites, or pick an audio file. The book stays on this PC.';
+  $('#nav').children[2].hidden = nogpu; $('#nav').children[2].style.display = nogpu ? 'none' : '';
+  $('#add').innerHTML = (nogpu ? `<div class="field"><label>Books from another PC</label><button class="drop">${ic('folder')}<span class="fd-main"><span class="list-title">Open the books folder</span><span class="list-sub">Copy a book’s folder into it from the PC that transcribed it</span></span></button></div>` : '')
+  + (nogpu ? '' : `<div class="segmented" role="group" aria-label="Source"><button data-k="link" aria-pressed="${kind === 'link'}">${ic('link', 'icon-sm')} Link</button><button data-k="file" aria-pressed="${kind === 'file'}">${ic('upload', 'icon-sm')} Audio file</button></div>`
+  + (kind === 'link' ? `<div class="field"><label for="lnk">Link</label><input id="lnk" class="input" placeholder="https://youtu.be/…" value="${url}"></div>`
+    : `<div class="field"><label>Audio file</label><button class="drop${book ? ' has' : ''}" id="pick">${ic(book ? 'file' : 'upload')}<span class="fd-main"><span class="list-title">${book ? 'my-audiobook.m4b' : 'Drop an audio file, or pick one'}</span><span class="list-sub">${book ? 'Click to pick another' : 'MP3, M4A, M4B (with chapters), WAV, FLAC, OGG'}</span></span></button></div>`)
+  + (look === 'busy' ? `<div class="found"><span class="cover look-up"><span class="arc"></span></span><span class="fd-main"><span class="list-title">Looking it up…</span><span class="list-sub">Title, length and chapters</span></span></div>` : '')
+  + (look === 'error' || look === 'offline' ? `<div class="alert" role="alert" style="--tone:var(--color-negative);--tone-soft:var(--color-negative-soft)">${ic('circle-x')}<div class="alert-content"><p class="alert-title">${look === 'offline' ? 'You’re offline' : 'Couldn’t get the audio'}</p><p class="alert-body">${look === 'offline' ? 'A link needs the internet; Fonema looks it up again when you’re back. An audio file on this PC works now.' : 'This video isn’t available. Check the link, or pick an audio file.'}</p><div class="alert-actions"><button class="btn btn-sm" id="retry">${ic('refresh-cw', 'icon-sm')} Try again</button><button class="btn btn-sm" data-k="file">${ic('upload', 'icon-sm')} Pick an audio file</button></div></div></div>` : '')
+  + (book ? `<div class="found" role="status">${cover(book)}<span class="fd-main"><span class="list-title">${book.title}</span><span class="list-sub">${book.by} · ${book.len}${book.ch > 1 ? ` · ${book.ch} chapters` : ''}</span></span></div>` : '')
+  + (kind === 'link' ? `<div class="in-free"><div class="s-hd s-k"><span>No audiobook at hand? These are free</span><span>LibriVox</span></div>${FREE.map((f, i) => `<button class="s-bk" data-free="${i}" aria-pressed="${book === f}">${cover(f)}<b>${f.title}</b><span class="m">${f.len}</span><small>${f.by}</small></button>`).join('')}</div>` : ''));
+  if (had) { const l = $('#lnk'); l?.focus(); l?.setSelectionRange(url.length, url.length); }
+  foot();
+}
+$('#add').addEventListener('input', (e) => { if (e.target.id === 'lnk') lookUp(e.target.value.trim()); });
+$('#add').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k) { kind = b.dataset.k; url = ''; book = null; look = ''; add2(); $(`#add .segmented [data-k=${kind}]`)?.focus(); }
+  else if (b.dataset.free) { const i = b.dataset.free; lookUp(FREE[i].url); $(`[data-free="${i}"]`)?.focus(); }
+  else if (b.id === 'pick') { book = { title: 'My audiobook', by: 'my-audiobook.m4b', len: '6:20:11', ch: 14, tone: 'warning' }; add2(); $('#pick').focus(); }
+  else if (b.id === 'retry') lookUp(url);
+});
+
+// step 3: both lines are the clip's chapter as Fonema heard it, against the printed book
+const CMP = ['“Is not that <mark>a rather</mark> large thing to expect us to begin upon?” said <mark>Philby</mark>, an argumentative person with red hair.', '“Is not that <mark>rather a</mark> large thing to expect us to begin upon?” said <mark>Filby</mark>, an argumentative person with red hair.'];
+const cmp = (i) => { $('#cmp-t').innerHTML = CMP[i]; $('#cmp').classList.toggle('fixed', !!i); $('#cmp').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i)); };
+$('#cmp').querySelectorAll('button').forEach((b, i) => { b.onclick = () => cmp(i); }); cmp(0);
+function text3() {
+  $('#text').innerHTML = text ? `<div class="drop has">${ic('file-text')}<span class="fd-main"><span class="list-title">${text}</span><span class="list-sub">Every word will match the book: names, spelling, punctuation</span></span><button class="btn btn-ghost btn-sm btn-icon" aria-label="Remove book text">${ic('x')}</button></div>`
+    : `<button class="drop">${ic('upload')}<span class="fd-main"><span class="list-title">Drop an EPUB, PDF or TXT, or pick a file</span><span class="list-sub">You can add it later: right-click the book in the library</span></span></button>`;
+  const s = $('#m-setup').value;
+  $('#found3').innerHTML = book ? `For <b style="color:var(--color-text);font-weight:600">${book.title}</b>` : '';
+  $('#note3').textContent = !book ? 'No book added yet. You can add one from the library at any time.' : 'Fonema finds the language and the voices by itself. ' + (s === 'done' ? 'You can start listening in about a minute.' : 'It starts when setup is done.');
+}
+$('#text').onclick = (e) => { if (!e.target.closest('button')) return; text = text ? '' : 'the-book.epub'; if (text) cmp(1); text3(); $('#text button').focus(); };
+
+// setup readout and Back / Next
+const PARTS = [['yt-dlp', 'about 18 MB'], ['FFmpeg', 'about 100 MB'], ['Transcription engine', 'about 2.1 GB'], ['Voice models', 'about 4.8 GB']];
+function foot() {
+  const s = $('#m-setup').value;
+  const S = { running: ['Setting up', `<span class="arc sm"></span> Voice models · 2.3 of 4.8 GB`, 64], done: ['Setup', `<span class="ok">${ic('circle-check', 'icon-sm')}</span> Everything is here`, 0], failed: ['Setup', `<span class="bad">${ic('circle-alert', 'icon-sm')}</span> Voice models didn’t download`, 0], nogpu: ['Setup', `${ic('info', 'icon-sm')} No NVIDIA graphics card`, 0] }[s];
+  $('#set-k').textContent = S[0]; $('#set-b').innerHTML = S[1] + ic('chevron-up', 'icon-sm'); $('#bar').style.width = S[2] + '%';
+  const st = (i) => s === 'done' || i < 2 || (i === 2 && s !== 'nogpu') ? ['done', ic('circle-check'), PARTS[i][1]] : s === 'running' ? ['working', '<span class="arc sm"></span>', '2.3 of 4.8 GB'] : s === 'failed' ? ['failed', ic('circle-alert'), 'The download stopped. Check the internet and try again.'] : ['skipped', ic('minus'), 'Needs an NVIDIA graphics card'];
+  $('#parts').innerHTML = PARTS.map(([n], i) => { const x = st(i); return `<div class="list-row"><span class="setup-lead is-${x[0]}">${x[1]}</span><span class="list-main"><span class="list-title">${n}</span><span class="list-sub">${x[2]}</span></span><span class="list-trail">${x[0] === 'failed' ? `<button class="btn btn-sm" id="get">${ic('refresh-cw', 'icon-sm')} Try again</button>` : ''}</span></div>`; }).join('');
+  $('#back').style.visibility = step === 1 ? 'hidden' : '';
+  const n = $('#next'), main = step === 1 ? played : step === 2 ? !!book || s === 'nogpu' : true;
+  n.className = 'btn' + (main ? ' btn-primary' : '');
+  n.innerHTML = step === 2 && s === 'nogpu' ? 'Open the library' : step === 1 && s === 'nogpu' ? `Next ${ic('arrow-right', 'icon-sm')}` : step === 1 ? `Add your first book ${ic('arrow-right', 'icon-sm')}` : step === 2 ? `${book ? 'Add its text' : 'Not now'} ${ic('arrow-right', 'icon-sm')}` : book ? `${ic('sparkles', 'icon-sm')} Add and transcribe` : 'Open the library';
+}
+const parts = (on) => { $('#parts').hidden = !on; $('#setup').setAttribute('aria-expanded', on); };
+$('#setup').onclick = () => parts($('#parts').hidden);
+$('#parts').onclick = (e) => { if (e.target.closest('#get')) { $('#m-setup').value = 'running'; all(); } };
+document.addEventListener('click', (e) => { if (!e.target.closest('.in-foot')) parts(false); });
+const end = (t) => { a.pause(); $('#end-t').textContent = t; $('#end').hidden = false; $('#again').focus(); };
+function go(n, focus = true) {
+  step = n; a.pause(); parts(false);
+  document.querySelectorAll('.in-step').forEach((e) => { e.hidden = +e.dataset.step !== n; });
+  [...$('#nav').children].forEach((b, i) => { b.classList.toggle('on', i + 1 === n); i + 1 === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); b.onclick = () => go(i + 1); });
+  all(); if (focus) $(`.in-step[data-step="${n}"] h1`).focus();
+}
+const all = () => { add2(); text3(); foot(); };
+$('#back').onclick = () => go(step - 1);
+$('#next').onclick = () => step < ($('#m-setup').value === 'nogpu' ? 2 : 3) ? go(step + 1) : end(book ? `The library opens with “${book.title}” in it` : 'The library opens, empty');
+$('#skip').onclick = () => end('The library opens. Help can replay the intro');
+$('#again').onclick = () => { $('#end').hidden = true; go(1); };
+$('#m-setup').onchange = () => { if ($('#m-setup').value === 'nogpu' && step === 3) go(2); else all(); }; $('#m-link').onchange = () => { if (url) lookUp(url); };
+if (q.has('link')) lookUp('https://youtu.be/example');
+if (q.has('free')) lookUp(FREE[+q.get('free')].url);
+paint(); go(step, false);
+</script>
+</body></html>
