@@ -2,6 +2,8 @@
 export type Report = { words: string; version: string; windows: string; gpu: string; log: string[] };
 
 export const REPO = 'https://github.com/Venari-Hunt/fonema';
+/** Where someone without a GitHub account writes (owner, 2026-12-23). A name, not a link: Discord has no link to a person by name. */
+export const DISCORD = 'Venari_';
 export const LOG_LINES = 50;
 /** Windows hands a link of up to 2,048 characters to the browser; a longer one opens cut or not at all. */
 export const MAX_LINK = 2000;

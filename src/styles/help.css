@@ -51,6 +51,7 @@ details[open] > .hp-sum .icon { rotate: 180deg; }
 .hp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hp-acts .check { margin-right: auto; font-size: 14px; }
 .hp-note { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.hp-note b { color: var(--color-text); font-weight: 600; user-select: text; }
 .hp-note.bad { color: var(--color-negative); }
 .hp-msg > .hp-sum { min-height: 32px; padding: 4px 0; display: inline-grid; grid-template-columns: auto 16px; gap: 8px; }
 .hp-msg > .hp-sum > span { color: var(--color-text); }

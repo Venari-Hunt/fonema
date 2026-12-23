@@ -6,7 +6,7 @@ Newest first.
 
 - Help: a new page beside Settings. It shows how to do five common things (add a book, read along, fix wrong words, fix an early or late glow, name the voices), what each version changed, and who made the models and tools Fonema is built on. The first-run intro is replayed from there now.
 - Keyboard shortcuts: press ? or Ctrl / on any screen to see them all.
-- Tell us: Help writes a bug report or an idea with your version, Windows, graphics card and the last 50 log lines. You see all of it first, then copy it or open it on GitHub. Nothing is sent by itself.
+- Tell us: Help writes a bug report or an idea with your version, Windows, graphics card and the last 50 log lines. You see all of it first, then open it on GitHub, or copy it and send it to Venari_ on Discord. Nothing is sent by itself.
 - A small log for bug reports: it stays on this PC and never holds book titles, links, file paths or your Windows user name.
 - What's new: after an update, the message has a button that opens the list of changes.
 - Fixed: Settings lists had a card shadow behind them on Sepia and Paper and doubled lines between rows, and dialogs on Black had no visible edge.

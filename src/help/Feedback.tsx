@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { api } from '../shared/api';
 import { Icon } from '../shared/ui';
-import { issueLink, LOG_LINES, messageText, REPO, type Report } from './domain/message';
+import { DISCORD, issueLink, LOG_LINES, messageText, REPO, type Report } from './domain/message';
 
-const HINT = 'Nothing is sent by itself. The log has no book titles or Windows user name. GitHub is public and needs an account; a copied message can go in any chat.';
+const HINT = 'Nothing is sent by itself. The log has no book titles or Windows user name. What you post on GitHub is public.';
 const EMPTY = 'The log is empty so far, so the message goes without it.';
 const NO_LOG = 'Couldn’t read the log, so the message goes without it. Open logs shows the folder.';
 
@@ -50,7 +50,7 @@ export function Feedback() {
     if (!r) return;
     try {
       await navigator.clipboard.writeText(messageText(r));
-      setSaid({ text: 'Copied. Paste it in a chat or an email.' });
+      setSaid({ text: `Copied. Paste it in a Discord message to ${DISCORD}, or anywhere else.` });
     } catch { setSaid({ text: 'Couldn’t copy it. Open “See the whole message”, select the text and press Ctrl C.', bad: true }); }
   };
   const github = async () => {
@@ -83,6 +83,7 @@ export function Feedback() {
         <button className="btn btn-sm" onClick={copy}><Icon n="copy" c="icon-sm" /> Copy message</button>
         <button className="btn btn-sm" onClick={github}><Icon n="external-link" c="icon-sm" /> Open on GitHub</button>
       </div>
+      <p className="hp-note">No GitHub account? Copy the message and send it to <b>{DISCORD}</b> on Discord.</p>
       <p className={`hp-note${note.bad ? ' bad' : ''}`} id="fb-note" role="status">{note.text}</p>
     </div>
   );
