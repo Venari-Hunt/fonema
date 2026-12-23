@@ -3,6 +3,7 @@ import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { getVersion } from '@tauri-apps/api/app';
 import { api } from './api';
+import { plain } from './errors';
 import { flushLook } from './look';
 
 /**
@@ -87,7 +88,7 @@ export async function installUpdate() {
     await api.prepareUpdate(false).catch(() => {});
     await api.takeRestore().catch(() => {});
     if (place?.playing) reader?.resume();
-    put({ phase: 'failed', note: String(e) });
+    put({ phase: 'failed', note: plain(e).text });
   }
 }
 
@@ -105,7 +106,7 @@ export async function checkForUpdate() {
     put({ phase: 'ready' });
     offer();
   } catch (e) {
-    put({ phase: 'failed', note: String(e) });
+    put({ phase: 'failed', note: plain(e).text });
   }
 }
 

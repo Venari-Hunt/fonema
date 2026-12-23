@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { COLORS } from '../../first/FirstOpen';
 import { api, type Book } from '../../shared/api';
 import { voiceName } from '../../shared/format';
+import { plain } from '../../shared/errors';
+import { useReturnFocus } from '../../shared/focus';
 import { Icon } from '../../shared/ui';
 
 /**
@@ -11,13 +13,14 @@ import { Icon } from '../../shared/ui';
 export function VoiceEdit(p: { book: Book; v: number; x: number; y: number; names: { name: string; n: number }[]; onClose: () => void }) {
   const voice = p.book.voices[p.v];
   const { onClose } = p;
+  useReturnFocus();
   const [name, setName] = useState(voice?.name ?? '');
   // voices that sound like this one: likely the same reader, split by the voice detection
   const [alike, setAlike] = useState<[number, number, number][]>([]);
   const [err, setErr] = useState('');
   const [asked, setAsked] = useState(0);
   useEffect(() => { api.alikeVoices(p.book.id).then((a) => setAlike(a.filter(([x, y]) => x === p.v || y === p.v)), () => {}); }, [p.book.id, p.v, asked]);
-  const act = (f: () => Promise<unknown>, close = true) => f().then(() => (close ? onClose() : setAsked((n) => n + 1)), (e) => setErr(String(e)));
+  const act = (f: () => Promise<unknown>, close = true) => f().then(() => (close ? onClose() : setAsked((n) => n + 1)), (e) => setErr(plain(e).text));
   const nameOf = (i: number) => voiceName(p.book.voices[i]?.name ?? '', i);
   const others = p.book.voices.map((x, i) => [x, i] as const)
     .filter(([x, i]) => i !== p.v && x.mergedInto === null && x.secs > 0 && !alike.some(([a, b]) => a === i || b === i)).map(([, i]) => i);
