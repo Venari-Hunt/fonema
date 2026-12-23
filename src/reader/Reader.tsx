@@ -6,7 +6,7 @@ import { getLook, setLook, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { shape, type Shaped } from './domain/shape';
-import { bookmark } from './domain/marks';
+import { useMarks } from './useMarks';
 import { Lines } from './components/Lines';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap, type Part } from './components/Rail';
@@ -217,6 +217,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   const lineFrom = useMemo(() => shaped.lines.findIndex((l) => l.t0 >= pt.start - 0.01), [shaped, pt]);
   const lineTo = useMemo(() => { const k = shaped.lines.findIndex((l) => l.t0 >= pt.end - 0.01); return k < 0 ? shaped.lines.length : k; }, [shaped, pt]);
 
+  const mk = useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page: pageRef, eng, play: (t) => listenFrom(t) });
+
   // keyed on names and colors only: every saved place sends a new book object, and a new `voice` re-rendered all the
   // chapter's words (66 ms every 5 s while playing)
   const vkey = book.voices.map((v) => `${v.name}\u0001${v.color}`).join('\u0002') + '\u0003' + (people?.names.join('\u0001') ?? '');
@@ -267,7 +269,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     // reading scrolls by hand: a piece landing (a new bind) must not pull the page back to the audio
     if (mode === 'read') e.follow = false;
     e.bind();
-  }, [shaped, part, mode, book.showNames, guessed]);
+  }, [shaped, part, mode, book.showNames, guessed, mk.drawn]);
 
   // start where the reader left off
   const started = useRef('');
@@ -379,6 +381,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
 
   const pageClick = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
+    if (mk.onClick(e)) return;
     const vn = t.closest<HTMLElement>('[data-vi]');
     if (vn) { editVoiceAt(vn); return; }
     const w = t.closest<HTMLElement>('.w[data-i]');
@@ -426,14 +429,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
   };
 
-  const bookmarks = book.marks.filter((m) => m.kind === 'bookmark');
+  const bookmarks = mk.marks.filter((m) => m.kind === 'bookmark');
   const lineText = (li: number) => { const L = shaped.lines[li]; return L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : ''; };
-  const addMark = (at?: { t: number; li: number }) => {
-    const t = at?.t ?? audioRef.current?.currentTime ?? 0;
-    const li = at?.li ?? shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0;
-    const text = lineText(li) || clock(t);
-    api.updateBook(book.id, { mark: bookmark(t, text) });
-  };
+  /** the line you are on: the one heard, or Read mode's place */
+  const lineHere = () => (mode === 'read' ? place : shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0);
 
   const addBookText = async () => {
     const f = await pickBookText();
@@ -443,8 +442,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   // Right-click menu (owner, 2026-12-21): what you can do with the word, line and voice under the pointer, then the book
   const contextMenu = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('input, textarea, .menu, .look, .sleep-pop')) return;
+    if (t.closest('input, textarea, .menu, .look, .sleep-pop, .mk-bar')) return;
     e.preventDefault();
+    const picked = mk.sel();
+    const over = t.closest('.page-r') && picked ? [picked.from, picked.to] as [number, number] : null;
     const sel = window.getSelection()?.toString().trim() ?? '';
     const wEl = t.closest<HTMLElement>('.w[data-i]');
     // the Menu key or Shift+F10 on the page: the menu of the line you are on
@@ -462,7 +463,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     const items: MenuItem[] = [];
     if (wi >= 0) items.push({ icon: 'play', label: 'Play from this word', onClick: () => listenFrom(shaped.words[wi].t) });
     else if (L) items.push({ icon: 'play', label: 'Play from this line', onClick: () => listenFrom(L.t0) });
-    if (L) items.push({ icon: 'bookmark', label: 'Bookmark this line', onClick: () => addMark({ t: L.t0, li }) });
+    if (L) items.push(...mk.menuItems(wi, li, over));
     if (sel) items.push({ icon: 'copy', label: 'Copy', onClick: () => navigator.clipboard.writeText(sel) });
     else if (L) items.push({ icon: 'copy', label: 'Copy this line', onClick: () => navigator.clipboard.writeText(lineText(li)) });
     // Fix sync here (docs/sync-fix.md): the selected words, else the line; only once the book is transcribed
@@ -532,7 +533,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   useEffect(() => { if (!book.firstOpened && book.voices.length && raw.length && !waitingAll) onFirstOpen(); }, [book.firstOpened, book.voices.length, raw.length, waitingAll, onFirstOpen]);
 
   return (
-    <div className="app stark s-reader" data-screen={mode} ref={appRef} onContextMenu={contextMenu} style={{ '--book': color } as React.CSSProperties}>
+    <div className="app stark s-reader" data-screen={mode} ref={appRef} onContextMenu={contextMenu} style={{ '--book': color, ...mk.vars } as React.CSSProperties}>
       <TitleBar />
       <Top nav={[{ label: 'Library', onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }]}>
         <Nav label="Mode" items={[
@@ -569,7 +570,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
               <div className="sleep-pop look find" role="dialog" aria-label="Bookmarks">
                 <h3>Bookmarks</h3>
                 <div className="look-body">
-                  <button className="btn btn-sm add-mark" onClick={() => addMark()} disabled={!raw.length}><Icon n="plus" c="icon-sm" /> Bookmark this line</button>
+                  <button className="btn btn-sm add-mark" onClick={() => mk.addBookmark(lineHere())} disabled={!raw.length}><Icon n="plus" c="icon-sm" /> Bookmark this line</button>
                   <div className="hits thin-scroll">
                     {!bookmarks.length && <p className="muted hit-none">No bookmarks yet.</p>}
                     {bookmarks.map((b) => (
@@ -609,7 +610,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
                 </div>
               ) : (
                 <>
-                  {lineFrom >= 0 && <Lines words={shaped.words} lines={shaped.lines} from={lineFrom} to={lineTo} voice={voice} showNames={look.voices ? book.showNames : 'never'} />}
+                  {lineFrom >= 0 && <Lines words={shaped.words} lines={shaped.lines} from={lineFrom} to={lineTo} voice={voice} showNames={look.voices ? book.showNames : 'never'} drawn={mk.drawn} />}
                   {lineFrom < 0 && !chapterDone && <div className="more muted"><Icon n="ellipsis" /> This chapter isn’t transcribed yet · starts at {clock(ch.start)}</div>}
                   {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about {Math.max(10, Math.round(1200 / speedOf(book) / 6))} s. Your GPU is on {chaps.length > 1 ? `chapter ${chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1}` : clock(book.transcribedTo)}.</small></span></div>}
                   {!chapterDone && lineFrom >= 0 && <div className="more muted"><Icon n="ellipsis" /> {chaps.length > 1 ? `Chapter ${chap + 1}` : 'The book'} goes on · {span(ch.end - Math.max(ch.start, book.transcribedTo))}</div>}
@@ -650,7 +651,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
       <audio ref={audioRef} src={src || undefined} preload="auto" />
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label="Reader" />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
-      {readAhead && !note && (
+      {mk.layer}
+      {readAhead && !note && !mk.busy && (
         <div className="toast flat ready-toast lib-toast" role="status">
           <Icon n="bookmark" />
           <div className="toast-body">
@@ -663,7 +665,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
           </div>
         </div>
       )}
-      {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
+      {note && !mk.busy && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {mode === 'read' ? (
         <footer className="player read-foot">
           <div className="pl-side"><small><Icon n="bookmark" c="icon-sm" /> Your place: line {place + 1}{placeText ? ` · “${placeText}”` : ''}</small></div>
@@ -672,13 +674,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
         </footer>
       ) : (
         <footer className="player s-player">
-          <div className="scrub s-scrub" onPointerDown={scrub} onKeyDown={scrubKey} tabIndex={0} role="slider" aria-label="Place in the book" aria-valuemin={0} aria-valuemax={Math.round(book.duration)} aria-valuenow={Math.round(audioRef.current?.currentTime ?? book.position)} aria-valuetext={`${clock(audioRef.current?.currentTime ?? book.position)} of ${clock(book.duration)}`} title="Drag to move through the book"><span className="ready" style={{ width: readyPct + '%' }}></span><span className="done" data-done></span><span className="head" data-head></span></div>
+          <div className="scrub s-scrub" onPointerDown={scrub} onKeyDown={scrubKey} tabIndex={0} role="slider" aria-label="Place in the book" aria-valuemin={0} aria-valuemax={Math.round(book.duration)} aria-valuenow={Math.round(audioRef.current?.currentTime ?? book.position)} aria-valuetext={`${clock(audioRef.current?.currentTime ?? book.position)} of ${clock(book.duration)}`} title="Drag to move through the book">{mk.ticks}<span className="ready" style={{ width: readyPct + '%' }}></span><span className="done" data-done></span><span className="head" data-head></span></div>
           <div className="who"><button className="now-voice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => editVoiceAt(e.currentTarget)}><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b><Icon n="pencil" c="icon-sm ve-pen" /></button><span className="s-k">{chaps.length > 1 && !/\d/.test(ch.title) ? `Chapter ${chap + 1} · ` : ''}{ch.title} · <span className="tnum" data-pos>{clock(book.position)}</span></span></div>
           <div className="s-keys">
             <button className="s-key" aria-label="Back 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) - 15)}><Icon n="undo-2" /><small>-15S</small></button>
             <button className="s-key go" aria-label={playing ? 'Pause' : 'Play'} disabled={!src || waitingAll} onClick={(e) => { e.stopPropagation(); eng.current?.togglePlay(); }}><Icon n={playing ? 'pause' : 'play'} /><small>{playing ? 'PAUSE' : 'PLAY'}</small></button>
             <button className="s-key" aria-label="Forward 15 seconds" onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) + 15)}><Icon n="redo-2" /><small>+15S</small></button>
-            <button className="s-key" aria-label="Bookmark this line" disabled={!raw.length} onClick={() => addMark()}><Icon n="bookmark" /><small>MARK</small></button>
+            <button {...mk.markKey} aria-label="Bookmark this line; hold to highlight the sentence" title="Tap: bookmark this line. Hold, or press H: highlight the sentence" disabled={!raw.length}><Icon n="bookmark" /><small>MARK</small></button>
             <span className="s-sleep-wrap">
               <button className={`s-key led${sleep.running ? ' on' : ''}`} aria-label="Sleep timer" aria-expanded={pop === 'sleep'} title="Sleep timer" onClick={(e) => { e.stopPropagation(); setPop(pop === 'sleep' ? '' : 'sleep'); }}>
                 {sleep.running && <svg className="sleep-ring" viewBox="0 0 48 48" aria-hidden="true" style={{ '--left': Math.max(0, Math.min(1, sleep.left / (sleep.total || 1))) } as React.CSSProperties}><rect x="1" y="1" width="46" height="46" rx="9" pathLength="100" /></svg>}

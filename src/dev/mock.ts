@@ -57,7 +57,8 @@ mockIPC(async (cmd, args) => {
   const a = (args ?? {}) as Record<string, unknown>;
   switch (cmd) {
     case 'get_settings': return settings;
-    case 'set_settings': settings = a.settings as Settings; localStorage.setItem('fonema-mock-look', JSON.stringify(settings.look)); return null;
+    case 'set_settings': settings = { ...(a.settings as Settings), labels: settings.labels }; localStorage.setItem('fonema-mock-look', JSON.stringify(settings.look)); return null;
+    case 'set_labels': settings = { ...settings, labels: a.labels }; return null;
     case 'default_settings': return { ...settings, startDefault: 'stream', pauseForGames: true, compressAudio: true, compressKbps: 24, cookiesFrom: '', rememberWindow: true, autoUpdate: true, look: {} };
     case 'data_info': return { books: books.length, bookBytes: 1.4e9, booksDir: 'C:\\Users\\you\\Fonema', settingsDir: 'C:\\Users\\you\\AppData\\Roaming\\com.venari.fonema', engineDir: 'C:\\Users\\you\\AppData\\Local\\com.venari.fonema' };
     // the exported file stays in this page, so Import… gives back what Export… wrote; ?badfile imports something else
@@ -79,7 +80,7 @@ mockIPC(async (cmd, args) => {
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
     case 'get_guessed': return null;
     case 'audio_path': return `/mock-books/${encodeURIComponent(a.id as string)}/${book(a.id as string).audio}`;
-    case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [mark] : [])].sort((x, y) => x.t0 - y.t0); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
+    case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [{ ...mark, made: mark.made || Date.now() / 1000 }] : [])].sort((x, y) => x.t0 - y.t0); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
     case 'now': return { book: '', phase: 'idle', note: '' };
     // ?setup=running | failed | nogpu shows a new PC's setup (docs/setup.md); default: all here
     case 'setup_status': return setupMock();

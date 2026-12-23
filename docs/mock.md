@@ -7,4 +7,5 @@
 - Not mocked: transcription, downloads, updates, voice merging (they return nothing). Real checks of those still run in the app.
 - Clicks and screenshots: `node scripts/shot.mjs <url> <out.png> [click=<css>] [wait=<ms>] [key=<Key>] [eval=<js>] [size=<w>x<h>]` (headless Edge over DevTools, muted, autoplay allowed).
 - Keyboard-only run of every screen: `node scripts/keys.mjs [folder]` (about 20 s; name runs after the folder to do only those). It fails on a stop without a visible focus, off screen or without a name, and on an Esc that doesn't close the top layer or give the focus back.
+- Marks: `node scripts/marks.mjs [folder]` (about 30 s) makes, changes and removes highlights, notes and bookmarks with a real mouse and keys, and leaves screenshots of every size, layout and light page in the folder. Several copies can run at once.
 - Errors: `?fail=<raw text>` makes the first two books failed with it (the first without audio), `?link=<text>` is what a link look-up answers (`?link=ok` finds a book; adding it then fails with a full disk). `?idle=<seconds>` fakes the time since the last input (Still listening?).

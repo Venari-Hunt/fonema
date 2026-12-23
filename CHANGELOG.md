@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-23
 
+- Highlights and notes: select words in the reader and pick a color, or press H (or hold the MARK key) to highlight the sentence being read while you listen. Every highlight and bookmark takes a note, which stands beside the text on a wide window and between the lines on a narrow one. Click the pencil at the end of a highlight, or a note, to change its color, write in it, copy it, play from there or remove it; Undo is on the message each time. Bookmarks now fold the corner of their line, and all your marks show on the progress line. Settings › Look has Highlights (tint or underline), Notes on the page and Marks on the progress line. Bookmarks you already had are kept.
 - Help: a new page beside Settings. It shows how to do five common things (add a book, read along, fix wrong words, fix an early or late glow, name the voices), what each version changed, and who made the models and tools Fonema is built on. The first-run intro is replayed from there now.
 - Keyboard shortcuts: press ? or Ctrl / on any screen to see them all.
 - Tell us: Help writes a bug report or an idea with your version, Windows, graphics card and the last 50 log lines. You see all of it first, then open it on GitHub, or copy it and send it to Venari_ on Discord. Nothing is sent by itself.

@@ -34,6 +34,8 @@ export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 't
 export type Settings = {
   booksDir: string; python: string; modelsDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
   wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; introDone: boolean; look: Record<string, unknown>;
+  /** the reader's labels for marks (shared/labels.ts); only saveLabels changes them */
+  labels: unknown;
 };
 export type CompressStatus = { now: { book: string; title: string; progress: number } | null; saved: number };
 /** where the owner's data is (Settings › Privacy) */
@@ -53,6 +55,7 @@ export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(
 export const api = {
   settings: () => invoke<Settings>('get_settings'),
   saveSettings: (settings: Settings) => invoke<void>('set_settings', { settings }),
+  saveLabels: (labels: unknown) => invoke<void>('set_labels', { labels }),
   defaultSettings: () => invoke<Settings>('default_settings'),
   dataInfo: () => invoke<DataInfo>('data_info'),
   exportSettings: (path: string, text: string) => invoke<void>('export_settings', { path, text }),

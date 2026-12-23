@@ -50,10 +50,23 @@ fn get_settings(s: S) -> Settings {
 }
 
 #[tauri::command]
-fn set_settings(s: S, settings: Settings) -> Result<(), String> {
+fn set_settings(s: S, mut settings: Settings) -> Result<(), String> {
     std::fs::create_dir_all(&settings.books_dir).map_err(|e| format!("Couldn’t use that folder: {e}"))?;
+    let mut cur = s.settings.lock().unwrap();
+    // a screen may still hold the labels from when Fonema started: only set_labels changes them
+    settings.labels = cur.labels.clone();
     settings::save(&s.config_dir, &settings)?;
-    *s.settings.lock().unwrap() = settings;
+    *cur = settings;
+    Ok(())
+}
+
+/// The reader's labels for marks, on their own: they change while reading, when no screen holds fresh settings.
+#[tauri::command]
+fn set_labels(s: S, labels: serde_json::Value) -> Result<(), String> {
+    let mut cur = s.settings.lock().unwrap();
+    let next = Settings { labels, ..cur.clone() };
+    settings::save(&s.config_dir, &next)?;
+    *cur = next;
     Ok(())
 }
 
@@ -664,6 +677,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             set_settings,
+            set_labels,
             data::default_settings,
             data::data_info,
             data::open_books_folder,

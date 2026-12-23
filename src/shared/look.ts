@@ -54,6 +54,10 @@ export const LOOK_DEFAULTS = {
   askChime: true,
   askBack: true,
   guessed: true,
+  // marks on the page (owner, 2026-12-23: tint by default, underline as a setting)
+  mkStyle: 'tint' as 'tint' | 'line',
+  mkNotes: true,
+  mkTicks: true,
   // characters from quotes (domain/characters.ts): a one-reader book's quoted lines shown as the person who says them
   characters: true,
   // more taste (owner, 2026-12-21: "as customizable as it can be")
@@ -102,7 +106,7 @@ export function apply(l: Look) {
     layout: l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
     chrome: on(l.chrome), glide: on(l.glide), band: on(l.band), past: on(l.past), next: on(l.next), wvoice: on(l.wvoice),
     marks: on(l.marks), hoverpause: on(l.hoverpause), covers: on(l.covers), leds: on(l.leds), dots: on(l.dots),
-    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), accent: l.accent, rail: on(l.rail), density: l.density, page: l.page, theme: (l.page === 'custom' ? isLight(l.cPage) : LIGHT_PAGES.includes(l.page)) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
+    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), mk: l.mkStyle, notes: on(l.mkNotes), ticks: on(l.mkTicks), accent: l.accent, rail: on(l.rail), density: l.density, page: l.page, theme: (l.page === 'custom' ? isLight(l.cPage) : LIGHT_PAGES.includes(l.page)) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
   });
   r.style.setProperty('--band', l.bandH + 'px');
   r.style.setProperty('--dim', String(l.dim / 100));
@@ -140,7 +144,7 @@ export const patchLook = (p: Partial<Look>) => commit(p);
 const ENUMS: { [K in keyof Look]?: Look[K][] } = {
   layout: ['lines', 'word', 'book'], bright: ['line', 'sentence', 'spoken', 'all'], v: ['A', 'C'], font: ['sans', 'mono', 'serif'],
   sleepAct: ['pause', 'screen', 'sleep', 'shutdown'], accent: ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'],
-  density: ['comfortable', 'compact'], page: ['black', 'graphite', 'sepia', 'paper', 'custom'],
+  density: ['comfortable', 'compact'], mkStyle: ['tint', 'line'], page: ['black', 'graphite', 'sepia', 'paper', 'custom'],
 };
 
 /** The values of a look read from a file that this version knows and can use; the rest are dropped. */

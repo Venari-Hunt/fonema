@@ -1,0 +1,53 @@
+/* Marks: highlights, notes and bookmarks on the page, the bar that changes them, ticks on the progress line.
+   From the approved mock (proto/mock-marks.src.html, owner, 2026-12-23). --mk is the label's color. */
+.mk-h { position: relative; padding-block: 4px; border-radius: 3px; background: color-mix(in srgb, var(--mk) 20%, transparent); color: inherit; }
+:root[data-theme="light"] .mk-h { background: color-mix(in srgb, var(--mk) 16%, transparent); }
+/* words chosen to be found again are never as dim as the rest of the page: the tint behind them would eat their contrast */
+.stark .lines { --mk-dim: max(var(--dim), 0.85); }
+.mk-h { --dim: var(--mk-dim); }
+html[data-mk="line"][data-mk] .mk-h.mk-h { background: none; border-bottom: 2px solid var(--mk); border-radius: 0; padding-block: 0 2px; }
+.mk-h.is-open { outline: 1px solid var(--mk); outline-offset: 1px; }
+/* the pencil at a highlight's end: a click on the words still plays from them, so changing the mark needs its own button.
+   .mk-end is the empty spot after the last word: the highlight itself can wrap, and then has no right edge to stand on */
+.mk-end { position: relative; }
+.mk-pen { position: absolute; z-index: 2; left: 0; top: 50%; translate: 4px -50%; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-raised); color: var(--color-text); cursor: pointer; opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-out); }
+.mk-on .mk-pen, .mk-pen:focus-visible, .mk-h.is-open .mk-pen { opacity: 1; }
+.mk-pen .icon { width: 14px; height: 14px; }
+.recap .mk-pen { display: none; }
+/* a bookmark: the page's corner folded over, beside the line's time */
+.ln { position: relative; }
+.mk-fold { position: absolute; left: -12px; top: calc((var(--lh) - 24px) / 2); width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.mk-fold::before { content: ""; position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; background: var(--mk); clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.mk-fold:hover::before { scale: 1.2; }
+:is(.mk-pen, .mk-fold, .mk-note, .mk-dot):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* a note: between the lines, or in the margin when the window has room for one (.has-margin, marksDom.ts) */
+.stark .mk-note { grid-column: 2; justify-self: start; display: block; max-width: 56ch; margin: 4px 0 4px calc(var(--ind) * var(--step) + var(--space-md)); padding: 2px 0 2px 12px; min-height: 24px; border: 0; border-left: 2px solid var(--mk); background: none; color: var(--color-text); font: italic 15px/20px var(--font-family); text-align: left; cursor: pointer; overflow-wrap: anywhere; white-space: pre-line; }
+.mk-note:hover { background: color-mix(in srgb, var(--mk) 12%, transparent); }
+.stark .has-margin .mk-note { position: absolute; left: calc(100% + 8px); top: calc((var(--lh) - 24px) / 2 + var(--push, 0px)); width: 200px; margin: 0; box-sizing: border-box; }
+html[data-notes="off"] .stark .mk-note { display: none; }
+/* the blocks skip off-screen lines (.blk), and that clips what stands outside them: corners left of the text, notes right of it */
+.blk { overflow-clip-margin: 240px; }
+.lines :is(.gut, .mk-pen, .mk-note) { user-select: none; }
+/* Book layout: lines run on, so a corner and a note stand in the text */
+html[data-layout="book"] .mk-fold { position: relative; left: 0; top: 0; width: 24px; height: 20px; vertical-align: text-bottom; }
+html[data-layout="book"] .stark .page-r .mk-note { position: static; display: inline; width: auto; margin: 0 8px; padding: 0 0 0 8px; }
+/* every mark on the progress line */
+.mk-ticks { position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; pointer-events: none; }
+.mk-ticks i { position: absolute; bottom: 0; width: 2px; height: 8px; background: var(--mk); }
+.mk-ticks i.fold { width: 8px; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+/* the bar over selected words, and over a mark being changed */
+.mk-bar { position: fixed; z-index: 60; box-sizing: border-box; width: 320px; padding: 8px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-raised); font: 14px/20px var(--font-family); color: var(--color-text); }
+.mk-dots { display: flex; flex-wrap: wrap; gap: 4px; }
+.mk-dot { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--color-text-muted); cursor: pointer; }
+.mk-dot:hover, .mk-dot:focus-visible { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+.mk-dot > i { width: 16px; height: 16px; border-radius: 50%; background: var(--mk); }
+.mk-dot[aria-pressed="true"] { box-sizing: border-box; border: 2px solid var(--mk); }
+.mk-say { display: flex; justify-content: space-between; gap: 8px; min-height: 20px; margin: 4px 8px 8px; color: var(--color-text-muted); font-size: 13px; }
+.mk-say b { overflow: hidden; color: var(--color-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mk-bar textarea.input { display: block; width: 100%; min-height: 64px; box-sizing: border-box; margin-bottom: 8px; padding: 8px 12px; resize: vertical; font: 14px/20px var(--font-family); }
+.mk-acts { display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--color-rule); }
+.mk-acts .btn-danger { margin-left: auto; }
+/* holding MARK fills the key; when it is full the sentence is highlighted */
+.s-key.mk-key { position: relative; }
+.mk-key::after { content: ""; position: absolute; inset: auto 8px 4px; height: 3px; background: var(--mk, var(--color-accent)); transform: scaleX(0); transform-origin: left; }
+.mk-key.holding::after { transform: scaleX(1); transition: transform 450ms linear; }

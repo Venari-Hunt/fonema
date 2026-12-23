@@ -60,6 +60,9 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
           <Row title="Line spacing" sub="Room between lines of text"><Range label="Line spacing" min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></Row>
           <Row title="Keep screen on while playing" sub="Also the SCREEN key on the player"><Toggle label="Keep screen on while playing" on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
+          <Row title="Highlights" sub="How marked words look on the page"><Segmented label="Highlights" value={l.mkStyle} options={[['tint', 'Tint'], ['line', 'Underline']]} onChange={(v) => setLook('mkStyle', v)} /></Row>
+          <Row title="Notes on the page" sub="Beside the text when there is room, else under their line"><Toggle label="Notes on the page" on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></Row>
+          <Row title="Marks on the progress line" sub="A tick for every highlight and bookmark"><Toggle label="Marks on the progress line" on={l.mkTicks} onChange={(v) => setLook('mkTicks', v)} /></Row>
           <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
         </div>
         {head('look', 'Look')}

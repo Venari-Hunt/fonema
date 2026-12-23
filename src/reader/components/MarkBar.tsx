@@ -1,0 +1,90 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Mark } from '../../shared/api';
+import { useReturnFocus } from '../../shared/focus';
+import { nameOf, toneOf, useLabels } from '../../shared/labels';
+import { Icon } from '../../shared/ui';
+
+export type Box = { left: number; top: number; bottom: number; width: number };
+type Props = {
+  /** where the words, or the mark, are on screen */
+  at: () => Box;
+  /** the mark being changed; none = the bar is over selected words and makes one */
+  mark?: Mark;
+  focusNote?: boolean;
+  onLabel: (id: string) => void;
+  onNote: (note: string) => void;
+  onAct: (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove') => void;
+};
+
+/** The bar over selected words, and over a mark being changed (approved mock: proto/mock-marks.src.html). */
+export function MarkBar({ at, mark, focusNote, onLabel, onNote, onAct }: Props) {
+  const { list, last } = useLabels();
+  const ref = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [over, setOver] = useState(-1);
+  const [note, setNote] = useState(mark?.note ?? '');
+  useReturnFocus();
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = at(), h = el.offsetHeight, up = r.top - h - 8;
+    setPos({
+      left: Math.max(16, Math.min(r.left + r.width / 2 - 160, window.innerWidth - 336)),
+      top: Math.max(8, up > 116 ? up : Math.min(r.bottom + 8, window.innerHeight - h - 16)),
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const placed = pos !== null;
+  useEffect(() => {
+    if (!placed) return;
+    // opened by a key (Enter on a pencil, a corner or a note): the keys go on in the bar
+    const byKey = document.activeElement?.matches(':focus-visible') && document.activeElement !== document.body && !document.activeElement.matches('.page-r');
+    if (focusNote) field.current?.focus(); else if (mark && byKey) ref.current?.querySelector<HTMLElement>('.mk-dot')?.focus();
+  }, [placed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // typing saves by itself, and what is still waiting is saved as the bar goes
+  const wait = useRef<{ note: string; id: ReturnType<typeof setTimeout> } | null>(null);
+  const send = useRef(onNote);
+  send.current = onNote;
+  const flush = () => { const w = wait.current; if (w) { clearTimeout(w.id); wait.current = null; send.current(w.note); } };
+  useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const type = (v: string) => {
+    setNote(v);
+    if (wait.current) clearTimeout(wait.current.id);
+    wait.current = { note: v, id: setTimeout(flush, 400) };
+  };
+  const act = (what: Parameters<Props['onAct']>[0]) => {
+    if (what === 'remove' && wait.current) { clearTimeout(wait.current.id); wait.current = null; }
+    onAct(what);
+  };
+
+  const now = list.findIndex((l) => l.id === (mark ? mark.label : last)), shown = over >= 0 ? over : now;
+  return (
+    <div ref={ref} className="mk-bar" role="dialog" aria-label={mark ? 'Change this mark' : 'Mark these words'} style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
+      <div className="mk-dots" role="group" aria-label="Label">
+        {list.map((l, i) => (
+          <button key={l.id} className="mk-dot" style={{ '--mk': toneOf(l.id) } as React.CSSProperties} aria-label={nameOf(l)} aria-pressed={mark ? mark.label === l.id : undefined}
+            onMouseEnter={() => setOver(i)} onMouseLeave={() => setOver(-1)} onFocus={() => setOver(i)} onBlur={() => setOver(-1)}
+            onClick={() => { flush(); onLabel(l.id); }}><i></i></button>
+        ))}
+      </div>
+      <p className="mk-say"><b>{nameOf(list[shown])}</b><span>{shown >= 0 && shown < 9 ? `key ${shown + 1}` : ''}</span></p>
+      {mark && <textarea ref={field} className="input" aria-label="Note" placeholder="Write a note" value={note} onChange={(e) => type(e.target.value)} />}
+      <div className="mk-acts">
+        {mark ? (
+          <>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('play')}><Icon n="play" c="icon-sm" /> Play</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> Copy</button>
+            <button className="btn btn-danger btn-sm" onClick={() => act('remove')}><Icon n="trash-2" c="icon-sm" /> Remove</button>
+          </>
+        ) : (
+          <>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('note')}><Icon n="pencil" c="icon-sm" /> Note</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('bookmark')}><Icon n="bookmark" c="icon-sm" /> Bookmark</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> Copy</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
