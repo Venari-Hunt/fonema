@@ -7,7 +7,7 @@
  * ?idle=<seconds> is what Windows says about the last input (to see Still listening?),
  * ?fail=<text> makes the first two books failed with that error (the first without audio), ?link=<text> is the error a link
  * look-up gives (?link=ok finds one),
- * ?fresh drops the look saved in this browser, ?empty shows an empty library.
+ * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { Book, Settings } from '../shared/api';
@@ -20,7 +20,7 @@ const fail = q.get('fail');
 if (fail) books.slice(0, 2).forEach((b, i) => Object.assign(b, { status: 'failed', error: fail, transcribedTo: i ? b.duration / 3 : 0, audio: i ? b.audio : '' }));
 let settings: Settings = {
   booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
-  wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24,
+  wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24, introDone: !q.has('intro'),
   look: JSON.parse(localStorage.getItem('fonema-mock-look') || '{}'),
 } as Settings;
 
@@ -70,7 +70,7 @@ mockIPC(async (cmd, args) => {
       if (cmd === 'probe_link' && err && err !== 'ok') throw err;
       return { title: 'A mock book', author: 'Someone', site: cmd === 'probe_link' ? 'YouTube' : '', duration: 3600, chapters: [] };
     }
-    case 'add_book': throw 'Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)';
+    case 'add_book': if (q.has('adds')) { (window as unknown as { mockAdded: unknown }).mockAdded = a.book; return null; } throw 'Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)';
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
     case 'get_guessed': return null;
     case 'audio_path': return `/mock-books/${encodeURIComponent(a.id as string)}/${book(a.id as string).audio}`;

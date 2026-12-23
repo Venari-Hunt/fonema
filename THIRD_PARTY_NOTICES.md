@@ -13,6 +13,8 @@ Fonema is built on other people's work. This file lists it with its license. Fon
 | [zip](https://github.com/zip-rs/zip2) | Reading EPUB files | MIT |
 | [pdf-extract](https://github.com/jrmuizel/pdf-extract) | Reading PDF book text | MIT |
 
+The first-run intro plays 23 seconds of [The Time Machine](https://archive.org/details/timemachine_sjm_librivox) by H. G. Wells, read by Mark Nelson for [LibriVox](https://librivox.org) (public domain), and links to three LibriVox recordings on archive.org.
+
 Each library brings its own dependencies, under their own licenses (mostly MIT and Apache-2.0); `cargo tree` and `npm ls` list them.
 
 ## Downloaded on first start

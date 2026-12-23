@@ -44,6 +44,14 @@ pub async fn data_info(s: State<'_, Arc<Shared>>) -> Result<Info, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Opens the books folder in Explorer, making it first: on a new PC no book has made it yet.
+#[tauri::command]
+pub fn open_books_folder(s: State<'_, Arc<Shared>>) -> Result<(), String> {
+    let dir = s.books_dir();
+    std::fs::create_dir_all(&dir).map_err(|_| "Couldn’t open the books folder. Check it in Settings › Sync.".to_string())?;
+    std::process::Command::new("explorer").arg(&dir).spawn().map(|_| ()).map_err(|_| "Couldn’t open Explorer.".to_string())
+}
+
 /// The file's content is made by the UI (src/settings/domain/transfer.ts), which owns the look.
 #[tauri::command]
 pub fn export_settings(path: PathBuf, text: String) -> Result<(), String> {

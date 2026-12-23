@@ -24,6 +24,8 @@ pub struct Settings {
     /// Opus bitrate for that, in kbit/s: 64 best, 48 balanced, 32 small, 24 smallest (mono). Owner, 2026-12-22: heard no
     /// difference between the samples, "use the lightest": 24.
     pub compress_kbps: u32,
+    /// The first-run intro was finished or skipped (or books were already here).
+    pub intro_done: bool,
     /// Reading look: owned by the UI, stored as is.
     pub look: serde_json::Value,
 }
@@ -44,6 +46,7 @@ impl Default for Settings {
             remember_window: true,
             compress_audio: true,
             compress_kbps: 24,
+            intro_done: false,
             look: serde_json::Value::Object(Default::default()),
         }
     }

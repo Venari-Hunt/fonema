@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-23
 
+- First-run intro: a new PC opens on three short screens that teach by doing, while setup downloads. Read along plays 23 seconds of a real audiobook in the reader's own lines (press Play or Space, click a word to jump, set your text size, which is kept). Your book takes a link or an audio file, or one of three free LibriVox audiobooks (The Time Machine, Sherlock Holmes, O Alienista in Portuguese). Its text shows a sentence Fonema really misheard next to the printed one, then takes the EPUB, PDF or TXT. Setup's progress stays in the footer, with every part and Try again on a click. A PC without an NVIDIA card is told so and shown the books folder instead. Skip is always there, Settings › Setup replays it, and anyone who already has books never sees it.
 - Errors in plain words everywhere: what happened and what to do, instead of a program's raw text (a full disk, a file in use, a missing drive, the graphics card out of memory, a link with nothing behind it). The raw text shows on hover. Messages about yt-dlp now point to Settings › Setup, where its Update button is.
 - Offline: Add book says you are offline and what still works (an audio file, the books you have), and looks the link up again by itself when the connection is back. A site that doesn't answer is told apart from no internet.
 - Try again is a button now: on a failed book in the library, under its row in the list, in the reader, and in Add book (it was only in the right-click menu). A book goes on from its last finished piece.

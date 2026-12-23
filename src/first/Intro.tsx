@@ -1,0 +1,68 @@
+import { useEffect, useRef, useState } from 'react';
+import { useSource } from '../add/Source';
+import { api, type Settings } from '../shared/api';
+import { plain } from '../shared/errors';
+import { setupDone, useSetup } from '../shared/setup';
+import { Icon, TitleBar, Top } from '../shared/ui';
+import { BookText } from './components/BookText';
+import { FirstBook, NoCard } from './components/FirstBook';
+import { SetupFoot } from './components/SetupFoot';
+import { TryReading, type Tried } from './components/TryReading';
+import { FREE } from './domain/sample';
+
+/**
+ * First start (approved mock: proto/mock-intro.src.html, 2026-12-23): three screens that teach by doing, while setup
+ * downloads. Settings › Setup replays it.
+ */
+export function Intro({ startDefault, onDone }: { startDefault: Settings['startDefault']; onDone: () => void }) {
+  const [step, setStep] = useState(1);
+  const [tried, setTried] = useState<Tried[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [err, setErr] = useState('');
+  const { status } = useSetup();
+  const src = useSource();
+  const noCard = !!status && !status.gpu;
+  const last = noCard ? 2 : 3;
+  const free = src.kind === 'link' ? FREE.find((f) => f.url === src.link.trim()) : undefined;
+  const title = src.found ? free?.title ?? src.found.title : '';
+
+  // each screen starts on its title, so the keyboard and a screen reader start there too
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => { main.current?.querySelector('h1')?.focus({ preventScroll: true }); main.current?.scrollTo(0, 0); }, [step]);
+
+  const add = async () => {
+    setAdding(true);
+    const ok = await src.add({ language: 'auto', findSpeakers: true, waitAll: startDefault === 'all' }, free ? { title: free.title, author: free.author } : {});
+    setAdding(false);
+    // the reason and Try again are with the link or file
+    if (ok) onDone(); else setStep(2);
+  };
+  const next = () => { if (step < last) setStep(step + 1); else if (title && !noCard) add(); else onDone(); };
+  const primary = step === 1 ? tried.length > 0 : step === last || !!title;
+  const arrow = <Icon n="arrow-right" c="icon-sm" />;
+
+  return (
+    <div className="app stark in-app" data-screen="listen">
+      <TitleBar />
+      <Top nav={['Read along', 'Your book', 'Its text'].slice(0, last).map((label, i) => ({ label, on: step === i + 1, onClick: () => setStep(i + 1) }))}>
+        <button className="s-alt in-skip" onClick={onDone}>Skip intro</button>
+      </Top>
+      <main className="in-step thin-scroll" key={step} ref={main}>
+        {step === 1 && <TryReading tried={tried} onTry={(t) => setTried((all) => (all.includes(t) ? all : [...all, t]))} />}
+        {step === 2 && (noCard ? <NoCard err={err} onFolder={() => { api.openBooksFolder().then(() => setErr(''), (e) => setErr(plain(e).text)); }} /> : <FirstBook s={src} free={free} onAddAgain={add} />)}
+        {step === 3 && <BookText s={src} title={title} ready={!!status && setupDone(status)} />}
+      </main>
+      <footer className="in-foot">
+        <SetupFoot />
+        <div className="in-go">
+          {step > 1 && <button className="btn" onClick={() => setStep(step - 1)}><Icon n="arrow-left" c="icon-sm" /> Back</button>}
+          <button className={`btn${primary ? ' btn-primary' : ''}${step < last ? ' icon-after' : ''}`} disabled={adding} onClick={next}>
+            {step === last ? (title && !noCard ? <><Icon n="sparkles" c="icon-sm" /> Add and transcribe</> : 'Open the library')
+              : step === 2 ? <>{title ? 'Add its text' : 'Not now'} {arrow}</>
+                : <>{noCard ? 'Next' : 'Add your first book'} {arrow}</>}
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+}
