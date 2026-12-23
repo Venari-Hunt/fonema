@@ -162,7 +162,8 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 /* Taste pass (owner, 2026-12-21): one centered column on wide windows, so the eye doesn't cross 1900 px per row. */
 .lib-app { --lib-w: 1040px; --lib-pad: max(var(--space-xl), calc((100vw - var(--lib-w)) / 2)); }
 .lib-app > .bar, .lib-app > .lib { padding-inline: var(--lib-pad); }
-.lib-app .list-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a hint gets 2 lines before it clips (1440×900 cut Glow timing's Bluetooth advice to one line); the row's title shows it all */
+.lib-app .list-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 /* Ready is the normal state, so it gets no badge; "New" marks a finished book not opened yet (not the same as listened). */
 .new-tag { display: inline-flex; align-items: center; height: 20px; padding-inline: var(--space-sm); border-radius: var(--radius-pill); color: var(--color-accent-ink); font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; border: 1px solid var(--color-selected-edge); }
 .lib-app .len { min-width: 96px; text-align: end; }

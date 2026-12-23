@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-22
 
+- Fixed at 1440×900: on a new PC the empty library's "Add your first book" button sat under the player while setup showed; the button now comes first and setup under it. Settings hints (Glow timing, Characters from quotes, Update by itself) wrap to 2 lines instead of cutting off with "…"; hover shows the whole hint. Checked at 960×1032, 1280×800, 1440×900 and 1920×1080. Mock mode gets `?empty` for an empty library.
 - License: Fonema is now under the Functional Source License 1.1 (FSL-1.1-ALv2): free to read, use, change and share, except to make a competing product; each version turns Apache 2.0 after two years. Contributors sign a CLA once (checked on every pull request). THIRD_PARTY_NOTICES.md credits every library, tool and model, and a README describes the project on GitHub.
 - Fixed: the reader's "Back to now" button was see-through, so the words behind it showed through and it was hard to find on Sepia and Paper. It now has a solid face on every page color.
 - Smaller audio, on by default (Settings › Storage): once a book is transcribed, Fonema re-encodes its audio to Opus in the background, at low priority and never while a game runs. Dune goes from 1,168 MB to about 230 MB. Words and timing stay put (lengths match to 3 ms), an open book keeps playing from the same second, and audio that is already small is left alone. Audio quality: Best 64, Balanced 48, Small 32, Smallest 24 kbps mono (default: the owner heard no difference between them).

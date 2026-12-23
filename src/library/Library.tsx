@@ -160,7 +160,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
               <button className="btn btn-sm" onClick={() => api.startDespiteGame()}><Icon n="play" c="icon-sm" /> Start anyway</button>
             </div>
           )}
-          <SetupNote />
+          {hero && <SetupNote />}
           {hero ? <Hero b={hero} now={now} books={books} dir={p.booksDir} onOpen={p.onOpen} /> : (
             <div className="empty-lib">
               <span className="s-k">Library empty</span>
@@ -169,6 +169,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
               <button className="s-resume" onClick={() => p.onAdd()}><span className="dot"><Icon n="plus" /></span><span>Add your first book</span></button>
             </div>
           )}
+          {/* empty library: its one action comes first, setup under it (at 1440×900 the note pushed the button under the player) */}
+          {!hero && <SetupNote />}
         </div>
         <aside className="s-books">
           <div className="s-hd s-k"><span>{q ? 'Found' : 'All books'}</span><span>{pad(shown.length)}</span></div>
