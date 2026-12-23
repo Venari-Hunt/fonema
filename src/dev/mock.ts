@@ -5,7 +5,7 @@
  *
  * URL options: ?open=<book id> opens the reader on it (through the after-update restore), ?screen=settings opens Settings,
  * ?idle=<seconds> is what Windows says about the last input (to see Still listening?),
- * ?fresh drops the look saved in this browser.
+ * ?fresh drops the look saved in this browser, ?empty shows an empty library.
  */
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { Book, Settings } from '../shared/api';
@@ -13,7 +13,7 @@ import type { Book, Settings } from '../shared/api';
 const q = new URLSearchParams(location.search);
 if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
 
-const books: Book[] = await fetch('/mock-books/_list').then((r) => r.json());
+const books: Book[] = q.has('empty') ? [] : await fetch('/mock-books/_list').then((r) => r.json());
 let settings: Settings = {
   booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
   wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24,

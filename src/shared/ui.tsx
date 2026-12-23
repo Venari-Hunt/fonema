@@ -41,7 +41,7 @@ export const Range = (p: { label: string; min: number; max: number; step?: numbe
 export const Row = (p: { title: ReactNode; sub?: ReactNode; children?: ReactNode; lead?: ReactNode }) => (
   <div className={`list-row${p.lead ? '' : ' no-lead'}`}>
     {p.lead}
-    <span className="list-main"><span className="list-title">{p.title}</span>{p.sub ? <span className="list-sub">{p.sub}</span> : null}</span>
+    <span className="list-main"><span className="list-title">{p.title}</span>{p.sub ? <span className="list-sub" title={typeof p.sub === 'string' ? p.sub : undefined}>{p.sub}</span> : null}</span>
     <span className="list-trail">{p.children}</span>
   </div>
 );
