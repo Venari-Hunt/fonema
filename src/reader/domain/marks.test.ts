@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RawWord } from '../../shared/api';
-import { bookmark, highlight, spanOf } from './marks';
+import { bookmark, drawMarks, highlight, place, sentenceAt, spanOf } from './marks';
+import { shape } from './shape';
 
 const say = (text: string, t0 = 0, step = 0.5): RawWord[] => text.split(' ').map((w, i) => [w, t0 + i * step, t0 + i * step + 0.4, 0]);
 const at = (ws: RawWord[], s: [number, number] | null) => s && ws.slice(...s).map((w) => w[0]).join(' ');
@@ -49,5 +50,41 @@ describe('spanOf', () => {
     const t = performance.now();
     for (const m of marks) expect(spanOf(long, m)![1] - spanOf(long, m)![0]).toBe(12);
     expect(performance.now() - t).toBeLessThan(500);
+  });
+});
+
+describe('drawMarks', () => {
+  const raw = say('He was still, as ever, deeply attracted. He had risen out of his dreams.');
+  const { words, lines } = shape(raw);
+  const draw = (...ms: Parameters<typeof place>[1]) => drawMarks(place(raw, ms), words, lines, 0, lines.length);
+  const text = (r: { from: number; to: number }) => words.slice(r.from, r.to).map((w) => w.w).join(' ');
+
+  it('cuts a line at the highlight, and ends it once over all its lines', () => {
+    const runs = [...draw(highlight(raw, 1, 6))].flatMap(([, d]) => d.runs);
+    expect(runs.filter((r) => r.m).map(text).join(' ')).toBe('was still, as ever, deeply');
+    expect(runs.filter((r) => r.end).length).toBe(1);
+    expect(runs.map(text).join(' ')).toContain('He was');
+  });
+  it('shows the newest where two overlap, and the older one still ends where it is seen', () => {
+    const old = { ...highlight(raw, 0, 4), made: 1 }, fresh = { ...highlight(raw, 2, 6), made: 2 };
+    const runs = [...draw(fresh, old)].flatMap(([, d]) => d.runs).filter((r) => r.m);
+    expect(runs.filter((r) => r.m === old).map(text).join(' ')).toBe('He was');
+    expect(runs.filter((r) => r.end).map((r) => r.m)).toEqual([old, fresh]);
+  });
+  it('folds the line being read, also from inside its last word, and puts each note once', () => {
+    const b = { ...bookmark(words[lines[1].to - 1].t + 0.3, ''), note: 'here' };
+    expect(draw(b).get(1)).toEqual({ runs: [], folds: [b], notes: [b] });
+    const h = { ...highlight(raw, 0, words.length), note: 'all of it' };
+    expect([...draw(h).values()].filter((d) => d.notes.length).length).toBe(1);
+    expect(draw(h).get(lines.length - 1)!.notes).toEqual([h]);
+  });
+  it('draws only the part on screen', () => {
+    const h = highlight(raw, 0, words.length);
+    expect([...drawMarks(place(raw, [h]), words, lines, 1, 2).keys()]).toEqual([1]);
+    expect(drawMarks([], words, lines, -1, 0).size).toBe(0);
+  });
+  it('finds the sentence a word is in', () => {
+    const [from, to] = sentenceAt(words, 9);
+    expect(text({ from, to })).toBe('He had risen out of his dreams.');
   });
 });

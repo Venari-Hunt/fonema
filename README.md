@@ -10,7 +10,7 @@ Windows first. Android later, with the same look.
 - **GPU transcription while you listen.** The first minutes are ready in seconds, and the rest follows in the background (about 289× real time on an RTX 4060 Ti). It pauses while a game runs.
 - **Speakers.** Each voice gets a name and a color. You can merge two voices or split them apart, and Fonema learns from your fixes.
 - **Book text matching.** Add the book's EPUB, TXT or PDF, and the heard words take the book's own spelling, names and punctuation while keeping the timing. It also brings the title, cover and chapters.
-- **Reading modes.** Codeshape lines with the spoken word glowing, Focus mode, One word, page colors, find, bookmarks, a chapter rail and a sleep timer.
+- **Reading modes.** Codeshape lines with the spoken word glowing, Focus mode, One word, page colors, find, highlights with notes, bookmarks, a chapter rail and a sleep timer.
 
 English and Brazilian Portuguese are tested.
 

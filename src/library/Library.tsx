@@ -243,7 +243,7 @@ function RemoveDialog(p: { book: Book; onClose: () => void }) {
     <dialog ref={ref} className="dialog" onClose={p.onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
       <div className="dialog-head"><h2>Remove this book?</h2></div>
       <div className="dialog-body">
-        <p><b>{p.book.title}</b> leaves the library. Its audio, transcript and bookmarks go to the Recycle Bin, so you can still bring them back from there.</p>
+        <p><b>{p.book.title}</b> leaves the library. Its audio, transcript, bookmarks, highlights and notes go to the Recycle Bin, so you can still bring them back from there.</p>
         {err && <p className="set-err" role="alert">{err}</p>}
       </div>
       <div className="dialog-foot">

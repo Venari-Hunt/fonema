@@ -28,6 +28,8 @@ pub struct Settings {
     pub intro_done: bool,
     /// Reading look: owned by the UI, stored as is.
     pub look: serde_json::Value,
+    /// The reader's labels for marks: owned by the UI, stored as is; null until one changes (src/shared/labels.ts).
+    pub labels: serde_json::Value,
 }
 
 impl Default for Settings {
@@ -48,6 +50,7 @@ impl Default for Settings {
             compress_kbps: 24,
             intro_done: false,
             look: serde_json::Value::Object(Default::default()),
+            labels: serde_json::Value::Null,
         }
     }
 }

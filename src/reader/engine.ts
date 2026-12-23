@@ -35,6 +35,14 @@ export class Engine {
   resumeAt = 0;
   graceUntil = 0;
   hold = false;
+  /** the text must not move now (words being selected, or a mark changed): the glow goes on, following waits */
+  private _still = false;
+  get still() { return this._still; }
+  set still(on: boolean) {
+    // a smooth scroll already on its way would go on under the pointer: stop it where it is
+    if (on && !this._still) this.page.scrollTo({ top: this.page.scrollTop, behavior: 'instant' });
+    this._still = on;
+  }
   sleepT: ReturnType<typeof setTimeout> | undefined;
   saveT = 0;
   duration = 0;
@@ -186,11 +194,11 @@ export class Engine {
         if (nv) nv.textContent = vn;
         this.app.querySelector('.now-voice')?.setAttribute('data-vi', String(v));
         this.app.querySelector<HTMLElement>('.now-voice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
-        if (this.follow && !this.glide()) this.center(li, jump);
+        if (this.follow && !this.still && !this.glide()) this.center(li, jump);
       }
       this.showWord(i);
     }
-    if (this.follow && this.glide()) this.glideTo(t);
+    if (this.follow && !this.still && this.glide()) this.glideTo(t);
     if (jump) this.shown = { pos: '', p: '' };
     this.player(this.t);
   }

@@ -6,6 +6,7 @@ import { setScreenSource, type ReaderPlace, type Restore } from './shared/update
 import { clock } from './shared/format';
 import { api, on, type Book, type Now, type Settings as S } from './shared/api';
 import { initLook } from './shared/look';
+import { initLabels } from './shared/labels';
 import { Library } from './library/Library';
 import { AddBook } from './add/AddBook';
 import { Reader } from './reader/Reader';
@@ -45,6 +46,7 @@ function Screens() {
     const loaded = api.settings();
     loaded.then((s) => {
       setSettings(s);
+      initLabels(s.labels);
       initLook(s.look, (look) => api.settings().then((cur) => api.saveSettings({ ...cur, look })));
     });
     // a new PC gets what it lacks by itself (docs/setup.md)
@@ -132,7 +134,7 @@ function Screens() {
         nav={[{ label: backLabel, onClick: () => setScreen(back) }, { label: 'Settings', onClick: () => setScreen({ s: 'settings', back }) }, { label: 'Help', on: true }]} /></>;
     }
     return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={backLabel} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onHelp={() => setScreen({ s: 'help', back })}
-      onDeleted={(s) => { setSettings(s); setBooks([]); setScreen({ s: 'library' }); }} /></>;
+      onDeleted={(s) => { setSettings(s); initLabels(s.labels); setBooks([]); setScreen({ s: 'library' }); }} /></>;
   }
   if (screen.s === 'reader' && current) {
     return (
