@@ -7,6 +7,7 @@ mod data;
 mod direct;
 mod jobs;
 mod library;
+mod links;
 mod log;
 mod marks;
 mod media;
@@ -14,6 +15,7 @@ mod settings;
 mod setup;
 mod transcribe;
 mod voices;
+mod ytdlp;
 
 use library::{Book, Chapter, Word};
 use serde::Deserialize;
@@ -274,7 +276,7 @@ async fn get_guessed(s: State<'_, Arc<Shared>>, id: String) -> Result<Option<ser
 #[tauri::command]
 async fn probe_link(s: State<'_, Arc<Shared>>, url: String) -> Result<media::Found, String> {
     let cookies = s.settings.lock().unwrap().cookies_from.clone();
-    tauri::async_runtime::spawn_blocking(move || media::probe_link(&url, &cookies))
+    tauri::async_runtime::spawn_blocking(move || links::probe(&url, &links::Opts { cookies }))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -307,13 +309,13 @@ async fn run_setup(app: AppHandle, s: State<'_, Arc<Shared>>) -> Result<setup::S
 }
 
 #[tauri::command]
-async fn ytdlp_status() -> Result<media::Tool, String> {
-    tauri::async_runtime::spawn_blocking(media::ytdlp_status).await.map_err(|e| e.to_string())
+async fn ytdlp_status() -> Result<ytdlp::Tool, String> {
+    tauri::async_runtime::spawn_blocking(ytdlp::ytdlp_status).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-async fn get_ytdlp() -> Result<media::Tool, String> {
-    tauri::async_runtime::spawn_blocking(media::get_ytdlp).await.map_err(|e| e.to_string())?
+async fn get_ytdlp() -> Result<ytdlp::Tool, String> {
+    tauri::async_runtime::spawn_blocking(ytdlp::get_ytdlp).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

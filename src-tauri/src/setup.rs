@@ -124,7 +124,7 @@ pub fn run(python: &str, models_dir: &str, on: &(dyn Fn(Step) + Sync), load_mode
     if st.ytdlp {
         say("ytdlp", "done", String::new());
     } else {
-        part(on, "ytdlp", None, || media::get_ytdlp().map(|_| ()));
+        part(on, "ytdlp", None, || crate::ytdlp::get_ytdlp().map(|_| ()));
     }
     if st.ffmpeg {
         say("ffmpeg", "done", String::new());
