@@ -4,19 +4,14 @@ import { useReturnFocus } from '../../shared/focus';
 import { clock } from '../../shared/format';
 import { addLabel, editLabel, nameOf, toneOf, useLabels, type Label } from '../../shared/labels';
 import { hexOf } from '../../shared/palette';
+import { Lit } from '../../shared/Lit';
 import { Menu } from '../../shared/Menu';
 import { Icon } from '../../shared/ui';
-import { foundAt, listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
+import { listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
 import type { Box } from './MarkBar';
 
 const KINDS: [Kind, string][] = [['all', 'All'], ['highlight', 'Highlights'], ['note', 'Notes'], ['bookmark', 'Bookmarks']];
 const tone = (id: string) => ({ '--mk': toneOf(id) }) as React.CSSProperties;
-
-/** What the find box matched, lit inside the text. */
-function Lit({ s, find }: { s: string; find: string }) {
-  const at = foundAt(s, find);
-  return at ? <>{s.slice(0, at[0])}<mark>{s.slice(at[0], at[1])}</mark>{s.slice(at[1])}</> : <>{s}</>;
-}
 
 type Props = {
   marks: Mark[];

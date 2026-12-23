@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Mark } from '../../shared/api';
-import { foundAt, listMarks, NO_FILTER, sectionsOf } from './markList';
+import { foundAt } from '../../shared/find';
+import { findMarks, listMarks, NO_FILTER, sectionsOf } from './markList';
 
 const mark = (id: string, t0: number, more: Partial<Mark> = {}): Mark => ({ id, kind: 'highlight', t0, t1: t0 + 1, label: 'a', note: '', text: id, made: 0, ...more });
 const labels = [{ id: 'a', name: 'Question', color: 'info' }, { id: 'b', name: '', color: 'negative' }, { id: 'c', name: 'Unused', color: 'teal' }];
@@ -43,6 +44,17 @@ describe('the marks list', () => {
   it('names the parts of a book without chapters by their time', () => {
     expect(sectionsOf([{ title: 'Book', start: 0 }], [{ start: 0, end: 1800 }, { start: 1800, end: 2000 }]).map((s) => s.title)).toEqual(['0:00 – 30:00', '30:00 – 33:20']);
     expect(sectionsOf(sections, [])).toBe(sections);
+  });
+});
+
+describe('marks across the library', () => {
+  const books = [{ id: 'one', marks }, { id: 'two', marks: [mark('question', 9, { label: '' })] }];
+  it('finds them book by book, in book order', () => {
+    expect(findMarks(books, labels, 'question').map((x) => [x.book.id, x.mark.id])).toEqual([['one', 'early'], ['two', 'question']]);
+    expect(findMarks(books, labels, 'sao paulo').map((x) => x.mark.id)).toEqual(['early']);
+  });
+  it('one letter is not a search yet', () => {
+    expect(findMarks(books, labels, 'q ')).toEqual([]);
   });
 });
 

@@ -36,6 +36,8 @@ type Props = {
   book: Book; now: Now; ahead?: Book; booksDir: string;
   /** start playing as soon as the audio is ready (the library's Resume and Play) */
   autoplay?: boolean;
+  /** open here instead of at the book's place: a mark found from the library */
+  at?: number;
   /** after an update: the mode, speed and volume the reader had (its place is already saved on the book) */
   resume?: ReaderPlace;
   onLibrary: () => void; onSettings: () => void; onFirstOpen: () => void;
@@ -46,7 +48,7 @@ const PART = 1800;
 /** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
 const AHEAD = 15;
 
-export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary, onSettings, onFirstOpen }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLibrary, onSettings, onFirstOpen }: Props) {
   const color = useBookColor(booksDir, book);
   const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
@@ -215,7 +217,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     return Array.from({ length: n }, (_, k) => ({ ci, k, n, start: c.start + k * PART, end: k === n - 1 ? c.end : c.start + (k + 1) * PART }));
   }), [chaps]);
   const partAt = useCallback((t: number) => Math.max(0, parts.findLastIndex((x) => x.start <= t + 0.01)), [parts]);
-  const [part, setPart] = useState(() => partAt(book.position || book.startAt));
+  const [part, setPart] = useState(() => partAt(at ?? (book.position || book.startAt)));
   const pt = parts[part] ?? parts[0];
   const chap = pt.ci;
   const ch = chaps[chap] ?? chaps[0];
@@ -281,7 +283,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !src || started.current === book.id) return;
-    const go = () => { audio.currentTime = book.position || book.startAt; placed.current = book.id; eng.current?.paint(true); if (autoplay) audio.play().catch(() => {}); };
+    const was = book.position || book.startAt;
+    const go = () => {
+      audio.currentTime = at ?? was; placed.current = book.id; eng.current?.paint(true);
+      if (autoplay) audio.play().catch(() => {});
+      // going to a mark moves the place: the way back is one click
+      if (at !== undefined && Math.abs(was - at) > AHEAD) marksNow.current.say({ title: `At your mark, ${clock(at)}`, sub: `You were at ${clock(was)}.`, back: () => eng.current?.seek(was) });
+    };
     started.current = book.id;
     if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
   }, [src, book.id, book.position, book.startAt]);
