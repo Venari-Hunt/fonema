@@ -62,9 +62,9 @@ mockIPC(async (cmd, args) => {
     case 'default_settings': return { ...settings, startDefault: 'stream', pauseForGames: true, compressAudio: true, compressKbps: 24, cookiesFrom: '', rememberWindow: true, autoUpdate: true, look: {} };
     case 'data_info': return { books: books.length, bookBytes: 1.4e9, booksDir: 'C:\\Users\\you\\Fonema', settingsDir: 'C:\\Users\\you\\AppData\\Roaming\\com.venari.fonema', engineDir: 'C:\\Users\\you\\AppData\\Local\\com.venari.fonema' };
     // the exported file stays in this page, so Import… gives back what Export… wrote; ?badfile imports something else
-    case 'plugin:dialog|save': return 'C:\\mock\\fonema-settings.json';
+    case 'plugin:dialog|save': return `C:\\mock\\${(a.options as { defaultPath?: string })?.defaultPath ?? 'file'}`;
     case 'plugin:dialog|open': return 'C:\\mock\\fonema-settings.json';
-    case 'export_settings': exported = a.text as string; return null;
+    case 'save_text': exported = a.text as string; return null;
     case 'import_settings': return q.has('badfile') ? '{"hello":1}' : exported;
     case 'delete_all_data': books.length = 0; settings = { ...settings, look: {} }; localStorage.removeItem('fonema-mock-look'); return settings;
     case 'list_books': return books;

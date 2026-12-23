@@ -58,7 +58,7 @@ export const api = {
   saveLabels: (labels: unknown) => invoke<void>('set_labels', { labels }),
   defaultSettings: () => invoke<Settings>('default_settings'),
   dataInfo: () => invoke<DataInfo>('data_info'),
-  exportSettings: (path: string, text: string) => invoke<void>('export_settings', { path, text }),
+  saveText: (path: string, text: string) => invoke<void>('save_text', { path, text }),
   importSettings: (path: string) => invoke<string>('import_settings', { path }),
   /** every book and setting to the Recycle Bin; returns the settings that are left (defaults, folders kept) */
   deleteAllData: () => invoke<Settings>('delete_all_data'),

@@ -1,0 +1,21 @@
+import type { Mark } from '../../shared/api';
+import { clock } from '../../shared/format';
+import { nameOf, type Label } from '../../shared/labels';
+import type { Group } from './markList';
+
+/** The book's own words must not turn into formatting. Notes stay as typed: a #tag or a [[link]] in one is meant. */
+const esc = (s: string) => s.replace(/[\\`*_[\]<>#|~]/g, '\\$&').replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2').replace(/^([-+])(?=\s|$)/, '\\$1');
+
+/** The marks shown, as Markdown: chapters as headings, the words as quotes, the note under them, then time and label. */
+export function marksMarkdown(book: { title: string; author: string }, groups: Group[], labels: Label[]): string {
+  const under = (m: Mark) => {
+    const l = labels.find((x) => x.id === m.label);
+    return [clock(m.t0), m.kind === 'bookmark' && 'Bookmark', l && esc(nameOf(l))].filter(Boolean).join(' · ');
+  };
+  const one = (m: Mark) => [`> ${esc(m.text.replace(/\s+/g, ' ').trim())}`, m.note.trim(), `*${under(m)}*`].filter(Boolean).join('\n\n');
+  const parts = groups.flatMap((g) => [`## ${esc(g.title)}`, ...g.marks.map(one)]);
+  return [`# ${esc(book.title)}`, ...(book.author ? [esc(book.author)] : []), ...parts].join('\n\n') + '\n';
+}
+
+/** A file name Windows takes, from the book's title. */
+export const fileName = (title: string) => `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100).replace(/[. ]+$/, '') || 'Book'} - marks.md`;

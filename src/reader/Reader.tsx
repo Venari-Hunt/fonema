@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { save } from '@tauri-apps/plugin-dialog';
 import { api, on, type Book, type Now, type RawWord } from '../shared/api';
 import { clock, hms, span, speedOf, textMatch, voiceName } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
+import { getLabels } from '../shared/labels';
 import { getLook, setLook, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { shape, type Shaped } from './domain/shape';
 import { useMarks } from './useMarks';
-import { sectionsOf } from './domain/markList';
+import { sectionsOf, type Group } from './domain/markList';
+import { fileName, marksMarkdown } from './domain/markdown';
 import { Lines } from './components/Lines';
 import { MarksPanel } from './components/MarksPanel';
 import { LookPanel } from './components/LookPanel';
@@ -441,6 +444,16 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   /** the line you are on: the one heard, or Read mode's place */
   const lineHere = () => (mode === 'read' ? place : shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0);
 
+  const exportMarks = async (groups: Group[], to: 'copy' | 'file') => {
+    const text = marksMarkdown(book, groups, getLabels().list), n = groups.reduce((s, g) => s + g.marks.length, 0), what = `${n} ${n === 1 ? 'mark' : 'marks'}`;
+    try {
+      if (to === 'copy') { await navigator.clipboard.writeText(text); mk.say({ title: `Copied ${what}`, sub: 'As Markdown, ready to paste.' }); return; }
+      const f = await save({ defaultPath: fileName(book.title), filters: [{ name: 'Markdown', extensions: ['md'] }] });
+      if (!f) return;
+      await api.saveText(f, text);
+      mk.say({ title: `Saved ${what}`, sub: f });
+    } catch (e) { mk.say({ title: 'The marks weren’t exported', sub: plain(e).text, bad: true }); }
+  };
   const addBookText = async () => {
     const f = await pickBookText();
     if (f) api.setBookText(book.id, f).then(() => setNote('Book text added. Names and spelling are fixed as soon as it is matched to the transcript.'), (e) => setNote(plain(e).text));
@@ -636,7 +649,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
         {mk.panel && (
           <MarksPanel marks={mk.marks} sections={sections} labels={mk.panel.labels} fresh={mk.panel.fresh}
             onLabels={(labels) => mk.setPanel({ labels })} onGo={(m) => jump(mk.timeOf(m))} onEdit={(m, at) => mk.edit(m.id, false, at)}
-            onBookmark={raw.length ? () => mk.addBookmark(lineHere()) : null} onRemoveLabel={mk.dropLabel} onClose={() => mk.setPanel(null)} />
+            onBookmark={raw.length ? () => mk.addBookmark(lineHere()) : null} onRemoveLabel={mk.dropLabel} onExport={exportMarks} onClose={() => mk.setPanel(null)} />
         )}
       </div>
 

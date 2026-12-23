@@ -49,7 +49,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const say = (n: Omit<MarkNews, 'id'>) => setNews({ id: Date.now(), ...n });
   const put = (mark: Mark) => api.updateBook(book.id, { mark });
   const drop = (unmark: string) => api.updateBook(book.id, { unmark });
-  const failed = () => say({ title: 'This mark couldn’t be saved', sub: 'Try again in a moment.' });
+  const failed = () => say({ title: 'This mark couldn’t be saved', sub: 'Try again in a moment.', bad: true });
 
   const shut = useCallback(() => {
     if (!openRef.current) return;
@@ -262,5 +262,5 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
       {news && <MarkToast news={news} onClose={closeNews} />}
     </>
   );
-  return { panel, setPanel, dropLabel, timeOf, edit, marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, close: shut, busy: !!news, sel: () => (page.current ? selectedWords(page.current) : null) };
+  return { say, panel, setPanel, dropLabel, timeOf, edit, marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, close: shut, busy: !!news, sel: () => (page.current ? selectedWords(page.current) : null) };
 }

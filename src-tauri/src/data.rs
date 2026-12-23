@@ -52,9 +52,9 @@ pub fn open_books_folder(s: State<'_, Arc<Shared>>) -> Result<(), String> {
     std::process::Command::new("explorer").arg(&dir).spawn().map(|_| ()).map_err(|_| "Couldn’t open Explorer.".to_string())
 }
 
-/// The file's content is made by the UI (src/settings/domain/transfer.ts), which owns the look.
+/// Writes a file the owner picked a place for: its content is made by the UI (the settings file, a book's marks).
 #[tauri::command]
-pub fn export_settings(path: PathBuf, text: String) -> Result<(), String> {
+pub fn save_text(path: PathBuf, text: String) -> Result<(), String> {
     std::fs::write(&path, text).map_err(|_| "Couldn’t save the file there. Pick another folder.".to_string())
 }
 

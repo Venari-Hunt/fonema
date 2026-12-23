@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../../shared/api';
 import { useReturnFocus } from '../../shared/focus';
 import { clock } from '../../shared/format';
 import { addLabel, editLabel, nameOf, toneOf, useLabels, type Label } from '../../shared/labels';
 import { hexOf } from '../../shared/palette';
+import { Menu } from '../../shared/Menu';
 import { Icon } from '../../shared/ui';
-import { foundAt, listMarks, NO_FILTER, type Filter, type Kind } from '../domain/markList';
+import { foundAt, listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
 import type { Box } from './MarkBar';
 
 const KINDS: [Kind, string][] = [['all', 'All'], ['highlight', 'Highlights'], ['note', 'Notes'], ['bookmark', 'Bookmarks']];
@@ -29,6 +30,8 @@ type Props = {
   /** null while there is no line to bookmark */
   onBookmark: (() => void) | null;
   onRemoveLabel: (l: Label) => void;
+  /** the marks shown, as Markdown: to the clipboard or a file */
+  onExport: (groups: Group[], to: 'copy' | 'file') => void;
   onClose: () => void;
 };
 
@@ -48,9 +51,11 @@ export function MarksPanel(p: Props) {
   );
 }
 
-function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onClose, f, setF }: Props & { f: Filter; setF: (f: Filter) => void }) {
+function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExport, onClose, f, setF }: Props & { f: Filter; setF: (f: Filter) => void }) {
   const { list } = useLabels();
   const field = useRef<HTMLInputElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const { groups, chips } = useMemo(() => listMarks(marks, list, sections, f), [marks, list, sections, f]);
   const name = (m: Mark) => nameOf(list.find((l) => l.id === m.label));
   const toggle = (id: string) => { const only = new Set(f.only); if (!only.delete(id)) only.add(id); setF({ ...f, only }); };
@@ -108,7 +113,14 @@ function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onClose
           </section>
         ))}
       </div>
-      <div className="mk-foot"><button className="btn btn-sm" disabled={!onBookmark} onClick={() => onBookmark?.()}><Icon n="bookmark" c="icon-sm" /> Bookmark this line</button></div>
+      <div className="mk-foot"><button className="btn btn-sm" disabled={!onBookmark} onClick={() => onBookmark?.()}><Icon n="bookmark" c="icon-sm" /> Bookmark this line</button>
+        <button className="btn btn-ghost btn-sm btn-icon mk-out" aria-label="Export these marks" title="Export these marks" aria-haspopup="menu" aria-expanded={!!menu} disabled={!groups.length}
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right, y: r.bottom + 4 }); }}><Icon n="download" /></button>
+        {menu && <Menu x={menu.x} y={menu.y} alignRight onClose={closeMenu} label="Export these marks" items={[
+          { icon: 'copy', label: 'Copy as Markdown', onClick: () => onExport(groups, 'copy') },
+          { icon: 'download', label: 'Save as Markdown…', onClick: () => onExport(groups, 'file') },
+        ]} />}
+      </div>
     </>
   );
 }
