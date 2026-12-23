@@ -82,7 +82,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             // setup brings FFmpeg back (Settings › Setup); try again later
             Err(e) if e.starts_with("FFmpeg is missing") => std::thread::sleep(Duration::from_secs(300)),
             Err(e) => {
-                eprintln!("compress {}: {e}", b.id);
+                crate::log::book(&b, &format!("couldn't make the audio smaller: {e}"));
                 // a file FFmpeg can't make smaller is left as it is, and never tried again
                 let _ = update_book(&app, &s, &b.id, |x| x.compressed = true);
             }

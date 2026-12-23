@@ -57,6 +57,14 @@ export const api = {
   /** every book and setting to the Recycle Bin; returns the settings that are left (defaults, folders kept) */
   deleteAllData: () => invoke<Settings>('delete_all_data'),
   openBooksFolder: () => invoke<void>('open_books_folder'),
+  /** the log's last lines, without titles, links, paths or the Windows user name (src-tauri/src/log.rs) */
+  recentLog: (n: number) => invoke<string[]>('recent_log', { n }),
+  openLogsFolder: () => invoke<void>('open_logs_folder'),
+  logScreenError: (text: string) => invoke<void>('log_screen_error', { text }),
+  /** "Windows 11 (26300)" */
+  windowsVersion: () => invoke<string>('windows_version'),
+  /** opens a web page (https only) in the browser */
+  openLink: (url: string) => invoke<void>('open_link', { url }),
   books: () => invoke<Book[]>('list_books'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),

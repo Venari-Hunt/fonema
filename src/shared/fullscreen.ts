@@ -43,7 +43,7 @@ export function initFullscreen() {
     if (e.key === 'F11') { e.preventDefault(); toggleFullscreen(); return; }
     // Esc leaves full screen only when it has nothing else to close (a menu, a popover or a field keeps it)
     if (e.key === 'Escape' && full && !(e.target as HTMLElement).closest?.('input, textarea, select')
-      && !document.querySelector('.menu, .pop-open, .s-sync-pop, .overlay, dialog[open], [aria-expanded="true"]')) setFullscreen(false);
+      && !document.querySelector('.menu.floating, .pop-open, .s-sync-pop, .overlay, dialog[open], [aria-expanded="true"]')) setFullscreen(false);
   }, true);
 }
 

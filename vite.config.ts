@@ -44,6 +44,7 @@ function mockBooks(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), ...(mode === 'mock' ? [mockBooks()] : [])],
+  define: { __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 10)) }, // Help › About
   clearScreen: false,
   server: { port: mode === 'mock' ? 1430 : 1420, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },
   build: { target: 'es2022' },

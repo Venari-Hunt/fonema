@@ -12,11 +12,16 @@ import { Reader } from './reader/Reader';
 import { FirstOpen } from './first/FirstOpen';
 import { Intro } from './first/Intro';
 import { Settings } from './settings/Settings';
+import { Help } from './help/Help';
+import { Shortcuts } from './help/Shortcuts';
 import { refreshSetup, runSetup, setupDone } from './shared/setup';
 
-type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string } | { s: 'settings'; back: Screen };
+type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
 
-export function App() {
+/** The shortcuts sheet stays through every change of screen. */
+export const App = () => <><Screens /><Shortcuts /></>;
+
+function Screens() {
   const [settings, setSettings] = useState<S | null>(null);
   const [booksIn, setBooksIn] = useState(false);
   const [books, setBooks] = useState<Book[]>([]);
@@ -62,7 +67,7 @@ export function App() {
       if (!r) return;
       const was = r.screen as Screen | null;
       const known = (s: Screen | null): s is Screen =>
-        !!s && (s.s === 'library' || (s.s === 'reader' && all.some((b) => b.id === s.id)) || (s.s === 'settings' && known(s.back)));
+        !!s && (s.s === 'library' || (s.s === 'reader' && all.some((b) => b.id === s.id)) || ((s.s === 'settings' || s.s === 'help') && known(s.back)));
       if (place && all.some((b) => b.id === place.book)) setResume(place);
       if (known(was)) { if (was.s === 'reader') setAutoplay(!!place?.playing); setScreen(was); }
       if (r.from === 'mock') return; // mock mode's ?open= jump (src/dev/mock.ts) is no update
@@ -113,15 +118,20 @@ export function App() {
       onOpen={() => { closeReady(); open(readyBook.id); }} onClose={closeReady} />
   );
 
-  const toasts = <><UpdateToast />{updated && <UpdatedToast version={updated.version} where={updated.where} onClose={closeUpdated} />}</>;
+  const toasts = <><UpdateToast />{updated && <UpdatedToast version={updated.version} where={updated.where} onNews={() => setScreen({ s: 'help', back: screen.s === 'help' || screen.s === 'settings' ? screen.back : screen, at: 'news' })} onClose={closeUpdated} />}</>;
 
   if (screen.s === 'intro') {
     return <>{toasts}<Intro startDefault={settings.startDefault} onDone={() => { introDone(); api.books().then(setBooks); setScreen({ s: 'library' }); }} /></>;
   }
-  if (screen.s === 'settings') {
+  if (screen.s === 'settings' || screen.s === 'help') {
     const back = screen.back;
     const bk = back.s === 'reader' ? books.find((b) => b.id === back.id) : lastOpened?.openedAt ? lastOpened : undefined;
-    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onIntro={() => setScreen({ s: 'intro' })}
+    const backLabel = back.s === 'reader' && bk ? bk.title : 'Library';
+    if (screen.s === 'help') {
+      return <>{ready}{toasts}<Help jump={screen} onIntro={() => setScreen({ s: 'intro' })}
+        nav={[{ label: backLabel, onClick: () => setScreen(back) }, { label: 'Settings', onClick: () => setScreen({ s: 'settings', back }) }, { label: 'Help', on: true }]} /></>;
+    }
+    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={backLabel} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onHelp={() => setScreen({ s: 'help', back })}
       onDeleted={(s) => { setSettings(s); setBooks([]); setScreen({ s: 'library' }); }} /></>;
   }
   if (screen.s === 'reader' && current) {
@@ -137,7 +147,7 @@ export function App() {
   }
   return (
     <>
-      <Library books={books} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} />
+      <Library books={books} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
       {toasts}
       {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>

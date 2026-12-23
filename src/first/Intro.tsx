@@ -12,7 +12,7 @@ import { FREE } from './domain/sample';
 
 /**
  * First start (approved mock: proto/mock-intro.src.html, 2026-12-23): three screens that teach by doing, while setup
- * downloads. Settings › Setup replays it.
+ * downloads. Help replays it.
  */
 export function Intro({ startDefault, onDone }: { startDefault: Settings['startDefault']; onDone: () => void }) {
   const [step, setStep] = useState(1);

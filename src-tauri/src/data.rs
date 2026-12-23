@@ -106,6 +106,9 @@ pub async fn delete_all_data(app: AppHandle, s: State<'_, Arc<Shared>>) -> Resul
         let fresh = s.settings.lock().unwrap().cleared();
         *s.settings.lock().unwrap() = fresh.clone();
         let _ = std::fs::remove_file(s.config_dir.join("restore.json"));
+        if let Some(logs) = crate::log::dir() {
+            let _ = library::recycle(&logs);
+        }
         for id in &ids {
             let _ = app.emit("book-removed", id.clone());
         }

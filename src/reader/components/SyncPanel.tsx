@@ -62,7 +62,7 @@ export function SyncPanel(p: Props) {
   // Space taps and [ ] nudge while this is open (before the reader's own Space, which plays and pauses)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea')) return;
+      if ((e.target as HTMLElement).closest('input, textarea, dialog[open]')) return;
       if (mode === 'tap' && e.key === ' ') { e.preventDefault(); e.stopPropagation(); tap(); }
       if (mode === 'nudge' && (e.key === '[' || e.key === ']')) { e.preventDefault(); setD((v) => Math.round((v + (e.key === ']' ? 0.1 : -0.1)) * 10) / 10); }
       if (e.key === 'Escape') { e.stopPropagation(); p.onClose(); }

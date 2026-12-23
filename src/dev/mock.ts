@@ -3,7 +3,7 @@
  * and checks, never touching the real app or its books. Books are read from /mock-books/ (vite.config.ts); every change
  * (place, look, voices) lives in this page only.
  *
- * URL options: ?open=<book id> opens the reader on it (through the after-update restore), ?screen=settings opens Settings,
+ * URL options: ?open=<book id> opens the reader on it (through the after-update restore), ?screen=settings|help opens Settings or Help (&log=empty|failed is Help's log, &updated shows the after-update toast),
  * ?idle=<seconds> is what Windows says about the last input (to see Still listening?),
  * ?fail=<text> makes the first two books failed with that error (the first without audio), ?link=<text> is the error a link
  * look-up gives (?link=ok finds one),
@@ -32,10 +32,12 @@ const wordsOf = async (id: string) => {
 const book = (id: string) => books.find((b) => b.id === id)!;
 
 let exported = '';
-let restore: unknown = null;
+let restore: object | null = null;
 const open = q.get('open');
 if (open && books.some((b) => b.id === open)) restore = { at: Date.now(), from: 'mock', screen: { s: 'reader', id: open }, reader: null };
-if (q.get('screen') === 'settings') restore = { at: Date.now(), from: 'mock', screen: { s: 'settings', back: { s: 'library' } }, reader: null };
+const screen = q.get('screen');
+if (screen === 'settings' || screen === 'help') restore = { at: Date.now(), from: 'mock', screen: { s: screen, back: { s: 'library' } }, reader: null };
+if (q.has('updated')) restore = { ...(restore ?? { at: Date.now(), screen: { s: 'library' }, reader: null }), from: '0.0.0' };
 
 const setupMock = () => {
   const v = q.get('setup');
@@ -91,6 +93,11 @@ mockIPC(async (cmd, args) => {
     case 'plugin:window|is_fullscreen': return full;
     case 'plugin:window|set_fullscreen': full = !!a.value; return null;
     case 'plugin:window|is_maximized': return false;
+    case 'recent_log':
+      if (q.get('log') === 'failed') throw 'Couldn’t read the log.';
+      return q.get('log') === 'empty' ? [] : ['2026-12-23 09:41:02 start 0.0.0-mock', '2026-12-23 09:41:10 book 3f2a: opened', '2026-12-23 09:52:18 book 9c01: added from a link', '2026-12-23 09:52:41 book 9c01: downloading failed (try 1): HTTP Error 403: Forbidden'];
+    case 'windows_version': return 'Windows 11 (26300)';
+    case 'open_link': (window as unknown as { mockLink: unknown }).mockLink = a.url; return null;
     case 'compress_status': return { now: null, saved: 0 };
     default: return null;
   }

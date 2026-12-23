@@ -194,6 +194,9 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
         x.transcribed_to = next.min(x.duration);
         x.status = if done { "ready".into() } else { "transcribing".into() };
     })?;
+    if done {
+        crate::log::book(b, "transcribed");
+    }
     let _ = app.emit("words", b.id.clone());
     if b.find_speakers {
         learned_joins(app, s, &b.id)?;
@@ -247,6 +250,7 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         }
         Err(e) => (0.0, e),
     };
+    crate::log::book(&b, &if note.is_empty() { format!("book text matched {:.0}%", share * 100.0) } else { format!("book text: {note}") });
     let _ = update_book(app, s, id, |x| {
         x.text_share = share;
         x.text_note = note;
@@ -355,13 +359,14 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         idle_since = Instant::now();
 
         let r = if b.status == "downloading" {
-            fetch(&app, &s, &b)
+            fetch(&app, &s, &b).inspect(|_| crate::log::book(&b, "audio is here"))
         } else {
             if worker.is_none() {
                 set_now(&app, &s, Now { book: b.id.clone(), phase: "loading".into(), note: String::new() });
                 worker = match start_worker(&settings, &script) {
                     Ok(w) => Some(w),
                     Err(e) => {
+                        crate::log::book(&b, &format!("the engine didn't start: {e}"));
                         let _ = update_book(&app, &s, &b.id, |x| {
                             x.status = "failed".into();
                             x.error = e.clone();
@@ -381,6 +386,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             Ok(()) => fails = 0,
             Err(e) => {
                 fails += 1;
+                crate::log::book(&b, &format!("{} failed (try {fails}): {e}", b.status));
                 if fails >= 2 || b.status == "downloading" {
                     fails = 0;
                     let _ = update_book(&app, &s, &b.id, |x| {

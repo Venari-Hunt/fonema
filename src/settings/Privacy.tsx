@@ -49,8 +49,8 @@ export function Privacy(p: { settings: Settings; set: (patch: Partial<Settings>)
       <h3 className="sec-h">Privacy and your data</h3>
       <div className="list">
         <div className="set-prose">
-          <p><b>On this PC.</b> Your books, their words, voices, bookmarks and places are in <span className="path">{info?.booksDir ?? p.settings.booksDir}</span>. Your settings are in <span className="path">{info?.settingsDir ?? '…'}</span>. The transcription engine and voice models Fonema downloaded are in <span className="path">{info?.engineDir ?? '…'}</span>. Transcribing happens here, on your graphics card.</p>
-          <p><b>Online.</b> Fonema has no account and no tracking, and never uploads your books. It goes online only to download: the links you add (through yt-dlp), new versions of Fonema (GitHub), and the parts it sets up (GitHub, gyan.dev, PyPI and Hugging Face). With YouTube login on, yt-dlp reads your browser’s login on this PC and uses it only with the site that asks for it.</p>
+          <p><b>On this PC.</b> Your books, their words, voices, bookmarks and places are in <span className="path">{info?.booksDir ?? p.settings.booksDir}</span>. Your settings are in <span className="path">{info?.settingsDir ?? '…'}</span>. The transcription engine and voice models Fonema downloaded are in <span className="path">{info?.engineDir ?? '…'}</span>, with a small log of what Fonema did, for bug reports (no book titles or links in it). Transcribing happens here, on your graphics card.</p>
+          <p><b>Online.</b> Fonema has no account and no tracking, and never uploads your books. It goes online only to download: the links you add (through yt-dlp), new versions of Fonema (GitHub), and the parts it sets up (GitHub, gyan.dev, PyPI and Hugging Face). With YouTube login on, yt-dlp reads your browser’s login on this PC and uses it only with the site that asks for it. Help › Tell us sends nothing: you copy the message, or open it on GitHub in your browser.</p>
         </div>
         <Row title="Settings file" sub={<span role="status">{note || 'Your look and choices, for a backup or another PC. Folders and the YouTube login stay out'}</span>}>
           {before && <button className="btn btn-ghost btn-sm" onClick={undo}><Icon n="undo-2" c="icon-sm" /> Undo import</button>}
@@ -96,6 +96,7 @@ function DeleteDialog(p: { info: DataInfo | null; onClose: () => void; onDeleted
         <ul>
           <li><b>{n ? `${books(n)} (${size(p.info!.bookBytes)})` : 'Every book'}</b>: audio, book text, transcript, voice names, sync fixes, bookmarks and your place</li>
           <li><b>Your settings</b>: look, reading, sleep timer and YouTube login choice go back to the defaults</li>
+          <li><b>The log</b> for bug reports</li>
         </ul>
         <p>You can restore books from the bin. If they don’t fit in it, or are on a USB or network drive, Windows deletes them for good.</p>
         <p className="muted">The transcription engine, the voice models and your folder choices stay: nothing in them is about you.</p>

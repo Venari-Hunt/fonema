@@ -6,6 +6,7 @@ mod compress;
 mod data;
 mod jobs;
 mod library;
+mod log;
 mod media;
 mod settings;
 mod setup;
@@ -89,6 +90,7 @@ fn get_words(s: S, id: String, from: usize) -> Vec<Word> {
 #[tauri::command]
 async fn prepare_update(on: bool) -> Result<bool, String> {
     jobs::UPDATING.store(on, Ordering::SeqCst);
+    log::line(if on { "update: installing" } else { "update: didn't install" });
     if !on {
         return Ok(true);
     }
@@ -275,7 +277,13 @@ async fn run_setup(app: AppHandle, s: State<'_, Arc<Shared>>) -> Result<setup::S
     let script = s.worker_script.clone();
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Emitter;
-        setup::run(&st.python, &st.models_dir, &|step| { let _ = app.emit("setup", step); }, &|py, models| {
+        let on = |step: setup::Step| {
+            if step.state != "working" {
+                log::line(&format!("setup: {} {} {}", step.part, step.state, step.note));
+            }
+            let _ = app.emit("setup", step);
+        };
+        setup::run(&st.python, &st.models_dir, &on, &|py, models| {
             transcribe::Worker::start(py, &script, models).map(|_| ())
         })
     })
@@ -396,6 +404,7 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
     }
     library::save_book(&books, &b)?;
     drop(_g);
+    log::book(&b, if b.source.starts_with("http") { "added from a link" } else { "added from a file" });
     let _ = tauri::Emitter::emit(&app, "book", b.clone());
     Ok(b)
 }
@@ -417,7 +426,8 @@ struct BookPatch {
 
 #[tauri::command]
 fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Book, String> {
-    jobs::update_book(&app, &s, &id, |b| {
+    let (opened, retry) = (patch.opened == Some(true), patch.retry == Some(true));
+    let b = jobs::update_book(&app, &s, &id, |b| {
         // names and colors only: merges and times are the app’s, and a stale page must not undo a join made meanwhile
         if let Some(v) = patch.voices {
             for (cur, new) in b.voices.iter_mut().zip(v) {
@@ -453,7 +463,11 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
             b.error.clear();
             b.status = if b.audio.is_empty() { "downloading".into() } else { "transcribing".into() };
         }
-    })
+    })?;
+    if opened || retry {
+        log::book(&b, if opened { "opened" } else { "try again" });
+    }
+    Ok(b)
 }
 
 /// Voices of a book that sound alike (likely one reader split in two): [smaller, larger, likeness 0-1], merged ones and
@@ -552,6 +566,7 @@ fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
         let _g = s.book_lock.lock().unwrap();
         library::mark_removed(&books, &id)?;
     }
+    log::book(&Book { id: id.clone(), ..Default::default() }, "removed");
     let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
     data::recycle_later(books, vec![id]);
     Ok(())
@@ -596,6 +611,8 @@ pub fn run() {
             let home = std::env::var_os("FONEMA_HOME").map(PathBuf::from);
             let config_dir = match &home { Some(h) => h.join("config"), None => app.path().app_config_dir()? };
             setup::init(match &home { Some(h) => h.clone(), None => app.path().app_local_data_dir()? });
+            log::catch_panics();
+            log::line(&format!("start {}", app.package_info().version));
             let dev_script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("worker").join("worker.py");
             let worker_script = app
                 .path()
@@ -645,6 +662,11 @@ pub fn run() {
             data::export_settings,
             data::import_settings,
             data::delete_all_data,
+            log::recent_log,
+            log::open_logs_folder,
+            log::log_screen_error,
+            log::windows_version,
+            log::open_link,
             list_books,
             get_book,
             audio_path,

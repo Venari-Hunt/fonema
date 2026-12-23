@@ -5,13 +5,21 @@ import './styles/mock.css';
 import './styles/app.css';
 import './styles/stark.css';
 import './styles/intro.css';
+import './styles/help.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';
 import { startUpdates } from './shared/updates';
 import { initFullscreen } from './shared/fullscreen';
+import { api } from './shared/api';
 
 // mock mode only (npm run mock); the line is dropped from real builds
 if (import.meta.env.MODE === 'mock') await import('./dev/mock');
+
+// a crash on this side goes to the log too (Help › Tell us), so a report can say what broke
+// (the page's own address is cut from it: the log hides links, and with them the line numbers)
+const crash = (e: unknown) => { api.logScreenError((e instanceof Error ? e.stack ?? e.message : String(e)).replaceAll(location.origin, '')).catch(() => {}); };
+window.addEventListener('error', (e) => crash(e.error ?? e.message));
+window.addEventListener('unhandledrejection', (e) => crash(e.reason));
 
 document.body.insertAdjacentHTML('afterbegin', sprite);
 createRoot(document.getElementById('root')!).render(<App />);

@@ -1,0 +1,87 @@
+/* Help (help/), from the approved mock proto/mock-help.src.html (owner, 2026-12-23) */
+.set-col { position: relative; } /* holds the .hp-sr boxes, or they stretch the page behind the scroll */
+.hp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hp-how { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 0 48px; border-top: 1px solid var(--color-rule); }
+.hp-tabs { display: flex; flex-direction: column; }
+.stark .hp-tab { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-rule); background: none; color: var(--color-text-muted); font-size: 15px; line-height: 20px; text-align: left; cursor: pointer; }
+.hp-tab::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
+.stark .hp-tab:hover { color: var(--color-text); }
+.stark .hp-tab[aria-selected="true"] { color: var(--color-text); font-weight: 600; }
+.hp-tab[aria-selected="true"]::before { background: var(--color-accent); }
+.hp-tab:focus-visible, .hp-sum:focus-visible, .hp-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.hp-panel { min-width: 0; padding-top: 24px; }
+.hp-panel:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+.hp-pic { height: 200px; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; overflow: hidden; }
+.hp-say { min-height: 72px; margin: 16px 0 0; max-width: 64ch; font-size: 15px; line-height: 24px; color: var(--color-text-muted); text-wrap: pretty; }
+.hp-say b { color: var(--color-text); font-weight: 600; }
+.hp-pic .lines { --read-size: 20px; --read-lh: 36px; }
+.hp-pic .s-find { width: 100%; max-width: 440px; box-sizing: border-box; color: var(--color-text); }
+.hp-pic .found { margin: 0; }
+.hp-pic .menu { width: 272px; box-shadow: none; border: 1px solid var(--color-border); }
+.hp-side { display: flex; align-items: center; gap: 32px; }
+.hp-cmp { display: flex; flex-direction: column; gap: 16px; }
+.hp-cmp .segmented { align-self: flex-start; }
+.hp-cmp p { margin: 0; padding-left: 16px; border-left: 1px solid var(--color-border); font-size: 20px; line-height: 32px; }
+.hp-cmp mark { background: none; color: var(--color-negative); text-decoration: underline wavy 1px; text-underline-offset: 6px; }
+.hp-cmp.is-book mark { color: var(--color-positive); text-decoration: underline 2px; }
+.hp-voice { display: grid; gap: 8px; width: 304px; }
+.hp-kbd { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); }
+/* what's new */
+.hp-day { display: flex; justify-content: space-between; margin: 0; padding: 16px 0 8px; font-size: 13px; line-height: 20px; font-weight: 400; color: var(--color-text-muted); }
+.hp-new { border-bottom: 1px solid var(--color-rule); }
+.hp-sum { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 0 16px; min-height: 48px; padding: 8px 0; list-style: none; cursor: pointer; }
+.hp-sum::-webkit-details-marker { display: none; }
+.hp-sum > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); font-size: 14px; line-height: 20px; }
+.hp-sum b { margin-right: 8px; color: var(--color-text); font-weight: 600; font-size: 15px; }
+.hp-sum .icon { color: var(--color-text-muted); transition: rotate var(--motion-fast) var(--motion-ease-out); }
+.hp-sum:hover .icon { color: var(--color-text); }
+details[open] > .hp-sum .icon { rotate: 180deg; }
+.hp-new[open] > .hp-sum > span { white-space: normal; }
+.hp-new[open] > .hp-sum .hp-cut { display: none; }
+.hp-new p { margin: 0; padding: 0 32px 16px 0; max-width: 72ch; color: var(--color-text-muted); font-size: 14px; line-height: 24px; overflow-wrap: anywhere; }
+.hp-foot { display: flex; padding-top: 12px; }
+/* the ghost button's label, not its invisible edge, starts on the page's left line */
+.hp-foot .btn { margin-inline-start: calc(-1 * var(--space-md)); }
+.hp-foot .btn[hidden] { display: none; }
+/* tell us */
+.hp-tell { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; border-block: 1px solid var(--color-rule); }
+.hp-tell label.hp-q { font-size: 15px; line-height: 24px; font-weight: 600; }
+.hp-tell textarea.input { width: 100%; min-height: 104px; box-sizing: border-box; padding: 12px 16px; resize: vertical; font: 15px/24px var(--font-family); }
+.hp-tell textarea.input::placeholder { color: var(--color-text-muted); }
+.hp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hp-acts .check { margin-right: auto; font-size: 14px; }
+.hp-note { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.hp-note.bad { color: var(--color-negative); }
+.hp-msg > .hp-sum { min-height: 32px; padding: 4px 0; display: inline-grid; grid-template-columns: auto 16px; gap: 8px; }
+.hp-msg > .hp-sum > span { color: var(--color-text); }
+.hp-msg pre { margin: 8px 0 0; max-height: 240px; overflow: auto; padding: 16px; border: 1px solid var(--color-border); border-radius: 6px; font: 12px/20px var(--font-mono); color: var(--color-text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-msg pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* about */
+.hp-about { padding: 24px 0; border-top: 1px solid var(--color-rule); }
+.hp-about .s-read { margin: 0; }
+.hp-about > p { margin: 24px 0 16px; max-width: 64ch; font-size: 15px; line-height: 24px; color: var(--color-text-muted); text-wrap: pretty; }
+.hp-link { display: inline-block; padding-block: 2px; margin-block: -2px; color: var(--color-text); text-decoration: underline 1px color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 4px; }
+.hp-link:hover { color: var(--color-accent-ink); }
+.hp-cred { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.hp-cred th, .hp-cred td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--color-rule); text-align: left; vertical-align: top; font-weight: 400; color: var(--color-text-muted); }
+.hp-cred thead th { padding-block: 8px; font-size: 13px; }
+.hp-cred tbody th { width: 40%; color: var(--color-text); }
+.hp-cred td:last-child, .hp-cred th:last-child { width: 32%; padding-right: 0; }
+.hp-all > .hp-sum { border-bottom: 1px solid var(--color-rule); }
+.hp-all > .hp-sum > span { color: var(--color-text); font-size: 15px; }
+/* shortcuts sheet */
+.dialog.hp-sheet { width: min(840px, calc(100vw - 64px)); max-width: none; max-height: calc(100vh - 96px); padding: 0; }
+.hp-sheet .dialog-head { padding: 24px 32px 0; }
+.hp-sheet .dialog-body { padding: 16px 32px 32px; overflow: auto; max-height: calc(100vh - 176px); box-sizing: border-box; columns: 2; column-gap: 48px; }
+.hp-keys { break-inside: avoid; padding-bottom: 24px; }
+.hp-keys h3 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--color-rule); font-size: 13px; line-height: 20px; font-weight: 400; color: var(--color-text-muted); }
+.hp-keys dl { margin: 0; }
+.hp-keys dl > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; border-bottom: 1px solid var(--color-rule); font-size: 14px; line-height: 20px; }
+.hp-keys dd { margin: 0; flex: none; display: flex; align-items: center; gap: 4px; color: var(--color-text-muted); font-size: 12px; }
+.hp-keys .kbd { box-sizing: border-box; text-align: center; font: 12px/23px var(--font-mono); color: var(--color-text); }
+@media (max-width: 1000px) { .hp-how { grid-template-columns: 240px minmax(0, 1fr); gap: 0 32px; } }
+/* where a jump lands: room above, and no box, since a heading is no control */
+.hp-at { scroll-margin-top: 24px; }
+.hp-at:focus { outline: none; }
+/* the sheet has no screen of its own: this only hands it the Stark look */
+.stark.hp-sheet-host { display: contents; }
