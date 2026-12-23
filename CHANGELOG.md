@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-23
 
+- Fixed: Settings lists had a card shadow behind them on Sepia and Paper and doubled lines between rows, and dialogs on Black had no visible edge.
 - First-run intro: a new PC opens on three short screens that teach by doing, while setup downloads. Read along plays 23 seconds of a real audiobook in the reader's own lines (press Play or Space, click a word to jump, set your text size, which is kept). Your book takes a link or an audio file, or one of three free LibriVox audiobooks (The Time Machine, Sherlock Holmes, O Alienista in Portuguese). Its text shows a sentence Fonema really misheard next to the printed one, then takes the EPUB, PDF or TXT. Setup's progress stays in the footer, with every part and Try again on a click. A PC without an NVIDIA card is told so and shown the books folder instead. Skip is always there, Settings › Setup replays it, and anyone who already has books never sees it.
 - Errors in plain words everywhere: what happened and what to do, instead of a program's raw text (a full disk, a file in use, a missing drive, the graphics card out of memory, a link with nothing behind it). The raw text shows on hover. Messages about yt-dlp now point to Settings › Setup, where its Update button is.
 - Offline: Add book says you are offline and what still works (an audio file, the books you have), and looks the link up again by itself when the connection is back. A site that doesn't answer is told apart from no internet.
@@ -13,7 +14,7 @@ Newest first.
 - Settings: every section you changed shows Reset, which puts only that section back to the defaults; the same button then says Undo reset. Folders are never reset.
 - Fixed: a book restored from the Recycle Bin stayed hidden and went back to the bin at the next start. Books removed from now on come back as they were (restore the folder, then open Fonema again).
 - Fixed: changing the look and then any other setting (YouTube login, Smaller audio, updates…) saved the look from when Fonema started, so the look change was gone the next time it opened.
-- Pull requests now run the web and Rust tests on GitHub (check.yml).
+- Internal: pull requests now run the web and Rust tests on GitHub (check.yml).
 - Listen and Read share one place. Read mode now opens on the line you were hearing (or on the line you read to last, if that is further on) instead of "line 1", and the place you read to is saved with the book. Back in Listen, or when you open the book again, a note above the player says "You read ahead to 1:23:45" with the line's first words and a Continue there button; the x keeps listening where the audio stopped. The note goes away once the audio reaches that line. A piece landing while you read no longer pulls the page back to the audio. A book without chapters lists its 30-minute parts in the rail ("0:00 – 30:00"), and a long chapter shows its parts under it, so you can always see where you are and jump there. A reader (Dudu) often started listening and ended up just reading, worst in long or chapterless books.
 
 ## 2026-12-22

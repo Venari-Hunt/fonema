@@ -4,7 +4,7 @@ Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mo
 
 ## First-run intro
 
-`first/Intro.tsx` (approved mock: `proto/mock-intro.src.html`, `node proto/build-intro.mjs` builds the page). It shows when `introDone` in `settings.json` is false and there are no books; finishing or skipping it sets `introDone`, and so does starting with books. Settings › Setup › Replay opens it again. The sample's words and times (`first/domain/sample.ts`) are what the engine heard in `first/sample.opus` and are laid out by the reader's `shape()`. The link, file and book text fields are Add book's own (`add/Source.tsx`); a free book is added under its real title because one M4B has none in its tags.
+`first/Intro.tsx` (approved mock: `proto/mock-intro.src.html`, `node proto/build.mjs intro` builds the page). It shows when `introDone` in `settings.json` is false and there are no books; finishing or skipping it sets `introDone`, and so does starting with books. Settings › Setup › Replay opens it again. The sample's words and times (`first/domain/sample.ts`) are what the engine heard in `first/sample.opus` and are laid out by the reader's `shape()`. The link, file and book text fields are Add book's own (`add/Source.tsx`); a free book is added under its real title because one M4B has none in its tags.
 
 ## Books folder
 

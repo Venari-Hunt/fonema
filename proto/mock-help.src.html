@@ -1,0 +1,252 @@
+<!doctype html>
+<!-- Help, About and Feedback mock (Board: App checklist gap 2). Built by `node proto/build.mjs help` into mock-help.html, on the app's own CSS.
+     URL: ?how=0-4  &sheet (shortcuts open)  &log=ok|empty|failed  &toast (just updated)  &at=how|more|tell|news|about  &page=black|graphite|sepia|paper
+     Versions, credits and the changelog are Fonema's own; the log lines and this PC's details are samples. -->
+<html lang="en" data-iconset="solid" data-density="comfortable" data-v="A" data-focus="off" data-layout="lines" data-bright="sentence" data-page="black">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema Help (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body > svg { position: absolute; width: 0; height: 0; }
+:root { --dim: 0.6; --glow: 1.5; --trail: 2s; }
+.app { height: 100vh; overflow: hidden; }
+/* everything from here to "mock only" goes to the app (styles/help.css) */
+.set-col { position: relative; } /* holds the .hp-sr boxes, or they stretch the page behind the scroll */
+.hp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hp-how { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 0 48px; border-top: 1px solid var(--color-rule); }
+.hp-tabs { display: flex; flex-direction: column; }
+.stark .hp-tab { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-rule); background: none; color: var(--color-text-muted); font-size: 15px; line-height: 20px; text-align: left; cursor: pointer; }
+.hp-tab::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
+.stark .hp-tab:hover { color: var(--color-text); }
+.stark .hp-tab[aria-selected="true"] { color: var(--color-text); font-weight: 600; }
+.hp-tab[aria-selected="true"]::before { background: var(--color-accent); }
+.hp-tab:focus-visible, .hp-sum:focus-visible, .hp-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.hp-panel { min-width: 0; padding-top: 24px; }
+.hp-panel:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+.hp-pic { height: 200px; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; overflow: hidden; }
+.hp-say { min-height: 72px; margin: 16px 0 0; max-width: 64ch; font-size: 15px; line-height: 24px; color: var(--color-text-muted); text-wrap: pretty; }
+.hp-say b { color: var(--color-text); font-weight: 600; }
+.hp-pic .lines { --read-size: 20px; --read-lh: 36px; }
+.hp-pic .s-find { width: 100%; max-width: 440px; box-sizing: border-box; color: var(--color-text); }
+.hp-pic .found { margin: 0; }
+.hp-pic .menu { width: 272px; box-shadow: none; border: 1px solid var(--color-border); }
+.hp-side { display: flex; align-items: center; gap: 32px; }
+.hp-cmp { display: flex; flex-direction: column; gap: 16px; }
+.hp-cmp .segmented { align-self: flex-start; }
+.hp-cmp p { margin: 0; padding-left: 16px; border-left: 1px solid var(--color-border); font-size: 20px; line-height: 32px; }
+.hp-cmp mark { background: none; color: var(--color-negative); text-decoration: underline wavy 1px; text-underline-offset: 6px; }
+.hp-cmp.is-book mark { color: var(--color-positive); text-decoration: underline 2px; }
+.hp-voice { display: grid; gap: 8px; width: 304px; }
+.hp-kbd { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); }
+/* what's new */
+.hp-day { display: flex; justify-content: space-between; margin: 0; padding: 16px 0 8px; font-size: 13px; line-height: 20px; font-weight: 400; color: var(--color-text-muted); }
+.hp-new { border-bottom: 1px solid var(--color-rule); }
+.hp-sum { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; gap: 0 16px; min-height: 48px; padding: 8px 0; list-style: none; cursor: pointer; }
+.hp-sum::-webkit-details-marker { display: none; }
+.hp-sum > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); font-size: 14px; line-height: 20px; }
+.hp-sum b { margin-right: 8px; color: var(--color-text); font-weight: 600; font-size: 15px; }
+.hp-sum .icon { color: var(--color-text-muted); transition: rotate var(--motion-fast) var(--motion-ease-out); }
+.hp-sum:hover .icon { color: var(--color-text); }
+details[open] > .hp-sum .icon { rotate: 180deg; }
+.hp-new[open] > .hp-sum > span { white-space: normal; }
+.hp-new[open] > .hp-sum .hp-cut { display: none; }
+.hp-new p { margin: 0; padding: 0 32px 16px 0; max-width: 72ch; color: var(--color-text-muted); font-size: 14px; line-height: 24px; overflow-wrap: anywhere; }
+.hp-foot { display: flex; padding-top: 12px; }
+/* the ghost button's label, not its invisible edge, starts on the page's left line */
+.hp-foot .btn { margin-inline-start: calc(-1 * var(--space-md)); }
+.hp-foot .btn[hidden] { display: none; }
+/* tell us */
+.hp-tell { display: flex; flex-direction: column; gap: 16px; padding: 24px 0; border-block: 1px solid var(--color-rule); }
+.hp-tell label.hp-q { font-size: 15px; line-height: 24px; font-weight: 600; }
+.hp-tell textarea.input { width: 100%; min-height: 104px; box-sizing: border-box; padding: 12px 16px; resize: vertical; font: 15px/24px var(--font-family); }
+.hp-tell textarea.input::placeholder { color: var(--color-text-muted); }
+.hp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hp-acts .check { margin-right: auto; font-size: 14px; }
+.hp-note { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.hp-note.bad { color: var(--color-negative); }
+.hp-msg > .hp-sum { min-height: 32px; padding: 4px 0; display: inline-grid; grid-template-columns: auto 16px; gap: 8px; }
+.hp-msg > .hp-sum > span { color: var(--color-text); }
+.hp-msg pre { margin: 8px 0 0; max-height: 240px; overflow: auto; padding: 16px; border: 1px solid var(--color-border); border-radius: 6px; font: 12px/20px var(--font-mono); color: var(--color-text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-msg pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* about */
+.hp-about { padding: 24px 0; border-top: 1px solid var(--color-rule); }
+.hp-about .s-read { margin: 0; }
+.hp-about > p { margin: 24px 0 16px; max-width: 64ch; font-size: 15px; line-height: 24px; color: var(--color-text-muted); text-wrap: pretty; }
+.hp-link { display: inline-block; padding-block: 2px; margin-block: -2px; color: var(--color-text); text-decoration: underline 1px color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 4px; }
+.hp-link:hover { color: var(--color-accent-ink); }
+.hp-cred { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.hp-cred th, .hp-cred td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--color-rule); text-align: left; vertical-align: top; font-weight: 400; color: var(--color-text-muted); }
+.hp-cred thead th { padding-block: 8px; font-size: 13px; }
+.hp-cred tbody th { width: 40%; color: var(--color-text); }
+.hp-cred td:last-child, .hp-cred th:last-child { width: 32%; padding-right: 0; }
+.hp-all > .hp-sum { border-bottom: 1px solid var(--color-rule); }
+.hp-all > .hp-sum > span { color: var(--color-text); font-size: 15px; }
+/* shortcuts sheet */
+.dialog.hp-sheet { width: min(840px, calc(100vw - 64px)); max-width: none; max-height: calc(100vh - 96px); padding: 0; }
+.hp-sheet .dialog-head { padding: 24px 32px 0; }
+.hp-sheet .dialog-body { padding: 16px 32px 32px; overflow: auto; max-height: calc(100vh - 176px); box-sizing: border-box; columns: 2; column-gap: 48px; }
+.hp-keys { break-inside: avoid; padding-bottom: 24px; }
+.hp-keys h3 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--color-rule); font-size: 13px; line-height: 20px; font-weight: 400; color: var(--color-text-muted); }
+.hp-keys dl { margin: 0; }
+.hp-keys dl > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; border-bottom: 1px solid var(--color-rule); font-size: 14px; line-height: 20px; }
+.hp-keys dd { margin: 0; flex: none; display: flex; align-items: center; gap: 4px; color: var(--color-text-muted); font-size: 12px; }
+.hp-keys .kbd { box-sizing: border-box; text-align: center; font: 12px/23px var(--font-mono); color: var(--color-text); }
+@media (max-width: 1000px) { .hp-how { grid-template-columns: 240px minmax(0, 1fr); gap: 0 32px; } }
+/* mock only */
+.mk { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); }
+.mk select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; height: 24px; }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div class="app lib-app set-app stark s-set-app" id="app">
+  <div class="title-bar"><div class="title-bar-start"><svg class="icon title-bar-icon"><use href="#i-file-text"/></svg><span class="title-bar-name">Fonema</span></div>
+    <div class="mk">MOCK
+      <label>log <select id="m-log"><option>ok<option>empty<option>failed</select></label>
+      <label>page <select id="m-page"><option>black<option>graphite<option>sepia<option>paper</select></label>
+      <label>toast <select id="m-toast"><option>off<option>on</select></label></div>
+    <div class="title-bar-end"><span class="caps"><button class="cap" aria-label="Full screen">&#xE740;</button><button class="cap" aria-label="Minimize">&#xE921;</button><button class="cap" aria-label="Maximize">&#xE922;</button><button class="cap close" aria-label="Close">&#xE8BB;</button></span></div></div>
+  <header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span>
+    <nav class="s-nav" aria-label="Screens"><button><span class="s-nav-t">Library</span></button><button><span class="s-nav-t">Settings</span></button><button class="on" aria-current="page"><span class="s-nav-t">Help</span></button></nav>
+    <span class="grow"></span></header>
+  <main class="lib thin-scroll"><div class="set-col">
+    <h1 class="hp-sr">Help</h1>
+
+    <h2 class="sec-h" id="how">How to</h2>
+    <div class="hp-how"><div class="hp-tabs" role="tablist" aria-label="How to" aria-orientation="vertical" id="tabs"></div>
+      <div class="hp-panel" role="tabpanel" id="panel" tabindex="0"></div></div>
+
+    <h2 class="sec-h" id="more">More help</h2>
+    <div class="list">
+      <div class="list-row no-lead"><span class="list-main"><span class="list-title">Keyboard shortcuts</span><span class="list-sub">Every key, from any screen: press ? or Ctrl /</span></span><span class="list-trail"><button class="btn btn-sm" id="keys"><svg class="icon icon-sm"><use href="#i-list"/></svg> Show</button></span></div>
+      <div class="list-row no-lead"><span class="list-main"><span class="list-title">First-run intro</span><span class="list-sub">Three short screens: read along, add a book, add its text</span></span><span class="list-trail"><button class="btn btn-sm"><svg class="icon icon-sm"><use href="#i-play"/></svg> Replay</button></span></div>
+    </div>
+
+    <h2 class="sec-h" id="tell">Tell us</h2>
+    <div class="hp-tell">
+      <label class="hp-q" for="fb">What went wrong, or what would make Fonema better?</label>
+      <textarea class="input" id="fb" placeholder="What you did, what happened, what you expected"></textarea>
+      <details class="hp-msg"><summary class="hp-sum"><span>See the whole message</span><svg class="icon icon-sm"><use href="#i-chevron-down"/></svg></summary><pre id="msg" tabindex="0" aria-label="The whole message"></pre></details>
+      <div class="hp-acts"><label class="check"><input type="checkbox" id="withlog" checked> Add the last 50 log lines</label>
+        <button class="btn btn-ghost btn-sm" id="logs"><svg class="icon icon-sm"><use href="#i-folder"/></svg> Open logs</button>
+        <button class="btn btn-sm" id="copy"><svg class="icon icon-sm"><use href="#i-copy"/></svg> Copy message</button>
+        <button class="btn btn-sm" id="gh"><svg class="icon icon-sm"><use href="#i-external-link"/></svg> Open on GitHub</button></div>
+      <p class="hp-note" id="fb-note" role="status"></p>
+    </div>
+
+    <h2 class="sec-h" id="news">What’s new</h2>
+    <div class="list" id="new-list"></div>
+    <div class="hp-foot"><button class="btn btn-ghost btn-sm" id="older"></button></div>
+
+    <h2 class="sec-h" id="about">About</h2>
+    <div class="hp-about">
+      <div class="s-read"><span class="s-k">Version</span><span class="s-k">Built</span><span class="s-k">License</span><span></span><b>0.1.128</b><b>Dec 23, 2026</b><b>FSL 1.1</b><span></span></div>
+      <p>Made by Venari. Free to read, use, change and share, except to make a competing product. Each version turns Apache 2.0 two years after it comes out.</p>
+      <div class="hp-acts"><button class="btn btn-sm"><svg class="icon icon-sm"><use href="#i-external-link"/></svg> Source on GitHub</button><button class="btn btn-sm"><svg class="icon icon-sm"><use href="#i-file-text"/></svg> License</button></div>
+    </div>
+    <table class="hp-cred" id="cred"><caption class="hp-sr">The models that hear the words and the voices</caption></table>
+    <details class="hp-all"><summary class="hp-sum"><span>Everything else Fonema is built on</span><svg class="icon icon-sm"><use href="#i-chevron-down"/></svg></summary><table class="hp-cred" id="cred-all"><caption class="hp-sr">Libraries and tools</caption></table></details>
+  </div></main>
+<dialog class="dialog hp-sheet" id="sheet" aria-labelledby="sheet-h"><div class="dialog-head"><h2 id="sheet-h">Keyboard shortcuts</h2><button class="btn btn-ghost btn-sm btn-icon" aria-label="Close" id="sheet-x"><svg class="icon"><use href="#i-x"/></svg></button></div><div class="dialog-body thin-scroll" id="sheet-b" tabindex="0" aria-label="Shortcuts"></div></dialog>
+</div>
+<div id="toasts"></div>
+
+<script>
+const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search);
+const ic = (n, c = 'icon-sm') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+// how to: a picture made of the app's own parts, then two sentences
+const W = (s, on) => s.split(' ').map((w) => `<span class="w${on ? ' cs' : ''}${w[0] === '*' ? ' cw lit' : ''}">${w.replace('*', '')}</span>`).join(' ');
+const LN = (t, ind, s, on, cur) => `<div class="ln${cur ? ' cur' : ''}" style="--ind:${ind};--tone:var(--color-info)"><span class="gut">${t}</span><p class="txt">${W(s, on)}</p></div>`;
+const CMP = ['“Is not that <mark>a rather</mark> large thing to expect us to begin upon?” said <mark>Philby</mark>, an argumentative person with red hair.', '“Is not that <mark>rather a</mark> large thing to expect us to begin upon?” said <mark>Filby</mark>, an argumentative person with red hair.'];
+const mi = (i, t, on) => `<div class="menu-item${on ? ' active' : ''}">${ic(i)}<span class="menu-label">${t}</span></div>`;
+const HOW = [
+  ['Add a book', () => `<div class="s-find">${ic('link')}<span style="flex:1">https://youtu.be/…</span><span class="hp-kbd">Enter</span></div>
+    <div class="found"><span class="cover" style="--tone:var(--color-violet)">TM</span><span class="fd-main"><span class="list-title">The Time Machine</span><span class="list-sub">H. G. Wells · 3:39:46 · 12 chapters found</span></span></div>`,
+  '<b>Paste a link in the library’s search box and press Enter.</b> For an audio file, press Add book and drop it there. You can start listening after about a minute, while the rest is transcribed.'],
+  ['Read while you listen', () => `<div class="lines" data-screen="listen">${LN('0:07', 0, 'His gray eyes shone and twinkled,', 1)}${LN('0:09', 1, 'and his usually pale face was *flushed.', 1, 1)}${LN('0:13', 0, 'The fire burned brightly,')}${LN('0:15', 1, 'and the soft radiance of the lights')}</div>`,
+  '<b>Click any word to play from it.</b> Space plays and pauses. Switch to Read at the top to go on without the voice; Fonema keeps your place in both.'],
+  ['Fix wrong words and names', () => `<div class="hp-cmp" id="cmp"><div class="segmented" role="group" aria-label="Words"><button data-c="0">As heard</button><button data-c="1">With the book’s text</button></div><p></p></div>`,
+  '<b>Misheard names are normal, not a bug:</b> Fonema writes what it hears. Right-click the book and pick Add book text (EPUB, PDF or TXT), and the words become exactly the book’s.'],
+  ['Fix a glow that runs early or late', () => `<div class="hp-side"><div class="menu">${mi('play', 'Play from this line')}${mi('bookmark', 'Bookmark this line')}${mi('copy', 'Copy this line')}${mi('clock', 'Fix sync here…', 1)}</div></div>`,
+  '<b>Off in one spot: right-click the line and pick Fix sync here.</b> Off everywhere: move Glow timing in Settings › Glow. Bluetooth headphones need about +150 to +250 ms.'],
+  ['Name the voices', () => `<div class="hp-voice"><span class="hp-note">Name</span><span class="input" style="display:flex;align-items:center;gap:8px"><span class="vdot" style="--tone:var(--color-info)"></span>Mark Nelson</span><div class="ve-alike"><span>${ic('user')} Sounds like <b>Voice 2</b> <span class="muted tnum">94% alike</span></span><span class="ve-acts"><span class="btn btn-sm">Same reader</span><span class="btn btn-ghost btn-sm">Different</span></span></div></div>`,
+  '<b>Click a voice’s name beside the text to rename or recolor it.</b> If one reader was split in two, answer Same reader and every line joins; you can split them again later.'],
+];
+let how = Math.min(HOW.length - 1, +(q.get('how') || 0));
+$('#tabs').innerHTML = HOW.map(([t], i) => `<button class="hp-tab" role="tab" id="tab-${i}" aria-controls="panel">${t}</button>`).join('');
+function show(i, focus) {
+  how = i;
+  [...$('#tabs').children].forEach((b, k) => { b.setAttribute('aria-selected', k === i); b.tabIndex = k === i ? 0 : -1; if (k === i && focus) b.focus(); });
+  $('#panel').setAttribute('aria-labelledby', `tab-${i}`);
+  $('#panel').innerHTML = `<div class="hp-pic">${HOW[i][1]()}</div><p class="hp-say">${HOW[i][2]}</p>`;
+  if (i === 2) { const c = $('#cmp'); const set = (n) => { c.querySelector('p').innerHTML = CMP[n]; c.classList.toggle('is-book', !!n); c.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === n)); }; c.querySelectorAll('button').forEach((b, k) => { b.onclick = () => set(k); }); set(0); }
+}
+$('#tabs').onclick = (e) => { const i = [...$('#tabs').children].indexOf(e.target.closest('.hp-tab')); if (i >= 0) show(i); };
+$('#tabs').onkeydown = (e) => { const n = HOW.length, to = { ArrowDown: (how + 1) % n, ArrowUp: (how + n - 1) % n, Home: 0, End: n - 1 }[e.key]; if (to !== undefined) { e.preventDefault(); show(to, true); } };
+
+// shortcuts: read from the source (Reader.tsx, Library.tsx, SyncPanel.tsx, fullscreen.ts)
+const KEYS = [
+  ['Everywhere', [['This list', ['?'], ['Ctrl', '/']], ['Full screen, in and out', ['F11']], ['Close what is on top', ['Esc']]]],
+  ['Reader', [['Play or pause', ['Space']], ['Find in the book', ['Ctrl', 'F']], ['Go to the first match', ['Enter']], ['Bigger or smaller text', ['Ctrl', '+'], ['Ctrl', '−']], ['Menu of the line you are on', ['Shift', 'F10']]]],
+  ['Library', [['Find a book, or paste a link', ['Ctrl', 'K']], ['Add the link you pasted', ['Enter']]]],
+  ['On the progress line', [['Back or forward 5 seconds', ['←'], ['→']], ['Back or forward 1 minute', ['PgDn'], ['PgUp']], ['Start or end of the book', ['Home'], ['End']]]],
+  ['In Fix sync', [['Mark the word as you hear it', ['Space']], ['Nudge earlier or later', ['['], [']']]]],
+];
+$('#sheet-b').innerHTML = KEYS.map(([g, ks]) => `<section class="hp-keys"><h3>${g}</h3><dl>${ks.map(([t, ...c]) => `<div><dt>${t}</dt><dd>${c.map((k) => k.map((x) => `<kbd class="kbd">${x}</kbd>`).join('')).join('<span>or</span>')}</dd></div>`).join('')}</dl></section>`).join('');
+const sheet = $('#sheet'), openSheet = () => { if (!sheet.open) sheet.showModal(); };
+$('#keys').onclick = openSheet; $('#sheet-x').onclick = () => sheet.close();
+sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
+document.addEventListener('keydown', (e) => { if ((e.key === '?' && !e.target.closest('input, textarea, select')) || (e.ctrlKey && e.key === '/')) { e.preventDefault(); sheet.open ? sheet.close() : openSheet(); } });
+
+// tell us
+const LOG = ['09:41:02 start 0.1.128', '09:41:03 setup: every part is here', '09:41:10 book 3f2a: opened at 1:23:45', '09:52:18 book 9c01: added from a link', '09:52:41 book 9c01: download failed: HTTP 403', '09:52:44 book 9c01: try 2 of 2', '09:53:07 book 9c01: failed'];
+function tell() {
+  const log = $('#m-log').value, on = $('#withlog').checked && log === 'ok';
+  $('#withlog').disabled = log !== 'ok'; if (log !== 'ok') $('#withlog').checked = false;
+  $('#msg').textContent = `${$('#fb').value.trim() || '(your words go here)'}\n\nFonema 0.1.128 · Windows 11 (26300) · NVIDIA GeForce RTX 3060${on ? `\n\nLast log lines\n${LOG.join('\n')}` : ''}`;
+  note(log === 'failed' ? 'Couldn’t read the log, so the message goes without it. Open logs shows the folder.' : log === 'empty' ? 'The log is empty so far, so the message goes without it.' : 'Nothing is sent by itself. The log has no book titles or Windows user name. GitHub is public and needs an account; a copied message can go in any chat.', log === 'failed');
+}
+const note = (t, bad) => { $('#fb-note').textContent = t; $('#fb-note').classList.toggle('bad', !!bad); };
+const need = () => { if ($('#fb').value.trim()) return false; note('Write a line first, so we know what to look at.', true); $('#fb').focus(); return true; };
+$('#fb').oninput = tell; $('#withlog').onchange = tell; $('#m-log').onchange = tell;
+$('#copy').onclick = () => { if (!need()) note('Copied. Paste it in a chat or an email.'); };
+$('#gh').onclick = () => { if (!need()) note('Your browser opens a new GitHub issue with the message filled in. You press Submit there.'); };
+
+// what's new
+const NEWS = /*NEWS*/;
+const day = (d) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const FIRST = 5;
+let days = 0; // 0: the newest five; n: the newest n days, whole
+function news() {
+  const part = days ? NEWS.slice(0, days) : [{ ...NEWS[0], items: NEWS[0].items.slice(0, FIRST) }], more = NEWS[days];
+  $('#new-list').innerHTML = part.map((d) => `<h3 class="hp-day">${day(d.date)}</h3>` + d.items.map(([a, b]) => `<details class="hp-new"><summary class="hp-sum"><span><b>${esc(a)}</b><span class="hp-cut">${esc(b)}</span></span>${ic('chevron-down')}</summary><p>${esc(b)}</p></details>`).join('')).join('');
+  $('#older').hidden = !more;
+  if (more) $('#older').innerHTML = `${ic('history')} Show ${days ? '' : `all ${more.items.length} from `}${day(more.date)}`;
+}
+$('#older').onclick = () => { days++; news(); };
+
+// credits, from THIRD_PARTY_NOTICES.md
+const a = (t) => `<a class="hp-link" href="#about">${t}</a>`;
+const table = (head, rows) => `<thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([n, u, l]) => `<tr><th scope="row">${a(n)}</th><td>${u}</td><td>${l}</td></tr>`).join('')}</tbody>`;
+$('#cred').insertAdjacentHTML('beforeend', table(['Model', 'What it does here', 'Credit and license'], [
+  ['NVIDIA Parakeet-TDT-0.6B-v3', 'Words and their timing', '© NVIDIA, CC-BY-4.0'], ['pyannote speaker-diarization-community-1', 'Telling voices apart', '© pyannoteAI (Hervé Bredin and the pyannote.audio team), CC-BY-4.0']]));
+$('#cred-all').insertAdjacentHTML('beforeend', table(['Part', 'What it does here', 'License'], [
+  ['dialogrs, scriptrs, speakrs', 'Running the models', 'Apache-2.0'], ['yt-dlp', 'Getting audio from links', 'Unlicense'], ['FFmpeg', 'Reading and cutting audio', 'GPL-3.0 (gyan.dev build)'], ['uv and Python 3.12', 'Setting up the engine', 'MIT or Apache-2.0; PSF License'], ['NVIDIA CUDA libraries', 'Using the graphics card', 'NVIDIA Software License'],
+  ['Tauri 2', 'App window, dialogs, updates', 'MIT or Apache-2.0'], ['React', 'Interface', 'MIT'], ['serde, serde_json', 'Saving books and settings', 'MIT or Apache-2.0'], ['sysinfo', 'Seeing when a game runs', 'MIT'], ['zip', 'Reading EPUB files', 'MIT'], ['pdf-extract', 'Reading PDF book text', 'MIT'], ['The Time Machine, read by Mark Nelson', 'The intro’s sample', 'LibriVox, public domain']]));
+
+$('#m-toast').onchange = () => { $('#toasts').innerHTML = $('#m-toast').value === 'on' ? `<div class="toast flat ready-toast lib-toast" role="status">${ic('circle-check', '')}<div class="toast-body"><p class="toast-title">Updated to 0.1.128</p><p>Everything is where you left it.</p></div><div class="toast-side"><button class="btn btn-sm" id="see">What’s new</button><button class="toast-close" aria-label="Close" id="tx">${ic('x', '')}</button></div></div>` : ''; const off = () => { $('#m-toast').value = 'off'; $('#toasts').innerHTML = ''; }; if ($('#see')) { $('#see').onclick = () => { off(); $('#news').scrollIntoView(); }; $('#tx').onclick = off; } };
+const pageColor = () => { const p = $('#m-page').value, d = document.documentElement; d.dataset.page = p; if (['sepia', 'paper'].includes(p)) d.dataset.theme = 'light'; else delete d.dataset.theme; };
+$('#m-page').onchange = pageColor;
+document.querySelectorAll('a').forEach((x) => { x.onclick = (e) => e.preventDefault(); });
+if (q.has('log')) $('#m-log').value = q.get('log');
+if (q.has('page')) $('#m-page').value = q.get('page');
+if (q.has('toast')) { $('#m-toast').value = 'on'; $('#m-toast').onchange(); }
+pageColor(); show(how); tell(); news();
+if (q.has('at')) $('#' + q.get('at')).scrollIntoView();
+if (q.has('sheet')) openSheet();
+</script>
+</body></html>
