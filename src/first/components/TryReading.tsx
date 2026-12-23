@@ -3,7 +3,8 @@ import { clock } from '../../shared/format';
 import { setLook, SHOW, useLook } from '../../shared/look';
 import { Icon, Range } from '../../shared/ui';
 import { SAMPLE, SAMPLE_READER, SAMPLE_SECONDS } from '../domain/sample';
-import sample from '../sample.opus';
+// inline: Tauri serves built files without byte ranges, which seeking in audio needs
+import sample from '../sample.opus?inline';
 
 export type Tried = 'play' | 'jump' | 'size';
 const VOICE = { '--tone': 'var(--color-info)' } as React.CSSProperties;
