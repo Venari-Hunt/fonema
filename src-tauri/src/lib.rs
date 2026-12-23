@@ -4,6 +4,7 @@ mod sync;
 mod busy;
 mod compress;
 mod data;
+mod direct;
 mod jobs;
 mod library;
 mod log;

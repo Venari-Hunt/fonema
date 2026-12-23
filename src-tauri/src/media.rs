@@ -22,6 +22,7 @@ pub fn cmd(program: impl AsRef<OsStr>) -> Command {
 static TOOLS: OnceLock<PathBuf> = OnceLock::new();
 const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
 /// The UI knows it by its start (src/shared/errors.ts).
+pub const NO_CURL: &str = "Windows’ curl is missing, so Fonema can’t download what it needs.";
 const OFFLINE: &str = "This PC is offline. Connect to the internet and try again.";
 const YTDLP_MISSING: &str = "yt-dlp is missing. Get it with one click: Get yt-dlp here or in Settings › Setup.";
 
@@ -95,14 +96,22 @@ pub fn get_ytdlp() -> Result<Tool, String> {
     Ok(t)
 }
 
-/// One file from the internet with Windows' own curl.exe (Windows 10 and 11 ship it), so no HTTP library is needed.
+/// Windows' own curl.exe (Windows 10 and 11 ship it), so no HTTP library is needed; without the user's .curlrc.
+pub fn curl() -> Command {
+    let own = std::env::var_os("SystemRoot").map(|r| Path::new(&r).join("System32\\curl.exe")).filter(|p| p.exists());
+    let mut c = cmd(own.unwrap_or_else(|| "curl.exe".into()));
+    c.arg("-q");
+    c
+}
+
+/// One file from the internet.
 pub fn download_file(url: &str, to: &Path) -> Result<(), String> {
-    let out = cmd("curl.exe")
+    let out = curl()
         .args(["-L", "-f", "-sS", "--retry", "3", "-o"])
         .arg(to)
         .arg(url)
         .output()
-        .map_err(|_| "Windows’ curl is missing, so Fonema can’t download what it needs.".to_string())?;
+        .map_err(|_| NO_CURL.to_string())?;
     if !out.status.success() {
         let _ = std::fs::remove_file(to);
         let why = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").trim().to_string();
@@ -138,12 +147,17 @@ fn chapters_from(v: &serde_json::Value, start_key: &str, title_key: &str) -> Vec
 }
 
 /// Whether this PC reaches the internet, asked only after something failed. GitHub, because Fonema already goes there.
-fn online() -> bool {
+pub fn online() -> bool {
     use std::net::{TcpStream, ToSocketAddrs};
     ("github.com", 443)
         .to_socket_addrs()
         .map(|a| a.take(2).any(|x| TcpStream::connect_timeout(&x, std::time::Duration::from_secs(3)).is_ok()))
         .unwrap_or(false)
+}
+
+/// Nothing came back: the site, or this PC's connection. `raw` goes on the second line, for the detail.
+pub fn no_answer_words(raw: &str) -> String {
+    if online() { format!("The site didn’t answer. Check the link, then try again.\n{raw}").trim().to_string() } else { OFFLINE.into() }
 }
 
 /// yt-dlp never got an answer (its texts, 2026-12-23), as opposed to a site that said no.
@@ -274,12 +288,20 @@ pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
 
 /// A link straight to an audio file (an archive.org or podcast MP3), not a page.
 pub fn is_audio_file_link(url: &str) -> bool {
+    audio_ext(url).is_some()
+}
+
+/// The audio type a link ends in.
+pub fn audio_ext(url: &str) -> Option<&'static str> {
     let path = url.split(['?', '#']).next().unwrap_or("").to_lowercase();
-    ["mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav"].iter().any(|e| path.ends_with(&format!(".{e}")))
+    ["mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav"].into_iter().find(|e| path.ends_with(&format!(".{e}")))
 }
 
 /// Downloads the best audio to `dir/audio.<ext>`; returns the file name.
 pub fn download(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
+    if is_audio_file_link(url) {
+        return crate::direct::download(url, dir, on_progress);
+    }
     match fetch(url, dir, "", on_progress) {
         Err(stderr) if !cookies.is_empty() && wants_login(&stderr) => fetch(url, dir, cookies, on_progress),
         r => r,
