@@ -18,12 +18,16 @@ pub struct Matched {
     /// Word ranges (start, end exclusive) the transcript did not hear, timed by sharing the time around them: where the
     /// glow can drift (docs/sync-fix.md, step 2).
     pub guessed: Vec<(usize, usize)>,
+    /// Words a paragraph of the book starts at; empty when the file doesn't tell (a PDF).
+    pub paras: Vec<usize>,
 }
 
 /// Everything a book file gives besides its words (owner, 2026-12-21: "getting the data out of the epub").
 #[derive(Default)]
 pub struct BookText {
     pub words: Vec<String>,
+    /// First word of each paragraph, heading or list item, in order.
+    pub paras: Vec<usize>,
     /// Table of contents: (index of the entry's first word, title), in reading order.
     pub marks: Vec<(usize, String)>,
     pub title: String,
@@ -40,16 +44,20 @@ pub fn book_text(path: &Path) -> Result<BookText, String> {
     if ext == "epub" {
         return epub_book(path);
     }
+    let mut book = BookText::default();
     let text = match ext.as_str() {
         "txt" => {
             let bytes = std::fs::read(path).map_err(|e| format!("Couldn’t read the book text: {e}"))?;
             // plain-text books mark italics as _word_
-            decode_text(&bytes).replace('_', "")
+            let text = decode_text(&bytes).replace('_', "").replace("\r\n", "\n");
+            push_tokens(&mut book, &text.replace("\n\n", PARA));
+            return Ok(book);
         }
         "pdf" => pdf_text(path)?,
         _ => return Err("This book text format isn’t supported.".into()),
     };
-    Ok(BookText { words: tokens(&text), ..Default::default() })
+    book.words = tokens(&text);
+    Ok(book)
 }
 
 /// UTF-8 (with or without BOM), else Windows-1252 as most old TXT books are.
@@ -135,7 +143,7 @@ fn epub_book(path: &Path) -> Result<BookText, String> {
         let Some((full, _)) = attr(tag, "idref").and_then(|id| items.get(&id).cloned()) else { continue };
         let Some(page) = read(&full) else { continue };
         let start = book.words.len();
-        push_tokens(&mut book.words, &html_text(&page));
+        push_tokens(&mut book, &html_text(&page));
         pages.push((full, start, page));
     }
     if book.words.is_empty() {
@@ -175,16 +183,23 @@ fn epub_book(path: &Path) -> Result<BookText, String> {
     Ok(book)
 }
 
-/// Adds a page's tokens; a page that opens on a lone mark (a quote, a dash) gives it to the word before, as tokens() does.
-fn push_tokens(words: &mut Vec<String>, text: &str) {
-    for t in tokens(text) {
-        if norm(&t).is_empty() {
-            if let Some(last) = words.last_mut() {
-                last.push_str(&t);
-                continue;
-            }
+/// Between two paragraphs in a book's text (Unicode's paragraph separator, which also counts as a space).
+const PARA: &str = "\u{2029}";
+
+/// Adds a page's tokens and where its paragraphs start. One without a single word ("* * *") is an ornament: left out.
+fn push_tokens(book: &mut BookText, text: &str) {
+    for para in text.split(PARA) {
+        let mut t = tokens(para);
+        if norm(&t.concat()).is_empty() {
+            continue;
         }
-        words.push(t);
+        // a paragraph that opens on a lone mark (a dash, a quote) gives it to its first word
+        if t.len() > 1 && norm(&t[0]).is_empty() {
+            let mark = t.remove(0);
+            t[0].insert_str(0, &mark);
+        }
+        book.paras.push(book.words.len());
+        book.words.append(&mut t);
     }
 }
 
@@ -291,7 +306,11 @@ fn attr_of(s: &str, tag: &str, name: &str) -> Option<String> {
 }
 
 /// Visible text of an XHTML page: head, scripts and styles dropped, tags removed, entities decoded.
+/// Tags inside a line of text leave no trace, or a drop cap (`<span>P</span>aul`) would split its word in two; the rest
+/// (p, div, h1, li…) end a paragraph.
 fn html_text(page: &str) -> String {
+    const INLINE: [&str; 27] = ["a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em", "font", "i", "ins", "kbd", "mark", "q", "s", "samp", "small", "span", "strong", "tt", "u", "var", "wbr"];
+    const SPACE: [&str; 6] = ["br", "img", "sub", "sup", "td", "th"];
     let lower = page.to_lowercase();
     let body = lower.find("<body").map(|i| &page[i..]).unwrap_or(page);
     let mut out = String::with_capacity(body.len());
@@ -317,7 +336,12 @@ fn html_text(page: &str) -> String {
             } else if tag.starts_with("<style") {
                 skip_until = Some("</style>");
             }
-            out.push(' ');
+            let name: String = tag.trim_start_matches(['<', '/']).chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+            if SPACE.contains(&name.as_str()) {
+                out.push(' ');
+            } else if !name.is_empty() && !INLINE.contains(&name.as_str()) {
+                out.push_str(PARA);
+            }
             i = end;
         } else {
             let next = body[i..].find('<').map(|j| i + j).unwrap_or(b.len());
@@ -550,7 +574,7 @@ fn solid_edges(pairs: &[(usize, usize)]) -> &[(usize, usize)] {
 }
 
 /// The book's words with the transcript's timing. None when too little matched to trust.
-pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Option<Matched> {
+pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)], starts: &[usize]) -> Option<Matched> {
     let a: Vec<String> = heard.iter().map(|w| norm(&w.0)).collect();
     let b: Vec<String> = book.iter().map(|w| norm(w)).collect();
     let mut pairs = Vec::new();
@@ -566,9 +590,19 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Opti
 
     let mut out: Vec<Word> = heard[..first.0].to_vec();
     let mut guessed = Vec::new();
+    // a paragraph starts where the words come from another one than the word before: its own first word may not be heard
+    let (mut paras, mut open) = (vec![], None);
+    let mut place = |y: usize, at: usize| {
+        let p = Some(starts.partition_point(|&s| s <= y));
+        if p != open && !starts.is_empty() {
+            paras.push(at);
+            open = p;
+        }
+    };
     for k in 0..pairs.len() {
         let (x, y) = pairs[k];
         let h = &heard[x];
+        place(y, out.len());
         out.push((book[y].clone(), h.1, h.2, h.3));
         let Some(&(nx, ny)) = pairs.get(k + 1) else { break };
         let gap_a = &heard[x + 1..nx];
@@ -598,14 +632,19 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)]) -> Opti
         for (i, w) in gap_b.iter().enumerate() {
             let d = (t1 - t0) * chars[i] / total;
             let spk = if gap_a.is_empty() { h.3 } else { gap_a[(i * gap_a.len() / gap_b.len()).min(gap_a.len() - 1)].3 };
+            place(y + 1 + i, out.len());
             out.push((w.clone(), t, t + d, spk));
             t += d;
         }
     }
+    // what is read after the book ends
+    if !starts.is_empty() && last.0 + 1 < heard.len() {
+        paras.push(out.len());
+    }
     out.extend_from_slice(&heard[last.0 + 1..]);
     fix_names(&mut out, book);
     let chapters = chapters_at(heard, pairs, marks);
-    Some(Matched { words: out, share, chapters, guessed })
+    Some(Matched { words: out, share, chapters, guessed, paras })
 }
 
 /// Heard words left in (an intro, a stretch the matcher couldn't place) still carry the transcriber's guesses at names
@@ -718,7 +757,7 @@ mod tests {
         let book = tokens(&"Sherlock Holmes took his bottle from the corner of the mantelpiece, and his hypodermic syringe from its neat morocco case. ".repeat(3));
         let mut h = heard(&"sherlock holmes took his bottle from the corner of the mantel piece and his hypodermic syringe from its neat morocco case".repeat(3).replace("casesherlock", "case sherlock"));
         h[3].3 = 1;
-        let m = align(&h, &book, &[]).expect("matched");
+        let m = align(&h, &book, &[], &[]).expect("matched");
         assert_eq!(m.words[0].0, "Sherlock");
         assert_eq!(m.words[3], ("his".to_string(), 3.0, 3.5, 1));
         assert!(m.words.iter().any(|w| w.0 == "mantelpiece,"));
@@ -732,7 +771,7 @@ mod tests {
         // the transcript missed "worst of" in the book's "the worst of times"
         let book = tokens(story);
         let h = heard(&story.replacen("worst of ", "", 1));
-        let m = align(&h, &book, &[]).expect("matched");
+        let m = align(&h, &book, &[], &[]).expect("matched");
         assert_eq!(m.guessed.len(), 1);
         let (a, b) = m.guessed[0];
         let got: Vec<&str> = m.words[a..b].iter().map(|w| w.0.as_str()).collect();
@@ -745,7 +784,7 @@ mod tests {
         let story = "it was the best of times it was the worst of times it was the age of wisdom it was the age of foolishness it was the epoch of belief";
         let book = tokens(&format!("This eBook is for the use of anyone. {filler}{story} {filler}"));
         let h = heard(&format!("this is a librivox recording {story}"));
-        let m = align(&h, &book, &[]).expect("matched");
+        let m = align(&h, &book, &[], &[]).expect("matched");
         assert_eq!(m.words[0].0, "this");
         assert_eq!(m.words.len(), h.len());
     }
@@ -755,7 +794,7 @@ mod tests {
         let text: String = (0..40).map(|i| format!("w{i} ")).collect();
         let h: Vec<Word> = text.split_whitespace().enumerate().map(|(i, w)| (w.to_string(), i as f64, i as f64 + 1.3, 0)).collect();
         let book = tokens(&text.replace("w10 ", "w10 extra words "));
-        let m = align(&h, &book, &[]).expect("matched");
+        let m = align(&h, &book, &[], &[]).expect("matched");
         assert_eq!(m.words.len(), 42);
         assert!(m.words.windows(2).all(|p| p[1].1 >= p[0].1));
     }
@@ -763,7 +802,7 @@ mod tests {
     #[test]
     fn too_little_in_common_keeps_the_transcript() {
         let book = tokens("completely different words here that never appear");
-        assert!(align(&heard("hello there my friend how are you"), &book, &[]).is_none());
+        assert!(align(&heard("hello there my friend how are you"), &book, &[], &[]).is_none());
     }
 
     #[test]
@@ -779,6 +818,27 @@ mod tests {
     fn pdf_lines_rejoin() {
         let t = tokens(&pdf_clean("the extra-\nordinary case of the\n12\nred-headed league"));
         assert_eq!(t, vec!["the", "extraordinary", "case", "of", "the", "red-headed", "league"]);
+    }
+
+    #[test]
+    fn a_drop_cap_is_part_of_its_word() {
+        let mut b = BookText::default();
+        push_tokens(&mut b, &html_text("<body><h1>One</h1>\n<p><span class=\"cap\">P</span>aul <i>un</i>known,<sup>1</sup> he<br/>said.</p><p>* * *</p><p>— <b>Go</b>.</p></body>"));
+        assert_eq!(b.words, vec!["One", "Paul", "unknown,", "1", "he", "said.", "—Go."]);
+        assert_eq!(b.paras, vec![0, 1, 6]);
+    }
+
+    #[test]
+    fn paragraphs_follow_the_book_into_the_match() {
+        let story = "It was a warm night at the castle and the old stone kept its cold feeling. The old woman was let in by the side door and looked at him where he lay. Is he not small for his age she asked and his mother said yes.";
+        let mut b = BookText::default();
+        push_tokens(&mut b, &story.replace(". ", &format!(".{PARA}")));
+        // the reader opens with two words of his own, skips "The old" and ends with a thank you
+        let h = heard(&format!("chapter one {} thank you", story.to_lowercase().replace("the old woman", "woman")));
+        let m = align(&h, &b.words, &[], &b.paras).expect("matched");
+        let first: Vec<&str> = m.paras.iter().map(|&i| m.words[i].0.as_str()).collect();
+        assert_eq!(first, vec!["It", "The", "Is", "thank"]);
+        assert!(align(&h, &b.words, &[], &[]).unwrap().paras.is_empty());
     }
 
     #[test]
@@ -802,12 +862,13 @@ mod real_book_full {
         let t = book_text(&dir.join("book.epub")).unwrap();
         println!("title {:?} author {:?} cover {:?} marks {}", t.title, t.author, t.cover.as_ref().map(|c| (c.0.len(), c.1.clone())), t.marks.len());
         for m in t.marks.iter().take(8) { println!("  mark {} {:?}", m.0, m.1); }
-        let m = align(&heard, &t.words, &t.marks).unwrap();
+        let m = align(&heard, &t.words, &t.marks, &t.paras).unwrap();
         println!("share {:.3} chapters {}", m.share, m.chapters.len());
         for c in m.chapters.iter().take(6) { println!("  {:>8.1}s {}", c.start, c.title); }
         for c in m.chapters.iter().rev().take(3) { println!("  {:>8.1}s {}", c.start, c.title); }
         let same = m.words.iter().zip(&heard).take_while(|(a, b)| a.0 == b.0).count();
         println!("first words left as heard: {same}");
+        println!("paragraphs {} of {}, first {:?}", m.paras.len(), t.paras.len(), &m.paras[..m.paras.len().min(6)]);
         println!("{}", m.words[60..120].iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" "));
     }
 }

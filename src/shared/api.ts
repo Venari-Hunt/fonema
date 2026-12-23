@@ -74,7 +74,8 @@ export const api = {
   books: () => invoke<Book[]>('list_books'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),
-  /** word ranges whose timing the book text match guessed; n is the word count they belong to */
+  /** from the book text match: word ranges whose timing it guessed, and the words the book's paragraphs start at; n is
+   * the word count they belong to */
   /** before an update: stop the transcriber at a piece boundary (true when it stopped in time); false lets it go on */
   prepareUpdate: (on: boolean) => invoke<boolean>('prepare_update', { on }),
   saveRestore: (state: unknown) => invoke<void>('save_restore', { state }),
@@ -89,7 +90,7 @@ export const api = {
   syncRetime: (id: string, t0: number, t1: number) => invoke<number>('sync_retime', { id, t0, t1 }),
   syncInfo: (id: string) => invoke<[number, boolean]>('sync_info', { id }),
   keepAwake: (on: boolean) => invoke<void>('keep_awake', { on }),
-  guessed: (id: string) => invoke<{ n: number; ranges: [number, number][] } | null>('get_guessed', { id }),
+  guessed: (id: string) => invoke<{ n: number; ranges: [number, number][]; paras?: number[] } | null>('get_guessed', { id }),
   compressStatus: () => invoke<CompressStatus>('compress_status'),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
   probeLink: (url: string) => invoke<Found>('probe_link', { url }),

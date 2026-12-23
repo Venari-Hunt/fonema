@@ -207,6 +207,17 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     Ok(())
 }
 
+/// Books matched by an older Fonema, whose words.guessed.json lacks something newer: matched again once, at start.
+fn match_old_books(app: &AppHandle, s: &Shared) {
+    let books = s.books_dir();
+    for b in library::list_books(&books) {
+        let old = || std::fs::read_to_string(library::book_dir(&books, &b.id).join("words.guessed.json")).map_or(true, |t| !t.contains("\"paras\""));
+        if b.status == "ready" && b.text_share > 0.0 && old() {
+            match_book_text(app, s, &b.id);
+        }
+    }
+}
+
 /// Swaps the transcript's words for the book's own (spelling, names, punctuation), keeping
 /// the timing. The transcript stays in words.heard.json, so this can run again.
 pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
@@ -219,7 +230,7 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         Err(_) => library::load_words(&books, id),
     };
     let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
-        crate::align::align(&heard, &book.words, &book.marks).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())
+        crate::align::align(&heard, &book.words, &book.marks, &book.paras).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())
     });
     let mut chapters = vec![];
     let (share, note) = match result {
@@ -239,8 +250,8 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
                     crate::sync::save(&dir, &fixes)?;
                 }
                 library::save_words(&books, id, &words)?;
-                // n: the word count these ranges belong to; the reader drops them if words.json changed since
-                let guessed = serde_json::json!({ "n": m.words.len(), "ranges": m.guessed });
+                // n: the word count these belong to; the reader drops them if words.json changed since
+                let guessed = serde_json::json!({ "n": m.words.len(), "ranges": m.guessed, "paras": m.paras });
                 library::write_atomic(&dir.join("words.guessed.json"), &guessed.to_string())
             })();
             match saved {
@@ -304,6 +315,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     let mut worker: Option<Worker> = None;
     let mut idle_since = Instant::now();
     let mut fails = 0;
+    match_old_books(&app, &s);
     loop {
         let settings = s.settings.lock().unwrap().clone();
         let books = s.books_dir();

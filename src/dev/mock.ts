@@ -78,7 +78,7 @@ mockIPC(async (cmd, args) => {
     }
     case 'add_book': if (q.has('adds')) { (window as unknown as { mockAdded: unknown }).mockAdded = a.book; return null; } throw 'Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)';
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
-    case 'get_guessed': return null;
+    case 'get_guessed': return fetch(`/mock-books/${encodeURIComponent(a.id as string)}/words.guessed.json`).then((r) => r.json()).catch(() => null);
     case 'audio_path': return `/mock-books/${encodeURIComponent(a.id as string)}/${book(a.id as string).audio}`;
     case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [{ ...mark, made: mark.made || Date.now() / 1000 }] : [])].sort((x, y) => x.t0 - y.t0); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
     case 'now': return { book: '', phase: 'idle', note: '' };

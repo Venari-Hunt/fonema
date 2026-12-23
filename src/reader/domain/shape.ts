@@ -46,8 +46,11 @@ export type Shaped = { words: W[]; lines: Line[]; st?: State };
 /** Lays the transcript out like code: a sentence per statement, clauses stepped in, one idea per line.
  * Given the last result for the start of the same raw words, it shapes only the words added since (owner, 2026-12-22:
  * reshaping all of Dune's 175k words froze the reader each time a piece landed). Old words and lines stay the same
- * objects, so the part on screen can skip its re-render; only the last line, which may grow, is a new object. */
-export function shape(raw: RawWord[], prev?: Shaped): Shaped {
+ * objects, so the part on screen can skip its re-render; only the last line, which may grow, is a new object.
+ * `paras`: the words the book's own paragraphs start at, when the book text has them. */
+export function shape(raw: RawWord[], prev?: Shaped, paras?: Set<number>): Shaped {
+  // before the book's first paragraph (an audiobook's intro) and in very long ones, breaths open them as without a book
+  const firstPara = paras?.size ? Math.min(...paras) : Infinity;
   const resume = !!prev?.st && prev.st.n > 0 && prev.st.n <= raw.length;
   const start = resume ? prev!.st!.n : 0;
   const words: W[] = resume ? prev!.words.slice() : [];
@@ -57,11 +60,11 @@ export function shape(raw: RawWord[], prev?: Shaped): Shaped {
   let cur: Line | null = null;
   if (resume && lines.length) { cur = { ...lines[lines.length - 1] }; lines[lines.length - 1] = cur; }
 
-  const open = (i: number, v: number, ind: number) => {
+  const open = (i: number, v: number, ind: number, bookPara = false) => {
     if (cur) cur.to = i;
     const prev = cur;
     const label = !prev || prev.v !== v;
-    const newPara = !prev || (sentStart && opensPara(raw, i, i - para));
+    const newPara = !prev || bookPara || (sentStart && (i < firstPara || i - para > 400) && opensPara(raw, i, i - para));
     const paraLabel = newPara && (!prev || raw[para][3] !== v);
     if (newPara) para = i;
     cur = { v, ind, from: i, to: i, t0: raw[i][1], label, para: newPara, paraLabel };
@@ -76,11 +79,12 @@ export function shape(raw: RawWord[], prev?: Shaped): Shaped {
     const prev = i > 0 ? raw[i - 1] : null;
     const gap = prev ? t - prev[2] : 0;
     const voiceChange = !!cur && cur.v !== v;
-    if (voiceChange || gap > 1.6) {
+    const bookPara = i >= firstPara && !!paras?.has(i);
+    if (voiceChange || gap > 1.6 || bookPara) {
       if (!sentStart) { sn++; sentStart = true; }
     }
     if (!cur || voiceChange || sentStart) {
-      open(i, v, 0);
+      open(i, v, 0, bookPara);
     } else {
       const strong = CLAUSE.has(low) && !WEAK.has(low);
       const breakHere =

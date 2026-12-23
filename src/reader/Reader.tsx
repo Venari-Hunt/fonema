@@ -90,14 +90,19 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
   const placed = useRef('');
   const count = useRef(0);
 
-  // words: load once, then append as pieces arrive
+  // words: load once, then append as pieces arrive. What the book text match knows (guessed timing, the book's paragraphs)
+  // comes with the first ones, so the text is laid out once
+  const [guessed, setGuessed] = useState<Awaited<ReturnType<typeof api.guessed>>>(null);
   useEffect(() => {
     let live = true;
     count.current = 0;
     setRaw([]);
+    setGuessed(null);
     const pull = async () => {
-      const more = await api.words(book.id, count.current);
+      const first = count.current === 0;
+      const [more, g] = await Promise.all([api.words(book.id, count.current), first ? api.guessed(book.id).catch(() => null) : null]);
       if (!live || !more.length) return;
+      if (first) setGuessed(g);
       count.current += more.length;
       setRaw((r) => r.concat(more));
     };
@@ -105,17 +110,6 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const un = on.words((id) => { if (id === book.id) pull(); });
     const unReset = on.wordsReset((id) => { if (id === book.id) { count.current = 0; setRaw([]); pull(); } });
     return () => { live = false; un.then((f) => f()); unReset.then((f) => f()); };
-  }, [book.id]);
-
-  // where the book text match guessed the timing; reloaded when the words start over (a new match)
-  const [guessed, setGuessed] = useState<{ n: number; ranges: [number, number][] } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const pull = () => api.guessed(book.id).then((g) => { if (live) setGuessed(g); }, () => {});
-    setGuessed(null);
-    pull();
-    const un = on.wordsReset((id) => { if (id === book.id) pull(); });
-    return () => { live = false; un.then((f) => f()); };
   }, [book.id]);
 
   // updates (shared/updates.ts): never install while this plays; before one does, hand over the exact place
@@ -196,14 +190,15 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const to = people.names.map((n, k) => { const r = real.indexOf(n.toLowerCase()); return r >= 0 ? r : nvoices + k; });
     return raw.map((w, i): RawWord => (people.of[i] >= 0 ? [w[0], w[1], w[2], to[people.of[i]]] : w));
   }, [raw, people, nvoices, realNames]);
-  const last = useRef<{ raw: RawWord[]; out: Shaped } | null>(null);
+  const paras = useMemo(() => (guessed?.paras?.length && guessed.n === raw.length ? new Set(guessed.paras) : undefined), [guessed, raw]);
+  const last = useRef<{ raw: RawWord[]; paras?: Set<number>; out: Shaped } | null>(null);
   const shaped = useMemo(() => {
     const p = last.current;
-    const grew = !!p && p.raw.length > 0 && p.raw.length <= shown.length && shown[p.raw.length - 1] === p.raw[p.raw.length - 1];
-    const out = shape(shown, grew ? p!.out : undefined);
-    last.current = { raw: shown, out };
+    const grew = !!p && p.paras === paras && p.raw.length > 0 && p.raw.length <= shown.length && shown[p.raw.length - 1] === p.raw[p.raw.length - 1];
+    const out = shape(shown, grew ? p!.out : undefined, paras);
+    last.current = { raw: shown, paras, out };
     return out;
-  }, [shown]);
+  }, [shown, paras]);
   // names read from "said X" in the text, offered in the voice editor (only worked out while it is open)
   const suggested = useMemo(() => (vEdit ? suggestNames(shaped.words) : new Map()), [shaped, !!vEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   const chaps: Chap[] = useMemo(() => {
