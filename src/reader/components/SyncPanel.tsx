@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../../shared/api';
 import { clock } from '../../shared/format';
+import { plain } from '../../shared/errors';
+import { useReturnFocus } from '../../shared/focus';
 import { Icon, Segmented } from '../../shared/ui';
 import type { W } from '../domain/shape';
 
@@ -38,6 +40,8 @@ export function SyncPanel(p: Props) {
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: p.x, top: p.y });
+  useReturnFocus();
+  useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
 
   useEffect(() => { api.syncInfo(p.bookId).then(setInfo).catch(() => {}); }, [p.bookId]);
   // inside the window, like the menu it came from
@@ -61,7 +65,7 @@ export function SyncPanel(p: Props) {
       if ((e.target as HTMLElement).closest('input, textarea')) return;
       if (mode === 'tap' && e.key === ' ') { e.preventDefault(); e.stopPropagation(); tap(); }
       if (mode === 'nudge' && (e.key === '[' || e.key === ']')) { e.preventDefault(); setD((v) => Math.round((v + (e.key === ']' ? 0.1 : -0.1)) * 10) / 10); }
-      if (e.key === 'Escape') p.onClose();
+      if (e.key === 'Escape') { e.stopPropagation(); p.onClose(); }
     };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
@@ -75,7 +79,7 @@ export function SyncPanel(p: Props) {
         const n = await api.syncRetime(p.bookId, first.t, last.t);
         setInfo(([, h]) => [n, h]);
         p.onClose();
-      } catch (e) { setErr(String(e)); } finally { setBusy(false); }
+      } catch (e) { setErr(plain(e).text); } finally { setBusy(false); }
       return;
     }
     const kind = mode === 'tap' ? { kind: 'tap', n0: taps[0], n1: taps[1] } : mode === 'nudge' ? { kind: 'nudge', d } : { kind: 'heard' };
@@ -86,11 +90,11 @@ export function SyncPanel(p: Props) {
       setInfo(([, h]) => [n, h]);
       p.audio?.pause();
       p.onClose();
-    } catch (e) { setErr(String(e)); } finally { setBusy(false); }
+    } catch (e) { setErr(plain(e).text); } finally { setBusy(false); }
   };
   const undo = async () => {
     setBusy(true);
-    try { const n = await api.syncUndo(p.bookId); setInfo(([, h]) => [n, h]); } catch (e) { setErr(String(e)); } finally { setBusy(false); }
+    try { const n = await api.syncUndo(p.bookId); setInfo(([, h]) => [n, h]); } catch (e) { setErr(plain(e).text); } finally { setBusy(false); }
   };
 
   const text = p.words.slice(p.a, p.b).map((w) => w.w).join(' ');
@@ -99,7 +103,7 @@ export function SyncPanel(p: Props) {
   if (info[1]) modes.push(['heard', 'As heard']);
 
   return (
-    <div className="sleep-pop running s-sync-pop" ref={box} role="dialog" aria-label="Fix sync here" style={{ left: pos.left, top: pos.top }} onClick={(e) => e.stopPropagation()}>
+    <div className="sleep-pop running s-sync-pop" ref={box} tabIndex={-1} role="dialog" aria-label="Fix sync here" style={{ left: pos.left, top: pos.top }} onClick={(e) => e.stopPropagation()}>
       <h3>Fix sync here<button className="btn-tool" type="button" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></h3>
       <div className="s-sync-body">
         <p className="s-sync-text">“{text.length > 140 ? text.slice(0, 140) + '…' : text}”<span className="sleep-dim tnum"> {clock(first.t)}–{clock(last.e)}</span></p>

@@ -18,6 +18,27 @@ export function Segmented<T extends string>(p: {
   );
 }
 
+/** One choice of a few, as rows: one Tab stop, the arrow keys move the choice (like native radio buttons). */
+export function Radios<T extends string>(p: { label: string; value: T; options: [T, ReactNode, ReactNode][]; onChange: (v: T) => void }) {
+  const key = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = ['ArrowDown', 'ArrowRight'].includes(e.key) ? 1 : ['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const n = p.options.length, i = (p.options.findIndex(([v]) => v === p.value) + step + n) % n;
+    p.onChange(p.options[i][0]);
+    (e.currentTarget.children[i] as HTMLElement).focus();
+  };
+  return (
+    <div className="radio-list" role="radiogroup" aria-label={p.label} onKeyDown={key}>
+      {p.options.map(([v, title, sub]) => (
+        <button key={v} type="button" className="list-row radio-row interactive no-lead" role="radio" aria-checked={v === p.value} tabIndex={v === p.value ? 0 : -1} onClick={() => p.onChange(v)}>
+          <span className="list-main"><span className="list-title">{title}</span><span className="list-sub">{sub}</span></span><span className="radio-dot"></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export const Toggle = (p: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) => (
   <label className="toggle">
     <input type="checkbox" role="switch" checked={p.on} disabled={p.disabled} aria-label={p.label}

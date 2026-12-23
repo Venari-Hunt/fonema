@@ -1,5 +1,7 @@
 import { api, type Book, type Now } from '../../shared/api';
 import { clock, mins, span, speedOf } from '../../shared/format';
+import { plain } from '../../shared/errors';
+import { Retry } from '../../shared/FailNote';
 import { Arc, Icon } from '../../shared/ui';
 
 export type Chap = { title: string; start: number; end: number };
@@ -14,7 +16,7 @@ const Mark = ({ s }: { s: 'done' | 'run' | 'wait' }) =>
 /** What the "Transcribing ahead" card says, or null when the book is done. */
 export function txLine(book: Book, now: Now, chaps: Chap[], ahead: Book | undefined): { title: string; sub: string; run: boolean } | null {
   if (book.status === 'ready') return null;
-  if (book.status === 'failed') return { title: 'Transcribing stopped', sub: book.error, run: false };
+  if (book.status === 'failed') return { title: 'Transcribing stopped', sub: plain(book.error).text, run: false };
   const pct = book.duration ? Math.floor((book.transcribedTo / book.duration) * 100) : 0;
   if (now.phase === 'paused') return { title: 'Transcribing ahead', sub: 'Paused', run: false };
   if (now.phase === 'game') return { title: 'Paused for a game', sub: `${now.note} is running`, run: false };
@@ -54,6 +56,7 @@ export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; part
               </button>
             )}
           </div>
+          {book.status === 'failed' && <Retry id={book.id} />}
           <div className="tx-bar" role="progressbar" aria-label="Book transcribed" aria-valuenow={Math.floor(pct)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: pct + '%' }}></span></div>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useReturnFocus } from './focus';
 import { Icon } from './ui';
 
 export type MenuItem = { icon: string; label: ReactNode; onClick: () => void; danger?: boolean; disabled?: boolean } | 'sep';
@@ -11,6 +12,7 @@ export function Menu(p: { x: number; y: number; items: MenuItem[]; onClose: () =
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const { onClose } = p;
+  useReturnFocus();
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -25,6 +27,7 @@ export function Menu(p: { x: number; y: number; items: MenuItem[]; onClose: () =
     const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+      if (e.key === 'Tab') { e.preventDefault(); onClose(); }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)') ?? [])];

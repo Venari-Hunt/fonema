@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { api, type Book, type Now } from '../shared/api';
 import { clock, gpuShort, hms } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { Arc, Icon, TitleBar, Top } from '../shared/ui';
+import { plain } from '../shared/errors';
+import { FailNote, retryBook } from '../shared/FailNote';
 import { SetupList, setupDone, useSetup } from '../shared/setup';
 
 /** The badge text for a book's state, like the mock's ("Transcribing · 38% · playable to 3:41:00"). */
 export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'done' | 'wait' | 'fail'; text: string } {
   const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
-  if (b.status === 'failed') return { kind: 'fail', text: `Couldn’t finish · ${b.error}` };
+  if (b.status === 'failed') return { kind: 'fail', text: 'Couldn’t finish' };
   if (b.status === 'ready') {
     const n = b.voices.length;
     return { kind: 'done', text: b.textShare > 0 ? 'Ready · matched to the book text' : n > 1 ? `Ready · ${n} speakers` : 'Ready' };
@@ -87,6 +89,7 @@ function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]
         <b>{b.textShare > 0 ? <>{Math.round(b.textShare * 100)}<small>%</small></> : '—'}</b>
       </div>
       <Ruler b={b} />
+      {s.kind === 'fail' && <FailNote b={b} />}
       <div className="s-go">
         <button className="s-resume" onClick={() => onOpen(b.id, true)}>
           <span className="dot"><Icon n="play" /></span>
@@ -127,10 +130,10 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const queued = books.filter((b) => b.status !== 'ready' && b.status !== 'failed').length;
   const bookItems = (b: Book): MenuItem[] => [
     { icon: 'file-text', label: 'Open', onClick: () => p.onOpen(b.id) },
-    ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: 'Try again', onClick: () => { api.updateBook(b.id, { retry: true }); } } as MenuItem] : []),
+    ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: 'Try again', onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     { icon: 'upload', label: b.textFile ? 'Change book text…' : 'Add book text (EPUB, PDF, TXT)…', onClick: async () => {
       const f = await pickBookText();
-      if (f) api.setBookText(b.id, f).then(() => setNote(`Book text added to ${b.title}. Names and spelling get fixed once it is matched to the transcript.`), (e) => setNote(String(e)));
+      if (f) api.setBookText(b.id, f).then(() => setNote(`Book text added to ${b.title}. Names and spelling get fixed once it is matched to the transcript.`), (e) => setNote(plain(e).text));
     } },
     'sep',
     { icon: 'trash-2', label: 'Remove book…', danger: true, onClick: () => setRemoving(b) },
@@ -184,7 +187,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
               const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
               const n = liveVoices(b);
               return (
-                <button key={b.id} className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : s.text}
+                <Fragment key={b.id}>
+                <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : s.kind === 'fail' ? `${s.text}: ${plain(b.error).text}` : s.text}
                   onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
                   <Cover b={b} dir={p.booksDir} />
                   <b>{b.title}</b>
@@ -196,6 +200,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                         : fresh ? <span className="m y" title="Finished transcribing, not opened yet">NEW</span>
                           : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
                 </button>
+                {s.kind === 'fail' && b !== hero && <FailNote b={b} row />}
+                </Fragment>
               );
             })}
           </div>
@@ -232,13 +238,13 @@ function RemoveDialog(p: { book: Book; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [err, setErr] = useState('');
   useEffect(() => { ref.current?.showModal(); }, []);
-  const remove = () => api.removeBook(p.book.id).then(() => ref.current?.close(), (e) => setErr(String(e)));
+  const remove = () => api.removeBook(p.book.id).then(() => ref.current?.close(), (e) => setErr(plain(e).text));
   return (
     <dialog ref={ref} className="dialog" onClose={p.onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
       <div className="dialog-head"><h2>Remove this book?</h2></div>
       <div className="dialog-body">
         <p><b>{p.book.title}</b> leaves the library. Its audio, transcript and bookmarks go to the Recycle Bin, so you can still bring them back from there.</p>
-        {err && <p className="set-err">{err}</p>}
+        {err && <p className="set-err" role="alert">{err}</p>}
       </div>
       <div className="dialog-foot">
         <button className="btn" autoFocus onClick={() => ref.current?.close()}>Cancel</button>

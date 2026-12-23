@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, Tool } from './api';
+import { plain } from './errors';
 
 /** yt-dlp's state and the one-click download, for Settings › Sources and Add book. */
 export function useYtdlp() {
@@ -15,7 +16,7 @@ export function useYtdlp() {
       setTool(t);
       return true;
     } catch (e) {
-      setErr(String(e));
+      setErr(plain(e).text);
       return false;
     } finally {
       setBusy(false);

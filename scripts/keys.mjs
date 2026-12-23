@@ -1,0 +1,193 @@
+// Keyboard-only run of every screen in mock mode (docs/mock.md): real Tab, Enter, Esc and arrow keys over DevTools in a
+// headless Edge (muted). Checks that every stop is visible and shows its focus, that Esc closes the top layer and that the
+// focus comes back. node scripts/keys.mjs [folder for screenshots]   (needs `npm run mock` running)
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-keys-'));
+mkdirSync(out, { recursive: true });
+const BASE = 'http://localhost:1430/';
+const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const port = 9300 + Math.floor(Math.random() * 600);
+const edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'fonema-keys-p-'))}`, 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93, F10: 121, F11: 122 };
+let failed = 0;
+
+async function page(name, query, size = [1440, 900]) {
+  const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+  let id = 0;
+  const pending = new Map();
+  ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id) { pending.get(d.id)?.(d); pending.delete(d.id); } });
+  const send = (method, params = {}) => new Promise((r) => { const n = ++id; pending.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  const run = async (js) => { const r = await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(`${name}: ${r.result.exceptionDetails.exception?.description}`); return r.result.result.value; };
+  const key = async (k, shift = false) => {
+    const p = { key: k, code: k === ' ' ? 'Space' : k, windowsVirtualKeyCode: CODES[k], modifiers: shift ? 8 : 0 };
+    const text = k === 'Enter' ? '\r' : k === ' ' ? ' ' : undefined;
+    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...p, text });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...p });
+    await sleep(40);
+  };
+  const p = {
+    run, key,
+    until: async (js, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await run(js)) return true; return false; },
+    type: (text) => send('Input.insertText', { text }),
+    ok: (what, good, more = '') => { if (!good) failed++; console.log(`${good ? 'ok  ' : 'FAIL'} ${name}: ${what}${good || !more ? '' : ` (${more})`}`); },
+    shot: async (n) => { const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, `${n}.png`), Buffer.from(s.result.data, 'base64')); },
+    here: () => run(`(() => { const e = document.activeElement; return e === document.body ? 'body' : (e.getAttribute('aria-label') || e.textContent.trim().slice(0, 40) || e.className); })()`),
+    /** Tabs through the page once; returns the stops and complains about hidden or unmarked ones. */
+    walk: async (max = 120) => {
+      const stops = [];
+      // to the end first, so the pass starts at the top wherever the focus was
+      for (let i = 0; i < max; i++) { await key('Tab'); if (await run('document.activeElement === document.body')) break; }
+      for (let i = 0; i < max; i++) {
+        await key('Tab');
+        const s = await run(`(() => {
+          const e = document.activeElement;
+          if (e === document.body) return null;
+          const again = e.dataset.kseen === '1'; e.dataset.kseen = '1';
+          const ring = (x) => { const c = getComputedStyle(x); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 2; };
+          const box = [e, e.nextElementSibling, e.closest('label')].filter(Boolean);
+          let op = 1; for (let x = e.closest('label') && e.type !== 'text' ? e.closest('label') : e; x; x = x.parentElement) op *= +getComputedStyle(x).opacity;
+          const r = (e.closest('label') || e).getBoundingClientRect();
+          return { again, name: e.getAttribute('aria-label') || e.textContent.trim().slice(0, 40) || (e.labels?.[0]?.textContent ?? '').trim() || '', cls: e.tagName + '.' + e.className, ring: box.some(ring),
+            seen: op > 0.3 && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth, modal: !!e.closest('[aria-modal="true"]') };
+        })()`);
+        if (!s) { if (stops.length) break; continue; }
+        if (s.again) break;
+        stops.push(s);
+      }
+      await run(`document.querySelectorAll('[data-kseen]').forEach((e) => delete e.dataset.kseen)`);
+      const list = (f) => stops.filter(f).map((s) => s.name || s.cls).join(' | ');
+      p.ok(`${stops.length} stops, each with a visible focus`, stops.length > 0 && stops.every((s) => s.ring), list((s) => !s.ring));
+      p.ok('every stop is on screen', stops.every((s) => s.seen), list((s) => !s.seen));
+      p.ok('every stop has a name', stops.every((s) => s.name), list((s) => !s.name));
+      return stops;
+    },
+  };
+  await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await send('Page.enable');
+  await send('Page.navigate', { url: BASE + query });
+  if (!(await p.until(`!!document.querySelector('.app')`))) throw new Error(`${name}: the app did not open`);
+  await sleep(800);
+  return p;
+}
+
+const enc = encodeURIComponent;
+const OFF = enc('This PC is offline. Connect to the internet and try again.');
+const DISK = enc('Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)');
+
+const runs = {
+  library: async () => {
+    const p = await page('library', '?fresh');
+    await p.walk();
+    await p.run(`document.querySelector('.s-bk').focus()`);
+    await p.key('F10', true);
+    if (!(await p.run(`!!document.querySelector('.menu')`))) await p.key('ContextMenu');
+    p.ok('the Menu key opens a book’s menu', await p.run(`!!document.querySelector('.menu')`));
+    await p.key('ArrowUp');
+    await p.key('Enter');
+    p.ok('Remove asks first', await p.run(`!!document.querySelector('dialog[open]')`));
+    await p.key('Escape');
+    await sleep(200);
+    p.ok('Esc closes it and the book has the focus again', await p.run(`!document.querySelector('dialog[open]') && document.activeElement.classList.contains('s-bk')`), await p.here());
+  },
+  add: async () => {
+    const p = await page('add book offline', `?fresh&link=${OFF}`);
+    await p.run(`document.querySelector('.s-add').focus()`);
+    await p.key('Enter');
+    p.ok('opens on the link field', await p.run(`document.activeElement.id === 'lnk'`), await p.here());
+    await p.type('https://youtu.be/abc');
+    p.ok('says it is offline', await p.until(`document.querySelector('.alert-title')?.textContent === 'You’re offline'`));
+    await p.shot('add-offline');
+    const stops = await p.walk();
+    p.ok('Tab never leaves the dialog', stops.every((s) => s.modal), stops.filter((s) => !s.modal).map((s) => s.name).join(' | '));
+    await p.run(`document.querySelector('[role="radio"][tabindex="0"]').focus()`);
+    await p.key('ArrowDown');
+    p.ok('arrows move the choice', await p.run(`document.activeElement.getAttribute('aria-checked') === 'true' && document.activeElement.textContent.startsWith('Wait')`), await p.here());
+    const asked = await p.run('window.mockProbes');
+    await p.run(`window.dispatchEvent(new Event('online'))`);
+    p.ok('looks the link up again when back online', await p.until(`window.mockProbes === ${asked + 1}`, 3000));
+    await p.key('Escape');
+    p.ok('Esc closes it and Add book has the focus again', await p.run(`!document.querySelector('.overlay') && document.activeElement.classList.contains('s-add')`), await p.here());
+  },
+  addFails: async () => {
+    const p = await page('add book fails', '?fresh&link=ok');
+    await p.run(`document.querySelector('.s-add').click()`);
+    await sleep(100);
+    await p.type('https://youtu.be/abc');
+    await p.until(`!!document.querySelector('.found:not(:has(.arc))')`);
+    await p.run(`document.querySelector('.dialog-foot .btn-primary').click()`);
+    p.ok('plain words, keeps what was typed', await p.until(`document.querySelector('.alert-body')?.textContent.includes('The disk is full') && document.getElementById('lnk').value !== ''`));
+    await p.shot('add-disk-full');
+    await p.key('F11');
+    await p.run(`document.querySelector('.dialog-foot .btn').focus()`);
+    await p.key('Escape');
+    p.ok('Esc closes the dialog, not full screen', await p.run(`!document.querySelector('.overlay') && document.documentElement.dataset.fs === 'on'`));
+  },
+  failed: async () => {
+    const p = await page('failed books', `?fresh&fail=${DISK}`);
+    p.ok('no raw error on the page', await p.run(`!document.body.innerText.includes('os error') && document.body.innerText.includes('The disk is full')`));
+    await p.shot('library-failed');
+    await p.run(`document.querySelector('.fail-note .retry').focus()`);
+    await p.key('Enter');
+    p.ok('Try again puts it back in the queue', await p.run(`(window.mockCalls ?? []).some((c) => c.retry)`));
+    const n = await page('failed books, narrow', `?fresh&fail=${DISK}`, [960, 1032]);
+    await n.shot('library-failed-960');
+  },
+  failedReader: async () => {
+    const p = await page('failed book in the reader', `?fresh&fail=${DISK}`);
+    await p.run(`document.querySelectorAll('.s-bk')[0].click()`);
+    await sleep(1200);
+    await p.shot('reader-failed');
+    p.ok('Try again is there', await p.run(`document.querySelectorAll('.retry').length > 0`));
+    await p.run(`document.querySelector('.s-nav button').click()`);
+    await sleep(400);
+    await p.shot('library-failed-hero');
+  },
+  reader: async () => {
+    const id = await (await fetch(BASE + 'mock-books/_list')).json().then((b) => b.find((x) => /bohemia/i.test(x.id))?.id ?? b[0].id);
+    const p = await page('reader', `?fresh&open=${enc(id)}`);
+    await p.until(`!!document.querySelector('.ln')`);
+    if (await p.run(`!!document.querySelector('.overlay')`)) await p.key('Escape');
+    await sleep(300);
+    p.ok('the page has the focus', await p.run(`document.activeElement.classList.contains('page-r')`), await p.here());
+    await p.key(' ');
+    await sleep(600);
+    p.ok('Space plays and keeps following', await p.run(`!document.querySelector('audio').paused && !document.querySelector('.back-now')`));
+    await p.key(' ');
+    await p.key('F10', true);
+    if (!(await p.run(`!!document.querySelector('.menu')`))) await p.key('ContextMenu');
+    p.ok('the Menu key opens the line’s menu', await p.run(`document.querySelector('.menu')?.textContent.includes('Bookmark this line') ?? false`));
+    await p.shot('reader-menu');
+    await p.key('Escape');
+    p.ok('Esc gives the page the focus back', await p.run(`!document.querySelector('.menu') && document.activeElement.classList.contains('page-r')`), await p.here());
+    await p.run(`document.querySelector('.s-scrub').focus()`);
+    const t0 = await p.run(`document.querySelector('audio').currentTime`);
+    await p.key('ArrowRight');
+    p.ok('arrows move the place', Math.abs((await p.run(`document.querySelector('audio').currentTime`)) - t0 - 5) < 0.6);
+    for (const label of ['Reading look', 'Bookmarks', 'Sleep timer']) {
+      await p.run(`document.querySelector('button[aria-label="${label}"]').focus()`);
+      await p.key('Enter');
+      await p.key('Tab');
+      const inside = await p.run(`!!document.activeElement.closest('.sleep-pop')`);
+      await p.key('Escape');
+      p.ok(`${label}: Tab goes in, Esc comes back`, inside && (await p.run(`!document.querySelector('.sleep-pop') && document.activeElement.getAttribute('aria-label') === '${label}'`)), await p.here());
+    }
+    await p.walk(160);
+  },
+  settings: async () => { const p = await page('settings', '?fresh&screen=settings'); await p.walk(220); },
+};
+
+try {
+  for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${port}/json`); break; } catch { if (i > 50) throw new Error('Edge did not start'); await sleep(200); } }
+  const only = process.argv.slice(3);
+  await Promise.all(Object.entries(runs).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { failed++; console.log(`FAIL ${k}: ${e.message}`); })));
+} finally { edge.kill(); }
+console.log(failed ? `${failed} failed` : 'all ok', '· screenshots in', out);
+process.exit(failed ? 1 : 0);

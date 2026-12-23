@@ -201,3 +201,23 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 .set-prose .path { font-size: inherit; }
 .del-all { display: flex; flex-direction: column; gap: var(--space-sm); }
 .del-all ul { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--space-xs); }
+
+/* A book that failed: what happened, then Try again (shared/FailNote.tsx); in the library list it sits under its row */
+.fail-note { display: flex; align-items: center; gap: var(--space-md); margin-top: var(--space-xl); padding: var(--space-md) var(--space-lg); border: 1px solid var(--color-rule); border-radius: 6px; }
+.fail-note > .icon { flex: none; color: var(--color-negative); }
+.fail-note .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fail-note b { display: block; }
+.fail-note small { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+/* part of its row: no line between them, text on the title's left edge (34 cover + 12 gap) */
+.fail-note.row { flex-direction: column; align-items: flex-start; gap: var(--space-sm); margin: 0; padding: 0 0 var(--space-lg) 46px; border-width: 0 0 1px; border-radius: 0; }
+html[data-covers="off"] .fail-note.row { padding-inline-start: 0; }
+.s-bk:has(+ .fail-note) { padding-bottom: var(--space-sm); border-bottom: 0; }
+.retry-err { color: var(--color-negative); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.catch .retry, .tx-card .retry { align-self: flex-start; margin-top: var(--space-sm); }
+/* focused by script so the keys land inside; Tab shows the ring on the controls */
+.dlg:focus, .s-sync-pop:focus { outline: none; }
+/* scrolling lists clip a ring drawn outside the row */
+.s-bk:focus-visible, .chapters .chap:focus-visible, .hits .hit:focus-visible { outline-offset: -2px; }
+.page-r:focus-visible { outline-offset: -2px; }
+/* the app put the focus here, not Tab: no ring around the whole page */
+.page-r[data-quiet]:focus-visible { outline: none; }

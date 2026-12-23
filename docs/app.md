@@ -30,6 +30,14 @@ The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › G
 - Listen and Read share one place: Read mode opens on the line heard last, or on `readAt` when that is more than 15 s ahead of the audio; its place (the line 30% down the view) is saved as `readAt`. In Listen, a `readAt` still ahead shows the "You read ahead" note (Continue there, or x to drop it); it is cleared once the audio reaches it. In Read mode the engine never follows the audio, so a landing piece leaves the page where you scrolled. Chapterless books list their 30-minute parts in the rail; a long chapter lists its parts under it.
 - Reading look (`shared/look.ts`) is one store: the reader's panel and Settings › Reading edit the same values, saved in `settings.json`.
 
+## Errors and the keyboard
+
+- Every error on screen goes through `plain()` (`shared/errors.ts`, tested): Rust sends plain words, and a raw text (a Windows error, a Python or yt-dlp line) becomes its cause and what to do, by the `os error` number since Windows writes in the PC's language. The raw text stays as the hover title. Rust may send it itself on a second line. Never show `String(e)`.
+- Offline is told from a dead site in `media.rs` (`no_answer`, then `online()`, asked only after a failure). Add book looks the link up again by itself when the connection is back.
+- A failed book shows why and Try again (`shared/FailNote.tsx`) on the library's big book, under its row in the list, and in the reader.
+- Dialogs in `.overlay` use `useModal` and popovers `useReturnFocus` (`shared/focus.ts`): Tab stays in, Esc closes the top layer, the opener gets the focus back (popovers only for the keyboard, so Space still plays after a mouse click). Rows of radio choices use `Radios` (`shared/ui.tsx`).
+- Check it with `node scripts/keys.mjs` (docs/mock.md) after adding a control.
+
 ## Privacy and settings
 
 Settings › Privacy (`settings/Privacy.tsx`, `data.rs`). Its text lists every place data is kept and every site Fonema contacts: a change that stores something new or calls a new site updates it too.

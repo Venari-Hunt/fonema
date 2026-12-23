@@ -14,6 +14,7 @@ import type { SectionId } from './domain/sections';
 import { setAuto } from '../shared/updates';
 import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
 import { refreshSetup, SetupList } from '../shared/setup';
+import { plain } from '../shared/errors';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
 const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White'], ['custom', 'Custom']];
@@ -30,7 +31,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
     // the look lives in its own store: p.settings still has the one from the app's start, and saving it would undo look changes
     const s = { ...p.settings, look: getLook(), ...patch };
     if (patch.autoUpdate !== undefined) setAuto(patch.autoUpdate);
-    api.saveSettings(s).then(() => { setErr(''); p.onSettings(s); refreshSetup(); }).catch((e) => setErr(String(e)));
+    api.saveSettings(s).then(() => { setErr(''); p.onSettings(s); refreshSetup(); }).catch((e) => setErr(plain(e).text));
   };
   const pickFolder = async () => {
     const f = await open({ directory: true, defaultPath: p.settings.booksDir });
@@ -222,7 +223,7 @@ function BookText({ book }: { book: Book }) {
   const [err, setErr] = useState('');
   const pick = async () => {
     const f = await open({ multiple: false, filters: [{ name: 'Book text', extensions: ['epub', 'pdf', 'txt'] }] });
-    if (typeof f === 'string') api.setBookText(book.id, f).then(() => setErr(''), (e) => setErr(String(e)));
+    if (typeof f === 'string') api.setBookText(book.id, f).then(() => setErr(''), (e) => setErr(plain(e).text));
   };
   const sub = err || textMatch(book).long;
   return (

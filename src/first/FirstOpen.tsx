@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, type Book, type Voice } from '../shared/api';
 import { clock } from '../shared/format';
 import { setLook } from '../shared/look';
-import { Icon, Segmented } from '../shared/ui';
+import { useModal } from '../shared/focus';
+import { Icon, Radios, Segmented } from '../shared/ui';
 
 export const COLORS: [string, string][] = [['info', 'Blue'], ['violet', 'Violet'], ['teal', 'Teal'], ['warning', 'Amber'], ['positive', 'Green'], ['negative', 'Red'], ['accent', 'Accent']];
 const nextColor = (c: string) => COLORS[(COLORS.findIndex(([k]) => k === c) + 1) % COLORS.length][0];
@@ -50,10 +51,13 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
     onDone();
   };
 
+  const dlg = useRef<HTMLDivElement>(null);
+  useModal(dlg, () => save(true));
+
   return (
     <>
       <div className="scrim"></div>
-      <div className="dlg" role="dialog" aria-label="Before you start" aria-modal="true">
+      <div className="dlg" ref={dlg} tabIndex={-1} role="dialog" aria-label="Before you start" aria-modal="true">
         <div className="dialog-head"><h2>Before you start</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => save(true)}><Icon n="x" /></button></div>
         <div className="dlg-body thin-scroll">
           <p className="muted intro-p">{shown.length > 1
@@ -77,12 +81,10 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
             <div className="field"><label>Text layout</label><Segmented label="Text layout" value={layout} onChange={setLayout} options={[['lines', 'Lines'], ['book', 'Book']]} /></div>
           </div>
           <div className="field"><label>Start from</label>
-            <div className="radio-list" role="radiogroup">
-              {ch1 && (
-                <button className="list-row radio-row interactive no-lead" role="radio" aria-checked={from === 'ch'} onClick={() => setFrom('ch')}><span className="list-main"><span className="list-title">{ch1.title}</span><span className="list-sub">Skips the {clock(ch1.start)} {book.chapters[0].title.toLowerCase()}</span></span><span className="radio-dot"></span></button>
-              )}
-              <button className="list-row radio-row interactive no-lead" role="radio" aria-checked={from === 'zero'} onClick={() => setFrom('zero')}><span className="list-main"><span className="list-title">The very start</span><span className="list-sub">0:00</span></span><span className="radio-dot"></span></button>
-            </div>
+            <Radios label="Start from" value={from} onChange={setFrom} options={[
+              ...(ch1 ? [['ch', ch1.title, `Skips the ${clock(ch1.start)} ${book.chapters[0].title.toLowerCase()}`] as ['ch', string, string]] : []),
+              ['zero', 'The very start', '0:00'],
+            ]} />
           </div>
         </div>
         <div className="dialog-foot"><span className="muted foot-hint">You can change these in Settings</span><button className="btn" onClick={() => save(true)}>Skip</button><button className="btn btn-primary" onClick={() => save(false)}><Icon n="play" /> Start listening</button></div>

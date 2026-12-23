@@ -56,14 +56,16 @@ export class Engine {
     const leave = () => { if (this.follow) { this.follow = false; this.onLeave(true); } };
     on(page, 'wheel', leave, { passive: true });
     on(page, 'touchstart', leave, { passive: true });
-    on(page, 'keydown', (e) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes((e as KeyboardEvent).key)) leave(); });
+    on(page, 'keydown', (e) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes((e as KeyboardEvent).key)) leave(); });
     on(page, 'pointerdown', (e) => { if (e.target === page) leave(); });
-    on(app, 'pointermove', () => {
+    // the hidden edges stay up while the keyboard is on one of their controls, or the focus would be invisible
+    const wake = () => {
       app.classList.add('awake');
       clearTimeout(this.sleepT);
-      this.sleepT = setTimeout(() => app.classList.remove('awake'), 1500);
-      this.mouseForWord();
-    });
+      this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : app.classList.remove('awake')), 1500);
+    };
+    on(app, 'pointermove', () => { wake(); this.mouseForWord(); });
+    on(document, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Tab') wake(); });
     on(audio, 'play', () => { app.classList.add('playing'); this.onPlaying(true); this.loop(); });
     on(audio, 'pause', () => { app.classList.remove('playing'); this.onPlaying(false); this.onSave(audio.currentTime); });
     on(audio, 'seeked', () => this.paint(true));

@@ -21,7 +21,9 @@ pub fn cmd(program: impl AsRef<OsStr>) -> Command {
 /// Fonema's own tools folder (app local data): yt-dlp, FFmpeg and uv land here (setup.rs).
 static TOOLS: OnceLock<PathBuf> = OnceLock::new();
 const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
-const YTDLP_MISSING: &str = "yt-dlp is missing. Get it with one click: Get yt-dlp here or in Settings › Sources.";
+/// The UI knows it by its start (src/shared/errors.ts).
+const OFFLINE: &str = "This PC is offline. Connect to the internet and try again.";
+const YTDLP_MISSING: &str = "yt-dlp is missing. Get it with one click: Get yt-dlp here or in Settings › Setup.";
 
 pub fn set_tools_dir(dir: PathBuf) {
     let _ = TOOLS.set(dir);
@@ -104,7 +106,7 @@ pub fn download_file(url: &str, to: &Path) -> Result<(), String> {
     if !out.status.success() {
         let _ = std::fs::remove_file(to);
         let why = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").trim().to_string();
-        return Err(format!("The download didn’t finish. Check the internet and try again. {why}").trim().to_string());
+        return Err(format!("The download didn’t finish. Check the internet and try again.\n{why}").trim().to_string());
     }
     Ok(())
 }
@@ -135,8 +137,24 @@ fn chapters_from(v: &serde_json::Value, start_key: &str, title_key: &str) -> Vec
         .unwrap_or_default()
 }
 
-/// The last ERROR line yt-dlp printed, in words a person can act on.
-pub fn ytdlp_error(stderr: &str) -> String {
+/// Whether this PC reaches the internet, asked only after something failed. GitHub, because Fonema already goes there.
+fn online() -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    ("github.com", 443)
+        .to_socket_addrs()
+        .map(|a| a.take(2).any(|x| TcpStream::connect_timeout(&x, std::time::Duration::from_secs(3)).is_ok()))
+        .unwrap_or(false)
+}
+
+/// yt-dlp never got an answer (its texts, 2026-12-23), as opposed to a site that said no.
+fn no_answer(low: &str) -> bool {
+    ["failed to resolve", "getaddrinfo", "failed to establish a new connection", "unable to connect", "network is unreachable",
+     "timed out", "connection reset", "connection aborted", "remote end closed"].iter().any(|x| low.contains(x))
+}
+
+/// The last ERROR line yt-dlp printed, in words a person can act on; a text no rule knows goes on a second line, which
+/// the UI keeps as a detail.
+pub fn ytdlp_error(stderr: &str, online: fn() -> bool) -> String {
     let line = stderr
         .lines()
         .rev()
@@ -145,12 +163,24 @@ pub fn ytdlp_error(stderr: &str) -> String {
         .trim_start_matches("ERROR:")
         .trim();
     let low = line.to_lowercase();
-    if low.contains("private video") {
+    if no_answer(&low) {
+        if online() {
+            "The site didn’t answer. Check the link, then try again.".into()
+        } else {
+            OFFLINE.into()
+        }
+    } else if low.contains("http error 404") || low.contains("http error 410") {
+        "There is nothing at this link. Check it, or try another one.".into()
+    } else if low.contains("http error 429") {
+        "The site says this PC asked too many times. Wait a few minutes, then try again.".into()
+    } else if low.contains("http error 5") {
+        "The site is having trouble right now. Try again in a few minutes.".into()
+    } else if low.contains("private video") {
         "This video is private. Try another link, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("unsupported url") {
         "This site isn’t supported. Download the audio yourself and pick it as a file.".into()
     } else if low.contains("requested format") {
-        "YouTube offered no audio Fonema can take. Update yt-dlp in Settings › Sources, or download the audio yourself and pick it as a file.".into()
+        "YouTube offered no audio Fonema can take. Update yt-dlp in Settings › Setup, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("unavailable") || low.contains("not available") {
         "This video isn’t available. Try another link, or download the audio yourself and pick it as a file.".into()
     } else if low.contains("not a bot") {
@@ -158,7 +188,8 @@ pub fn ytdlp_error(stderr: &str) -> String {
     } else if low.contains("sign in") || (low.contains("age") && low.contains("confirm")) {
         "This video needs a signed-in account. Download the audio yourself and pick it as a file.".into()
     } else {
-        line.split(": ").last().unwrap_or(line).to_string()
+        let raw: String = line.chars().take(300).collect();
+        format!("Fonema couldn’t get the audio from this link. Try again, update yt-dlp in Settings › Setup, or download the audio yourself and pick it as a file.\n{raw}")
     }
 }
 
@@ -182,7 +213,7 @@ pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
     if is_audio_file_link(url) {
         // a plain audio file: its own tags say it all, yt-dlp would only add a slow round trip
         // file hosts drop a request now and then: one more try before giving up
-        let mut f = probe_file(Path::new(url)).or_else(|_| probe_file(Path::new(url))).map_err(|_| "This link isn’t an audio file Fonema can read. Check it, or download the audio yourself and pick it as a file.".to_string())?;
+        let mut f = probe_file(Path::new(url)).or_else(|_| probe_file(Path::new(url))).map_err(|_| if online() { "This link isn’t an audio file Fonema can read. Check it, or download the audio yourself and pick it as a file.".to_string() } else { OFFLINE.to_string() })?;
         let stem = url.rsplit('/').next().unwrap_or("").rsplit_once('.').map(|(s, _)| s).unwrap_or("");
         if f.title.is_empty() {
             f.title = stem.replace("%20", " ").replace('_', " ");
@@ -209,7 +240,7 @@ pub fn probe_link(url: &str, cookies: &str) -> Result<Found, String> {
         out = probe(cookies)?;
     }
     if !out.status.success() {
-        return Err(ytdlp_error(&String::from_utf8_lossy(&out.stderr)));
+        return Err(ytdlp_error(&String::from_utf8_lossy(&out.stderr), online));
     }
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
     let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
@@ -253,7 +284,7 @@ pub fn download(url: &str, dir: &Path, cookies: &str, on_progress: &mut dyn FnMu
         Err(stderr) if !cookies.is_empty() && wants_login(&stderr) => fetch(url, dir, cookies, on_progress),
         r => r,
     }
-    .map_err(|stderr| ytdlp_error(&stderr))?;
+    .map_err(|stderr| ytdlp_error(&stderr, online))?;
     std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .flatten()
@@ -364,10 +395,33 @@ mod tests {
 
     #[test]
     fn ytdlp_errors_read_like_the_mock() {
-        let e = ytdlp_error("WARNING: x\nERROR: [youtube] abc: Private video. Sign in if you've been granted access");
+        let up: fn() -> bool = || true;
+        let e = ytdlp_error("WARNING: x\nERROR: [youtube] abc: Private video. Sign in if you've been granted access", up);
         assert!(e.starts_with("This video is private."));
-        assert_eq!(ytdlp_error("ERROR: Unsupported URL: https://x.y"), "This site isn’t supported. Download the audio yourself and pick it as a file.");
-        assert!(ytdlp_error("ERROR: [youtube] abc: Requested format is not available. Use --list-formats").starts_with("YouTube offered no audio"));
+        assert_eq!(ytdlp_error("ERROR: Unsupported URL: https://x.y", up), "This site isn’t supported. Download the audio yourself and pick it as a file.");
+        assert!(ytdlp_error("ERROR: [youtube] abc: Requested format is not available. Use --list-formats", up).starts_with("YouTube offered no audio"));
+        assert!(ytdlp_error("ERROR: [generic] x: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)", up).starts_with("There is nothing"));
+        let (text, raw) = ("Fonema couldn’t get the audio", "[x] y: Something new");
+        let odd = ytdlp_error(&format!("ERROR: {raw}"), up);
+        assert!(odd.starts_with(text) && odd.ends_with(&format!("\n{raw}")));
+    }
+
+    #[test]
+    fn offline_is_told_from_a_dead_site() {
+        let dns = "ERROR: [generic] x: Unable to download webpage: HTTPSConnection(host='nope.invalid', port=443): Failed to resolve 'nope.invalid' ([Errno 11001] getaddrinfo failed)";
+        assert_eq!(ytdlp_error(dns, || false), OFFLINE);
+        assert!(ytdlp_error(dns, || true).starts_with("The site didn’t answer"));
+        assert!(ytdlp_error("ERROR: Got error: Read timed out. Giving up after 10 retries", || false) == OFFLINE);
+        // the site answered: no network check, whatever the connection is like now
+        assert!(ytdlp_error("ERROR: [x] y: HTTP Error 503: Service Unavailable", || panic!("asked")).starts_with("The site is having trouble"));
+    }
+
+    #[test]
+    #[ignore = "needs the internet and yt-dlp"]
+    fn a_dead_site_is_not_offline() {
+        assert!(online());
+        assert!(probe_link("https://nope.invalid/x", "").unwrap_err().starts_with("The site didn’t answer"));
+        assert!(probe_link("https://nope.invalid/x.mp3", "").unwrap_err().starts_with("This link isn’t an audio file"));
     }
 
     #[test]

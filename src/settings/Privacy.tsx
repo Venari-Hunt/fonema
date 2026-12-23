@@ -4,11 +4,12 @@ import { api, type DataInfo, type Settings } from '../shared/api';
 import { size } from '../shared/format';
 import { flushLook, getLook, patchLook, LOOK_DEFAULTS } from '../shared/look';
 import { setAuto } from '../shared/updates';
+import { plain } from '../shared/errors';
 import { Icon, Row } from '../shared/ui';
 import { exportText, readTransfer, transferOf, type Transfer } from './domain/transfer';
 
 const FILTER = [{ name: 'Fonema settings', extensions: ['json'] }];
-const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const why = (e: unknown) => plain(e).text;
 const books = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`;
 
 /** Settings › Privacy: what is kept and what goes online, settings to and from a file, and deleting all of it. */

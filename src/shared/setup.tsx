@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { api, type SetupStatus } from './api';
+import { plain } from './errors';
 import { Arc, Icon, Row } from './ui';
 import { useYtdlp } from './ytdlp';
 
@@ -59,7 +60,7 @@ export function useSetup() {
 }
 
 function stateOf(part: Part, s: SetupStatus, step?: Step): Step {
-  if (step) return step;
+  if (step) return step.state === 'failed' ? { ...step, note: plain(step.note).text } : step;
   if (s[part]) return { part, state: 'done', note: '' };
   if (!s.gpu && (part === 'engine' || part === 'models')) return { part, state: 'skipped', note: 'Transcribing needs an NVIDIA graphics card, and this PC has none' };
   return { part, state: s.running ? 'working' : 'failed', note: s.running ? '' : 'Not on this PC yet' };
