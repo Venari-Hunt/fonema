@@ -28,7 +28,7 @@ export function Privacy(p: { settings: Settings; set: (patch: Partial<Settings>)
     try {
       const f = await save({ defaultPath: 'fonema-settings.json', filters: FILTER });
       if (!f) return;
-      await api.exportSettings(f, exportText(p.settings, getLook(), getLabels(), new Date()));
+      await api.saveText(f, exportText(p.settings, getLook(), getLabels(), new Date()));
       setBefore(null);
       say(`Saved to ${f}`);
     } catch (e) { say('', why(e)); }

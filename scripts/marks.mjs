@@ -218,6 +218,14 @@ try {
     await run('[...document.querySelectorAll(".mk-go")].at(-1).click()'); await sleep(400);
     const lastAt = (await marks()).reduce((x, y) => (y.t0 > x.t0 ? y : x)).t0;
     ok('a click on a row goes there, with the panel still open', Math.abs((await time()) - lastAt) < 0.3 && (await run('!!document.querySelector(".mk-panel")')), [await time(), lastAt]);
+    // export: what is shown, saved as Markdown (the mock keeps the text of the last file)
+    await press('.mk-out'); ok('Export opens its menu on screen', await run('(() => { const r = document.querySelector(".menu")?.getBoundingClientRect(); return !!r && r.right <= innerWidth && r.bottom <= innerHeight; })()'));
+    await shot('p2-export');
+    await run('[...document.querySelectorAll(".menu-item")].find((b) => b.textContent.startsWith("Save")).click()'); await sleep(300);
+    const md = await run('window.__TAURI_INTERNALS__.invoke("import_settings", { path: "" })');
+    ok('the file has every mark, its note and its label', md.startsWith('# ') && (md.match(/^> /gm) ?? []).length === had + 3 && md.includes('Coração: why here?') && md.includes('Green'), md);
+    ok('and says where it went', (await run('document.querySelector(".toast-body")?.textContent ?? ""')).includes('marks.md'));
+    await shot('p2-exported');
     // labels
     await inPanel('Labels');
     await type('[data-n="l2"]', 'Beautiful'); await sleep(500);
