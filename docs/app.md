@@ -23,9 +23,11 @@ Every write to `book.json` goes through `jobs::update_book` (one lock, read fres
 
 ## Transcription queue
 
-`jobs::run` is one background thread. Oldest book first: download (yt-dlp) or copy the file, probe it (ffprobe: length, M4B chapters), then pieces: 4 min first, 20 min after. Each piece is cut to a 16 kHz mono WAV by FFmpeg and sent to the Python worker, which stays loaded and is dropped after a minute idle or while a game runs (frees ~7 GB of graphics memory). Words that start in the last 1.5 s of a piece are dropped and the next piece starts after the last kept word, so no word is cut in half. Two failures in a row mark the book failed; "Try again" in the Library resumes it.
+`jobs::run` is one background thread. Oldest book first: download (an audio-file link by `direct.rs`, anything else by yt-dlp) or copy the file, probe it (ffprobe: length, M4B chapters), then pieces: 4 min first, 20 min after. Each piece is cut to a 16 kHz mono WAV by FFmpeg and sent to the Python worker, which stays loaded and is dropped after a minute idle or while a game runs (frees ~7 GB of graphics memory). Words that start in the last 1.5 s of a piece are dropped and the next piece starts after the last kept word, so no word is cut in half. Two failures in a row mark the book failed; "Try again" in the Library resumes it.
 
 The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › Graphics card).
+
+**Audio-file links** (`direct.rs`): Windows' curl reads and Fonema writes `audio.<ext>.part`, so closing Fonema ends the download. The server's ETag or Last-Modified is kept beside it (`….tag.part`): the next try asks only for the rest, and starts over when the file changed or the server can't send parts. Five tries in a row without a new byte end it; what came stays for Try again.
 
 ## Reader
 
