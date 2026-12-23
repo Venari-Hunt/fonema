@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { Row, Toggle } from '../shared/ui';
-import { checkForUpdate, installUpdate, setAuto, useUpdates } from '../shared/updates';
+import { checkForUpdate, installUpdate, useUpdates } from '../shared/updates';
 
 const time = (ms: number) => ms ? new Date(ms).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
 /** Settings › Updates. */
-export function Updates(p: { auto: boolean; onAuto: (on: boolean) => void }) {
+export function Updates(p: { head: ReactNode; auto: boolean; onAuto: (on: boolean) => void }) {
   const u = useUpdates();
   const [version, setVersion] = useState('');
   useEffect(() => { getVersion().then(setVersion); }, []);
@@ -25,11 +25,11 @@ export function Updates(p: { auto: boolean; onAuto: (on: boolean) => void }) {
 
   return (
     <>
-      <h3 className="sec-h">Updates</h3>
+      {p.head}
       <div className="list">
         <Row title="Version" sub={<span className="path">{version}</span>} />
         <Row title="Update by itself" sub="Looks every hour. A new version installs by itself only outside the reader with nothing playing, after 10 s you can stop with Later, and Fonema opens again right where you were">
-          <Toggle label="Update by itself" on={p.auto} onChange={(on) => { setAuto(on); p.onAuto(on); }} />
+          <Toggle label="Update by itself" on={p.auto} onChange={p.onAuto} />
         </Row>
         <Row title={title} sub={sub}>
           {u.phase === 'ready'

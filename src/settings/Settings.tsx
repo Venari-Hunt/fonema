@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
-import { setColor, setLook, useLook, SHOW, PAGES } from '../shared/look';
+import { getLook, setColor, setLook, useLook, SHOW, PAGES } from '../shared/look';
 import { PageColors } from './PageColors';
 import { textMatch, voiceName } from '../shared/format';
 import { ColorPick, Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
 import { Updates } from './Updates';
 import { Storage } from './Storage';
+import { Privacy } from './Privacy';
+import { SectionHead } from './SectionHead';
+import type { SectionId } from './domain/sections';
+import { setAuto } from '../shared/updates';
 import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
 import { refreshSetup, SetupList } from '../shared/setup';
 
@@ -15,14 +19,17 @@ import { refreshSetup, SetupList } from '../shared/setup';
 const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White'], ['custom', 'Custom']];
 const STATS = [['statChap', 'Chapter time'], ['statBook', 'Book %'], ['statVoices', 'Voices here'], ['statMatch', 'Text match']] as const;
 
-export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void }) {
+export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onDeleted: (s: S) => void }) {
   const full = useFullscreen();
   const l = useLook();
   const [gpu, setGpu] = useState('');
   const [err, setErr] = useState('');
-  useEffect(() => { api.gpu().then(setGpu); }, []);
+  const [defaults, setDefaults] = useState<S | null>(null);
+  useEffect(() => { api.gpu().then(setGpu); api.defaultSettings().then(setDefaults); }, []);
   const set = (patch: Partial<S>) => {
-    const s = { ...p.settings, ...patch };
+    // the look lives in its own store: p.settings still has the one from the app's start, and saving it would undo look changes
+    const s = { ...p.settings, look: getLook(), ...patch };
+    if (patch.autoUpdate !== undefined) setAuto(patch.autoUpdate);
     api.saveSettings(s).then(() => { setErr(''); p.onSettings(s); refreshSetup(); }).catch((e) => setErr(String(e)));
   };
   const pickFolder = async () => {
@@ -38,12 +45,14 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
     if (typeof f === 'string') set({ python: f });
   };
 
+  const head = (id: SectionId, title: string, note?: string) => <SectionHead id={id} title={title} note={note} settings={p.settings} defaults={defaults} set={set} />;
+
   return (
     <div className="app lib-app set-app stark s-set-app">
       <TitleBar />
       <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: 'Settings', on: true }]} />
       <div className="lib thin-scroll"><div className="set-col">
-        <h3 className="sec-h">Reading</h3>
+        {head('reading', 'Reading')}
         <div className="list">
           <Row title="Text layout" sub="Lines: one idea per line. Book: plain paragraphs. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Book'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></Row>
           <Row title="Text size" sub="Lines and Book; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
@@ -52,7 +61,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Keep screen on while playing" sub="Also the SCREEN key on the player"><Toggle label="Keep screen on while playing" on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
           <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
         </div>
-        <h3 className="sec-h">Look</h3>
+        {head('look', 'Look')}
         <div className="list">
           <Row title="Page" sub="Pick one, or change a color below to make your own"><Segmented label="Page" value={l.page} options={PAGES} onChange={(v) => setLook('page', v)} /></Row>
           <PageColors />
@@ -76,7 +85,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Text width" sub="How wide the column of text can get"><Range label="Text width" min={60} max={140} step={5} value={l.colw} show={SHOW.colw} onChange={(v) => setLook('colw', v)} /></Row>
           <Row title="Side panel shows" sub="Pick the numbers beside the text"><span className="stat-picks">{STATS.map(([k, n]) => <label key={k} className="check"><input type="checkbox" checked={l[k]} disabled={!l.sidepanel} onChange={(e) => setLook(k, e.target.checked)} /> {n}</label>)}</span></Row>
         </div>
-        <h3 className="sec-h">Glow</h3>
+        {head('glow', 'Glow')}
         <div className="list">
           <Row title="Bright words" sub="The rest stay muted while you listen"><Segmented label="Bright words" value={l.bright} options={[['line', 'Line'], ['sentence', 'Sentence'], ['spoken', 'Spoken so far'], ['all', 'All']]} onChange={(v) => setLook('bright', v)} /></Row>
           <Row title="Other words" sub="How bright the words outside the bright set stay"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} show={SHOW.dim} onChange={(v) => setLook('dim', v)} /></Row>
@@ -87,7 +96,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Mark guessed timing" sub="A dotted line under words the audio didn't clearly say; the glow can drift there"><Toggle label="Mark guessed timing" on={l.guessed} onChange={(v) => setLook('guessed', v)} /></Row>
           <Row title="Characters from quotes" sub="When one narrator reads the book, quoted lines take the color and name of the person who says them, worked out from the book text"><Toggle label="Characters from quotes" on={l.characters} onChange={(v) => setLook('characters', v)} /></Row>
         </div>
-        <h3 className="sec-h">Focus mode</h3>
+        {head('focus', 'Focus mode')}
         <div className="list">
           <Row title="Use Focus mode" sub="Keeps your eye on the spoken line; each part below has its own switch"><Toggle label="Focus mode" on={l.focus} onChange={(v) => setLook('focus', v)} /></Row>
           <Row title="Hide edges while playing" sub="Rail, player and time stamps fade out; the mouse brings them back"><Toggle label="Hide edges while playing" on={l.chrome} onChange={(v) => setLook('chrome', v)} /></Row>
@@ -96,7 +105,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Band height"><Range label="Focus band height" min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></Row>
           <Row title="Follow the voice" sub="Keeps the spoken line at the center"><Toggle label="Follow the voice" on={l.follow} onChange={(v) => setLook('follow', v)} /></Row>
         </div>
-        <h3 className="sec-h">One word <span className="muted">when Text layout is One word</span></h3>
+        {head('word', 'One word', 'when Text layout is One word')}
         <div className="list">
           <Row title="Word size" sub="Ctrl + and Ctrl − change it while One word shows"><Range label="Word size" min={32} max={160} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></Row>
           <Row title="Words before" sub="Already said, dimmed, left of the word"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></Row>
@@ -108,7 +117,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Resume after" sub="Seconds without mouse movement"><Range label="Resume after seconds" min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>
         </div>
         {p.book && <Speakers book={p.book} />}
-        <h3 className="sec-h">Transcribing</h3>
+        {head('transcribing', 'Transcribing')}
         <div className="list">
           <Row title="When to start" sub="Default for new books"><Segmented label="When to start" value={p.settings.startDefault} options={[['stream', 'Play while it transcribes'], ['all', 'Wait for all']]} onChange={(v) => set({ startDefault: v })} /></Row>
           <Row title="Engine" sub={`Parakeet v3 with speakers, on ${gpu || 'the graphics card'}`} />
@@ -122,13 +131,13 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           </Row>
           <Row title="Pause while a game runs" sub="Frees the graphics card for the game; the library offers Start anyway"><Toggle label="Pause while a game runs" on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
         </div>
-        <h3 className="sec-h">Storage</h3>
+        {head('storage', 'Storage')}
         <div className="list">
           <Storage settings={p.settings} set={set} />
         </div>
         <h3 className="sec-h">Setup</h3>
         <div className="list"><SetupList repair /></div>
-        <h3 className="sec-h">Sources</h3>
+        {head('sources', 'Sources')}
         <div className="list">
           <Row title="YouTube login" sub="When YouTube asks this PC to sign in, Fonema can borrow your browser’s login to get the audio">
             <span className="select-wrap"><select className="input" aria-label="YouTube login" value={p.settings.cookiesFrom} onChange={(e) => set({ cookiesFrom: e.target.value })}><option value="">Don’t use</option><option value="firefox">Firefox</option><option value="edge">Edge</option><option value="chrome">Chrome</option></select><Icon n="chevron-down" c="icon-sm" /></span>
@@ -139,7 +148,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Books folder" sub={<><span className="path">{p.settings.booksDir}</span> · Syncthing can mirror it to your phone</>}><button className="btn btn-sm" onClick={pickFolder}><Icon n="folder" c="icon-sm" /> Change</button></Row>
           <Row title="Wi-Fi sync" sub="Comes with the phone app"><Toggle label="Wi-Fi sync" on={false} disabled onChange={() => {}} /></Row>
         </div>
-        <h3 className="sec-h">Are you still there</h3>
+        {head('presence', 'Are you still there')}
         <div className="list">
           <Row title="Ask if I'm still listening" sub="While a book plays and no key or mouse is used anywhere on the PC. Never while a sleep timer runs"><Toggle label="Ask if I'm still listening" on={l.askIdle} onChange={(v) => setLook('askIdle', v)} /></Row>
           <Row title="Ask after"><Range label="Ask after minutes" min={5} max={90} step={5} value={l.askAfter} show={SHOW.askAfter} onChange={(v) => setLook('askAfter', v)} /></Row>
@@ -147,12 +156,13 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Soft chime when it asks"><Toggle label="Soft chime when it asks" on={l.askChime} onChange={(v) => setLook('askChime', v)} /></Row>
           <Row title="Go back to where things went quiet" sub="Instead of staying where it paused"><Toggle label="Go back to where things went quiet" on={l.askBack} onChange={(v) => setLook('askBack', v)} /></Row>
         </div>
-        <h3 className="sec-h">Window</h3>
+        {head('window', 'Window')}
         <div className="list">
           <Row title="Remember size and place" sub="Fonema opens where and as big as it was when you closed it"><Toggle label="Remember size and place" on={p.settings.rememberWindow} onChange={(v) => set({ rememberWindow: v })} /></Row>
           <Row title="Full screen" sub={<>Only the book, edge to edge. <kbd>F11</kbd> goes in and out, <kbd>Esc</kbd> leaves</>}><button className="btn btn-sm" onClick={toggleFullscreen}>{full ? 'Leave full screen' : 'Full screen'}</button></Row>
         </div>
-        <Updates auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
+        <Updates head={head('updates', 'Updates')} auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
+        <Privacy settings={p.settings} set={set} onDeleted={p.onDeleted} />
         {err && <p className="set-err" role="alert">{err}</p>}
       </div></div>
     </div>

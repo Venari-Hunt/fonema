@@ -31,7 +31,7 @@ pub fn update_book(app: &AppHandle, s: &Shared, id: &str, f: impl FnOnce(&mut Bo
     let _g = s.book_lock.lock().unwrap();
     let books = s.books_dir();
     let mut b = library::load_book(&books, id)?;
-    if b.status == "removed" {
+    if b.status == "removed" || library::is_removed(&books, id) {
         return Err("This book was removed.".into());
     }
     f(&mut b);

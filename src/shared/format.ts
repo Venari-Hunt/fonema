@@ -55,3 +55,6 @@ export const textMatch = (b: { textFile: string; textShare: number; textNote: st
   : b.textNote ? { short: 'Not matched', long: b.textNote }
   : b.status === 'ready' ? { short: 'Matching…', long: 'Matching… names and spelling are fixed when it is done' }
   : { short: 'After transcript', long: 'Matched when the transcript is done' };
+
+/** Bytes as "340 MB" or "1.2 GB". */
+export const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);

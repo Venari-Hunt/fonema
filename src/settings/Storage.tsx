@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, on, type CompressStatus, type Settings as S } from '../shared/api';
 import { Row, Segmented, Toggle } from '../shared/ui';
-
-const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
+import { size } from '../shared/format';
 
 /** Smaller audio (owner, 2026-12-22: on by default; Dune's audio was 1.2 GB). The work happens in compress.rs. */
 export function Storage(p: { settings: S; set: (patch: Partial<S>) => void }) {

@@ -107,7 +107,8 @@ export function App() {
   if (screen.s === 'settings') {
     const back = screen.back;
     const bk = back.s === 'reader' ? books.find((b) => b.id === back.id) : lastOpened?.openedAt ? lastOpened : undefined;
-    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} /></>;
+    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)}
+      onDeleted={(s) => { setSettings(s); setBooks([]); setScreen({ s: 'library' }); }} /></>;
   }
   if (screen.s === 'reader' && current) {
     return (

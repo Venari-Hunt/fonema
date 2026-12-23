@@ -13,6 +13,8 @@ Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder 
 - `voices.hints.json`: what the owner taught: merges (with the stretches of words each moved, so a merge can be split again, also for pieces heard after it) and pairs called different.
 - `book.<ext>`: the book text, if added (EPUB, PDF with real text, or TXT). When the transcript is done its words replace the heard ones in `words.json`, keeping their timing and voices; the heard words stay in `words.heard.json` so a new text can be matched again.
 
+Removing a book puts an empty file named after it in `.removed\` (in the books folder), which hides the book at once; its folder then goes to the Recycle Bin and the mark goes away. Nothing in the book's folder changes, so a restored folder is a normal book again at the next start.
+
 Every write to `book.json` goes through `jobs::update_book` (one lock, read fresh, write atomically, emit a `book` event), so the queue and the UI never overwrite each other.
 
 ## Transcription queue
@@ -27,6 +29,14 @@ The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › G
 - `reader/engine.ts`: drives playback on the DOM directly, touching only the words that change (glow, bright set, follow, glide, One word, pause on mouse). React renders one chapter at a time; lines are grouped in blocks with `content-visibility: auto`, so positions use `topIn()` (the blocks are offset parents).
 - Listen and Read share one place: Read mode opens on the line heard last, or on `readAt` when that is more than 15 s ahead of the audio; its place (the line 30% down the view) is saved as `readAt`. In Listen, a `readAt` still ahead shows the "You read ahead" note (Continue there, or x to drop it); it is cleared once the audio reaches it. In Read mode the engine never follows the audio, so a landing piece leaves the page where you scrolled. Chapterless books list their 30-minute parts in the rail; a long chapter lists its parts under it.
 - Reading look (`shared/look.ts`) is one store: the reader's panel and Settings › Reading edit the same values, saved in `settings.json`.
+
+## Privacy and settings
+
+Settings › Privacy (`settings/Privacy.tsx`, `data.rs`). Its text lists every place data is kept and every site Fonema contacts: a change that stores something new or calls a new site updates it too.
+
+- **Settings file**: `{ app: "Fonema", kind: "settings", format: 1, saved, settings: {…}, look: {…} }` (`settings/domain/transfer.ts`). `settings` holds `startDefault`, `pauseForGames`, `autoUpdate`, `rememberWindow`, `compressAudio`, `compressKbps`; `look` is the whole look store. Folders and `cookiesFrom` are left out on purpose. Import skips values it doesn't know or can't use, and refuses a higher `format`.
+- **Reset per section**: `settings/domain/sections.ts` lists what each section's Reset puts back. A new setting goes in its section there.
+- **Delete all my data** (`delete_all_data`): marks every book removed, sends `settings.json` to the Recycle Bin, writes the defaults (folder choices kept), then bins the book folders in the background, trying again while a file is busy.
 
 ## YouTube
 

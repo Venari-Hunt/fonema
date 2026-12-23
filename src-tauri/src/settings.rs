@@ -49,6 +49,19 @@ impl Default for Settings {
     }
 }
 
+impl Settings {
+    /// Every choice back to the default, except where things are on this PC: losing those would hide the books folder
+    /// or download the engine and models again (about 7 GB).
+    pub fn cleared(&self) -> Settings {
+        Settings {
+            books_dir: self.books_dir.clone(),
+            python: self.python.clone(),
+            models_dir: self.models_dir.clone(),
+            ..Default::default()
+        }
+    }
+}
+
 pub fn path(config_dir: &std::path::Path) -> PathBuf {
     config_dir.join("settings.json")
 }
@@ -69,4 +82,25 @@ pub fn save(config_dir: &std::path::Path, s: &Settings) -> Result<(), String> {
     std::fs::create_dir_all(config_dir).map_err(|e| e.to_string())?;
     let json = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
     crate::library::write_atomic(&path(config_dir), &json)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cleared_keeps_only_the_folders() {
+        let s = Settings {
+            books_dir: "D:/Books".into(),
+            python: "p".into(),
+            models_dir: "m".into(),
+            cookies_from: "firefox".into(),
+            look: serde_json::json!({ "size": 40 }),
+            ..Default::default()
+        };
+        let c = s.cleared();
+        assert_eq!((c.books_dir.as_str(), c.python.as_str(), c.models_dir.as_str()), ("D:/Books", "p", "m"));
+        assert_eq!(c.cookies_from, "");
+        assert_eq!(c.look, serde_json::json!({}));
+    }
 }

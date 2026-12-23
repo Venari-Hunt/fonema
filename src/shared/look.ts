@@ -135,6 +135,27 @@ export function setLook<K extends keyof Look>(k: K, v: Look[K]) {
   commit({ [k]: v } as Partial<Look>);
 }
 
+export const patchLook = (p: Partial<Look>) => commit(p);
+
+const ENUMS: { [K in keyof Look]?: Look[K][] } = {
+  layout: ['lines', 'word', 'book'], bright: ['line', 'sentence', 'spoken', 'all'], v: ['A', 'C'], font: ['sans', 'mono', 'serif'],
+  sleepAct: ['pause', 'screen', 'sleep', 'shutdown'], accent: ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'],
+  density: ['comfortable', 'compact'], page: ['black', 'graphite', 'sepia', 'paper', 'custom'],
+};
+
+/** The values of a look read from a file that this version knows and can use; the rest are dropped. */
+export function cleanLook(raw: unknown): Partial<Look> {
+  if (!raw || typeof raw !== 'object') return {};
+  const ok = (k: keyof Look, v: unknown) => {
+    if (typeof v !== typeof LOOK_DEFAULTS[k]) return false;
+    if (typeof v === 'number') return Number.isFinite(v);
+    if (typeof v !== 'string') return true;
+    const allowed = ENUMS[k] as string[] | undefined;
+    return allowed ? allowed.includes(v) : /^#[0-9a-f]{6}$/i.test(v);
+  };
+  return Object.fromEntries(Object.entries(raw).filter(([k, v]) => Object.prototype.hasOwnProperty.call(LOOK_DEFAULTS, k) && ok(k as keyof Look, v)));
+}
+
 function commit(next: Partial<Look>) {
   look = { ...look, ...next };
   apply(look);

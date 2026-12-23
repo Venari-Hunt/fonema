@@ -33,7 +33,7 @@ pub fn init(root: PathBuf) {
     let _ = ROOT.set(root);
 }
 
-fn root() -> &'static Path {
+pub fn root() -> &'static Path {
     ROOT.get().expect("setup::init runs at start")
 }
 
@@ -190,7 +190,7 @@ fn part(on: &(dyn Fn(Step) + Sync), name: &'static str, watch: Option<(PathBuf, 
     }
 }
 
-fn size(p: &Path) -> u64 {
+pub fn size(p: &Path) -> u64 {
     match std::fs::metadata(p) {
         Ok(m) if m.is_dir() => std::fs::read_dir(p).map(|d| d.flatten().map(|e| size(&e.path())).sum()).unwrap_or(0),
         Ok(m) => m.len(),

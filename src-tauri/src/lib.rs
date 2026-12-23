@@ -3,6 +3,7 @@ mod awake;
 mod sync;
 mod busy;
 mod compress;
+mod data;
 mod jobs;
 mod library;
 mod media;
@@ -549,20 +550,10 @@ fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
     let books = s.books_dir();
     {
         let _g = s.book_lock.lock().unwrap();
-        let mut b = library::load_book(&books, &id)?;
-        b.status = "removed".into();
-        library::save_book(&books, &b)?;
+        library::mark_removed(&books, &id)?;
     }
     let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
-    let dir = library::book_dir(&books, &id);
-    std::thread::spawn(move || {
-        for _ in 0..120 {
-            if library::recycle(&dir).is_ok() {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(5));
-        }
-    });
+    data::recycle_later(books, vec![id]);
     Ok(())
 }
 
@@ -635,7 +626,7 @@ pub fn run() {
             let books = shared.books_dir();
             std::thread::spawn(move || {
                 for id in library::removed_books(&books) {
-                    let _ = library::recycle(&library::book_dir(&books, &id));
+                    let _ = library::recycle_book(&books, &id);
                 }
                 compress::clean_leftovers(&books);
             });
@@ -648,6 +639,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             set_settings,
+            data::default_settings,
+            data::data_info,
+            data::export_settings,
+            data::import_settings,
+            data::delete_all_data,
             list_books,
             get_book,
             audio_path,

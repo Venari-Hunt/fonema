@@ -27,6 +27,7 @@ const wordsOf = async (id: string) => {
 };
 const book = (id: string) => books.find((b) => b.id === id)!;
 
+let exported = '';
 let restore: unknown = null;
 const open = q.get('open');
 if (open && books.some((b) => b.id === open)) restore = { at: Date.now(), from: 'mock', screen: { s: 'reader', id: open }, reader: null };
@@ -48,6 +49,14 @@ mockIPC(async (cmd, args) => {
   switch (cmd) {
     case 'get_settings': return settings;
     case 'set_settings': settings = a.settings as Settings; localStorage.setItem('fonema-mock-look', JSON.stringify(settings.look)); return null;
+    case 'default_settings': return { ...settings, startDefault: 'stream', pauseForGames: true, compressAudio: true, compressKbps: 24, cookiesFrom: '', rememberWindow: true, autoUpdate: true, look: {} };
+    case 'data_info': return { books: books.length, bookBytes: 1.4e9, booksDir: 'C:\\Users\\you\\Fonema', settingsDir: 'C:\\Users\\you\\AppData\\Roaming\\com.venari.fonema', engineDir: 'C:\\Users\\you\\AppData\\Local\\com.venari.fonema' };
+    // the exported file stays in this page, so Import… gives back what Export… wrote; ?badfile imports something else
+    case 'plugin:dialog|save': return 'C:\\mock\\fonema-settings.json';
+    case 'plugin:dialog|open': return 'C:\\mock\\fonema-settings.json';
+    case 'export_settings': exported = a.text as string; return null;
+    case 'import_settings': return q.has('badfile') ? '{"hello":1}' : exported;
+    case 'delete_all_data': books.length = 0; settings = { ...settings, look: {} }; localStorage.removeItem('fonema-mock-look'); return settings;
     case 'list_books': return books;
     case 'get_book': return book(a.id as string);
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
