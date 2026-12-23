@@ -42,6 +42,30 @@ describe('shape', () => {
   });
 });
 
+describe('paragraphs', () => {
+  const starts = (r: ReturnType<typeof shape>) => r.lines.filter((l) => l.para).map((l) => r.words[l.from].w);
+  const sentence = (first: string, t0: number, v = 0) => words(first + ' of all he saw the old house again and went up the long road to it slowly.', v, t0);
+
+  it('open at a long breath once the last one has some length, never inside a sentence', () => {
+    const a = sentence('First', 0), b = sentence('Second', 8), c = sentence('Third', 18), d = sentence('Fourth', 26);
+    // 17 words before Second is too short; Third comes after a breath; Fourth goes on at once
+    expect(starts(shape([...a, ...b, ...c, ...d]))).toEqual(['First', 'Third']);
+  });
+  it('open where the voice or the quoted speaker changes', () => {
+    expect(starts(shape([...words('Seven! I answered.', 1), ...words('Indeed so.', 2, 2)]))).toEqual(['Seven!', 'Indeed']);
+    expect(starts(shape(words('“Where to?” “Baker Street.” He sat down. “Go.”')))).toEqual(['“Where', '“Baker']);
+  });
+  it('keep a sentence whole when its voice changes inside, and name the voice each one opens with', () => {
+    const r = shape([...words('If your friend,', 2), ...words('she said,', 1, 2), ...words('would stop.', 2, 3), ...words('She sat.', 1, 4), ...words('Yes.', 1, 9), ...words('So,', 2, 10), ...words('he said.', 1, 11), ...words('I left.', 1, 14)]);
+    expect(r.lines.filter((l) => l.para).map((l) => [r.words[l.from].w, l.v, l.paraLabel])).toEqual([['If', 2, true], ['She', 1, true], ['So,', 2, true]]);
+  });
+  it('never grow without end', () => {
+    const r = shape(words(Array(60).fill('He went on and on.').join(' ')));
+    const at = r.lines.filter((l) => l.para).map((l) => l.from);
+    expect(at).toEqual([0, 120, 240]);
+  });
+});
+
 describe('wordAt', () => {
   it('finds the word being spoken', () => {
     const w = [{ t: 1 }, { t: 2 }, { t: 3 }];

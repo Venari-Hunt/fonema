@@ -55,8 +55,8 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
       <div className="lib thin-scroll"><div className="set-col">
         {head('reading', 'Reading')}
         <div className="list">
-          <Row title="Text layout" sub="Lines: one idea per line. Book: plain paragraphs. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Book'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></Row>
-          <Row title="Text size" sub="Lines and Book; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title="Text layout" sub="Lines: one idea per line, stepped like code. Paragraphs: plain text, like a book page. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Paragraphs'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></Row>
+          <Row title="Text size" sub="Lines and Paragraphs; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
           <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
           <Row title="Line spacing" sub="Room between lines of text"><Range label="Line spacing" min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></Row>
           <Row title="Keep screen on while playing" sub="Also the SCREEN key on the player"><Toggle label="Keep screen on while playing" on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>

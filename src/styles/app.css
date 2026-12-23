@@ -21,9 +21,14 @@ body { user-select: none; }
 .blk { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
 .blk:first-child > .voice:first-child { margin-top: 0; }
 
-/* Book layout: the same words as plain paragraphs (Settings › Text layout) */
+/* Paragraphs layout ("book" in the settings): the same words as plain text, no steps, times or colored edges */
+.para, html:not([data-layout="book"]) .voice.paras-only { display: none; }
+html[data-layout="book"] .lines .para { display: block; height: calc(var(--lh) * 0.6); }
 html[data-layout="book"] .lines .ln { display: inline; }
-html[data-layout="book"] .lines .gut, html[data-layout="book"] .lines .voice { display: none; }
+html[data-layout="book"] .lines :is(.gut, .voice.lines-only) { display: none; }
+html[data-layout="book"]:not([data-voices="off"]) .lines .voice:not(.lines-only) { display: block; margin: 0 0 var(--space-xs); }
+html[data-layout="book"] .lines .voice > span { display: none; }
+html[data-layout="book"] .lines .vname { margin-inline-start: calc(-1 * var(--space-md)); }
 html[data-layout="book"] .lines .txt { display: inline; padding: 0; border: 0; }
 
 /* states before the text exists */

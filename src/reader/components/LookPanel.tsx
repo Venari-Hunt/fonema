@@ -12,7 +12,7 @@ export function LookPanel() {
     <div className="sleep-pop look thin-scroll" role="dialog" aria-label="Reading look" onClick={(e) => e.stopPropagation()}>
       <h3>Reading look</h3>
       <div className="look-body">
-        <R label="Layout"><Segmented label="Layout" value={l.layout === 'word' ? 'word' : 'lines'} options={[['lines', 'Lines'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></R>
+        <R label="Layout"><Segmented label="Layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Paragraphs'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></R>
         <div className="look-sep"><Segmented label="Settings group" value={tab} options={[['text', 'Text'], ['focus', 'Focus'], ['word', 'One word']]} onChange={setTab} /></div>
         {tab === 'text' && (
           <div className="look-pane">
@@ -24,7 +24,7 @@ export function LookPanel() {
             <R label="Trail"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></R>
             <R label="Glow timing"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></R>
             <R label="Text size"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
-            <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>
+            <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>
             <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>
             <R label="Characters"><Toggle label="Characters from quotes" on={l.characters} onChange={(v) => setLook('characters', v)} /></R>
             <R label="Highlights"><Segmented label="Highlights" value={l.mkStyle} options={[['tint', 'Tint'], ['line', 'Underline']]} onChange={(v) => setLook('mkStyle', v)} /></R>

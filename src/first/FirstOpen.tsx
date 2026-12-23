@@ -78,7 +78,7 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
           </div>
           <div className="two">
             <div className="field"><label>Show names</label><Segmented label="Show names" value={names} onChange={setNames} options={[['change', 'When the voice changes'], ['never', 'Never']]} /></div>
-            <div className="field"><label>Text layout</label><Segmented label="Text layout" value={layout} onChange={setLayout} options={[['lines', 'Lines'], ['book', 'Book']]} /></div>
+            <div className="field"><label>Text layout</label><Segmented label="Text layout" value={layout} onChange={setLayout} options={[['lines', 'Lines'], ['book', 'Paragraphs']]} /></div>
           </div>
           <div className="field"><label>Start from</label>
             <Radios label="Start from" value={from} onChange={setFrom} options={[

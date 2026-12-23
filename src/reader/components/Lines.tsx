@@ -15,12 +15,22 @@ const mkTone = (label: string) => ({ '--mk': toneOf(label) }) as React.CSSProper
 
 /** Lines are grouped in blocks the browser can skip laying out while they are off screen (a chapter can hold 10k words). */
 const BLOCK = 40;
+/** First line of each block: it ends where a paragraph does, or the Paragraphs layout would break mid-sentence. */
+export function blocksOf(lines: Line[], from: number, to: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let a = from; a < to;) {
+    let b = Math.min(to, a + BLOCK);
+    while (b < to && !lines[b].para) b++;
+    out.push([a, b]);
+    a = b;
+  }
+  return out;
+}
 
 export const Lines = memo(function Lines({ words, lines, from, to, voice, showNames, drawn }: Props) {
   const word = (i: number) => { const w = words[i]; return <span key={i} className={`w${w.nm ? ' nm' : ''}${w.neg ? ' neg' : ''}`} data-i={i}>{w.w}</span>; };
   const spaced = (from: number, to: number) => { const out: ReactNode[] = []; for (let i = from; i < to; i++) { if (i > from) out.push(' '); out.push(word(i)); } return out; };
-  const blocks: number[][] = [];
-  for (let l = from; l < to; l += BLOCK) blocks.push([l, Math.min(to, l + BLOCK)]);
+  const blocks = blocksOf(lines, from, to);
   return (
     <div className="lines">
       {blocks.map(([a, b]) => (
@@ -29,11 +39,14 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
             const li = a + k;
             const [vName, tone] = voice(L.v);
             const mk = drawn.get(li);
-            const label = showNames === 'every' || (showNames === 'change' && (L.label || li === from));
+            // which layout shows the name here: Lines at each change of voice, Paragraphs only where one opens
+            const inLines = showNames === 'every' || (showNames === 'change' && (L.label || li === from));
+            const inParas = showNames !== 'never' && (L.paraLabel || li === from);
             return (
               <Fragment key={li}>
-                {label ? (
-                  <div className="voice" style={{ '--tone': `var(--color-${tone})` } as React.CSSProperties}>
+                {L.para && li > from && <div className="para"></div>}
+                {inLines || inParas ? (
+                  <div className={`voice${inLines ? '' : ' paras-only'}${inParas ? '' : ' lines-only'}`} style={{ '--tone': `var(--color-${tone})` } as React.CSSProperties}>
                     <span></span><button className="vname" data-vi={L.v} title="Rename or recolor this voice"><Icon n="user" c="icon-sm" />{vName}<Icon n="pencil" c="icon-sm ve-pen" /></button>
                   </div>
                 ) : null}
