@@ -51,3 +51,44 @@ html[data-layout="book"] .stark .page-r .mk-note { position: static; display: in
 .s-key.mk-key { position: relative; }
 .mk-key::after { content: ""; position: absolute; inset: auto 8px 4px; height: 3px; background: var(--mk, var(--color-accent)); transform: scaleX(0); transform-origin: left; }
 .mk-key.holding::after { transform: scaleX(1); transition: transform 450ms linear; }
+/* the Marks panel: over the side panel, so the text never moves; it stays open while you go from mark to mark */
+.mk-panel { position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; width: 360px; border-left: 1px solid var(--color-rule); background: var(--color-void); font: 14px/20px var(--font-family); }
+.stark .work { position: relative; }
+@media (max-width: 1560px) { .mk-panel { width: 320px; } }
+@media (min-width: 1101px) and (max-width: 1380px) { .stark .mk-panel { width: 276px; } .mk-panel .mk-tools { padding-inline: 12px; } .mk-panel .mk-head { padding-left: 12px; } .mk-panel .mk-tools .segmented button { padding-inline: 0; } }
+/* too narrow to stand beside the text: it takes the place of the parts list, and no word is covered */
+@media (max-width: 1380px) { .mk-panel { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--color-rule); } }
+.mk-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 24px; }
+.mk-head h2 { margin: 0 auto 0 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.mk-tools { display: flex; flex-direction: column; gap: 12px; padding: 0 24px 16px; border-bottom: 1px solid var(--color-rule); }
+.stark .mk-tools .s-find { width: 100%; box-sizing: border-box; }
+.mk-tools .segmented { display: flex; } .mk-tools .segmented button { flex: 1; padding-inline: 4px; font-size: 13px; }
+.mk-tools .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding-inline: 12px; font-size: 13px; }
+.chip > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mk); }
+.stark .mk-tools .chip[aria-pressed="true"] { border-color: var(--mk); background: color-mix(in srgb, var(--mk) 16%, transparent); color: var(--color-text); }
+.chip small { color: var(--color-text-muted); font: 11px/16px var(--font-mono); }
+.mk-list { flex: 1; min-height: 0; overflow: auto; padding: 0 0 24px; }
+.mk-list h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 16px 24px 8px; background: var(--color-void); }
+.mk-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: start; margin: 0 12px 0 20px; border-bottom: 1px solid var(--color-rule); }
+.mk-go { display: block; min-width: 0; padding: 12px 8px 12px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mk-row::before { content: ""; position: absolute; left: 4px; top: 16px; bottom: 16px; width: 2px; background: var(--mk); }
+.mk-row.fold::before { top: 16px; bottom: auto; width: 8px; left: 0; height: 8px; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.mk-row:hover { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+.mk-row .mk-q { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.mk-row .mk-n { display: flex; gap: 8px; margin-top: 4px; font-style: italic; color: var(--color-text); } .mk-row .mk-n .icon { flex: none; margin-top: 3px; width: 14px; height: 14px; color: var(--color-text-muted); }
+.mk-row .mk-m { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: 13px; }
+.mk-row > .btn { margin-top: 8px; }
+.mk-row mark { background: color-mix(in srgb, var(--color-accent) 32%, transparent); color: inherit; }
+.mk-empty { padding: 32px 24px; color: var(--color-text-muted); } .mk-empty b { display: block; margin-bottom: 4px; color: var(--color-text); font-size: 15px; } .mk-empty p { margin: 0 0 12px; } .mk-empty .kbd { color: var(--color-text); }
+.mk-edit { display: flex; flex-direction: column; gap: 8px; padding: 16px 24px; }
+.mk-edit > p { margin: 0 0 8px; color: var(--color-text-muted); }
+.mk-lab { display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; align-items: center; gap: 8px; }
+.mk-well { position: relative; display: grid; place-items: center; height: 40px; border: 1px solid var(--color-control-border); border-radius: 8px; cursor: pointer; } .mk-well i { width: 16px; height: 16px; border-radius: 50%; background: var(--mk); } .mk-well input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .mk-well:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.mk-foot { display: flex; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--color-rule); }
+@media (min-width: 1101px) and (max-width: 1380px) { .mk-panel :is(h3, .mk-foot, .mk-edit, .mk-empty) { padding-inline: 12px; } .mk-panel .mk-row { margin: 0 4px 0 8px; } }
+.mk-cut { overflow: hidden; max-width: 180px; text-overflow: ellipsis; white-space: nowrap; }
+.mk-dot > .icon { width: 16px; height: 16px; }
+/* no chapter list to stand on (Settings › Look): the panel keeps to the right, over the side panel */
+@media (min-width: 1101px) and (max-width: 1380px) { html[data-rail="off"] .mk-panel { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--color-rule); } }
+/* narrow windows: the panel reaches over the times of the lines, so the chapter's name starts where the words do */
+@media (max-width: 1100px) { html:not([data-rail="off"]) .work:has(.mk-panel) .col > :is(.ch-label, .ch-title) { padding-left: 86px; } }

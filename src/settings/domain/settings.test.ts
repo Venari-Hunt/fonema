@@ -9,6 +9,7 @@ const defaults = {
   cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24, look: {},
 } as Settings;
 const mine = { ...defaults, booksDir: 'D:/Books', python: 'G:/py.exe', cookiesFrom: 'firefox', compressKbps: 64, startDefault: 'all' } as Settings;
+const labels = { list: [{ id: 'l1', name: 'Question', color: 'info' }], last: 'l1' };
 const look: Look = { ...LOOK_DEFAULTS, size: 32, page: 'sepia' };
 
 describe('Reset per section', () => {
@@ -33,11 +34,12 @@ describe('Reset per section', () => {
 });
 
 describe('Settings file', () => {
-  const text = exportText(mine, look, new Date(0));
+  const text = exportText(mine, look, labels, new Date(0));
   it('comes back the same', () => {
     const t = readTransfer(text);
     expect(t.look).toEqual(look);
     expect(t.set).toMatchObject({ compressKbps: 64, startDefault: 'all' });
+    expect(t.labels).toEqual(labels);
   });
   it('leaves this PC’s folders and the YouTube login out', () => {
     expect(text).not.toContain('D:/Books');
@@ -50,6 +52,9 @@ describe('Settings file', () => {
       look: { size: '32', page: 'neon', cText: 'red', glow: 90, unknown: 1, toString: 1 },
     }));
     expect(t).toEqual({ look: { glow: 90 }, set: {} });
+  });
+  it('a file from before labels leaves them as they are', () => {
+    expect(readTransfer(JSON.stringify({ app: 'Fonema', kind: 'settings', format: 1, settings: {}, look: {} }))).not.toHaveProperty('labels');
   });
   it('says what is wrong in plain words', () => {
     for (const bad of ['', 'null', '[]', '{"hello":1}', 'PK\u0003']) expect(() => readTransfer(bad)).toThrow('isn’t a Fonema settings file');

@@ -12,16 +12,18 @@ type Props = {
   mark?: Mark;
   focusNote?: boolean;
   onLabel: (id: string) => void;
+  /** a new label for these words, named in the Marks panel */
+  onNew: () => void;
   onNote: (note: string) => void;
   onAct: (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove') => void;
 };
 
 /** The bar over selected words, and over a mark being changed (approved mock: proto/mock-marks.src.html). */
-export function MarkBar({ at, mark, focusNote, onLabel, onNote, onAct }: Props) {
+export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct }: Props) {
   const { list, last } = useLabels();
   const ref = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const [over, setOver] = useState(-1);
+  const [over, setOver] = useState<number | 'new'>(-1);
   const [note, setNote] = useState(mark?.note ?? '');
   useReturnFocus();
 
@@ -58,7 +60,7 @@ export function MarkBar({ at, mark, focusNote, onLabel, onNote, onAct }: Props) 
     onAct(what);
   };
 
-  const now = list.findIndex((l) => l.id === (mark ? mark.label : last)), shown = over >= 0 ? over : now;
+  const now = list.findIndex((l) => l.id === (mark ? mark.label : last)), shown = over === 'new' ? -1 : over >= 0 ? over : now;
   return (
     <div ref={ref} className="mk-bar" role="dialog" aria-label={mark ? 'Change this mark' : 'Mark these words'} style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
       <div className="mk-dots" role="group" aria-label="Label">
@@ -67,8 +69,9 @@ export function MarkBar({ at, mark, focusNote, onLabel, onNote, onAct }: Props) 
             onMouseEnter={() => setOver(i)} onMouseLeave={() => setOver(-1)} onFocus={() => setOver(i)} onBlur={() => setOver(-1)}
             onClick={() => { flush(); onLabel(l.id); }}><i></i></button>
         ))}
+        <button className="mk-dot" aria-label="New label" onMouseEnter={() => setOver('new')} onMouseLeave={() => setOver(-1)} onFocus={() => setOver('new')} onBlur={() => setOver(-1)} onClick={() => { flush(); onNew(); }}><Icon n="plus" /></button>
       </div>
-      <p className="mk-say"><b>{nameOf(list[shown])}</b><span>{shown >= 0 && shown < 9 ? `key ${shown + 1}` : ''}</span></p>
+      <p className="mk-say"><b>{over === 'new' ? 'New label' : nameOf(list[shown])}</b><span>{shown >= 0 && shown < 9 ? `key ${shown + 1}` : ''}</span></p>
       {mark && <textarea ref={field} className="input" aria-label="Note" placeholder="Write a note" value={note} onChange={(e) => type(e.target.value)} />}
       <div className="mk-acts">
         {mark ? (

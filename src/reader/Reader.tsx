@@ -7,7 +7,9 @@ import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { shape, type Shaped } from './domain/shape';
 import { useMarks } from './useMarks';
+import { sectionsOf } from './domain/markList';
 import { Lines } from './components/Lines';
+import { MarksPanel } from './components/MarksPanel';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap, type Part } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
@@ -48,7 +50,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   const [mode, setMode] = useState<'listen' | 'read'>(resume?.mode ?? 'listen');
   const [raw, setRaw] = useState<RawWord[]>([]);
   const [src, setSrc] = useState('');
-  const [pop, setPop] = useState<'' | 'look' | 'find' | 'marks' | 'sleep'>('');
+  const [pop, setPop] = useState<'' | 'look' | 'find' | 'sleep'>('');
   const [left, setLeft] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(resume?.speed ?? 1);
@@ -284,6 +286,11 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = speed; }, [speed]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = vol / 100; }, [vol]);
 
+  const popNow = useRef(pop), marksNow = useRef(mk);
+  // the find box counts only with results under it: just passing through it with Tab opens nothing
+  popNow.current = pop === 'find' && query.trim().length < 2 ? '' : pop;
+  marksNow.current = mk;
+  const sections = useMemo(() => sectionsOf(chaps, parts), [chaps, parts]);
   // closed by the keyboard: the focus goes back to the button that opened it
   const closePop = () => {
     const wrap = document.activeElement?.closest('.look-wrap, .s-sleep-wrap');
@@ -299,7 +306,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     const close = () => setPop('');
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('[aria-modal="true"]')) return;
-      if (e.key === 'Escape') closePop();
+      // the Marks panel stays open while you go from mark to mark: Esc closes it once nothing stands over it
+      if (e.key === 'Escape') { if (popNow.current) closePop(); else marksNow.current.setPanel(null); }
       if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); findRef.current?.focus(); }
       // Ctrl + / Ctrl −: the text size of the layout on screen (owner, 2026-12-22: bigger text in every mode)
       if (e.ctrlKey && ['+', '=', '-', '_'].includes(e.key)) {
@@ -429,7 +437,6 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
   };
 
-  const bookmarks = mk.marks.filter((m) => m.kind === 'bookmark');
   const lineText = (li: number) => { const L = shaped.lines[li]; return L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : ''; };
   /** the line you are on: the one heard, or Read mode's place */
   const lineHere = () => (mode === 'read' ? place : shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0);
@@ -442,7 +449,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   // Right-click menu (owner, 2026-12-21): what you can do with the word, line and voice under the pointer, then the book
   const contextMenu = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('input, textarea, .menu, .look, .sleep-pop, .mk-bar')) return;
+    if (t.closest('input, textarea, .menu, .look, .sleep-pop, .mk-bar, .mk-panel')) return;
     e.preventDefault();
     const picked = mk.sel();
     const over = t.closest('.page-r') && picked ? [picked.from, picked.to] as [number, number] : null;
@@ -565,24 +572,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
             {pop === 'look' && <LookPanel />}
           </div>
           <div className="look-wrap">
-            <button className="btn btn-ghost btn-sm btn-icon" aria-label="Bookmarks" aria-expanded={pop === 'marks'} onClick={() => setPop(pop === 'marks' ? '' : 'marks')}><Icon n="bookmark" /></button>
-            {pop === 'marks' && (
-              <div className="sleep-pop look find" role="dialog" aria-label="Bookmarks">
-                <h3>Bookmarks</h3>
-                <div className="look-body">
-                  <button className="btn btn-sm add-mark" onClick={() => mk.addBookmark(lineHere())} disabled={!raw.length}><Icon n="plus" c="icon-sm" /> Bookmark this line</button>
-                  <div className="hits thin-scroll">
-                    {!bookmarks.length && <p className="muted hit-none">No bookmarks yet.</p>}
-                    {bookmarks.map((b) => (
-                      <div key={b.id} className="hit-row">
-                        <button className="hit" onClick={() => jump(b.t0)}><span className="tnum muted">{clock(b.t0)}</span><span>{b.text}</span></button>
-                        <button className="btn btn-ghost btn-sm btn-icon" aria-label="Remove bookmark" onClick={() => api.updateBook(book.id, { unmark: b.id })}><Icon n="x" /></button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+            <button className="btn btn-ghost btn-sm btn-icon" aria-label="Marks" title="Marks" aria-expanded={!!mk.panel} onClick={() => { setPop(''); mk.setPanel(mk.panel ? null : { labels: false }); }}><Icon n="bookmark" /></button>
           </div>
           <button className="btn btn-ghost btn-sm btn-icon" aria-label="Settings" onClick={onSettings}><Icon n="settings" /></button>
         </div>
@@ -643,6 +633,11 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
             </div>
           )}
         </aside>
+        {mk.panel && (
+          <MarksPanel marks={mk.marks} sections={sections} labels={mk.panel.labels} fresh={mk.panel.fresh}
+            onLabels={(labels) => mk.setPanel({ labels })} onGo={(m) => jump(mk.timeOf(m))} onEdit={(m, at) => mk.edit(m.id, false, at)}
+            onBookmark={raw.length ? () => mk.addBookmark(lineHere()) : null} onRemoveLabel={mk.dropLabel} onClose={() => mk.setPanel(null)} />
+        )}
       </div>
 
       {syncAt && <SyncPanel bookId={book.id} words={shaped.words} a={syncAt.a} b={syncAt.b} x={syncAt.x} y={syncAt.y} audio={audioRef.current} glowTime={() => eng.current?.gt ?? 0} onClose={() => setSyncAt(null)} />}
