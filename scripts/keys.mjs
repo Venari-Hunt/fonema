@@ -171,7 +171,7 @@ const runs = {
     const t0 = await p.run(`document.querySelector('audio').currentTime`);
     await p.key('ArrowRight');
     p.ok('arrows move the place', Math.abs((await p.run(`document.querySelector('audio').currentTime`)) - t0 - 5) < 0.6);
-    for (const label of ['Reading look', 'Bookmarks', 'Sleep timer']) {
+    for (const label of ['Reading look', 'Sleep timer']) {
       await p.run(`document.querySelector('button[aria-label="${label}"]').focus()`);
       await p.key('Enter');
       await p.key('Tab');
@@ -179,6 +179,13 @@ const runs = {
       await p.key('Escape');
       p.ok(`${label}: Tab goes in, Esc comes back`, inside && (await p.run(`!document.querySelector('.sleep-pop') && document.activeElement.getAttribute('aria-label') === '${label}'`)), await p.here());
     }
+    await p.run(`document.querySelector('button[aria-label="Marks"]').focus()`);
+    await p.key('Enter');
+    p.ok('Marks: the keys go on in the panel', await p.until(`!!document.activeElement.closest('.mk-panel')`, 2000), await p.here());
+    await p.walk(160);
+    await p.run(`document.querySelector('.mk-panel button').focus()`);
+    await p.key('Escape');
+    p.ok('Marks: Esc closes it and comes back', await p.until(`!document.querySelector('.mk-panel') && document.activeElement.getAttribute('aria-label') === 'Marks'`, 2000), await p.here());
     await p.walk(160);
   },
   intro: async () => {

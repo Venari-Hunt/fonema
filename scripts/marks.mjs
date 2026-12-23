@@ -1,6 +1,6 @@
 // Marks in mock mode (docs/mock.md): real mouse and keys over DevTools in a headless Edge (muted), on the first ready book.
 // Makes, changes and removes highlights, notes and bookmarks, and checks what the page shows and what was saved.
-// node scripts/marks.mjs [folder for screenshots]   (needs `npm run mock` running)
+// node scripts/marks.mjs [folder for screenshots] [page|panel]   (needs `npm run mock` running; the two parts can run side by side)
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-marks-'));
 mkdirSync(out, { recursive: true });
+const part = process.argv[3] ?? '';
 const BASE = 'http://localhost:1430/';
 const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port = 9300 + Math.floor(Math.random() * 600);
@@ -87,6 +88,7 @@ try {
   const a = seen[3], b = seen[Math.min(seen.length - 1, 16)];
   const had = (await marks()).length;
 
+  if (part !== 'panel') {
   const before = await time();
   await drag(a, b);
   ok('selecting words opens the bar, without moving the audio', (await run('document.querySelector(".mk-bar")?.getAttribute("aria-label")')) === 'Mark these words' && (await time()) === before);
@@ -177,6 +179,75 @@ try {
   await run('[...document.querySelectorAll(".s-nav button")].find((x) => x.textContent === "Read").click()'); await sleep(600);
   ok('Read mode keeps the marks', (await run('document.querySelectorAll(".mk-h").length')) > 0);
   await shot('6-read');
+  }
+
+  // the Marks panel and the labels
+  if (part !== 'page') {
+    await size(1920, 1080); await load();
+    const labels = () => run('window.__TAURI_INTERNALS__.invoke("get_settings").then((s) => s.labels)');
+    const inPanel = (text) => run(`[...document.querySelectorAll('.mk-panel button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(text)})).click()`).then(() => sleep(250));
+    const type = async (css, text) => { await run(`document.querySelector(${JSON.stringify(css)}).focus()`); await send('Input.insertText', { text }); await sleep(150); };
+    const rows = () => run('[...document.querySelectorAll(".mk-row")].map((r) => r.querySelector(".mk-q").textContent)');
+    await press('[aria-label="Marks"]');
+    ok('an empty book says how to make a mark', had > 0 || (await run('document.querySelector(".mk-empty")?.textContent ?? ""')).includes('No marks in this book yet'));
+    await drawing('empty panel'); await shot('p1-empty');
+    // two highlights with a note on one, and a bookmark
+    await drag(seen[0], seen[2]); await key('2');
+    await drag(seen[10], seen[14]); await key('3');
+    await inPanel('Bookmark this line');
+    ok('the panel stays open and lists every mark in book order', (await rows()).length === had + 3, await rows());
+    await run('document.querySelectorAll(".mk-row:not(.fold) > .btn")[0].click()'); await sleep(250);
+    const bar2 = await rect('document.querySelector(".mk-bar")');
+    ok('the pencil of a row opens the bar on screen', bar2 && bar2.x >= 0 && bar2.x + bar2.w <= 1920 && bar2.y >= 0 && bar2.y + bar2.h <= 1080, bar2);
+    await type('.mk-bar textarea', 'Coração: why here?'); await sleep(600);
+    await key('Escape');
+    ok('Esc closes the bar and leaves the panel', await run('!document.querySelector(".mk-bar") && !!document.querySelector(".mk-panel")'));
+    ok('the note shows in its row', (await run('document.querySelector(".mk-n")?.textContent ?? ""')).includes('Coração'));
+    await drawing('full panel'); await shot('p2-panel');
+    await inPanel('Notes'); ok('Notes shows only marks with one', (await rows()).length === 1, await rows());
+    await inPanel('Bookmarks'); ok('Bookmarks shows only those', (await run('document.querySelectorAll(".mk-row").length === document.querySelectorAll(".mk-row.fold").length')));
+    await inPanel('All');
+    await type('.mk-panel .s-find input', 'coracao');
+    ok('find ignores accents and lights the words', (await rows()).length === 1 && (await run('document.querySelector(".mk-row mark")?.textContent')) === 'Coração', await rows());
+    await type('.mk-panel .s-find input', ' zzz');
+    ok('nothing found says so', (await run('document.querySelector(".mk-empty")?.textContent ?? ""')).includes('Nothing matches'));
+    await inPanel('Show all marks'); ok('and shows all again', (await rows()).length === had + 3);
+    await run('document.querySelectorAll(".mk-panel .chip")[0].click()'); await sleep(150);
+    ok('a label chip keeps only its marks', (await rows()).length === 1 && (await run('document.querySelector(".mk-m").textContent')).endsWith('Green'), await rows());
+    await run('document.querySelectorAll(".mk-panel .chip")[0].click()'); await sleep(150);
+    await run('[...document.querySelectorAll(".mk-go")].at(-1).click()'); await sleep(400);
+    const lastAt = (await marks()).reduce((x, y) => (y.t0 > x.t0 ? y : x)).t0;
+    ok('a click on a row goes there, with the panel still open', Math.abs((await time()) - lastAt) < 0.3 && (await run('!!document.querySelector(".mk-panel")')), [await time(), lastAt]);
+    // labels
+    await inPanel('Labels');
+    await type('[data-n="l2"]', 'Beautiful'); await sleep(500);
+    ok('a name typed is saved', (await labels()).list[1].name === 'Beautiful');
+    await run('(() => { const i = document.querySelectorAll(".mk-well input")[1]; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "#ff00aa"); i.dispatchEvent(new Event("input", { bubbles: true })); })()'); await sleep(500);
+    ok('a picked color is saved and shows on the page', (await labels()).list[1].color === '#ff00aa' && (await run('getComputedStyle(document.querySelector(".mk-h")).getPropertyValue("--mk")')).includes('ff00aa'), await run('getComputedStyle(document.querySelector(".mk-h")).getPropertyValue("--mk")'));
+    await drawing('labels'); await shot('p3-labels');
+    await press('[aria-label="Remove Beautiful"]'); await sleep(500);
+    ok('removing a label keeps its marks', (await labels()).list.length === 4 && (await marks()).length === had + 3);
+    await button('Undo'); await sleep(500);
+    ok('Undo puts it back in its place', (await labels()).list[1]?.name === 'Beautiful', await labels());
+    await press('.mk-panel [aria-label="Close"]');
+    // a new label from the bar
+    await drag(seen[0] + 5, seen[0] + 6); await press('.mk-dot[aria-label="New label"]'); await sleep(200);
+    const fresh = (await labels()).list.at(-1);
+    ok('New label marks the words and asks for its name', (await marks()).some((x) => x.label === fresh.id) && (await run('document.activeElement.dataset.n')) === fresh.id, [fresh, await run('document.activeElement.outerHTML.slice(0, 120)')]);
+    await press('.mk-panel [aria-label="Back to the marks"]');
+    for (const [w0, h0] of [[1440, 900], [1280, 800], [960, 1032]]) {
+      await size(w0, h0); await drawing(`panel ${w0}`); await sleep(400);
+      const pn = await rect('document.querySelector(".mk-panel")'), cut = await run('(() => { const r = document.querySelector(".mk-panel").getBoundingClientRect(); return [...document.querySelectorAll(".lines .w")].filter((w) => { const x = w.getBoundingClientRect(); return x.left < r.right - 1 && x.right > r.left + 1; }).length; })()');
+      ok(`${w0}: the panel covers no word`, cut === 0, [cut, pn]);
+      const TEXT = '[...document.querySelectorAll(".mk-panel :is(h2, h3, .mk-q, .mk-m, .chip, .segmented button, .mk-foot .btn), .ch-title")]';
+      ok(`${w0}: no text is cut off`, await run(`${TEXT}.every((e) => e.scrollWidth <= e.clientWidth + 1)`), await run(`${TEXT}.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className + " " + e.textContent.slice(0, 20))`));
+      ok(`${w0}: the chapter’s name shows whole`, await run('(() => { const h = document.querySelector(".ch-title"), r = document.createRange(), p = document.querySelector(".mk-panel").getBoundingClientRect(); r.selectNodeContents(h); const t = r.getBoundingClientRect(); return t.right <= p.left || t.left >= p.right; })()'));
+      await shot(`p4-${w0}`);
+    }
+    await run('document.documentElement.dataset.page = "sepia"; document.documentElement.dataset.theme = "light"; 1'); await sleep(300); await shot('p5-sepia');
+    await key('Escape');
+    ok('Esc closes the panel', await run('!document.querySelector(".mk-panel")'));
+  }
   ok('no script errors', !errors.length, errors);
   if (stalls.length) console.log(`note: the browser stopped drawing and was woken: ${stalls.join(', ')}`);
 } catch (e) { failed++; console.log('FAIL', e.message); await shot('error').catch(() => {}); } finally { ws.close(); edge.kill(); }

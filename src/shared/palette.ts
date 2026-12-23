@@ -31,6 +31,17 @@ export const toHex = (css: string) => {
   return /^#[0-9a-f]{6}$/i.test(css) ? css.toLowerCase() : '#000000';
 };
 
+/** One of the app's tones as the page shows it now, or a picked #hex as it is: a color picker takes only hex. */
+export function hexOf(color: string) {
+  if (color.startsWith('#')) return color.toLowerCase();
+  const probe = document.createElement('span');
+  probe.style.color = `var(--color-${color})`;
+  document.body.appendChild(probe);
+  const hex = toHex(getComputedStyle(probe).color);
+  probe.remove();
+  return hex;
+}
+
 /** The colors the page shows right now, read through a probe so var() and color-mix() come back resolved. */
 export function currentColors() {
   const probe = document.createElement('span');

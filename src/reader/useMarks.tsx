@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, type Book, type Mark, type RawWord } from '../shared/api';
-import { getLabels, labelVars, nameOf, setLast, toneOf, useLabels } from '../shared/labels';
+import { addLabel, getLabels, labelVars, nameOf, removeLabel, setLast, toneOf, useLabels, type Label } from '../shared/labels';
 import type { Look } from '../shared/look';
 import type { MenuItem } from '../shared/Menu';
 import type { Engine } from './engine';
@@ -10,7 +10,7 @@ import { MarkBar, type Box } from './components/MarkBar';
 import { MarkToast, type MarkNews } from './components/MarkToast';
 import { placeNotes, selectedWords } from './marksDom';
 
-type Open = { id: string; note: boolean } | { from: number; to: number; at: Box };
+type Open = { id: string; note: boolean; at?: Box } | { from: number; to: number; at: Box };
 type P = {
   book: Book; raw: RawWord[]; shaped: Shaped; lineFrom: number; lineTo: number; mode: 'listen' | 'read'; look: Look;
   page: RefObject<HTMLElement | null>; eng: RefObject<Engine | null>;
@@ -40,6 +40,10 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const [open, setOpen] = useState<Open | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
+  const [panel, setPanel] = useState<{ labels: boolean; fresh?: string } | null>(null);
+  const dropLabel = (l: Label) => { const undo = removeLabel(l.id); say({ title: `Label removed: ${nameOf(l)}`, sub: 'Its marks are still here.', undo }); };
+  /** Where a mark's words are now: a sync fix may have moved them since it was made. */
+  const timeOf = (m: Mark) => { const p = m.kind === 'highlight' && placed.find((x) => x.m.id === m.id); return p ? raw[p.from][1] : m.t0; };
   const [news, setNews] = useState<MarkNews | null>(null);
   const closeNews = useCallback(() => setNews(null), []);
   const say = (n: Omit<MarkNews, 'id'>) => setNews({ id: Date.now(), ...n });
@@ -84,7 +88,8 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     try { await put(m); } catch { failed(); return; }
     say({ title: 'Bookmarked', sub: `“${short(m.text)}”`, undo: () => { drop(m.id); }, note: () => edit(m.id, true) });
   };
-  const edit = (id: string, note: boolean) => { getSelection()?.removeAllRanges(); setOpen({ id, note }); };
+  /** `at` = where the bar opens, for a mark that may not be on the page (the Marks panel) */
+  const edit = (id: string, note: boolean, at?: Box) => { getSelection()?.removeAllRanges(); setOpen({ id, note, at }); };
   /** The sentence being heard. */
   const markSentence = (at = eng.current?.cur ?? -1) => {
     if (at < 0 || !words[at]) return;
@@ -102,6 +107,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     if ('from' in open) { make(open.from, open.to, id, false); shut(); return; }
     if (current) { setLast(id); latest.current = latest.current.map((m) => (m.id === current.id ? { ...m, label: id } : m)); change(current, { label: id }); }
   };
+  const pickNew = () => { const { id } = addLabel(); pick(id); shut(); setPanel({ labels: true, fresh: id }); };
   const setNote = (m: Mark) => (note: string) => { latest.current = latest.current.map((x) => (x.id === m.id ? { ...x, note } : x)); change(m, { note }); };
   const act = async (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove') => {
     if (!open) return;
@@ -251,10 +257,10 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   );
   const layer = (
     <>
-      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNote={() => {}} onAct={act} />}
-      {open && 'id' in open && current && <MarkBar key={open.id} at={() => around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNote={setNote(current)} onAct={act} />}
+      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} />}
+      {open && 'id' in open && current && <MarkBar key={open.id} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act} />}
       {news && <MarkToast news={news} onClose={closeNews} />}
     </>
   );
-  return { marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, close: shut, busy: !!news, sel: () => (page.current ? selectedWords(page.current) : null) };
+  return { panel, setPanel, dropLabel, timeOf, edit, marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, close: shut, busy: !!news, sel: () => (page.current ? selectedWords(page.current) : null) };
 }

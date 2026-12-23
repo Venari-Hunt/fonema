@@ -36,11 +36,36 @@ const subs = new Set<() => void>();
 const tell = () => subs.forEach((f) => f());
 
 export function initLabels(saved: unknown) { labels = cleanLabels(saved); tell(); }
+// typing a name or dragging in the color picker changes a label many times a second: saved once it rests
+let wait: ReturnType<typeof setTimeout> | undefined;
 export function setLabels(next: Labels) {
   labels = next;
   tell();
-  api.saveLabels(next).catch(() => {});
+  clearTimeout(wait);
+  wait = setTimeout(() => { api.saveLabels(labels).catch(() => {}); }, 300);
 }
+/** A new label without a name, in the first of the app's colors no label has. Its id is never used again: a removed
+ * label's marks must not turn up under a later one. */
+export function addLabel(): Label {
+  const { list, last } = labels, free = TONES.find(([t]) => !list.some((l) => l.color === t)) ?? TONES[list.length % TONES.length];
+  const l = { id: `n${Date.now().toString(36)}${list.length}`, name: '', color: free[0] };
+  setLabels({ list: [...list, l], last: last || l.id });
+  return l;
+}
+export const editLabel = (id: string, patch: Partial<Pick<Label, 'name' | 'color'>>) => setLabels({ ...labels, list: labels.list.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
+/** Marks keep the id of the label they had, so putting it back (the returned Undo) gives them their color again. */
+export function removeLabel(id: string): () => void {
+  const at = labels.list.findIndex((l) => l.id === id), gone = labels.list[at], wasLast = labels.last === id;
+  if (!gone) return () => {};
+  const list = labels.list.filter((l) => l.id !== id);
+  setLabels({ list, last: wasLast ? list[0]?.id ?? '' : labels.last });
+  return () => {
+    if (labels.list.some((l) => l.id === id)) return;
+    setLabels({ list: labels.list.toSpliced(at, 0, gone), last: wasLast ? id : labels.last });
+  };
+}
+/** Labels from a settings file: the file's win, and labels only this PC has stay, since marks here may wear them. */
+export const joinLabels = (mine: Labels, file: Labels): Labels => ({ list: [...file.list, ...mine.list.filter((l) => !file.list.some((x) => x.id === l.id))], last: file.last || mine.last });
 export const setLast = (id: string) => { if (id !== labels.last) setLabels({ ...labels, last: id }); };
 export const getLabels = () => labels;
 export const useLabels = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => labels);
