@@ -150,40 +150,69 @@ pub fn list_books(books: &Path) -> Vec<Book> {
         .flatten()
         .flatten()
         .filter_map(|e| load_book(books, &e.file_name().to_string_lossy()).ok())
-        .filter(|b| b.status != "removed")
+        .filter(|b| b.status != "removed" && !is_removed(books, &b.id))
         .collect();
     out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     out
 }
 
-/// Books marked removed whose folder is still there (a file was busy when they were removed).
+/// One empty file per removed book whose folder isn't in the Recycle Bin yet. It sits outside the book's folder, so a book
+/// restored from the bin comes back as it was; until 2026-12-23 book.json itself said "removed" and a restored book stayed
+/// hidden, then went back to the bin at the next start.
+const REMOVED: &str = ".removed";
+
+pub fn is_removed(books: &Path, id: &str) -> bool {
+    books.join(REMOVED).join(id).exists()
+}
+
+pub fn mark_removed(books: &Path, id: &str) -> Result<(), String> {
+    let dir = books.join(REMOVED);
+    std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(id), "")).map_err(|e| e.to_string())
+}
+
+pub fn unmark_removed(books: &Path, id: &str) {
+    let dir = books.join(REMOVED);
+    let _ = std::fs::remove_file(dir.join(id));
+    // only goes when empty
+    let _ = std::fs::remove_dir(dir);
+}
+
+/// Sends a removed book's folder to the Recycle Bin and forgets the mark; an error means a file is still busy.
+pub fn recycle_book(books: &Path, id: &str) -> Result<(), String> {
+    recycle(&book_dir(books, id))?;
+    unmark_removed(books, id);
+    Ok(())
+}
+
+/// Removed books whose folder is still there (a file was busy when they were removed).
 pub fn removed_books(books: &Path) -> Vec<String> {
-    std::fs::read_dir(books)
+    let marked = std::fs::read_dir(books.join(REMOVED)).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+    let old = std::fs::read_dir(books)
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|e| load_book(books, &e.file_name().to_string_lossy()).ok())
         .filter(|b| b.status == "removed")
-        .map(|b| b.id)
-        .collect()
+        .map(|b| b.id);
+    marked.chain(old).collect()
 }
 
-/// Sends a book's folder to the Recycle Bin, so a removed book can still be brought back.
-pub fn recycle(dir: &Path) -> Result<(), String> {
-    if !dir.exists() {
+/// Sends a folder or file to the Recycle Bin, so it can still be brought back.
+pub fn recycle(path: &Path) -> Result<(), String> {
+    if !path.exists() {
         return Ok(());
     }
     let ok = crate::media::cmd("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command"])
-        .arg("Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:FONEMA_RECYCLE, 'OnlyErrorDialogs', 'SendToRecycleBin')")
-        .env("FONEMA_RECYCLE", dir)
+        .arg("$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName Microsoft.VisualBasic; $p = $env:FONEMA_RECYCLE; if ([IO.Directory]::Exists($p)) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p, 'OnlyErrorDialogs', 'SendToRecycleBin') } else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p, 'OnlyErrorDialogs', 'SendToRecycleBin') }")
+        .env("FONEMA_RECYCLE", path)
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
-    if ok && !dir.exists() {
+    if ok && !path.exists() {
         Ok(())
     } else {
-        Err("A file of this book is busy.".into())
+        Err("A file is busy.".into())
     }
 }
 
@@ -242,6 +271,31 @@ mod tests {
         assert_eq!(new_id(&dir, "Dom Casmurro: Parte 1"), "dom-casmurro-parte-1");
         assert_eq!(new_id(&dir, "???"), "book");
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_removed_book_leaves_the_list_and_can_come_back() {
+        let books = std::env::temp_dir().join(format!("fonema-removed-{}", std::process::id()));
+        save_book(&books, &Book { id: "dune".into(), status: "ready".into(), ..Default::default() }).unwrap();
+        mark_removed(&books, "dune").unwrap();
+        assert!(list_books(&books).is_empty());
+        assert_eq!(removed_books(&books), vec!["dune".to_string()]);
+        // what the folder holds when it goes to the bin is what a restore brings back
+        assert_eq!(load_book(&books, "dune").unwrap().status, "ready");
+        recycle_book(&books, "dune").unwrap();
+        assert!(!book_dir(&books, "dune").exists());
+        assert!(removed_books(&books).is_empty());
+        save_book(&books, &Book { id: "dune".into(), status: "ready".into(), ..Default::default() }).unwrap();
+        assert_eq!(list_books(&books).len(), 1);
+        std::fs::remove_dir_all(books).ok();
+    }
+
+    #[test]
+    fn recycles_a_single_file() {
+        let f = std::env::temp_dir().join(format!("fonema-recycle-{}.json", std::process::id()));
+        std::fs::write(&f, "{}").unwrap();
+        recycle(&f).unwrap();
+        assert!(!f.exists());
     }
 
     #[test]

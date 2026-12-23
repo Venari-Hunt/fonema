@@ -34,6 +34,8 @@ export type Settings = {
   wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; look: Record<string, unknown>;
 };
 export type CompressStatus = { now: { book: string; title: string; progress: number } | null; saved: number };
+/** where the owner's data is (Settings › Privacy) */
+export type DataInfo = { books: number; bookBytes: number; booksDir: string; settingsDir: string; engineDir: string };
 export type NewBook = {
   source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];
   textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
@@ -48,6 +50,12 @@ export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(
 export const api = {
   settings: () => invoke<Settings>('get_settings'),
   saveSettings: (settings: Settings) => invoke<void>('set_settings', { settings }),
+  defaultSettings: () => invoke<Settings>('default_settings'),
+  dataInfo: () => invoke<DataInfo>('data_info'),
+  exportSettings: (path: string, text: string) => invoke<void>('export_settings', { path, text }),
+  importSettings: (path: string) => invoke<string>('import_settings', { path }),
+  /** every book and setting to the Recycle Bin; returns the settings that are left (defaults, folders kept) */
+  deleteAllData: () => invoke<Settings>('delete_all_data'),
   books: () => invoke<Book[]>('list_books'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),

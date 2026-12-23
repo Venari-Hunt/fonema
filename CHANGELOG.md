@@ -4,6 +4,11 @@ Newest first.
 
 ## 2026-12-23
 
+- Settings › Privacy and your data: what Fonema keeps and where, and what goes online (only downloads; no account, no tracking). Export… saves your look and choices to a file and Import… brings them back, here or on another PC, with Undo import; folders and the YouTube login choice stay out of the file. Delete all my data sends every book and setting to the Recycle Bin after a dialog that names what goes and what stays (the engine, the voice models and your folder choices).
+- Settings: every section you changed shows Reset, which puts only that section back to the defaults; the same button then says Undo reset. Folders are never reset.
+- Fixed: a book restored from the Recycle Bin stayed hidden and went back to the bin at the next start. Books removed from now on come back as they were (restore the folder, then open Fonema again).
+- Fixed: changing the look and then any other setting (YouTube login, Smaller audio, updates…) saved the look from when Fonema started, so the look change was gone the next time it opened.
+- Pull requests now run the web and Rust tests on GitHub (check.yml).
 - Listen and Read share one place. Read mode now opens on the line you were hearing (or on the line you read to last, if that is further on) instead of "line 1", and the place you read to is saved with the book. Back in Listen, or when you open the book again, a note above the player says "You read ahead to 1:23:45" with the line's first words and a Continue there button; the x keeps listening where the audio stopped. The note goes away once the audio reaches that line. A piece landing while you read no longer pulls the page back to the audio. A book without chapters lists its 30-minute parts in the rail ("0:00 – 30:00"), and a long chapter shows its parts under it, so you can always see where you are and jump there. A reader (Dudu) often started listening and ended up just reading, worst in long or chapterless books.
 
 ## 2026-12-22
