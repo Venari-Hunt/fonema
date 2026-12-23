@@ -247,30 +247,12 @@ fn keep_awake(on: bool) {
     awake::keep(on);
 }
 
-/// Where the book text match guessed the timing ({n, ranges}), or null before a match. A book matched before this file
-/// existed gets it worked out once here, from the same inputs the match used.
+/// What the book text match knows about its words ({n, ranges: timing it guessed, paras: words a paragraph starts at}),
+/// or null before a match.
 #[tauri::command]
-async fn get_guessed(s: State<'_, Arc<Shared>>, id: String) -> Result<Option<serde_json::Value>, String> {
-    let books = s.books_dir();
-    tauri::async_runtime::spawn_blocking(move || {
-        let dir = library::book_dir(&books, &id);
-        let file = dir.join("words.guessed.json");
-        if let Ok(t) = std::fs::read_to_string(&file) {
-            return serde_json::from_str(&t).ok();
-        }
-        let b = library::load_book(&books, &id).ok()?;
-        if b.text_file.is_empty() || b.text_share <= 0.0 {
-            return None;
-        }
-        let heard: Vec<Word> = serde_json::from_str(&std::fs::read_to_string(dir.join("words.heard.json")).ok()?).ok()?;
-        let book = align::book_text(&dir.join(&b.text_file)).ok()?;
-        let m = align::align(&heard, &book.words, &book.marks)?;
-        let v = serde_json::json!({ "n": m.words.len(), "ranges": m.guessed });
-        let _ = library::write_atomic(&file, &v.to_string());
-        Some(v)
-    })
-    .await
-    .map_err(|e| e.to_string())
+fn get_guessed(s: S, id: String) -> Option<serde_json::Value> {
+    let file = library::book_dir(&s.books_dir(), &id).join("words.guessed.json");
+    serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
 }
 
 #[tauri::command]

@@ -4,7 +4,8 @@ Newest first.
 
 ## 2026-12-23
 
-- Paragraphs: a switch in the reader's look panel (and Settings › Reading › Text layout) that shows the book as plain text instead of stepped lines, with no times or colored edges. Paragraphs open where the voice changes or the narrator takes a long breath.
+- Paragraphs: a switch in the reader's look panel (and Settings › Reading › Text layout) that shows the book as plain text instead of stepped lines, with no times or colored edges. With a book text (EPUB or TXT) you get the book's own paragraphs; without one they open where the voice changes or the narrator takes a long breath.
+- Fixed: books whose chapters open with a big first letter showed its word cut in two ("P aul", "T he"). Books you already have are corrected by themselves at the next start.
 - Find marks in every book: the library's find box also looks through your highlights, notes, bookmarks and labels. A click opens the book there, with a button that takes you back to where you were.
 - Internal: audio links go through one place (`links.rs`), so the yt-dlp part can become a plugin later.
 - Links to an audio file (archive.org, LibriVox, a podcast's MP3) download on their own, without yt-dlp. A download cut by the connection, or by closing Fonema, goes on from where it was instead of starting over.

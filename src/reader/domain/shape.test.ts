@@ -59,6 +59,14 @@ describe('paragraphs', () => {
     const r = shape([...words('If your friend,', 2), ...words('she said,', 1, 2), ...words('would stop.', 2, 3), ...words('She sat.', 1, 4), ...words('Yes.', 1, 9), ...words('So,', 2, 10), ...words('he said.', 1, 11), ...words('I left.', 1, 14)]);
     expect(r.lines.filter((l) => l.para).map((l) => [r.words[l.from].w, l.v, l.paraLabel])).toEqual([['If', 2, true], ['She', 1, true], ['So,', 2, true]]);
   });
+  it('are the book\'s own when it has them, also after a heading without a full stop', () => {
+    const raw = words('Read by Sam. Chapter one The old woman, he said. She sat. And so it was.');
+    const at = new Set([3, 5, 12]);
+    const r = shape(raw, undefined, at);
+    expect(starts(r)).toEqual(['Read', 'Chapter', 'The', 'And']);
+    expect(lineText(r)).toContain('Chapter one');
+    for (let cut = 1; cut < raw.length; cut++) expect(shape(raw, shape(raw.slice(0, cut), undefined, at), at).lines).toEqual(r.lines);
+  });
   it('never grow without end', () => {
     const r = shape(words(Array(60).fill('He went on and on.').join(' ')));
     const at = r.lines.filter((l) => l.para).map((l) => l.from);
