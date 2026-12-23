@@ -408,6 +408,7 @@ struct BookPatch {
     first_opened: Option<bool>,
     start_at: Option<f64>,
     position: Option<f64>,
+    read_at: Option<f64>,
     bookmarks: Option<Vec<library::Bookmark>>,
     opened: Option<bool>,
     retry: Option<bool>,
@@ -437,6 +438,9 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if let Some(v) = patch.position {
             b.position = v;
+        }
+        if let Some(v) = patch.read_at {
+            b.read_at = v;
         }
         if let Some(v) = patch.bookmarks {
             b.bookmarks = v;

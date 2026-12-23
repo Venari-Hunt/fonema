@@ -6,7 +6,7 @@ Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mo
 
 Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder per book, named from the title:
 
-- `book.json`: title, source, chapters, state (`downloading`, `transcribing`, `ready`, `failed`), how far it is transcribed, voices (name, color, share, first word for "Hear"), place, bookmarks, show-names choice.
+- `book.json`: title, source, chapters, state (`downloading`, `transcribing`, `ready`, `failed`), how far it is transcribed, voices (name, color, share, first word for "Hear"), place (`position`, the audio's), where Read mode left off (`readAt`, 0 = none), bookmarks, show-names choice.
 - `audio.<ext>`: the downloaded or copied audio; the reader plays it through Tauri's asset protocol. Smaller audio (`compress.rs`, Settings › Storage, on by default) re-encodes it once to `audio.opus` (Ogg Opus, 24 kbps mono by default; 32 and up keep stereo) after the book is transcribed: low CPU priority, never while a game runs, skipped when the audio is Opus or already near the target bitrate. The new file must match the old length within 0.5 s (measured: 3 ms, timing offset 3.7 ms), then `book.audio` points to it, an open reader moves to it at the same second, and the old file is deleted 20 s later (or at the next start, if the reader still held it). Transcription cuts its own 16 kHz pieces, so it never hears the difference.
 - `words.json`: every word as `[text, start, end, voice]`, times in seconds from the start of the book.
 - `voices.prints.json`: one centroid per voice, to keep voices the same across pieces.
@@ -25,6 +25,7 @@ The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › G
 
 - `reader/domain/shape.ts`: lays words out like code (sentence per statement, clauses stepped in, voice changes start a line), flags words that flip the meaning, bolds names. Tested in `shape.test.ts`.
 - `reader/engine.ts`: drives playback on the DOM directly, touching only the words that change (glow, bright set, follow, glide, One word, pause on mouse). React renders one chapter at a time; lines are grouped in blocks with `content-visibility: auto`, so positions use `topIn()` (the blocks are offset parents).
+- Listen and Read share one place: Read mode opens on the line heard last, or on `readAt` when that is more than 15 s ahead of the audio; its place (the line 30% down the view) is saved as `readAt`. In Listen, a `readAt` still ahead shows the "You read ahead" note (Continue there, or x to drop it); it is cleared once the audio reaches it. In Read mode the engine never follows the audio, so a landing piece leaves the page where you scrolled. Chapterless books list their 30-minute parts in the rail; a long chapter lists its parts under it.
 - Reading look (`shared/look.ts`) is one store: the reader's panel and Settings › Reading edit the same values, saved in `settings.json`.
 
 ## YouTube

@@ -3,6 +3,8 @@ import { clock, mins, span, speedOf } from '../../shared/format';
 import { Arc, Icon } from '../../shared/ui';
 
 export type Chap = { title: string; start: number; end: number };
+/** A stretch of at most 30 minutes the reader shows at once: part k of chapter ci's n. */
+export type Part = { ci: number; k: number; n: number; start: number; end: number };
 
 const Mark = ({ s }: { s: 'done' | 'run' | 'wait' }) =>
   s === 'done' ? <span className="mark done" title="Transcribed"><Icon n="check" c="icon-sm" /></span>
@@ -25,15 +27,19 @@ export function txLine(book: Book, now: Now, chaps: Chap[], ahead: Book | undefi
   return { title: 'Transcribing ahead', sub: `${chaps.length > 1 && ci >= 0 ? `Chapter ${ci + 1} · ` : ''}${pct}% of the book · about ${span(left)} left`, run: true };
 }
 
-export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; ahead?: Book; onChapter: (i: number) => void }) {
-  const { book, chaps } = p;
+export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; parts: Part[]; part: number; ahead?: Book; onChapter: (i: number) => void; onPart: (k: number) => void }) {
+  const { book, chaps, parts } = p;
+  // A book without chapters lists its timed parts instead, and a long chapter shows its parts under it (Dudu, 2026-12-22:
+  // in long or chapterless books he lost his way and stopped listening)
+  const timed = chaps.length === 1 && parts.length > 1;
+  const sub = (ci: number) => parts.flatMap((x, k) => (x.ci === ci && x.n > 1 ? [{ ...x, at: k }] : []));
   const tx = txLine(book, p.now, chaps, p.ahead);
   const paused = p.now.phase === 'paused';
   const pct = book.duration ? (book.transcribedTo / book.duration) * 100 : 0;
-  const state = (c: Chap) => (book.transcribedTo >= c.end - 0.5 ? 'done' : book.transcribedTo > c.start ? 'run' : book.status === 'ready' ? 'done' : 'wait');
+  const state = (c: { start: number; end: number }) => (book.transcribedTo >= c.end - 0.5 ? 'done' : book.transcribedTo > c.start ? 'run' : book.status === 'ready' ? 'done' : 'wait');
   return (
     <aside className="rail">
-      <div className="rail-head s-k"><span>Chapters</span><span>{String(chaps.length).padStart(2, '0')}</span></div>
+      <div className="rail-head s-k"><span>{timed ? 'Parts' : 'Chapters'}</span><span>{String(timed ? parts.length : chaps.length).padStart(2, '0')}</span></div>
       {tx && (
         <div className="tx-card">
           <div className="tx-row">
@@ -52,7 +58,19 @@ export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; ahea
         </div>
       )}
       <ol className="chapters thin-scroll">
-        {chaps.map((c, i) => {
+        {timed && parts.map((x, k) => {
+          const s = state(x);
+          return (
+            <li key={k}>
+              <button className={`chap${k === p.part ? ' cur' : ''}${s === 'wait' ? ' later' : ''}`} aria-current={k === p.part ? 'true' : undefined} onClick={() => p.onPart(k)}>
+                <span className="num">{String(k + 1).padStart(2, '0')}</span>
+                <span className="chap-name tnum">{clock(x.start)} – {clock(x.end)}</span>
+                {s === 'done' ? <small className="chap-len tnum">{mins(x.end - x.start)}</small> : <Mark s={s} />}
+              </button>
+            </li>
+          );
+        })}
+        {!timed && chaps.map((c, i) => {
           const s = state(c);
           return (
             <li key={i}>
@@ -62,6 +80,19 @@ export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; ahea
                 {/* Transcribed is the normal state, so it shows the length, never a check (a check reads as "already heard"). */}
                 {s === 'done' ? <small className="chap-len tnum">{mins(c.end - c.start)}</small> : <Mark s={s} />}
               </button>
+              {i === p.cur && sub(i).length > 0 && (
+                <ol className="chap-parts">
+                  {sub(i).map((x) => (
+                    <li key={x.at}>
+                      <button className={`chap part${x.at === p.part ? ' cur' : ''}${state(x) === 'wait' ? ' later' : ''}`} aria-current={x.at === p.part ? 'true' : undefined} onClick={() => p.onPart(x.at)}>
+                        <span className="num"></span>
+                        <span className="chap-name">Part {x.k + 1} · <span className="tnum">{clock(x.start - c.start)}</span></span>
+                        <small className="chap-len tnum">{mins(x.end - x.start)}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </li>
           );
         })}

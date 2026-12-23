@@ -53,6 +53,8 @@ pub struct Book {
     pub first_opened: bool,
     pub start_at: f64,
     pub position: f64,
+    /// Where Read mode left off (the place line's start, seconds); 0 = none. Listen offers to go on from it when it is ahead.
+    pub read_at: f64,
     pub bookmarks: Vec<Bookmark>,
     pub opened_at: u64,
     pub created_at: u64,
@@ -95,6 +97,7 @@ impl Default for Book {
             first_opened: false,
             start_at: 0.0,
             position: 0.0,
+            read_at: 0.0,
             bookmarks: vec![],
             opened_at: 0,
             created_at: 0,

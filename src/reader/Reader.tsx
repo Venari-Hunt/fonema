@@ -8,7 +8,7 @@ import { Engine, topIn } from './engine';
 import { shape, type Shaped } from './domain/shape';
 import { Lines } from './components/Lines';
 import { LookPanel } from './components/LookPanel';
-import { Rail, type Chap } from './components/Rail';
+import { Rail, type Chap, type Part } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
 import { namesFor, suggestNames } from './domain/names';
 import { cast, mainVoice } from './domain/characters';
@@ -35,6 +35,8 @@ type Props = {
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const PART = 1800;
+/** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
+const AHEAD = 15;
 
 export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary, onSettings, onFirstOpen }: Props) {
   const color = useBookColor(booksDir, book);
@@ -51,6 +53,18 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   const [savedAgo, setSavedAgo] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState(0);
+  // Listen and Read share one place (Dudu, 2026-12-22: he starts listening and ends up just reading): where Read mode
+  // left off is kept on the book, and Listen offers to go on from it while it is ahead of the audio
+  const [readAt, setReadAt] = useState(book.readAt ?? 0);
+  const readSave = useRef<{ t: number; id: ReturnType<typeof setTimeout> } | null>(null);
+  const keepRead = (t: number) => {
+    setReadAt(t);
+    if (readSave.current) clearTimeout(readSave.current.id);
+    readSave.current = { t, id: setTimeout(() => { readSave.current = null; api.updateBook(book.id, { readAt: t }).catch(() => {}); }, 600) };
+  };
+  useEffect(() => () => { const r = readSave.current; if (r) { clearTimeout(r.id); api.updateBook(book.id, { readAt: r.t }).catch(() => {}); } }, [book.id]);
+  /** Read mode is placed on its line once per visit; until then scrolling must not move the saved place */
+  const readPlaced = useRef(false);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [vEdit, setVEdit] = useState<{ v: number; x: number; y: number } | null>(null);
   const [syncAt, setSyncAt] = useState<{ a: number; b: number; x: number; y: number } | null>(null);
@@ -188,7 +202,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   }, [book.chapters, book.title, book.duration]);
   // A long chapter is shown in parts of at most PART seconds (owner, 2026-12-21: the app lagged): a 21 h book in one chapter
   // put 175k words on the page, and every style change (waking from asleep, a setting) restyled all of them.
-  const parts = useMemo(() => chaps.flatMap((c, ci) => {
+  const parts: Part[] = useMemo(() => chaps.flatMap((c, ci) => {
     const n = Math.max(1, Math.ceil((c.end - c.start - 1) / PART));
     return Array.from({ length: n }, (_, k) => ({ ci, k, n, start: c.start + k * PART, end: k === n - 1 ? c.end : c.start + (k + 1) * PART }));
   }), [chaps]);
@@ -247,6 +261,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     e.setData(shaped.words, shaped.lines);
     // ranges from another version of the words (a re-transcribe since) would mark the wrong words
     e.guessed = guessed && guessed.n === shaped.words.length ? guessed.ranges : [];
+    // reading scrolls by hand: a piece landing (a new bind) must not pull the page back to the audio
+    if (mode === 'read') e.follow = false;
     e.bind();
   }, [shaped, part, mode, book.showNames, guessed]);
 
@@ -295,6 +311,49 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
     for (const l of lns) { if (topIn(l, page) <= top) best = l; else break; }
     if (best) setPlace(+best.dataset.l!);
   };
+  useEffect(() => { const L = shaped.lines[place]; if (mode === 'read' && readPlaced.current && L) keepRead(L.t0); }, [place, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const heardAt = () => (placed.current === book.id && audioRef.current ? audioRef.current.currentTime : book.position || book.startAt);
+  /** Puts the line at time t where Read mode takes its place from (30% down the view). */
+  const placeAt = (t: number) => {
+    const page = pageRef.current;
+    if (!page) return;
+    const li = Math.max(0, shaped.lines.findLastIndex((l) => l.t0 <= t + 0.01));
+    const el = page.querySelector<HTMLElement>(`.ln[data-l="${li}"]`);
+    if (el) page.scrollTo({ top: Math.max(0, topIn(el, page) - page.clientHeight * 0.3 + 1) });
+    readPlaced.current = true;
+    setPlace(li);
+    if (shaped.lines[li]) keepRead(shaped.lines[li].t0);
+  };
+  // entering Read: the page opens where you were, the place you read to if it is ahead of the audio, else what was heard
+  useEffect(() => {
+    if (mode !== 'read' || readPlaced.current || !shaped.lines.length) return;
+    const heard = heardAt();
+    const t = readAt > heard + AHEAD ? readAt : heard;
+    const k = partAt(t);
+    if (k !== part) { setPart(k); return; }
+    const id = requestAnimationFrame(() => placeAt(t));
+    return () => cancelAnimationFrame(id);
+  }, [mode, shaped, part]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toRead = () => {
+    if (mode === 'read') return;
+    audioRef.current?.pause();
+    readPlaced.current = false;
+    setMode('read');
+  };
+  const toListen = () => {
+    if (mode === 'listen') return;
+    setMode('listen');
+    requestAnimationFrame(() => eng.current?.backToNow());
+  };
+  const readAhead = mode === 'listen' && readAt > heardAt() + AHEAD;
+  // listening caught up with the place you read to (or it was behind): nothing left to offer
+  useEffect(() => { if (mode === 'listen' && readAt > 0 && !readAhead) keepRead(0); }, [mode, readAt, readAhead]); // eslint-disable-line react-hooks/exhaustive-deps
+  const continueRead = () => { const t = readAt; keepRead(0); eng.current?.seek(t); audioRef.current?.play().catch(() => {}); };
+  const readLine = useMemo(() => {
+    const L = shaped.lines[Math.max(0, shaped.lines.findLastIndex((l) => l.t0 <= readAt + 0.01))];
+    return L ? shaped.words.slice(L.from, Math.min(L.to, L.from + 6)).map((w) => w.w).join(' ') : '';
+  }, [shaped, readAt]);
 
   const editVoiceAt = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -327,8 +386,15 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
   };
 
   const listenFrom = (t: number) => {
+    keepRead(0);
     setMode('listen');
     requestAnimationFrame(() => { eng.current?.seek(t); audioRef.current?.play(); });
+  };
+
+  const goPart = (k: number) => {
+    setPart(k);
+    if (mode === 'listen') eng.current?.seek(parts[k].start);
+    else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
   };
 
   const goChapter = (i: number) => {
@@ -439,8 +505,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
       <TitleBar />
       <Top nav={[{ label: 'Library', onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }]}>
         <Nav label="Mode" items={[
-          { label: 'Listen', on: mode === 'listen', onClick: () => setMode('listen') },
-          { label: 'Read', on: mode === 'read', onClick: () => { audioRef.current?.pause(); setMode('read'); } },
+          { label: 'Listen', on: mode === 'listen', onClick: toListen },
+          { label: 'Read', on: mode === 'read', onClick: toRead },
         ]} />
         <div className="bar-tools" onClick={(e) => e.stopPropagation()}>
           <div className="look-wrap">
@@ -491,7 +557,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
       </Top>
 
       <div className="work">
-        <Rail book={book} now={now} chaps={chaps} cur={chap} ahead={ahead} onChapter={goChapter} />
+        <Rail book={book} now={now} chaps={chaps} cur={chap} parts={parts} part={part} ahead={ahead} onChapter={goChapter} onPart={goPart} />
         <div className="reader-cell">
           <section className="page-r thin-scroll" ref={pageRef} aria-label="Book text" tabIndex={0} onClick={pageClick} onScroll={onScroll}>
             <div className="col">
@@ -552,6 +618,19 @@ export function Reader({ book, now, ahead, booksDir, autoplay, resume, onLibrary
       <audio ref={audioRef} src={src || undefined} preload="auto" />
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label="Reader" />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
+      {readAhead && !note && (
+        <div className="toast flat ready-toast lib-toast" role="status">
+          <Icon n="bookmark" />
+          <div className="toast-body">
+            <p className="toast-title">You read ahead to {clock(readAt)}</p>
+            {readLine && <p>“{readLine}…”</p>}
+          </div>
+          <div className="toast-side">
+            <button className="btn btn-sm" onClick={continueRead}><Icon n="play" c="icon-sm" /> Continue there</button>
+            <button className="toast-close" aria-label="Keep listening here" title="Keep listening here" onClick={() => keepRead(0)}><Icon n="x" /></button>
+          </div>
+        </div>
+      )}
       {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {mode === 'read' ? (
         <footer className="player read-foot">
