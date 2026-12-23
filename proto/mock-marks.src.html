@@ -1,0 +1,378 @@
+<!doctype html>
+<!-- Highlights, notes and bookmarks mock (Board: Marks visible on the page + highlights; vault: Fonema highlights plan). Built by `node proto/build.mjs marks`
+     into mock-marks.html, on the app's own CSS and the reader's real markup. Text: A Scandal in Bohemia (LibriVox, public domain), as heard.
+     URL: ?page=black|graphite|sepia|paper  &style=tint|line  &panel (marks open)  &labels (label editor)  &sel (words selected)  &edit (a highlight open)  &none (no marks yet)  &mode=read  &size=16-48 -->
+<html lang="en" data-iconset="solid" data-density="comfortable" data-v="A" data-focus="off" data-layout="lines" data-fs="off" data-bright="sentence" data-font="mono" data-voices="on" data-neg="on" data-chrome="on" data-covers="on" data-leds="on" data-dots="on" data-keylabels="on" data-readout="on" data-ruler="on" data-sidepanel="on" data-guessed="on" data-accent="yellow" data-rail="on" data-page="black" data-theme="dark" data-mk="tint" data-notes="on" style="--band: 192px; --dim: 0.6; --glow: 1.5; --trail: 4s; --word-size: 56px; --side: 0.4; --read-size: 20px; --wash: 13%; --col-w: 1; --hero: 112px; --read-lh: 32px;">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema marks (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body > svg { position: absolute; width: 0; height: 0; }
+/* everything from here to "mock only" goes to the app (styles/marks.css). --mk is the label's color */
+.mk-h { position: relative; padding-block: 4px; border-radius: 3px; background: color-mix(in srgb, var(--mk) 20%, transparent); color: inherit; }
+:root[data-theme="light"] .mk-h { background: color-mix(in srgb, var(--mk) 16%, transparent); }
+/* words chosen to be found again are never as dim as the rest of the page: the tint behind them would eat their contrast */
+.stark .lines { --mk-dim: max(var(--dim), 0.85); }
+.mk-h { --dim: var(--mk-dim); }
+html[data-mk="line"][data-mk] .mk-h.mk-h { background: none; border-bottom: 2px solid var(--mk); border-radius: 0; padding-block: 0 2px; }
+.mk-h.is-open { outline: 1px solid var(--mk); outline-offset: 1px; }
+/* the pencil at a highlight's end: a click on the words still plays from them, so changing the mark needs its own button */
+.mk-pen { position: absolute; z-index: 2; left: 100%; top: 50%; translate: 4px -50%; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-raised); color: var(--color-text); cursor: pointer; opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-out); }
+.mk-on .mk-pen, .mk-pen:focus-visible, .mk-h.is-open .mk-pen { opacity: 1; }
+.mk-pen .icon { width: 14px; height: 14px; }
+/* a bookmark: the page's corner folded over, beside the line's time */
+.ln { position: relative; }
+.mk-fold { position: absolute; left: -12px; top: calc((var(--lh) - 24px) / 2); width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.mk-fold::before { content: ""; position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; background: var(--mk); clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.mk-fold:hover::before { scale: 1.2; }
+:is(.mk-pen, .mk-fold, .mk-note, .mk-dot, .mk-go):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* a note: between the lines, or in the margin when the window has room for one (.has-margin) */
+.stark .mk-note { grid-column: 2; justify-self: start; display: block; max-width: 56ch; margin: 4px 0 4px calc(var(--ind) * var(--step) + var(--space-md)); padding: 2px 0 2px 12px; min-height: 24px; border: 0; border-left: 2px solid var(--mk); background: none; color: var(--color-text); font: italic 15px/20px var(--font-family); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.mk-note:hover { background: color-mix(in srgb, var(--mk) 12%, transparent); }
+.stark .has-margin .mk-note { position: absolute; left: calc(100% + 8px); top: calc((var(--lh) - 24px) / 2 + var(--push, 0px)); width: 200px; margin: 0; box-sizing: border-box; }
+html[data-notes="off"] .stark .mk-note { display: none; }
+/* every mark on the progress line */
+.mk-ticks { position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; pointer-events: none; }
+.mk-ticks i { position: absolute; bottom: 0; width: 2px; height: 8px; background: var(--mk); }
+.mk-ticks i.fold { width: 8px; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+/* the bar over selected words, and over a mark being changed */
+.mk-bar { position: fixed; z-index: 60; box-sizing: border-box; width: 320px; padding: 8px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-raised); font: 14px/20px var(--font-family); color: var(--color-text); }
+.mk-dots { display: flex; flex-wrap: wrap; gap: 4px; }
+.mk-dot { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--color-text-muted); cursor: pointer; }
+.mk-dot:hover, .mk-dot:focus-visible { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+.mk-dot > i { width: 16px; height: 16px; border-radius: 50%; background: var(--mk); }
+.mk-dot[aria-pressed="true"] { box-sizing: border-box; border: 2px solid var(--mk); }
+.mk-say { display: flex; justify-content: space-between; gap: 8px; min-height: 20px; margin: 4px 8px 8px; color: var(--color-text-muted); font-size: 13px; }
+.mk-say b { overflow: hidden; color: var(--color-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mk-bar textarea.input { display: block; width: 100%; min-height: 64px; box-sizing: border-box; margin-bottom: 8px; padding: 8px 12px; resize: vertical; font: 14px/20px var(--font-family); }
+.mk-acts { display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--color-rule); }
+.mk-acts .btn:last-child:not(:first-child):is(.btn-danger) { margin-left: auto; }
+/* the Marks panel: over the side panel, so the text never moves; it stays open while you go from mark to mark */
+.mk-panel { position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; width: 360px; border-left: 1px solid var(--color-rule); background: var(--color-void); font: 14px/20px var(--font-family); }
+.stark .work { position: relative; }
+.lines .gut { user-select: none; }
+@media (max-width: 1560px) { .mk-panel { width: 320px; } }
+@media (min-width: 1101px) and (max-width: 1380px) { .stark .mk-panel { width: 276px; } .mk-panel .mk-tools { padding-inline: 12px; } .mk-panel .mk-head { padding-left: 12px; } .mk-panel .mk-tools .segmented button { padding-inline: 0; } }
+/* too narrow to stand beside the text: it takes the place of the parts list, and no word is covered */
+@media (max-width: 1380px) { .mk-panel { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--color-rule); } }
+.mk-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 24px; }
+.mk-head h2 { margin: 0 auto 0 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.mk-tools { display: flex; flex-direction: column; gap: 12px; padding: 0 24px 16px; border-bottom: 1px solid var(--color-rule); }
+.stark .mk-tools .s-find { width: 100%; box-sizing: border-box; }
+.mk-tools .segmented { display: flex; } .mk-tools .segmented button { flex: 1; padding-inline: 4px; font-size: 13px; }
+.mk-tools .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding-inline: 12px; font-size: 13px; }
+.chip > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mk); }
+.stark .mk-tools .chip[aria-pressed="true"] { border-color: var(--mk); background: color-mix(in srgb, var(--mk) 16%, transparent); color: var(--color-text); }
+.chip small { color: var(--color-text-muted); font: 11px/16px var(--font-mono); }
+.mk-list { flex: 1; min-height: 0; overflow: auto; padding: 0 0 24px; }
+.mk-list h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 16px 24px 8px; background: var(--color-void); }
+.mk-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: start; margin: 0 12px 0 20px; border-bottom: 1px solid var(--color-rule); }
+.mk-go { display: block; min-width: 0; padding: 12px 8px 12px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mk-row::before { content: ""; position: absolute; left: 4px; top: 16px; bottom: 16px; width: 2px; background: var(--mk); }
+.mk-row.fold::before { top: 16px; bottom: auto; width: 8px; left: 0; height: 8px; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.mk-row:hover { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+.mk-row .mk-q { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.mk-row .mk-n { display: flex; gap: 8px; margin-top: 4px; font-style: italic; color: var(--color-text); } .mk-row .mk-n .icon { flex: none; margin-top: 3px; width: 14px; height: 14px; color: var(--color-text-muted); }
+.mk-row .mk-m { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: 13px; }
+.mk-row > .btn { margin-top: 8px; }
+.mk-row mark { background: color-mix(in srgb, var(--color-accent) 32%, transparent); color: inherit; }
+.mk-empty { padding: 32px 24px; color: var(--color-text-muted); } .mk-empty b { display: block; margin-bottom: 4px; color: var(--color-text); font-size: 15px; } .mk-empty p { margin: 0 0 12px; } .mk-empty .kbd { color: var(--color-text); }
+.mk-edit { display: flex; flex-direction: column; gap: 8px; padding: 16px 24px; }
+.mk-edit > p { margin: 0 0 8px; color: var(--color-text-muted); }
+.mk-lab { display: grid; grid-template-columns: 40px minmax(0, 1fr) 32px; align-items: center; gap: 8px; }
+.mk-well { position: relative; display: grid; place-items: center; height: 40px; border: 1px solid var(--color-control-border); border-radius: 8px; cursor: pointer; } .mk-well i { width: 16px; height: 16px; border-radius: 50%; background: var(--mk); } .mk-well input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .mk-well:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.mk-foot { display: flex; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--color-rule); }
+@media (min-width: 1101px) and (max-width: 1380px) { .mk-panel :is(h3, .mk-foot, .mk-edit, .mk-empty) { padding-inline: 12px; } .mk-panel .mk-row { margin: 0 4px 0 8px; } }
+/* holding MARK fills the key; when it is full the sentence is highlighted */
+.s-key.mk-key { position: relative; } .mk-key::after { content: ""; position: absolute; inset: auto 8px 4px; height: 3px; background: var(--mk, var(--color-accent)); transform: scaleX(0); transform-origin: left; } .mk-key.holding::after { transform: scaleX(1); transition: transform 450ms linear; }
+/* mock only */
+.mk-mock { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); }
+.mk-mock select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; height: 24px; }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div class="app stark s-reader" data-screen="listen" style="--book: var(--color-violet);"><div class="title-bar"><div class="title-bar-start"><svg class="icon title-bar-icon" aria-hidden="true"><use href="#i-file-text"></use></svg><span class="title-bar-name">Fonema</span></div><div class="mk-mock">MOCK <label>highlight <select name="style"><option value="tint">tint<option value="line">underline</select></label><label>page <select name="page"><option>black<option>graphite<option>sepia<option>paper</select></label><label>notes <select name="notes"><option value="on">on the page<option value="off">hidden</select></label><label>text <select name="size"><option>20<option>16<option>28<option>40</select></label></div><div class="title-bar-end"><span class="caps"><button class="cap" aria-label="Full screen" title="Full screen (F11)"></button><button class="cap" aria-label="Minimize"></button><button class="cap" aria-label="Maximize"></button><button class="cap close" aria-label="Close"></button></span></div></div><header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span><nav class="s-nav" aria-label="Screens"><button class="" title="Library"><span class="s-nav-t">Library</span></button><button class="on long" aria-current="page" title="Sir Arthur Conan Doyle · archive.org"><span class="s-nav-t">01 - A Scandal in Bohemia</span></button></nav><span class="grow"></span><nav class="s-nav" aria-label="Mode"><button class="on" aria-current="page" title="Listen"><span class="s-nav-t">Listen</span></button><button class="" title="Read"><span class="s-nav-t">Read</span></button></nav><div class="bar-tools"><div class="look-wrap"><label class="s-find s-find-book"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"></use></svg><input placeholder="Find in book" aria-label="Find in book" value=""><kbd>CTRL F</kbd></label></div><div class="look-wrap"><button class="btn btn-ghost btn-sm btn-icon" aria-label="Reading look" aria-expanded="false"><svg class="icon " aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg></button></div><div class="look-wrap"><button class="btn btn-ghost btn-sm btn-icon" id="marks" aria-label="Marks" title="Marks" aria-expanded="false"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"></use></svg></button></div><button class="btn btn-ghost btn-sm btn-icon" aria-label="Settings"><svg class="icon " aria-hidden="true"><use href="#i-settings"></use></svg></button></div></header><div class="work"><aside class="rail"><div class="rail-head s-k"><span>Parts</span><span>03</span></div><ol class="chapters thin-scroll"><li><button class="chap cur" aria-current="true"><span class="num">01</span><span class="chap-name tnum">0:00 – 30:00</span><small class="chap-len tnum">30m</small></button></li><li><button class="chap"><span class="num">02</span><span class="chap-name tnum">30:00 – 1:00:00</span><small class="chap-len tnum">30m</small></button></li><li><button class="chap"><span class="num">03</span><span class="chap-name tnum">1:00:00 – 1:05:06</span><small class="chap-len tnum">5m</small></button></li></ol></aside><div class="reader-cell"><section class="page-r thin-scroll" aria-label="Book text" tabindex="0" data-quiet="1"><div class="col"><p class="ch-label">Sir Arthur Conan Doyle · part 1 of 3</p><h2 class="ch-title">01 - A Scandal in Bohemia</h2><div class="lines"></div><div class="catch" data-caught="true" hidden=""><svg class="icon " aria-hidden="true"><use href="#i-sparkles"></use></svg><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about 10 s. Your GPU is on 1:05:06.</small></span></div></div></section><div class="rsvp" aria-live="off"><div class="rsvp-top"><div class="recap" hidden=""><p class="recap-k">Just said</p><div class="recap-lines"></div><div class="recap-foot"><span class="muted"><span data-foot="true">Starts again in </span><b class="tnum" data-left="true">3 s</b></span><button class="btn btn-sm"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pause"></use></svg> Stay paused</button></div><div class="drain"><span data-drain="true"></span></div></div></div><div class="rsvp-word"><span class="pre"><span class="past">silhouette against  </span><span>t</span></span><span class="piv">h</span><span class="post"><span>e</span><span class="next">  blind. He</span></span></div><div class="rsvp-bot"><button class="wvoice" data-vi="0" title="Rename or recolor this voice"><span class="vdot" style="--tone: var(--color-info);"></span><span data-wvoice="true">Narrator</span></button></div></div></div><aside class="s-side"><span class="gen s-side-cover" aria-hidden="true" style="--tone: var(--color-violet);"><i></i><span>A Scandal in Bohemia</span><span>Doyle</span></span><div><span class="s-k">Book</span><b class="tnum"><span data-cpos="true">4:54</span> / 1:05:06</b></div><div><span class="s-k">Voices here</span><div class="s-vc"><button data-vi="0" title="Rename or recolor this voice" style="--c: var(--color-info);">Narrator<em>100%</em></button></div></div><div title="Words are as heard, so names can be misspelled. An EPUB, PDF or TXT of the book fixes spelling, names and punctuation"><span class="s-k">Words</span><b>As heard</b><button class="btn btn-sm s-side-add"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-upload"></use></svg> Add book text</button></div></aside></div><footer class="player s-player"><div class="scrub s-scrub" tabindex="0" role="slider" aria-label="Place in the book" aria-valuemin="0" aria-valuemax="3907" aria-valuenow="0" aria-valuetext="0:00 of 1:05:06" title="Drag to move through the book"><span class="mk-ticks" aria-hidden="true"></span><span class="ready" style="width: 100%;"></span><span class="done" data-done="true" style="width: 7.54%;"></span><span class="head" data-head="true" style="left: 7.54%;"></span></div><div class="who"><button class="now-voice" data-vi="0" title="Rename or recolor this voice"><span class="vdot" style="--tone: var(--color-info);"></span><b data-voice="true">Narrator</b><svg class="icon icon-sm ve-pen" aria-hidden="true"><use href="#i-pencil"></use></svg></button><span class="s-k">01 - A Scandal in Bohemia · <span class="tnum" data-pos="true">4:54</span></span></div><div class="s-keys"><button class="s-key" aria-label="Back 15 seconds"><svg class="icon " aria-hidden="true"><use href="#i-undo-2"></use></svg><small>-15S</small></button><button class="s-key go" aria-label="Play"><svg class="icon " aria-hidden="true"><use href="#i-play"></use></svg><small>PLAY</small></button><button class="s-key" aria-label="Forward 15 seconds"><svg class="icon " aria-hidden="true"><use href="#i-redo-2"></use></svg><small>+15S</small></button><button class="s-key mk-key" aria-label="Bookmark this line; hold to highlight the sentence" title="Tap: bookmark this line. Hold, or press H: highlight the sentence"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"></use></svg><small>MARK</small></button><span class="s-sleep-wrap"><button class="s-key led" aria-label="Sleep timer" aria-expanded="false" title="Sleep timer"><svg class="icon " aria-hidden="true"><use href="#i-moon"></use></svg><small class="">SLEEP</small></button></span>            <button class="s-key led on" aria-label="Keep screen on while playing" aria-pressed="true" title="Keep screen on while playing"><svg class="icon " aria-hidden="true"><use href="#i-sun"></use></svg><small>SCREEN</small></button></div><div class="s-r"><button class="s-read-btn" aria-label="Speed" title="Click for the next speed"><span class="s-k">Speed</span><b>1.0×</b></button><span><span class="s-k">Left</span><b class="tnum" data-rest="true">01:00:12</b></span><span class="vol"><span class="s-k">Volume</span><input class="range" min="0" max="100" aria-label="Volume" type="range" value="70"></span><span class="sync" title="Your place is saved in the books folder"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>Saved</span></div></footer></div>
+<div id="bar"></div><div id="toasts"></div>
+<script>
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], q = new URLSearchParams(location.search), html = document.documentElement;
+const ic = (n, c = 'icon-sm') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const clock = (t) => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
+const LINES = [
+{"t":120.88,"ind":2,"w":[["strong",120.88,121.52,"sp"],["emotion",121.52,122.48,"sp"],["in",122.48,122.8,"sp"],["a",122.8,123.12,"sp"],["nature",123.12,123.76,"sp"],["such",123.76,124.16,"sp"],["as",124.16,124.48,"sp"],["his.",124.48,125.04,"sp"]]},
+{"t":125.04,"ind":0,"w":[["And",125.04,125.28,"sp"],["yet",125.28,125.6,"sp"],["there",125.76,126.08,"sp"],["was",126.08,126.32,"sp"]]},
+{"t":126.32,"ind":1,"w":[["but",126.32,126.56,"sp"],["one",126.56,126.8,"sp"],["woman",126.8,127.2,"sp"],["to",127.2,127.52,"sp"],["him,",127.52,127.92,"sp"]]},
+{"t":127.92,"ind":1,"w":[["and",127.92,128.16,"sp"],["that",128.16,128.4,"sp"],["woman",128.4,128.88,"sp"],["was",128.88,129.04,"sp"],["the",129.04,129.2,"sp"],["late",129.2,129.6,"sp"],["Irene",129.6,130.08,"nm sp"],["Adler,",130.24,131.12,"nm sp"]]},
+{"t":131.12,"ind":1,"w":[["of",131.12,131.44,"sp"],["dubious",131.44,132.32,"sp"],["and",132.32,132.64,"sp"],["questionable",132.64,133.6,"sp"],["memory.",133.6,135.12,"sp"]]},
+{"t":135.12,"ind":0,"w":[["I",135.12,135.44,"sp"],["have",135.44,135.68,"sp"],["seen",135.68,136.08,"sp"],["little",136.08,136.24,"sp"],["of",136.24,136.4,"sp"],["Holmes",136.4,137.04,"nm sp"],["lately.",137.04,137.6,"sp"]]},
+{"t":137.6,"ind":0,"w":[["My",137.6,137.84,"sp"],["marriage",137.84,138.16,"sp"],["had",138.16,138.32,"sp"],["drifted",138.32,138.8,"sp"],["us",139.44,139.68,"sp"],["away",139.68,140.08,"sp"],["from",140.08,140.32,"sp"],["each",140.32,140.64,"sp"],["other,",140.64,141.2,"sp"]]},
+{"t":141.2,"ind":1,"w":[["my",141.2,141.52,"sp"],["own",141.52,142,"sp"],["complete",142,142.48,"sp"],["happiness",142.48,143.28,"sp"],["and",143.28,143.44,"sp"],["the",143.44,143.6,"sp"],["home",143.6,143.92,"sp"],["centered",144.16,144.88,"sp"],["interests",144.88,145.68,"sp"]]},
+{"t":145.68,"ind":2,"w":[["which",145.68,146,"sp"],["rise",146,146.64,"sp"],["up",146.64,146.96,"sp"],["around",146.96,147.52,"sp"],["the",147.52,147.84,"sp"],["man",147.84,148.16,"sp"]]},
+{"t":148.16,"ind":2,"w":[["who",148.16,148.48,"sp"],["first",148.48,148.8,"sp"],["finds",148.8,149.2,"sp"],["himself",149.2,149.84,"sp"],["master",149.84,150.4,"sp"],["of",150.4,150.64,"sp"],["his",150.64,150.88,"sp"],["own",150.88,151.2,"sp"],["establishment",151.2,152.32,"sp"]]},
+{"t":152.64,"ind":2,"w":[["were",152.64,152.96,"sp"],["sufficient",153.12,153.92,"sp"],["to",153.92,154.24,"sp"],["absorb",154.24,154.88,"sp"],["all",154.88,155.2,"sp"],["my",155.2,155.52,"sp"],["attentions,",155.52,156.48,"sp"]]},
+{"t":156.48,"ind":2,"w":[["while",156.48,156.8,"sp"],["Holmes,",156.8,157.68,"nm sp"]]},
+{"t":157.68,"ind":2,"w":[["who",157.68,158,"sp"],["loathed",158,158.64,"sp"],["every",158.88,159.36,"sp"],["form",159.36,159.6,"sp"],["of",159.6,159.84,"sp"],["society",159.84,160.24,"sp"],["with",160.24,160.4,"sp"],["his",161.04,161.36,"sp"],["whole",161.36,161.84,"sp"]]},
+{"t":162.08,"ind":2,"w":[["bohemian",162.08,162.96,"sp"],["soul,",163.28,164,"sp"]]},
+{"t":164,"ind":2,"w":[["remained",164,164.64,"sp"],["in",164.64,164.88,"sp"],["our",164.88,165.12,"sp"],["lodgings",165.12,165.84,"sp"],["in",165.84,166.16,"sp"],["Baker",166.16,166.88,"nm sp"],["Street.",166.88,168.8,"nm sp"]]},
+{"t":168.8,"ind":0,"w":[["Buried",168.8,169.52,"sp"],["among",169.52,169.92,"sp"],["his",169.92,170.16,"sp"],["old",170.16,170.56,"sp"],["books",170.56,170.88,"sp"]]},
+{"t":171.12,"ind":1,"w":[["and",171.12,171.44,"sp"],["altering",171.44,172.08,"sp"],["from",172.08,172.32,"sp"],["week",172.32,172.72,"sp"],["to",172.72,172.88,"sp"],["week",172.88,173.28,"sp"],["between",173.28,174,"sp"],["cocaine",174,174.72,"sp"]]},
+{"t":175.04,"ind":2,"w":[["and",175.04,175.36,"sp"],["ambition,",175.36,176.56,"sp"]]},
+{"t":176.56,"ind":2,"w":[["the",176.56,176.88,"sp"],["drowsiness",176.88,177.76,"sp"],["of",177.76,177.92,"sp"],["the",177.92,178.24,"sp"],["drug",178.24,178.56,"sp"]]},
+{"t":178.88,"ind":2,"w":[["and",178.88,179.04,"sp"],["the",179.04,179.28,"sp"],["fierce",179.28,179.84,"sp"],["energy",179.84,180.32,"sp"],["of",180.32,180.48,"sp"],["his",180.48,180.72,"sp"],["own",180.72,181.04,"sp"],["keen",181.04,181.52,"sp"],["nature.",181.52,182.08,"sp"]]},
+{"t":182.08,"ind":0,"w":[["He",182.08,182.4,"sp"],["was",182.8,183.12,"sp"],["still,",183.12,183.84,"sp"]]},
+{"t":183.84,"ind":1,"w":[["as",183.84,184.16,"sp"],["ever,",184.16,184.64,"sp"]]},
+{"t":184.64,"ind":1,"w":[["deeply",184.64,185.2,"sp"],["attracted",185.2,185.92,"sp"],["by",185.92,186.08,"sp"],["the",186.08,186.32,"sp"],["study",186.32,186.8,"sp"],["of",186.8,187.04,"sp"],["crime,",187.04,187.92,"sp"]]},
+{"t":187.92,"ind":1,"w":[["and",187.92,188.24,"sp"],["occupied",188.24,189.12,"sp"],["his",189.12,189.44,"sp"],["immense",189.44,190.16,"sp"],["faculties",190.16,190.88,"sp"]]},
+{"t":191.12,"ind":2,"w":[["and",191.12,191.36,"sp"],["extraordinary",191.36,192.4,"sp"],["powers",192.4,192.96,"sp"],["of",192.96,193.28,"sp"],["observation",193.28,194.16,"sp"],["in",194.4,194.72,"sp"],["following",194.72,195.36,"sp"],["out",195.36,195.6,"sp"],["these",195.6,195.92,"sp"]]},
+{"t":195.92,"ind":2,"w":[["clues",195.92,196.4,"sp"],["and",196.64,196.88,"sp"],["clearing",196.88,197.6,"sp"],["up",197.6,197.84,"sp"],["those",197.84,198.24,"sp"],["mysteries",198.24,199.12,"sp"]]},
+{"t":199.44,"ind":2,"w":[["which",199.44,199.76,"sp"],["had",199.76,200.08,"sp"],["been",200.08,200.32,"sp"],["abandoned",200.64,201.52,"sp"],["as",201.52,201.84,"sp"],["hopeless",201.84,202.72,"sp"],["by",202.72,202.96,"sp"],["the",202.96,203.12,"sp"],["official",203.12,203.76,"sp"]]},
+{"t":203.76,"ind":2,"w":[["police.",203.76,204.24,"sp"]]},
+{"t":204.72,"ind":0,"w":[["From",204.72,205.12,"sp"],["time",205.12,205.44,"sp"],["to",205.44,205.76,"sp"],["time",205.76,206,"sp"],["I",206.16,206.4,"sp"],["heard",206.4,206.96,"sp"],["some",206.96,207.2,"sp"],["vague",207.2,207.84,"sp"],["account",207.84,208.48,"sp"]]},
+{"t":208.48,"ind":1,"w":[["of",208.48,208.8,"sp"],["his",208.8,209.04,"sp"],["doings,",209.04,209.76,"sp"]]},
+{"t":209.76,"ind":1,"w":[["of",209.76,210,"sp"],["his",210,210.24,"sp"],["summons",210.24,210.72,"sp"],["to",210.72,210.96,"sp"],["Odessa",210.96,211.6,"nm sp"],["in",211.84,212,"sp"],["the",212,212.16,"sp"],["case",212.16,212.4,"sp"],["of",212.4,212.56,"sp"]]},
+{"t":212.56,"ind":2,"w":[["the",212.56,212.8,"sp"],["Tripoff",212.8,213.68,"nm sp"],["murder,",213.92,214.8,"sp"]]},
+{"t":214.8,"ind":2,"w":[["of",214.8,215.12,"sp"],["his",215.12,215.44,"sp"],["clearing",215.44,216.16,"sp"],["up",216.16,216.4,"sp"],["of",216.4,216.72,"sp"],["the",216.72,217.04,"sp"],["singular",217.04,217.68,"sp"],["tragedy",217.68,218.48,"sp"],["of",218.48,218.72,"sp"]]},
+{"t":218.72,"ind":2,"w":[["the",218.72,218.96,"sp"],["Atkinson",218.96,219.92,"nm sp"],["brothers",219.92,220.64,"sp"],["at",220.64,220.96,"sp"],["Tricomale,",220.96,222.48,"nm sp"]]},
+{"t":222.48,"ind":2,"w":[["and",222.48,222.8,"sp"],["finally",222.8,223.36,"sp"],["of",223.6,223.92,"sp"],["the",223.92,224.24,"sp"],["mission",224.24,224.88,"sp"]]},
+{"t":224.88,"ind":2,"w":[["which",224.88,225.12,"sp"],["he",225.12,225.36,"sp"],["had",225.36,225.6,"sp"],["accomplished",225.6,226.16,"sp"],["so",227.12,227.44,"sp"],["delicately",227.44,228.56,"sp"]]},
+{"t":228.56,"ind":2,"w":[["and",228.56,228.88,"sp"],["successfully",228.88,229.92,"sp"],["for",230.16,230.48,"sp"],["the",230.48,230.72,"sp"],["reigning",230.72,231.44,"sp"],["family",231.44,231.84,"sp"],["of",231.84,232.08,"sp"],["Holland.",232.08,233.2,"nm sp"]]},
+{"t":233.2,"ind":0,"w":[["Beyond",233.2,233.84,"sp"],["these",233.84,234.16,"sp"],["signs",234.16,234.56,"sp"],["of",234.56,234.8,"sp"],["his",234.8,235.12,"sp"],["activity,",235.12,235.84,"sp"]]},
+{"t":235.84,"ind":1,"w":[["however,",235.84,236.56,"sp"],["which",236.56,236.88,"sp"],["I",236.88,237.12,"sp"],["merely",237.12,237.6,"sp"],["shared",237.6,238.24,"sp"],["with",238.24,238.48,"sp"],["all",238.48,238.64,"sp"]]},
+{"t":260.56,"ind":0,"w":[["Through",260.56,260.88,"sp"],["Baker",260.88,261.44,"nm sp"],["Street.",261.44,262.08,"nm sp"]]},
+{"t":262.08,"ind":0,"w":[["As",262.08,262.4,"sp"],["I",262.4,262.72,"sp"],["passed",262.72,263.12,"sp"],["the",263.12,263.44,"sp"],["well",263.44,263.76,"sp"],["remembered",263.76,264.56,"sp"],["door,",264.56,265.28,"sp"]]},
+{"t":265.28,"ind":1,"w":[["which",265.28,265.6,"sp"],["must",265.6,266,"sp"],["always",266,266.64,"sp"],["be",266.64,266.88,"sp"],["associated",266.88,267.76,"sp"],["in",267.76,268,"sp"],["my",268,268.24,"sp"],["mind",268.24,268.48,"sp"],["with",268.72,268.96,"sp"]]},
+{"t":268.96,"ind":2,"w":[["my",268.96,269.28,"sp"],["woeing",269.28,270,"sp"],["and",270.16,270.4,"sp"],["with",270.4,270.56,"sp"],["the",270.56,270.8,"sp"],["dark",270.8,271.28,"sp"],["incidents",271.28,271.68,"sp"],["of",271.68,271.92,"sp"],["the",271.92,272.08,"sp"]]},
+{"t":272.08,"ind":2,"w":[["Stoty",272.08,272.8,"nm sp"],["in",272.96,273.2,"sp"],["Scarlet,",273.2,274.32,"nm sp"]]},
+{"t":274.32,"ind":2,"w":[["I",274.32,274.56,"sp"],["was",274.56,274.88,"sp"],["seized",274.88,275.44,"sp"],["with",275.44,275.6,"sp"],["a",275.6,275.84,"sp"],["keen",275.84,276.32,"sp"],["desire",276.32,276.88,"sp"],["to",276.88,277.12,"sp"],["see",277.12,277.36,"sp"]]},
+{"t":277.36,"ind":2,"w":[["Holmes",277.36,277.92,"nm sp"],["again,",277.92,278.56,"sp"]]},
+{"t":278.56,"ind":2,"w":[["and",278.56,278.8,"sp"],["to",278.8,279.04,"sp"],["know",279.04,279.36,"sp"],["how",279.36,279.6,"sp"],["he",279.6,279.84,"sp"],["was",279.84,280.08,"sp"],["employing",280.08,280.8,"sp"],["his",280.8,281.04,"sp"],["extraordinary",281.04,282,"sp"]]},
+{"t":282,"ind":2,"w":[["powers.",282,282.8,"sp"]]},
+{"t":282.8,"ind":0,"w":[["His",282.8,283.2,"sp cs"],["rooms",283.2,283.84,"sp cs"],["were",283.84,284.08,"sp cs"],["brilliantly",284.08,284.96,"sp cs"],["lit,",284.96,285.76,"sp cs"]]},
+{"t":285.76,"ind":1,"w":[["and",285.76,286.08,"sp cs"],["even",286.08,286.4,"sp cs"],["as",286.4,286.72,"sp cs"],["I",286.72,286.96,"sp cs"],["looked",286.96,287.52,"sp cs"],["up",287.52,287.68,"sp cs"],["I",287.92,288.16,"sp cs"],["saw",288.16,288.72,"sp cs"],["his",288.72,289.04,"sp cs"]]},
+{"t":289.04,"ind":2,"w":[["tall,",289.04,289.92,"sp cs"],["spare",289.92,290.56,"sp cs"],["figure",290.56,291.12,"sp cs"],["pass",291.44,291.76,"sp cs"],["twice",291.92,292.48,"sp cs"],["in",292.48,292.64,"sp cs"],["a",292.64,292.88,"sp cs"],["dark",292.88,293.28,"sp cs"],["silhouette",293.28,293.84,"sp cs"]]},
+{"t":294.08,"ind":2,"w":[["against",294.08,294.48,"sp cs"],["the",294.48,294.72,"sp cw cs"],["blind.",294.72,295.6,"cs"]]},
+{"t":295.6,"ind":0,"w":[["He",295.6,295.92],["was",295.92,296.24],["pacing",296.24,296.96],["the",296.96,297.2],["room",297.2,297.84],["swiftly,",298.24,299.36]]},
+{"t":299.36,"ind":1,"w":[["eagerly,",299.36,300.88],["with",300.88,301.2],["his",301.44,301.76],["head",301.76,302.32],["sunk",302.32,302.88],["upon",302.88,303.44],["his",303.44,303.68],["chest",303.68,304.08]]},
+{"t":304.24,"ind":2,"w":[["and",304.24,304.48],["his",304.48,304.72],["hands",304.72,305.12],["clasped",305.12,305.76],["behind",305.76,306.32],["him.",306.32,306.8]]},
+{"t":306.8,"ind":0,"w":[["To",306.8,307.12],["me",307.12,307.36],["who",307.52,307.76],["knew",307.76,308.16],["his",308.16,308.32],["every",308.32,308.72],["mood",308.72,309.12]]},
+{"t":309.12,"ind":1,"w":[["and",309.12,309.28],["habit,",309.28,310.08]]},
+{"t":310.08,"ind":1,"w":[["his",310.08,310.32],["attitude",310.32,310.88],["and",310.88,311.12],["manner,",311.12,311.6]]},
+{"t":312.08,"ind":1,"w":[["told",312.08,312.56],["their",312.56,312.8],["own",312.8,313.2],["story.",313.2,313.92]]},
+{"t":313.92,"ind":0,"w":[["He",313.92,314.16],["was",314.16,314.4],["at",314.4,314.72],["work",314.72,314.96],["again.",314.96,315.68]]},
+{"t":315.68,"ind":0,"w":[["He",315.68,315.92],["had",315.92,316.24],["risen",316.24,316.8],["out",316.8,317.12],["of",317.12,317.44],["his",317.44,317.76],["drug",317.76,318.08],["created",318.32,318.88],["dreams,",318.88,319.52]]},
+{"t":319.52,"ind":1,"w":[["and",319.52,319.68],["was",319.68,319.92],["hot",319.92,320.16],["upon",320.32,320.64],["the",320.64,320.88],["scent",320.88,321.28],["of",321.28,321.6],["some",321.6,321.84],["new",321.84,322.32]]},
+{"t":322.32,"ind":2,"w":[["problem.",322.32,323.12]]},
+{"t":330.64,"ind":0,"w":[["His",330.64,330.96],["manner",330.96,331.6],["was",331.6,331.92],["not",331.92,332.24,"neg"],["effusive.",332.24,333.2]]},
+{"t":333.2,"ind":0,"w":[["It",333.2,333.36],["seldom",333.36,333.6,"neg"],["was,",334.4,335.12]]}];
+const END = 3906, PARTS = [[0, 1800], [1800, 3600], [3600, 3906]];
+
+// Five colors to start with, no names; every name here is one the reader gave. Tones are the app's own, so each page color has its own version.
+const TONES = ['warning', 'positive', 'info', 'negative', 'violet', 'teal'];
+let labels = [['Question', 0], ['Beautiful', 1], ['Holmes', 2], ['', 3], ['Where I stopped', 4]].map(([name, t], id) => ({ id, name, color: `var(--color-${TONES[t]})` }));
+const lab = (id) => labels.find((l) => l.id === id) ?? { id: -1, name: '', color: 'var(--color-accent)' };
+const COLOR_NAMES = ['Orange', 'Green', 'Blue', 'Red', 'Violet', 'Teal'];
+const nameOf = (l) => l.name || (l.id < 0 ? 'No label' : COLOR_NAMES[TONES.findIndex((t) => l.color.includes(`-${t})`))] ?? 'Custom color');
+const H = (label, t0, t1, note = '', text) => ({ kind: 'highlight', label, t0, t1, note, text }), B = (t0, label, text) => ({ kind: 'bookmark', label, t0, t1: t0, note: '', text });
+let marks = q.has('none') ? [] : [
+  H(0, 35.3, 38, '', 'To Sherlock Holmes she is always the woman.'),
+  H(0, 127.9, 135, 'Who is telling this, and when? Watson says “late”.'), H(1, 157.6, 163.9), B(168.8, 4), H(2, 184.6, 199.3), H(3, 289, 295.5, 'The window again: he is always seen from outside'),
+  H(2, 539.2, 542, '', 'You see, but you do not observe.'), H(2, 656.4, 661, 'Use this one for the essay', 'It is a capital mistake to theorize before one has data.'), B(1032, -1, 'You may address me as Count Von Crom,'), H(1, 1431.5, 1436, '', 'What does she propose to do with the photograph? To ruin me.'),
+  H(0, 3401.2, 3404, 'Is this her?', 'someone passing said Good night, Mr Sherlock Holmes.'), H(1, 3868, 3876, '', 'how the best plans of Mr Sherlock Holmes were beaten by a woman’s wit.')];
+marks.forEach((m, i) => { m.id = i + 1; });
+let nextMark = 100, nextLabel = 5, last = 0, now = 158.9, playing = false, open = null, sel = null;
+const words = LINES.flatMap((l, li) => l.w.map((w, k) => ({ li, k, w: w[0], t0: w[1], t1: w[2], c: w[3] ?? '' })));
+const textOf = (m) => m.text ?? words.filter((w) => (m.kind === 'bookmark' ? LINES[w.li].t <= m.t0 + 0.05 && LINES[w.li].t > m.t0 - 0.4 : w.t0 >= m.t0 - 0.05 && w.t0 < m.t1)).map((w) => w.w).join(' ');
+const hAt = (t) => marks.findLast((m) => m.kind === 'highlight' && !m.text && t >= m.t0 - 0.05 && t < m.t1);
+const tone = (id) => `--mk:${lab(id).color}`;
+
+// the page: the reader's own lines, each run of one highlight inside a <mark>
+function page() {
+  $('.lines').innerHTML = LINES.map((l, li) => {
+    const own = words.filter((w) => w.li === li), runs = [];
+    for (const w of own) { const m = hAt(w.t0), r = runs.at(-1); if (r && r.m === m) r.ws.push(w); else runs.push({ m, ws: [w] }); }
+    const wsp = (w) => `<span class="w${w.c ? ' ' + w.c : ''}" data-i="${words.indexOf(w)}">${esc(w.w)}</span>`;
+    const p = runs.map(({ m, ws }) => {
+      if (!m) return ws.map(wsp).join(' ');
+      const end = words.filter((w) => hAt(w.t0) === m).at(-1) === ws.at(-1);
+      return `<mark class="mk-h${open?.id === m.id ? ' is-open' : ''}" data-m="${m.id}" style="${tone(m.label)}">${ws.map(wsp).join(' ')}${end ? `<button class="mk-pen" data-m="${m.id}" aria-label="Change this highlight: ${esc(nameOf(lab(m.label)))}">${ic('pencil', '')}</button>` : ''}</mark>`;
+    }).join(' ');
+    const fold = marks.find((m) => m.kind === 'bookmark' && !m.text && Math.abs(m.t0 - l.t) < 0.4);
+    const note = marks.filter((m) => m.note && !m.text && (m.kind === 'bookmark' ? m === fold : own.at(-1) && hAt(own.at(-1).t0) === m && (LINES[li + 1] ? hAt(LINES[li + 1].w[0][1]) !== m : true) || (own.some((w) => hAt(w.t0) === m) && hAt(own.at(-1).t0) !== m)));
+    return `<div class="ln" data-l="${li}" style="--tone:var(--color-info);--ind:${l.ind}"><button class="gut" tabindex="-1" aria-label="Play from ${clock(l.t)}">${clock(l.t)}</button><p class="txt">${p}</p>`
+      + (fold ? `<button class="mk-fold" data-m="${fold.id}" style="${tone(fold.label)}" aria-label="Bookmark: ${esc(nameOf(lab(fold.label)))}. Change it" title="${esc(nameOf(lab(fold.label)))}"></button>` : '')
+      + note.map((m) => `<button class="mk-note" data-m="${m.id}" style="${tone(m.label)}" aria-label="Note: ${esc(m.note)}. Change it">${esc(m.note)}</button>`).join('') + '</div>';
+  }).join('');
+  $('.mk-ticks').innerHTML = marks.map((m) => `<i class="${m.kind === 'bookmark' ? 'fold' : ''}" style="left:${(m.t0 / END) * 100}%;${tone(m.label)}"></i>`).join('');
+  glow(); margin();
+}
+// room for 200 px beside the text, also with the Marks panel open: notes never change place when it opens
+function margin() {
+  const cell = $('.page-r').clientWidth, room = (cell - $('.col').offsetWidth) / 2 + 24 - 8 - (innerWidth > 1560 ? 120 : 80);
+  $('.page-r').classList.toggle('has-margin', room >= 200);
+  let bottom = -1e9;
+  $$('.mk-note').forEach((n) => { n.style.removeProperty('--push'); if (room < 200) return; const t = n.offsetTop + n.parentElement.offsetTop, push = Math.max(0, bottom + 8 - t); n.style.setProperty('--push', `${push}px`); bottom = t + push + n.offsetHeight; });
+}
+const sentence = (t) => { let a = LINES.findLastIndex((l) => l.t <= t + 0.01); let b = a; while (a > 0 && LINES[a].ind > 0) a--; while (b + 1 < LINES.length && LINES[b + 1].ind > 0) b++; return [LINES[a].w[0][1], LINES[b].w.at(-1)[2]]; };
+function glow() {
+  const [a, b] = sentence(now), cur = words.findLastIndex((w) => w.t0 <= now + 0.01);
+  $$('.w').forEach((e) => { const w = words[+e.dataset.i]; e.classList.toggle('cs', w.t0 >= a - 0.01 && w.t0 < b); e.classList.toggle('cw', +e.dataset.i === cur); e.classList.toggle('lit', +e.dataset.i === cur); });
+  $$('.ln').forEach((e) => e.classList.toggle('cur', +e.dataset.l === words[cur]?.li));
+  $('[data-done]').style.width = $('[data-head]').style.left = `${(now / END) * 100}%`;
+  $$('[data-pos], [data-cpos]').forEach((e) => { e.textContent = clock(now); });
+}
+const center = (t, smooth) => $(`.ln[data-l="${Math.max(0, LINES.findLastIndex((l) => l.t <= t + 0.1))}"]`)?.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+setInterval(() => { if (!playing) return; const was = words.findLastIndex((w) => w.t0 <= now); now += 0.1; const is = words.findLastIndex((w) => w.t0 <= now); if (is !== was) { glow(); if (words[is].li !== words[was].li && !open && !sel) center(now, true); } }, 100);
+const play = (on) => { playing = on; $('.s-key.go').innerHTML = ic(on ? 'pause' : 'play', '') + `<small>${on ? 'PAUSE' : 'PLAY'}</small>`; $('.s-key.go').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
+
+// changes, each with Undo
+var undoTo = null, toastT;
+const keep = () => { undoTo = JSON.stringify([marks, labels]); };
+function toast(title, sub, note) {
+  $('#toasts').innerHTML = `<div class="toast flat ready-toast lib-toast" role="status">${ic('check', '')}<div class="toast-body"><p class="toast-title">${esc(title)}</p>${sub ? `<p>${esc(sub)}</p>` : ''}</div><div class="toast-side">${note ? '<button class="btn btn-sm" id="t-note">Add note</button>' : ''}<button class="btn btn-sm" id="t-undo">Undo</button><button class="toast-close" aria-label="Close" id="t-x">${ic('x', '')}</button></div></div>`;
+  const off = () => { $('#toasts').innerHTML = ''; }; clearTimeout(toastT); toastT = setTimeout(off, 8000);
+  $('#t-x').onclick = off; $('#t-undo').onclick = () => { [marks, labels] = JSON.parse(undoTo); off(); all(); };
+  if (note) $('#t-note').onclick = () => { off(); edit(note, true); };
+}
+const short = (s) => (s.length > 44 ? s.slice(0, 44).trimEnd() + '…' : s);
+function highlight(t0, t1, label, byKey) {
+  keep(); last = label;
+  marks = marks.filter((m) => !(m.kind === 'highlight' && !m.text && m.t0 >= t0 - 0.05 && m.t1 <= t1 + 0.05));
+  const m = { ...H(label, t0, t1), id: nextMark++ }; marks.push(m); marks.sort((a, b) => a.t0 - b.t0); all();
+  if (byKey) toast(`Highlighted: ${nameOf(lab(label))}`, `“${short(textOf(m))}”`, m.id);
+  return m;
+}
+function bookmark(t) { const l = LINES.findLast((x) => x.t <= t + 0.1); keep(); if (marks.some((m) => m.kind === 'bookmark' && Math.abs(m.t0 - l.t) < 0.4)) return toast('This line has a bookmark already', ''); const m = { ...B(l.t, -1), id: nextMark++ }; marks.push(m); marks.sort((a, b) => a.t0 - b.t0); all(); toast('Bookmarked', `“${short(textOf(m))}”`, m.id); }
+function addLabel() { const l = { id: nextLabel++, name: '', color: `var(--color-${TONES[labels.length % TONES.length]})` }; labels.push(l); return l; }
+
+// the bar: over selected words it makes a mark, over a mark it changes it
+function bar(at, m, focusNote) {
+  const el = $('#bar');
+  if (!at) { el.innerHTML = ''; return; }
+  const l0 = m ? lab(m.label) : lab(last);
+  el.innerHTML = `<div class="mk-bar" role="dialog" aria-label="${m ? 'Change this mark' : 'Mark these words'}"><div class="mk-dots" role="group" aria-label="Label">${labels.map((l, i) => `<button class="mk-dot" data-id="${l.id}" style="--mk:${l.color}" aria-label="${esc(nameOf(l))}"${m ? ` aria-pressed="${m.label === l.id}"` : ''}><i></i></button>`).join('')}<button class="mk-dot" data-new aria-label="New label">${ic('plus', '')}</button></div>
+    <p class="mk-say"><b></b><span></span></p>
+    ${m ? `<textarea class="input" aria-label="Note" placeholder="Write a note">${esc(m.note)}</textarea>` : ''}
+    <div class="mk-acts">${m ? `<button class="btn btn-ghost btn-sm" data-do="play">${ic('play')} Play</button><button class="btn btn-ghost btn-sm" data-do="copy">${ic('copy')} Copy</button><button class="btn btn-danger btn-sm" data-do="remove">${ic('trash-2')} Remove</button>`
+      : `<button class="btn btn-ghost btn-sm" data-do="note">${ic('pencil')} Note</button><button class="btn btn-ghost btn-sm" data-do="mark">${ic('bookmark')} Bookmark</button><button class="btn btn-ghost btn-sm" data-do="copy">${ic('copy')} Copy</button>`}</div></div>`;
+  barTop = $('.page-r').scrollTop;
+  const box = $('.mk-bar'), h = box.offsetHeight, up = at.top - h - 8;
+  box.style.left = `${Math.max(16, Math.min(at.left + at.width / 2 - 160, innerWidth - 336))}px`; box.style.top = `${up > 116 ? up : Math.min(at.bottom + 8, innerHeight - h - 16)}px`;
+  const say = (l, i) => { $('.mk-say b').textContent = l ? nameOf(l) : 'New label'; $('.mk-say span').textContent = l && i < 9 ? `key ${i + 1}` : ''; };
+  const rest = () => say(l0, labels.indexOf(l0)); if (l0.id < 0) { $('.mk-say b').textContent = 'No label'; } else rest();
+  $$('.mk-dot', el).forEach((b, i) => { b.onmouseenter = b.onfocus = () => say(labels[i], i); b.onmouseleave = b.onblur = rest; b.onclick = () => pick(b.dataset.new === undefined ? labels[i].id : addLabel().id, b.dataset.new !== undefined); });
+  const note = $('textarea', el); if (note) { note.oninput = () => { m.note = note.value; page(); list(); }; if (focusNote) note.focus(); }
+  $$('[data-do]', el).forEach((b) => { b.onclick = () => act(b.dataset.do); });
+}
+function pick(id, fresh) {
+  if (open) { keep(); open.label = id; last = id; if (fresh) { shut(); panel(true, true); } else { all(); edit(open.id); } return; }
+  const m = highlight(sel.t0, sel.t1, id); shut(); if (fresh) { all(); panel(true, true); } return m;
+}
+function act(what) {
+  if (what === 'copy') { navigator.clipboard?.writeText(open ? textOf(open) : words.filter((w) => w.t0 >= sel.t0 && w.t0 < sel.t1).map((w) => w.w).join(' ')).catch(() => {}); return shut(); }
+  if (what === 'note') { const m = highlight(sel.t0, sel.t1, last); shut(); return edit(m.id, true); }
+  if (what === 'mark') { const t = sel.t0; shut(); return bookmark(t); }
+  if (what === 'play') { now = open.t0; shut(); play(true); glow(); return center(now, true); }
+  if (what === 'remove') { keep(); const m = open; marks = marks.filter((x) => x !== m); shut(); all(); toast(`${m.kind === 'bookmark' ? 'Bookmark' : 'Highlight'} removed`, `“${short(textOf(m))}”`); }
+}
+function shut() { open = null; sel = null; getSelection().removeAllRanges(); bar(null); $$('.mk-h.is-open').forEach((e) => e.classList.remove('is-open')); }
+// every line of the mark and the note under it, so the bar opens beside what it changes and never on top of it
+function around(id) {
+  const rs = $$(`.lines [data-m="${id}"]`).filter((e) => !e.classList.contains('mk-pen') && !(e.classList.contains('mk-note') && e.closest('.has-margin'))).map((e) => e.getBoundingClientRect()).filter((r) => r.height);
+  const left = Math.min(...rs.map((r) => r.left)), right = Math.max(...rs.map((r) => r.right));
+  return { top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)), left, width: right - left };
+}
+function edit(id, note, from) {
+  const m = marks.find((x) => x.id === id); if (!m) return;
+  sel = null; open = m; page();
+  bar(from ? from.getBoundingClientRect() : around(id), m, note);
+}
+
+// the Marks panel
+let on = false, editing = false, find = '', kind = 'all', only = new Set();
+const KINDS = [['all', 'All'], ['highlight', 'Highlights'], ['note', 'Notes'], ['bookmark', 'Bookmarks']];
+const isKind = (m, k) => k === 'all' || (k === 'note' ? !!m.note : m.kind === k);
+const has = (m) => { const s = find.trim().toLowerCase(); return !s || [textOf(m), m.note, nameOf(lab(m.label))].some((x) => x.toLowerCase().includes(s)); };
+const lit = (s) => { const f = find.trim(); if (!f) return esc(s); const i = s.toLowerCase().indexOf(f.toLowerCase()); return i < 0 ? esc(s) : `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + f.length))}</mark>${esc(s.slice(i + f.length))}`; };
+function panel(show, edits = false) {
+  on = show; editing = edits; $('.mk-panel')?.remove(); $('#marks').setAttribute('aria-expanded', show);
+  if (!show) return;
+  const el = document.createElement('aside'); el.className = 'mk-panel'; el.setAttribute('aria-label', 'Marks');
+  el.innerHTML = editing
+    ? `<div class="mk-head"><button class="btn btn-ghost btn-sm btn-icon" id="p-back" aria-label="Back to the marks">${ic('arrow-left', '')}</button><h2>Labels</h2><button class="btn btn-ghost btn-sm btn-icon" id="p-x" aria-label="Close">${ic('x', '')}</button></div>
+       <div class="mk-list thin-scroll"><div class="mk-edit"><p>Give a color your own meaning. Removing a label keeps its marks, without a label.</p>${labels.map((l) => `<div class="mk-lab" style="--mk:${l.color}"><label class="mk-well"><i></i><input type="color" data-c="${l.id}" aria-label="Color of ${esc(nameOf(l))}"></label><input class="input" data-n="${l.id}" value="${esc(l.name)}" placeholder="${esc(nameOf(l))}, no name yet" aria-label="Name of ${esc(nameOf(l))}"><button class="btn btn-ghost btn-sm btn-icon" data-x="${l.id}" aria-label="Remove ${esc(nameOf(l))}">${ic('trash-2')}</button></div>`).join('')}</div></div>
+       <div class="mk-foot"><button class="btn btn-sm" id="p-new">${ic('plus')} New label</button></div>`
+    : `<div class="mk-head"><h2>Marks</h2><button class="btn btn-ghost btn-sm" id="p-lab">${ic('tag')} Labels</button><button class="btn btn-ghost btn-sm btn-icon" id="p-x" aria-label="Close">${ic('x', '')}</button></div>
+       <div class="mk-tools"><label class="s-find">${ic('search')}<input id="p-find" placeholder="Words, notes or a label" aria-label="Find in marks" value="${esc(find)}"></label><div class="segmented" role="group" aria-label="Kind">${KINDS.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div><div class="chips" role="group" aria-label="Labels"></div></div>
+       <div class="mk-list thin-scroll"></div><div class="mk-foot"><button class="btn btn-sm" id="p-here">${ic('bookmark')} Bookmark this line</button></div>`;
+  $('.work').append(el);
+  $('#p-x').onclick = () => { panel(false); $('#marks').focus(); };
+  if (editing) {
+    $('#p-back').onclick = () => panel(true); $('#p-new').onclick = () => { keep(); addLabel(); panel(true, true); $$('[data-n]').at(-1).focus(); };
+    $$('[data-n]').forEach((i) => { i.oninput = () => { lab(+i.dataset.n).name = i.value; page(); }; });
+    $$('[data-c]').forEach((i) => { i.oninput = () => { lab(+i.dataset.c).color = i.value; i.closest('.mk-lab').style.setProperty('--mk', i.value); page(); }; });
+    $$('[data-x]').forEach((b) => { b.onclick = () => { keep(); const l = lab(+b.dataset.x); labels = labels.filter((x) => x !== l); marks.forEach((m) => { if (m.label === l.id) m.label = -1; }); if (last === l.id) last = labels[0]?.id ?? -1; only.delete(l.id); all(); toast(`Label removed: ${nameOf(l)}`, 'Its marks are still here'); }; });
+    return;
+  }
+  $('#p-lab').onclick = () => panel(true, true); $('#p-here').onclick = () => bookmark(now);
+  $('#p-find').oninput = (e) => { find = e.target.value; list(); };
+  $$('[data-k]').forEach((b) => { b.onclick = () => { kind = b.dataset.k; list(); }; });
+  list();
+}
+function list() {
+  if (!on || editing) return;
+  $$('[data-k]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === kind));
+  const base = marks.filter((m) => isKind(m, kind) && has(m)), used = labels.filter((l) => marks.some((m) => m.label === l.id));
+  $('.mk-tools .chips').innerHTML = used.map((l) => `<button class="chip" data-id="${l.id}" style="--mk:${l.color}" aria-pressed="${only.has(l.id)}"><i></i>${esc(nameOf(l))} <small>${base.filter((m) => m.label === l.id).length}</small></button>`).join('');
+  $$('.mk-tools .chip').forEach((b) => { b.onclick = () => { const id = +b.dataset.id; only.has(id) ? only.delete(id) : only.add(id); list(); $(`.mk-tools .chip[data-id="${id}"]`).focus(); }; });
+  const show = base.filter((m) => !only.size || only.has(m.label)), box = $('.mk-list');
+  $('.mk-tools').hidden = !marks.length; $('.mk-tools').style.display = marks.length ? '' : 'none';
+  if (!marks.length) { box.innerHTML = `<div class="mk-empty"><b>No marks in this book yet</b><p>Select words on the page and pick a color.</p><p>While listening, press <kbd class="kbd">H</kbd> or hold the MARK key to highlight the sentence you hear. A tap on MARK bookmarks the line.</p></div>`; return; }
+  if (!show.length) { box.innerHTML = '<div class="mk-empty"><b>Nothing matches</b><p>Try fewer words, or show every mark.</p><button class="btn btn-sm" id="p-clear">Show all marks</button></div>'; $('#p-clear').onclick = () => { find = ''; kind = 'all'; only.clear(); panel(true); $('#p-find').focus(); }; return; }
+  box.innerHTML = PARTS.map(([a, b]) => { const ms = show.filter((m) => m.t0 >= a && m.t0 < b); return ms.length ? `<h3 class="s-k">${clock(a)} – ${clock(b)}</h3>` + ms.map((m) => `<div class="mk-row${m.kind === 'bookmark' ? ' fold' : ''}" style="${tone(m.label)}"><button class="mk-go" data-m="${m.id}"><span class="mk-q">${lit(textOf(m))}</span>${m.note ? `<span class="mk-n">${ic('pencil', '')}<span>${lit(m.note)}</span></span>` : ''}<span class="mk-m">${clock(m.t0)} · ${m.kind === 'bookmark' ? 'Bookmark · ' : ''}${lit(nameOf(lab(m.label)))}</span></button><button class="btn btn-ghost btn-sm btn-icon" data-e="${m.id}" aria-label="Change this mark">${ic('pencil')}</button></div>`).join('') : ''; }).join('');
+  $$('.mk-go').forEach((b) => { b.onclick = () => { const m = marks.find((x) => x.id === +b.dataset.m); if (m.text) return toast('The mock holds only 2:00 to 5:35 of the text', 'The app jumps to this mark'); now = m.t0; glow(); center(now, true); }; });
+  $$('[data-e]').forEach((b) => { b.onclick = () => edit(+b.dataset.e, false, b); });
+}
+const all = () => { page(); if (editing) panel(on, true); else list(); };
+
+// making marks: select words; H or hold MARK while listening; keys 1-9 pick a label while the bar is open
+function selected() {
+  const s = getSelection(); if (s.isCollapsed || !s.rangeCount) return null;
+  const r = s.getRangeAt(0), ws = $$('.lines .w').filter((e) => r.intersectsNode(e) && r.toString().trim()).map((e) => words[+e.dataset.i]);
+  return ws.length ? { t0: ws[0].t0, t1: ws.at(-1).t1, at: r.getBoundingClientRect() } : null;
+}
+document.addEventListener('mouseup', (e) => { if (e.target.closest?.('.mk-bar, .mk-panel, .toast, .mk-pen, .mk-fold, .mk-note, .s-key')) return; setTimeout(() => { const s = selected(); if (s) { open = null; sel = s; if (e.ctrlKey) { highlight(s.t0, s.t1, last, true); shut(); } else bar(s.at); } else if (sel || open) shut(); }); });
+$('.page-r').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-m]:not(mark)'); if (b) return edit(+b.dataset.m, b.classList.contains('mk-note'));
+  const w = e.target.closest('.w'); if (w && !selected() && !open) { now = words[+w.dataset.i].t0; glow(); }
+});
+$('.page-r').addEventListener('mouseover', (e) => { const m = e.target.closest('.mk-h')?.dataset.m; $$('.mk-h').forEach((x) => x.classList.toggle('mk-on', !!m && x.dataset.m === m)); });
+let barTop = 0; // the bar stands on words, so it goes when they scroll away; not for the scroll that brought them
+$('.page-r').addEventListener('scroll', () => { if ((open || sel) && Math.abs($('.page-r').scrollTop - barTop) > 24) shut(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if ($('#bar').innerHTML) return shut(); if (on) { panel(false); $('#marks').focus(); } return; }
+  if (e.target.closest('input, textarea, select')) return;
+  if ((open || sel) && /^[1-9]$/.test(e.key) && labels[+e.key - 1]) return pick(labels[+e.key - 1].id);
+  if (e.key.toLowerCase() === 'h' && !e.ctrlKey) { const s = sel ?? (([t0, t1]) => ({ t0, t1 }))(sentence(now)); highlight(s.t0, s.t1, last, true); if (sel) shut(); }
+  if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); play(!playing); }
+});
+const key = $('.mk-key'); let held; key.onpointerdown = () => { key.style.setProperty('--mk', lab(last).color); key.classList.add('holding'); held = setTimeout(() => { held = null; key.classList.remove('holding'); const [a, b] = sentence(now); highlight(a, b, last, true); key.dataset.done = '1'; }, 450); };
+key.onpointerup = key.onpointerleave = () => { clearTimeout(held); key.classList.remove('holding'); }; key.onclick = () => { if (key.dataset.done) { delete key.dataset.done; return; } bookmark(now); };
+$('.s-key.go').onclick = () => play(!playing); $('#marks').onclick = () => panel(!on);
+
+// mock controls
+const set = { page: (v) => { html.dataset.page = v; html.dataset.theme = ['sepia', 'paper'].includes(v) ? 'light' : 'dark'; }, style: (v) => { html.dataset.mk = v; }, notes: (v) => { html.dataset.notes = v; margin(); }, size: (v) => { html.style.setProperty('--read-size', `${v}px`); html.style.setProperty('--read-lh', `${Math.round(v * 1.6 / 4) * 4}px`); page(); center(now); } };
+$$('.mk-mock select').forEach((s) => { s.onchange = () => set[s.name](s.value); });
+page();
+for (const k of Object.keys(set)) if (q.has(k)) { const s = $(`.mk-mock select[name="${k}"]`); if (s) s.value = q.get(k); set[k](q.get(k)); }
+if (q.get('mode') === 'read') { $('.app').dataset.screen = 'read'; $$('[aria-label="Mode"] button').forEach((b, i) => b.classList.toggle('on', i === 1)); }
+new ResizeObserver(margin).observe($('.page-r'));
+center(now);
+if (q.has('panel') || q.has('labels')) panel(true, q.has('labels'));
+if (q.has('find')) { find = q.get('find'); panel(true); }
+if (q.has('sel')) { const a = $$('.w').find((e) => e.textContent === 'Buried'), b = $$('.w').find((e) => e.textContent === 'cocaine'), r = document.createRange(); r.setStart(a.firstChild, 0); r.setEnd(b.firstChild, b.textContent.length); getSelection().addRange(r); sel = selected(); bar(sel.at); }
+if (q.has('edit')) edit(2, true);
+</script>
+</body></html>
