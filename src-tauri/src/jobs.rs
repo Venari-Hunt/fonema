@@ -1,7 +1,7 @@
 use crate::library::{self, Book, Voice};
 use crate::settings::Settings;
 use crate::transcribe::{self, VoicePrint, Worker};
-use crate::{media, voices, Shared};
+use crate::{links, media, voices, Shared};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -102,7 +102,7 @@ fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<(), String> {
         let mut last = Instant::now();
         let id = b.id.clone();
         let cookies = s.settings.lock().unwrap().cookies_from.clone();
-        media::download(&b.source, &dir, &cookies, &mut |p| {
+        links::download(&b.source, &dir, &links::Opts { cookies }, &mut |p| {
             if last.elapsed() > Duration::from_millis(700) {
                 last = Instant::now();
                 let _ = update_book(app, s, &id, |x| x.progress = p);

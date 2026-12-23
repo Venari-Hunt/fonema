@@ -1,6 +1,7 @@
 //! Audio-file links (archive.org, LibriVox, a podcast's MP3), downloaded without yt-dlp: Windows' curl reads the network
 //! and Fonema writes the file, so closing Fonema stops the download, and the next start goes on from where it was.
-use crate::media::{self, curl};
+use crate::links::{host, no_answer_words, online, refused, Opts, Source, OFFLINE};
+use crate::media::{self, curl, probe_file, Found};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
@@ -128,17 +129,44 @@ fn run(url: &str, part: &Path, tag: &Path, dump: &Path, on_progress: &mut dyn Fn
         22 if code == 416 => Err(Stop::Over),
         22 if code == 429 || code >= 500 => Err(Stop::Cut(raw)),
         x if CUT.contains(&x) => Err(Stop::Cut(raw)),
-        _ => Err(Stop::Fail(media::ytdlp_error(&format!("ERROR: HTTP Error {code}: {raw}"), media::online))),
+        _ => Err(Stop::Fail(refused(code).unwrap_or_else(|| format!("The site didn’t give Fonema this file. Try again, or download the audio yourself and pick it as a file.\n{raw}")))),
     }
 }
 
-/// Downloads an audio-file link to `dir/audio.<ext>`, going on from what an earlier try left; returns the file name.
-pub fn download(url: &str, dir: &Path, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
-    get(url, dir, Duration::from_secs(2), on_progress)
+/// The audio type a link ends in.
+fn audio_ext(url: &str) -> Option<&'static str> {
+    let path = url.split(['?', '#']).next().unwrap_or("").to_lowercase();
+    ["mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav"].into_iter().find(|e| path.ends_with(&format!(".{e}")))
+}
+
+/// A link straight to an audio file (an archive.org or podcast MP3), not a page.
+pub struct Direct;
+
+impl Source for Direct {
+    fn can(&self, url: &str) -> bool {
+        audio_ext(url).is_some()
+    }
+
+    fn probe(&self, url: &str, _opts: &Opts) -> Result<Found, String> {
+        // a plain audio file: its own tags say it all, yt-dlp would only add a slow round trip
+        // file hosts drop a request now and then: one more try before giving up
+        let mut f = probe_file(Path::new(url)).or_else(|_| probe_file(Path::new(url))).map_err(|_| if online() { "This link isn’t an audio file Fonema can read. Check it, or download the audio yourself and pick it as a file.".to_string() } else { OFFLINE.to_string() })?;
+        let stem = url.rsplit('/').next().unwrap_or("").rsplit_once('.').map(|(s, _)| s).unwrap_or("");
+        if f.title.is_empty() {
+            f.title = stem.replace("%20", " ").replace('_', " ");
+        }
+        f.site = host(url);
+        Ok(f)
+    }
+
+    /// Goes on from what an earlier try left.
+    fn download(&self, url: &str, dir: &Path, _opts: &Opts, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
+        get(url, dir, Duration::from_secs(2), on_progress)
+    }
 }
 
 fn get(url: &str, dir: &Path, pause: Duration, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
-    let ext = media::audio_ext(url).ok_or("This link isn’t an audio file.")?;
+    let ext = audio_ext(url).ok_or("This link isn’t an audio file.")?;
     let name = format!("audio.{ext}");
     // all end in .part: nothing else in Fonema takes them for the book's audio
     let [part, tag, dump] = ["", ".tag", ".head"].map(|x| dir.join(format!("{name}{x}.part")));
@@ -158,7 +186,7 @@ fn get(url: &str, dir: &Path, pause: Duration, on_progress: &mut dyn FnMut(f64))
             Err(Stop::Cut(raw)) => {
                 left = if size() > before { TRIES } else { left - 1 };
                 if left == 0 {
-                    break Err(media::no_answer_words(&raw));
+                    break Err(no_answer_words(&raw));
                 }
                 std::thread::sleep(pause * (TRIES - left + 1) as u32);
             }

@@ -23,9 +23,11 @@ Every write to `book.json` goes through `jobs::update_book` (one lock, read fres
 
 ## Transcription queue
 
-`jobs::run` is one background thread. Oldest book first: download (an audio-file link by `direct.rs`, anything else by yt-dlp) or copy the file, probe it (ffprobe: length, M4B chapters), then pieces: 4 min first, 20 min after. Each piece is cut to a 16 kHz mono WAV by FFmpeg and sent to the Python worker, which stays loaded and is dropped after a minute idle or while a game runs (frees ~7 GB of graphics memory). Words that start in the last 1.5 s of a piece are dropped and the next piece starts after the last kept word, so no word is cut in half. Two failures in a row mark the book failed; "Try again" in the Library resumes it.
+`jobs::run` is one background thread. Oldest book first: download (through `links.rs`: an audio-file link by `direct.rs`, anything else by `ytdlp.rs`) or copy the file, probe it (ffprobe: length, M4B chapters), then pieces: 4 min first, 20 min after. Each piece is cut to a 16 kHz mono WAV by FFmpeg and sent to the Python worker, which stays loaded and is dropped after a minute idle or while a game runs (frees ~7 GB of graphics memory). Words that start in the last 1.5 s of a piece are dropped and the next piece starts after the last kept word, so no word is cut in half. Two failures in a row mark the book failed; "Try again" in the Library resumes it.
 
 The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › Graphics card).
+
+**Links** (`links.rs`): a source answers three calls, `can` (from the link's text, no network), `probe` (title, author, length, chapters) and `download`. The first source that takes a link gets it. Sources take and give plain data and nothing outside `links.rs` names one for a link, so yt-dlp can move to a separate plugin program later.
 
 **Audio-file links** (`direct.rs`): Windows' curl reads and Fonema writes `audio.<ext>.part`, so closing Fonema ends the download. The server's ETag or Last-Modified is kept beside it (`….tag.part`): the next try asks only for the rest, and starts over when the file changed or the server can't send parts. Five tries in a row without a new byte end it; what came stays for Try again.
 
@@ -56,7 +58,7 @@ Links open in the browser through `open_link` (https only). A plain `<a href>` w
 ## Errors and the keyboard
 
 - Every error on screen goes through `plain()` (`shared/errors.ts`, tested): Rust sends plain words, and a raw text (a Windows error, a Python or yt-dlp line) becomes its cause and what to do, by the `os error` number since Windows writes in the PC's language. The raw text stays as the hover title. Rust may send it itself on a second line. Never show `String(e)`.
-- Offline is told from a dead site in `media.rs` (`no_answer`, then `online()`, asked only after a failure). Add book looks the link up again by itself when the connection is back.
+- Offline is told from a dead site in `links.rs` (`no_answer_words`, then `online()`, asked only after a failure). Add book looks the link up again by itself when the connection is back.
 - A failed book shows why and Try again (`shared/FailNote.tsx`) on the library's big book, under its row in the list, and in the reader.
 - Dialogs in `.overlay` use `useModal` and popovers `useReturnFocus` (`shared/focus.ts`): Tab stays in, Esc closes the top layer, the opener gets the focus back (popovers only for the keyboard, so Space still plays after a mouse click). Rows of radio choices use `Radios` (`shared/ui.tsx`).
 - Check it with `node scripts/keys.mjs` (docs/mock.md) after adding a control.
