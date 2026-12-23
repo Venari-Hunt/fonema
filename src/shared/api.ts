@@ -2,7 +2,8 @@ import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 export type Chapter = { title: string; start: number };
-export type Bookmark = { t: number; text: string };
+/** A bookmark or a highlight (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none. */
+export type Mark = { id: string; kind: 'bookmark' | 'highlight'; t0: number; t1: number; label: string; note: string; text: string; made: number };
 export type Voice = { name: string; color: string; secs: number; sample: number; mergedInto: number | null };
 export type Status = 'downloading' | 'waiting' | 'transcribing' | 'ready' | 'failed';
 export type Book = {
@@ -12,7 +13,8 @@ export type Book = {
   showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
   /** where Read mode left off (the place line's start, seconds); 0 = none */
   readAt: number;
-  bookmarks: Bookmark[]; openedAt: number; createdAt: number; tone: string;
+  /** bookmarks and highlights, in book order */
+  marks: Mark[]; openedAt: number; createdAt: number; tone: string;
   /** cover image file name in the book's folder, empty when the book text had none */
   cover: string;
   /** book text match: share of its words heard (0 = not matched yet), or why it didn't match */
@@ -42,7 +44,8 @@ export type NewBook = {
 };
 export type BookPatch = Partial<{
   voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number;
-  bookmarks: Bookmark[]; opened: boolean; retry: boolean;
+  /** one mark to add or change, and the id of one to remove */
+  mark: Mark; unmark: string; opened: boolean; retry: boolean;
 }>;
 
 export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';

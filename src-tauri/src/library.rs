@@ -1,3 +1,4 @@
+use crate::marks::{self, Mark, OldBookmark};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -18,13 +19,6 @@ pub struct Voice {
     pub sample: f64,
     /// Set when the owner merged this voice into another: its words now carry that index.
     pub merged_into: Option<usize>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
-#[serde(rename_all = "camelCase", default)]
-pub struct Bookmark {
-    pub t: f64,
-    pub text: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -55,7 +49,11 @@ pub struct Book {
     pub position: f64,
     /// Where Read mode left off (the place line's start, seconds); 0 = none. Listen offers to go on from it when it is ahead.
     pub read_at: f64,
-    pub bookmarks: Vec<Bookmark>,
+    /// Bookmarks and highlights, in book order (marks.rs).
+    pub marks: Vec<Mark>,
+    /// Until 2026-12-23: read once, turned into marks, never written again.
+    #[serde(skip_serializing)]
+    pub bookmarks: Vec<OldBookmark>,
     pub opened_at: u64,
     pub created_at: u64,
     pub tone: String,
@@ -98,6 +96,7 @@ impl Default for Book {
             start_at: 0.0,
             position: 0.0,
             read_at: 0.0,
+            marks: vec![],
             bookmarks: vec![],
             opened_at: 0,
             created_at: 0,
@@ -134,7 +133,10 @@ pub fn book_dir(books: &Path, id: &str) -> PathBuf {
 
 pub fn load_book(books: &Path, id: &str) -> Result<Book, String> {
     let s = std::fs::read_to_string(book_dir(books, id).join("book.json")).map_err(|e| e.to_string())?;
-    serde_json::from_str(&s).map_err(|e| e.to_string())
+    let mut b: Book = serde_json::from_str(&s).map_err(|e| e.to_string())?;
+    let old = std::mem::take(&mut b.bookmarks);
+    marks::adopt(&mut b.marks, old);
+    Ok(b)
 }
 
 pub fn save_book(books: &Path, b: &Book) -> Result<(), String> {
