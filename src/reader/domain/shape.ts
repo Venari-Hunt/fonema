@@ -2,8 +2,9 @@ import type { RawWord } from '../../shared/api';
 
 /** One word as the reader shows it. */
 export type W = { w: string; t: number; e: number; v: number; s: number; nm: boolean; neg: boolean; line: number };
-/** One line: voice, indent (0-2), words [from, to), start time, whether it shows the voice label. */
-export type Line = { v: number; ind: number; from: number; to: number; t0: number; label: boolean };
+/** One line: voice, indent (0-2), words [from, to), start time, whether it shows the voice label. For the Paragraphs
+ * layout: whether a paragraph starts at it, and whether that one shows its voice. */
+export type Line = { v: number; ind: number; from: number; to: number; t0: number; label: boolean; para: boolean; paraLabel: boolean };
 
 const NEG = new Set([
   'not', 'never', 'no', 'nor', 'neither', 'none', 'nobody', 'nothing', 'nowhere', 'seldom', 'hardly', 'rarely',
@@ -27,7 +28,19 @@ const ends = (w: string) => /[.?!…][”"’')\]]*$/.test(w);
 const pause = (w: string) => /[,;:—][”"’')\]]*$/.test(w);
 const isNeg = (w: string) => { const b = bare(w).toLowerCase(); return NEG.has(b) || /n['’]t$/.test(b); };
 
-type State = { n: number; sn: number; sentStart: boolean; lineLen: number; prevEndedPause: boolean };
+/** Whether the sentence starting at word i opens a paragraph `n` words after the last one did. The audio has no
+ * paragraphs, so: another voice, another speaker's quote, a long breath, or a paragraph grown too long to find your
+ * place in. A voice that changes inside a sentence ("Stop," she said, "now.") doesn't cut it in two. The breath is
+ * measured between word starts, because the engine stretches a word's end to the next word. */
+function opensPara(raw: RawWord[], i: number, n: number): boolean {
+  if (!ends(raw[i - 1][0]) && raw[i][1] - raw[i - 1][2] <= 1.6) return false;
+  if (raw[i][3] !== raw[i - 1][3]) return true;
+  if (/["”]$/.test(raw[i - 1][0]) && /^["“]/.test(raw[i][0])) return true;
+  const breath = raw[i][1] - raw[i - 1][1] - 0.07 * raw[i - 1][0].length;
+  return (n >= 25 && breath >= 0.7) || (n >= 70 && breath >= 0.45) || n >= 120;
+}
+
+type State = { n: number; sn: number; sentStart: boolean; lineLen: number; prevEndedPause: boolean; para: number };
 export type Shaped = { words: W[]; lines: Line[]; st?: State };
 
 /** Lays the transcript out like code: a sentence per statement, clauses stepped in, one idea per line.
@@ -39,14 +52,19 @@ export function shape(raw: RawWord[], prev?: Shaped): Shaped {
   const start = resume ? prev!.st!.n : 0;
   const words: W[] = resume ? prev!.words.slice() : [];
   const lines: Line[] = resume ? prev!.lines.slice() : [];
-  let { sn, sentStart, lineLen, prevEndedPause } = resume ? prev!.st! : { sn: 0, sentStart: true, lineLen: 0, prevEndedPause: false };
+  // para: the word the open paragraph starts at
+  let { sn, sentStart, lineLen, prevEndedPause, para } = resume ? prev!.st! : { sn: 0, sentStart: true, lineLen: 0, prevEndedPause: false, para: 0 };
   let cur: Line | null = null;
   if (resume && lines.length) { cur = { ...lines[lines.length - 1] }; lines[lines.length - 1] = cur; }
 
   const open = (i: number, v: number, ind: number) => {
     if (cur) cur.to = i;
     const prev = cur;
-    cur = { v, ind, from: i, to: i, t0: raw[i][1], label: !prev || prev.v !== v };
+    const label = !prev || prev.v !== v;
+    const newPara = !prev || (sentStart && opensPara(raw, i, i - para));
+    const paraLabel = newPara && (!prev || raw[para][3] !== v);
+    if (newPara) para = i;
+    cur = { v, ind, from: i, to: i, t0: raw[i][1], label, para: newPara, paraLabel };
     lines.push(cur);
     lineLen = 0;
   };
@@ -89,7 +107,7 @@ export function shape(raw: RawWord[], prev?: Shaped): Shaped {
     const b = bare(words[i].w);
     if (words[i - 1].nm && /^[A-ZÀ-Þ]/.test(b) && !NOT_NAMES.has(b.toLowerCase()) && words[i - 1].line === words[i].line) words[i].nm = true;
   }
-  return { words, lines, st: { n: raw.length, sn, sentStart, lineLen, prevEndedPause } };
+  return { words, lines, st: { n: raw.length, sn, sentStart, lineLen, prevEndedPause, para } };
 }
 
 /** Index of the last word that started at or before t (binary search), -1 before the first. */

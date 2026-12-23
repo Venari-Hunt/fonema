@@ -28,7 +28,7 @@ html[data-notes="off"] .stark .mk-note { display: none; }
 /* the blocks skip off-screen lines (.blk), and that clips what stands outside them: corners left of the text, notes right of it */
 .blk { overflow-clip-margin: 240px; }
 .lines :is(.gut, .mk-pen, .mk-note) { user-select: none; }
-/* Book layout: lines run on, so a corner and a note stand in the text */
+/* Paragraphs layout: lines run on, so a corner and a note stand in the text */
 html[data-layout="book"] .mk-fold { position: relative; left: 0; top: 0; width: 24px; height: 20px; vertical-align: text-bottom; }
 html[data-layout="book"] .stark .page-r .mk-note { position: static; display: inline; width: auto; margin: 0 8px; padding: 0 0 0 8px; }
 /* every mark on the progress line */
