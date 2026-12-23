@@ -31,7 +31,7 @@ export type Found = { title: string; author: string; site: string; duration: num
 export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game' | 'setup'; note: string };
 export type Settings = {
   booksDir: string; python: string; modelsDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
-  wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; look: Record<string, unknown>;
+  wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; introDone: boolean; look: Record<string, unknown>;
 };
 export type CompressStatus = { now: { book: string; title: string; progress: number } | null; saved: number };
 /** where the owner's data is (Settings › Privacy) */
@@ -56,6 +56,7 @@ export const api = {
   importSettings: (path: string) => invoke<string>('import_settings', { path }),
   /** every book and setting to the Recycle Bin; returns the settings that are left (defaults, folders kept) */
   deleteAllData: () => invoke<Settings>('delete_all_data'),
+  openBooksFolder: () => invoke<void>('open_books_folder'),
   books: () => invoke<Book[]>('list_books'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),

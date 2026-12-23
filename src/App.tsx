@@ -10,13 +10,15 @@ import { Library } from './library/Library';
 import { AddBook } from './add/AddBook';
 import { Reader } from './reader/Reader';
 import { FirstOpen } from './first/FirstOpen';
+import { Intro } from './first/Intro';
 import { Settings } from './settings/Settings';
 import { refreshSetup, runSetup, setupDone } from './shared/setup';
 
-type Screen = { s: 'library' } | { s: 'reader'; id: string } | { s: 'settings'; back: Screen };
+type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string } | { s: 'settings'; back: Screen };
 
 export function App() {
   const [settings, setSettings] = useState<S | null>(null);
+  const [booksIn, setBooksIn] = useState(false);
   const [books, setBooks] = useState<Book[]>([]);
   const [now, setNow] = useState<Now>({ book: '', phase: 'idle', note: '' });
   const [screen, setScreen] = useState<Screen>({ s: 'library' });
@@ -35,7 +37,8 @@ export function App() {
   useEffect(() => setScreenSource(() => screenRef.current), []);
 
   useEffect(() => {
-    api.settings().then((s) => {
+    const loaded = api.settings();
+    loaded.then((s) => {
       setSettings(s);
       initLook(s.look, (look) => api.settings().then((cur) => api.saveSettings({ ...cur, look })));
     });
@@ -50,6 +53,12 @@ export function App() {
       const all = await api.books();
       all.forEach((b) => status.current.set(b.id, b.status));
       setBooks(all);
+      const s = await loaded;
+      if (!s.introDone) {
+        // someone who already has books knows Fonema: never show it later, when their library happens to be empty
+        if (all.length) introDone(); else if (!r) setScreen({ s: 'intro' });
+      }
+      setBooksIn(true);
       if (!r) return;
       const was = r.screen as Screen | null;
       const known = (s: Screen | null): s is Screen =>
@@ -82,6 +91,7 @@ export function App() {
     return () => { un.forEach((p) => p.then((f) => f())); };
   }, []);
 
+  const introDone = () => api.settings().then((cur) => { const s = { ...cur, introDone: true }; setSettings(s); return api.saveSettings(s); }).catch(() => {});
   const open = (id: string, play = false) => {
     setAutoplay(play);
     api.updateBook(id, { opened: true });
@@ -91,7 +101,8 @@ export function App() {
   // the library row carries it from here, so a toast never comes back stale
   useEffect(() => { if (screen.s === 'library') { setReadyId(''); setResume(null); } }, [screen.s]);
 
-  if (!settings) return null;
+  // before the first intro the books decide the first screen; anyone else gets the library at once
+  if (!settings || (!settings.introDone && !booksIn)) return null;
   const current = screen.s === 'reader' ? books.find((b) => b.id === screen.id) : undefined;
   const lastOpened = [...books].sort((a, b) => b.openedAt - a.openedAt)[0];
 
@@ -104,10 +115,13 @@ export function App() {
 
   const toasts = <><UpdateToast />{updated && <UpdatedToast version={updated.version} where={updated.where} onClose={closeUpdated} />}</>;
 
+  if (screen.s === 'intro') {
+    return <>{toasts}<Intro startDefault={settings.startDefault} onDone={() => { introDone(); api.books().then(setBooks); setScreen({ s: 'library' }); }} /></>;
+  }
   if (screen.s === 'settings') {
     const back = screen.back;
     const bk = back.s === 'reader' ? books.find((b) => b.id === back.id) : lastOpened?.openedAt ? lastOpened : undefined;
-    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)}
+    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={back.s === 'reader' && bk ? bk.title : 'Library'} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onIntro={() => setScreen({ s: 'intro' })}
       onDeleted={(s) => { setSettings(s); setBooks([]); setScreen({ s: 'library' }); }} /></>;
   }
   if (screen.s === 'reader' && current) {

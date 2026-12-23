@@ -4,6 +4,7 @@ import './styles/components.css';
 import './styles/mock.css';
 import './styles/app.css';
 import './styles/stark.css';
+import './styles/intro.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';
 import { startUpdates } from './shared/updates';

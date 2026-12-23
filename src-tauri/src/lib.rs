@@ -641,6 +641,7 @@ pub fn run() {
             set_settings,
             data::default_settings,
             data::data_info,
+            data::open_books_folder,
             data::export_settings,
             data::import_settings,
             data::delete_all_data,

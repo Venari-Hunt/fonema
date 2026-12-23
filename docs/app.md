@@ -2,6 +2,10 @@
 
 Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mock is the design: `src/styles/mock.css` is its CSS, lifted as is; `src/styles/app.css` holds only what the app adds. Since 2026-12-22 the approved look is the Stark mock `proto/mock-techy-3.html`: `src/styles/stark.css` (loaded last, screens carry the `stark` class) restyles everything on top; every Stark part has a switch in Settings › Look (`shared/look.ts`, `html[data-*]`). Page color (`data-page`: black, graphite, sepia, paper) is the page's `--color-void`; Sepia and Paper also set `data-theme="light"` (the design system's light tokens), with sepia's tones and the light-page accent fixes at the end of `stark.css`. Custom (`data-page="custom"`, `data-accent="custom"`) reads five picked colors (`cPage`, `cPanel`, `cText`, `cMuted`, `cAccent` in the look, set as `--c-*`); light or dark theme follows the background's luminance (`shared/palette.ts`). Cover colors are read from the cover image in `shared/cover.tsx`.
 
+## First-run intro
+
+`first/Intro.tsx` (approved mock: `proto/mock-intro.src.html`, `node proto/build-intro.mjs` builds the page). It shows when `introDone` in `settings.json` is false and there are no books; finishing or skipping it sets `introDone`, and so does starting with books. Settings › Setup › Replay opens it again. The sample's words and times (`first/domain/sample.ts`) are what the engine heard in `first/sample.opus` and are laid out by the reader's `shape()`. The link, file and book text fields are Add book's own (`add/Source.tsx`); a free book is added under its real title because one M4B has none in its tags.
+
 ## Books folder
 
 Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder per book, named from the title:

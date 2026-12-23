@@ -181,6 +181,71 @@ const runs = {
     }
     await p.walk(160);
   },
+  intro: async () => {
+    const p = await page('intro', '?fresh&empty&intro&adds&link=ok&setup=failed');
+    const h1 = () => p.run(`document.querySelector('.in-step h1').textContent`);
+    const press = (sel) => p.run(`document.querySelector('${sel}').click()`);
+    p.ok('opens by itself on a new PC, on its title', await p.run(`document.activeElement === document.querySelector('.in-step h1')`), await p.here());
+    await p.key(' ');
+    p.ok('Space plays the sample and lights its words', await p.until(`!document.querySelector('audio').paused && !!document.querySelector('.w.cw')`));
+    await p.run(`document.querySelectorAll('.w')[25].click()`);
+    p.ok('a word jumps there', await p.run(`document.querySelector('audio').currentTime > 8`), String(await p.run(`document.querySelector('audio').currentTime`)));
+    await p.run(`document.querySelector('.in-try input').focus()`);
+    await p.key('End');
+    p.ok('the text size changes, and all three are ticked', await p.run(`getComputedStyle(document.documentElement).getPropertyValue('--read-size') === '48px' && document.querySelectorAll('.in-try .icon').length === 3`));
+    await p.shot('intro-1-big');
+    await p.key('Home');
+    await p.walk();
+    await p.run(`document.querySelector('.in-setup').focus()`);
+    await p.key('Enter');
+    p.ok('setup shows its parts with Try again', await p.run(`document.querySelector('.in-parts')?.textContent.includes('Try again') ?? false`));
+    await p.shot('intro-setup-failed');
+    await p.key('Escape');
+    p.ok('Esc closes them and gives the focus back', await p.run(`!document.querySelector('.in-parts') && document.activeElement.classList.contains('in-setup')`), await p.here());
+    await press('.in-go .btn:last-child');
+    await sleep(200);
+    p.ok('Next opens the book screen on its title', (await h1()) === 'Add your first book' && (await p.run(`document.activeElement.tagName === 'H1'`)), await p.here());
+    await press('.in-form .s-bk');
+    p.ok('a free book is found with its own title', await p.until(`document.querySelector('.found .list-title')?.textContent === 'The Time Machine'`));
+    // the screen's fade-in must be over: a stop still at opacity 0 counts as hidden
+    await p.until(`document.getAnimations().every((a) => a.playState !== 'running' || !a.effect.target?.closest?.('.in-step'))`);
+    await p.walk();
+    await p.shot('intro-2');
+    await press('.in-go .btn:last-child');
+    await sleep(200);
+    p.ok('then its text', (await h1()) === 'Give it the book’s text');
+    await p.walk();
+    await p.shot('intro-3');
+    await press('.in-go .btn:last-child');
+    p.ok('Add and transcribe adds it and opens the library', await p.until(`!!document.querySelector('.s-lib') && window.mockAdded?.title === 'The Time Machine' && window.mockAdded.source.includes('timemachine')`));
+
+    const f = await page('intro, add fails', '?fresh&empty&intro&link=ok');
+    await f.run(`document.querySelectorAll('.s-nav button')[1].click()`);
+    await sleep(200);
+    await f.run(`document.querySelector('.in-form .s-bk').click()`);
+    await f.until(`!!document.querySelector('.found:not(:has(.arc))')`);
+    await f.run(`document.querySelectorAll('.s-nav button')[2].click()`);
+    await sleep(200);
+    await f.run(`document.querySelector('.in-go .btn-primary').click()`);
+    f.ok('goes back to the book and says why', await f.until(`document.querySelector('.alert-title')?.textContent === 'Couldn’t add the book' && !!document.querySelector('.found')`));
+
+    const n = await page('intro without an NVIDIA card', '?fresh&empty&intro&setup=nogpu', [960, 1032]);
+    await n.shot('intro-1-960');
+    p.ok('two screens only', (await n.run(`document.querySelectorAll('.s-nav button').length`)) === 2);
+    await n.run(`document.querySelectorAll('.s-nav button')[1].click()`);
+    await sleep(300);
+    p.ok('says so plainly', (await n.run(`document.querySelector('.in-step h1').textContent`)) === 'This PC can’t transcribe');
+    await n.walk();
+    await n.shot('intro-nogpu-960');
+
+    const r = await page('replay', '?fresh&screen=settings');
+    await r.run(`[...document.querySelectorAll('.list-row')].find((x) => x.textContent.startsWith('First-run intro')).querySelector('button').click()`);
+    r.ok('Settings › Setup replays it', await r.until(`!!document.querySelector('.in-step')`));
+    await r.run(`document.querySelector('.in-skip').click()`);
+    r.ok('Skip opens the library', await r.until(`!!document.querySelector('.s-lib')`));
+    const e = await page('empty library later', '?fresh&empty');
+    e.ok('no intro once it was done', await e.run(`!document.querySelector('.in-step') && !!document.querySelector('.empty-lib')`));
+  },
   settings: async () => { const p = await page('settings', '?fresh&screen=settings'); await p.walk(220); },
 };
 

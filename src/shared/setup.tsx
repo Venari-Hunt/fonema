@@ -66,10 +66,13 @@ function stateOf(part: Part, s: SetupStatus, step?: Step): Step {
   return { part, state: s.running ? 'working' : 'failed', note: s.running ? '' : 'Not on this PC yet' };
 }
 
+/** Every part with its name and state now, for the intro's footer. */
+export const setupParts = (s: SetupStatus, st: Partial<Record<Part, Step>>) => PARTS.map(([part, title]) => ({ title, ...stateOf(part, s, st[part]) }));
+
 const LEAD = { working: <Arc sm />, done: <Icon n="circle-check" />, failed: <Icon n="circle-alert" />, skipped: <Icon n="minus" /> };
 
 /** One row per part: its state, size and the reason when it failed. */
-export function SetupList(p: { repair?: boolean }) {
+export function SetupList(p: { repair?: boolean; retry?: boolean }) {
   const { status: s, steps: st } = useSetup();
   const yt = useYtdlp();
   if (!s) return <Row title="Looking at this PC…" lead={<Arc sm />} />;
@@ -84,6 +87,7 @@ export function SetupList(p: { repair?: boolean }) {
           <Row key={part} lead={<span className={`setup-lead is-${x.state}`}>{LEAD[x.state]}</span>} title={title}
             sub={update ? (yt.err || (yt.busy ? 'Downloading the latest yt-dlp…' : `Version ${yt.tool?.version} · update it when YouTube links stop working`)) : x.note || what}>
             {update && <button className="btn btn-sm" disabled={yt.busy} onClick={yt.get}><Icon n="refresh-cw" c="icon-sm" /> Update</button>}
+            {p.retry && x.state === 'failed' && <button className="btn btn-sm" disabled={s.running} onClick={() => runSetup()}><Icon n="refresh-cw" c="icon-sm" /> Try again</button>}
           </Row>
         );
       })}

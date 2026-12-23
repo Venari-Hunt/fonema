@@ -20,7 +20,7 @@ import { plain } from '../shared/errors';
 const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White'], ['custom', 'Custom']];
 const STATS = [['statChap', 'Chapter time'], ['statBook', 'Book %'], ['statVoices', 'Voices here'], ['statMatch', 'Text match']] as const;
 
-export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onDeleted: (s: S) => void }) {
+export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onIntro: () => void; onDeleted: (s: S) => void }) {
   const full = useFullscreen();
   const l = useLook();
   const [gpu, setGpu] = useState('');
@@ -137,7 +137,10 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Storage settings={p.settings} set={set} />
         </div>
         <h3 className="sec-h">Setup</h3>
-        <div className="list"><SetupList repair /></div>
+        <div className="list">
+          <SetupList repair />
+          <Row title="First-run intro" sub="Three short screens: read along, add a book, add its text"><button className="btn btn-sm" onClick={p.onIntro}><Icon n="play" c="icon-sm" /> Replay</button></Row>
+        </div>
         {head('sources', 'Sources')}
         <div className="list">
           <Row title="YouTube login" sub="When YouTube asks this PC to sign in, Fonema can borrow your browser’s login to get the audio">

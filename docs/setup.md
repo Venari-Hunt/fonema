@@ -19,7 +19,7 @@ Fonema works on a PC that has never seen it. Nothing to install by hand: on firs
 
 ## Flow
 
-1. First start, or any part missing: the Setup screen opens and starts by itself. Each part shows its state and size as it downloads. Skip goes to the library; Settings › Setup finishes it later.
+1. First start, or any part missing: setup starts by itself, under the first-run intro (its footer shows the progress) and then as a note in the library. Settings › Setup finishes it later.
 2. Settings › Setup lists every part with its state and a Repair button.
 3. Books added before setup finishes wait ("Waiting for setup"); they never fail for it.
 
