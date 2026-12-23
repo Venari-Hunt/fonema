@@ -101,7 +101,7 @@ function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]
   );
 }
 
-export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string, play?: boolean) => void; onAdd: (link?: string) => void; onSettings: () => void }) {
+export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string, play?: boolean) => void; onAdd: (link?: string) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, now } = p;
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
   const hero = last ?? [...books].sort((a, b) => b.createdAt - a.createdAt)[0];
@@ -141,7 +141,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   return (
     <div className="app stark s-lib-app" style={{ '--book': color } as React.CSSProperties}>
       <TitleBar />
-      <Top nav={[{ label: 'Library', on: true }, { label: 'Settings', onClick: p.onSettings }]}>
+      <Top nav={[{ label: 'Library', on: true }, { label: 'Settings', onClick: p.onSettings }, { label: 'Help', onClick: p.onHelp }]}>
         <label className="s-find">
           <Icon n="search" c="icon-sm" />
           <input ref={findRef} placeholder="Find a book or paste a link" aria-label="Find a book or paste a link" value={find}

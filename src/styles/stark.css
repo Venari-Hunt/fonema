@@ -199,6 +199,10 @@ html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:h
 .stark .set-col .sec-h:first-child { margin-top: var(--space-md); }
 .stark .list { background: none; border: 0; border-top: 1px solid var(--color-rule); border-radius: 0; }
 .stark .list-row { padding-inline: 0; border-top: 0; border-bottom: 1px solid var(--color-rule); }
+/* the Soft style's rules outrank the ones above: they put a card shadow under each list (seen on light pages), a second line between rows, and hid the edge of lists and dialogs */
+:root:not([data-style="flat"]) .stark .list { border-top-color: var(--color-rule); box-shadow: none; }
+:root:not([data-style="flat"]) .stark .list-row + .list-row::before { display: none; }
+:root:not([data-style="flat"]) .stark .dialog { border-color: var(--color-border); }
 .stark .list-title { font-weight: 500; }
 
 /* add book and other dialogs: black sheets with hairline edges */

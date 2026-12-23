@@ -56,7 +56,7 @@ export function UpdateToast() {
 }
 
 /** After an update: what came back, timed like ReadyToast. */
-export function UpdatedToast(p: { version: string; where: string; onClose: () => void }) {
+export function UpdatedToast(p: { version: string; where: string; onNews: () => void; onClose: () => void }) {
   const drain = useRef<HTMLSpanElement>(null);
   const [held, setHeld] = useState(false);
   const left = useRef(COUNT_MS);
@@ -72,7 +72,7 @@ export function UpdatedToast(p: { version: string; where: string; onClose: () =>
     <div className="toast flat timed ready-toast lib-toast" role="status" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
       <Icon n="circle-check" />
       <div className="toast-body"><p className="toast-title">Updated to {p.version}</p><p>{p.where}</p></div>
-      <div className="toast-side"><button className="toast-close" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></div>
+      <div className="toast-side"><button className="btn btn-sm" onClick={() => { p.onClose(); p.onNews(); }}>What’s new</button><button className="toast-close" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></div>
       <span className="toast-drain" ref={drain}></span>
     </div>
   );

@@ -4,7 +4,7 @@ Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mo
 
 ## First-run intro
 
-`first/Intro.tsx` (approved mock: `proto/mock-intro.src.html`, `node proto/build-intro.mjs` builds the page). It shows when `introDone` in `settings.json` is false and there are no books; finishing or skipping it sets `introDone`, and so does starting with books. Settings › Setup › Replay opens it again. The sample's words and times (`first/domain/sample.ts`) are what the engine heard in `first/sample.opus` and are laid out by the reader's `shape()`. The link, file and book text fields are Add book's own (`add/Source.tsx`); a free book is added under its real title because one M4B has none in its tags.
+`first/Intro.tsx` (approved mock: `proto/mock-intro.src.html`, `node proto/build.mjs intro` builds the page). It shows when `introDone` in `settings.json` is false and there are no books; finishing or skipping it sets `introDone`, and so does starting with books. Help › More help › Replay opens it again. The sample's words and times (`first/domain/sample.ts`) are what the engine heard in `first/sample.opus` and are laid out by the reader's `shape()`. The link, file and book text fields are Add book's own (`add/Source.tsx`); a free book is added under its real title because one M4B has none in its tags.
 
 ## Books folder
 
@@ -33,6 +33,20 @@ The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › G
 - `reader/engine.ts`: drives playback on the DOM directly, touching only the words that change (glow, bright set, follow, glide, One word, pause on mouse). React renders one chapter at a time; lines are grouped in blocks with `content-visibility: auto`, so positions use `topIn()` (the blocks are offset parents).
 - Listen and Read share one place: Read mode opens on the line heard last, or on `readAt` when that is more than 15 s ahead of the audio; its place (the line 30% down the view) is saved as `readAt`. In Listen, a `readAt` still ahead shows the "You read ahead" note (Continue there, or x to drop it); it is cleared once the audio reaches it. In Read mode the engine never follows the audio, so a landing piece leaves the page where you scrolled. Chapterless books list their 30-minute parts in the rail; a long chapter lists its parts under it.
 - Reading look (`shared/look.ts`) is one store: the reader's panel and Settings › Reading edit the same values, saved in `settings.json`.
+
+## Help
+
+`help/` (approved mock: `proto/mock-help.src.html`, `node proto/build.mjs help` builds the page), beside Settings in the top row. Its texts are written down in `help/domain/`, so three changes have a second half:
+
+- a new or changed key goes in `domain/shortcuts.ts` too (the sheet that `?` or Ctrl / opens on any screen);
+- a new library, tool or model goes in `domain/credits.ts` and THIRD_PARTY_NOTICES.md (a test compares the links);
+- a CHANGELOG.md line is read by users under What's new: write it for them, or start it with `Internal: ` to leave it out. What stands before the first ": " or ". " is its title. The file is built into the app.
+
+**Tell us** makes a message (the words, version, Windows, graphics card, last 50 log lines) to copy or to open as a prefilled GitHub issue; Fonema never sends it. Someone without a GitHub account is pointed to the owner's Discord name (`DISCORD` in `domain/message.ts`). A link holds about 2,000 characters, so the issue gets the newest log lines that fit (`domain/message.ts`).
+
+**The log** (`src-tauri/src/log.rs`) is `logs\fonema.log` in Fonema's local folder, 256 KB plus one older file. It can end up in a public issue, so it never holds a book title, link, file path or Windows user name: write a book's line with `log::book` (a short code stands for the title) and anything else with `log::line`; both clean raw errors.
+
+Links open in the browser through `open_link` (https only). A plain `<a href>` would load the site inside Fonema's window.
 
 ## Errors and the keyboard
 

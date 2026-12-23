@@ -20,7 +20,7 @@ import { plain } from '../shared/errors';
 const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White'], ['custom', 'Custom']];
 const STATS = [['statChap', 'Chapter time'], ['statBook', 'Book %'], ['statVoices', 'Voices here'], ['statMatch', 'Text match']] as const;
 
-export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onIntro: () => void; onDeleted: (s: S) => void }) {
+export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onHelp: () => void; onDeleted: (s: S) => void }) {
   const full = useFullscreen();
   const l = useLook();
   const [gpu, setGpu] = useState('');
@@ -51,7 +51,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   return (
     <div className="app lib-app set-app stark s-set-app">
       <TitleBar />
-      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: 'Settings', on: true }]} />
+      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: 'Settings', on: true }, { label: 'Help', onClick: p.onHelp }]} />
       <div className="lib thin-scroll"><div className="set-col">
         {head('reading', 'Reading')}
         <div className="list">
@@ -139,7 +139,6 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         <h3 className="sec-h">Setup</h3>
         <div className="list">
           <SetupList repair />
-          <Row title="First-run intro" sub="Three short screens: read along, add a book, add its text"><button className="btn btn-sm" onClick={p.onIntro}><Icon n="play" c="icon-sm" /> Replay</button></Row>
         </div>
         {head('sources', 'Sources')}
         <div className="list">

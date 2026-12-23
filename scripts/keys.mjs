@@ -238,15 +238,83 @@ const runs = {
     await n.walk();
     await n.shot('intro-nogpu-960');
 
-    const r = await page('replay', '?fresh&screen=settings');
+    const r = await page('replay', '?fresh&screen=help');
     await r.run(`[...document.querySelectorAll('.list-row')].find((x) => x.textContent.startsWith('First-run intro')).querySelector('button').click()`);
-    r.ok('Settings › Setup replays it', await r.until(`!!document.querySelector('.in-step')`));
+    r.ok('Help replays it', await r.until(`!!document.querySelector('.in-step')`));
     await r.run(`document.querySelector('.in-skip').click()`);
     r.ok('Skip opens the library', await r.until(`!!document.querySelector('.s-lib')`));
     const e = await page('empty library later', '?fresh&empty');
     e.ok('no intro once it was done', await e.run(`!document.querySelector('.in-step') && !!document.querySelector('.empty-lib')`));
   },
   settings: async () => { const p = await page('settings', '?fresh&screen=settings'); await p.walk(220); },
+  help: async () => {
+    const p = await page('help', '?fresh&screen=help');
+    const note = () => p.run(`document.getElementById('fb-note').textContent`);
+    const press = (text) => p.run(`[...document.querySelectorAll('.hp-tell .btn, .hp-foot .btn')].find((b) => b.textContent.includes('${text}')).click()`);
+    await p.walk(160);
+    await p.run(`document.querySelector('.hp-tab').focus()`);
+    for (const k of ['ArrowDown', 'End', 'ArrowDown', 'ArrowUp']) await p.key(k);
+    p.ok('the arrows go around the How to tabs', await p.run(`document.activeElement.getAttribute('aria-selected') === 'true' && document.activeElement.textContent === 'Name the voices' && document.querySelector('.hp-say').textContent.includes('rename')`), await p.here());
+    await p.shot('help');
+    await press('Open on GitHub');
+    await sleep(100);
+    p.ok('an empty message asks for a line and opens nothing', (await note()).startsWith('Write a line first') && (await p.run(`document.activeElement.id === 'fb' && !window.mockLink`)));
+    await p.type('Why?');
+    await p.key('?');
+    p.ok('? while typing opens nothing', await p.run(`!document.querySelector('dialog[open]')`));
+    await press('Open on GitHub');
+    p.ok('the issue has the words, the PC and the log', await p.until(`(() => { const u = window.mockLink && new URL(window.mockLink).searchParams; return !!u && u.get('title') === 'Why?' && u.get('body').includes('Windows 11 (26300)') && u.get('body').includes('403'); })()`, 2000), await p.run('window.mockLink ?? "no link"'));
+    await p.run(`document.querySelector('.hp-tell input').click()`);
+    p.ok('the log can be left out', await p.run(`!document.querySelector('.hp-msg pre').textContent.includes('Last log lines')`));
+    const url = await p.run('location.href');
+    await p.run(`document.querySelector('.hp-cred a').click()`);
+    p.ok('a credit opens in the browser, never in the app', (await p.run('location.href')) === url && (await p.run('window.mockLink')).includes('huggingface.co'));
+    const n0 = await p.run(`document.querySelectorAll('.hp-new').length`);
+    for (let i = 0; i < 200 && await p.run(`!!document.querySelector('.hp-foot .btn')`); i++) { await press('Show'); await sleep(20); }
+    p.ok('Show older reaches the first entry', (await p.run(`document.querySelectorAll('.hp-new').length`)) > n0 && (await p.run(`!document.querySelector('.hp-foot .btn')`)));
+    await p.run(`document.querySelectorAll('.list-row .btn')[0].focus()`);
+    await p.key('Enter');
+    p.ok('Show opens the shortcuts', await p.run(`!!document.querySelector('.hp-sheet[open]')`));
+    await sleep(300);
+    await p.shot('help-sheet');
+    await p.key('Escape');
+    await sleep(100);
+    p.ok('Esc closes it and Show has the focus again', await p.run(`!document.querySelector('dialog[open]') && document.activeElement.textContent.trim() === 'Show'`), await p.here());
+    await p.key('?');
+    const opened = await p.run(`!!document.querySelector('.hp-sheet[open]')`);
+    await p.key('?');
+    p.ok('? opens and closes them', opened && (await p.run(`!document.querySelector('.hp-sheet')`)));
+
+    const b = await page('shortcuts over the reader', `?fresh&open=${enc((await (await fetch(BASE + 'mock-books/_list')).json())[0].id)}`);
+    await b.until(`!!document.querySelector('.ln')`);
+    if (await b.run(`!!document.querySelector('.overlay')`)) {
+      await b.key('?');
+      b.ok('? leaves an open dialog alone', await b.run(`!document.querySelector('.hp-sheet')`));
+      await b.key('Escape');
+    }
+    await sleep(200);
+    await b.key('?');
+    await sleep(200);
+    await b.shot('reader-sheet');
+    await b.key('Tab');
+    await b.key(' ');
+    b.ok('Space on the sheet doesn’t play the book', await b.run(`!!document.querySelector('.hp-sheet[open]') && document.querySelector('audio').paused`), await b.here());
+    await b.key('Escape');
+    await sleep(100);
+    b.ok('Esc gives the page the focus back', await b.run(`!document.querySelector('.hp-sheet') && document.activeElement.classList.contains('page-r')`), await b.here());
+
+    const u = await page('after an update', '?fresh&updated');
+    await u.shot('updated-toast');
+    await u.run(`document.querySelector('.ready-toast .btn').click()`);
+    await sleep(300);
+    u.ok('What’s new opens Help there', await u.run(`(() => { const h = [...document.querySelectorAll('.sec-h')].find((x) => x.textContent === 'What’s new'); return !document.querySelector('.ready-toast') && !!h && h.getBoundingClientRect().top < 250; })()`));
+    await u.shot('help-news');
+    for (const log of ['empty', 'failed']) {
+      const l = await page(`help, log ${log}`, `?fresh&screen=help&log=${log}`, [960, 1032]);
+      l.ok('says the message goes without it', await l.run(`document.getElementById('fb-note').textContent.includes('goes without it') && document.querySelector('.hp-tell input').disabled`));
+      await l.shot(`help-960-${log}`);
+    }
+  },
 };
 
 try {

@@ -37,6 +37,11 @@ pub fn root() -> &'static Path {
     ROOT.get().expect("setup::init runs at start")
 }
 
+/// None before init, for code that may run without it (log.rs).
+pub fn try_root() -> Option<&'static Path> {
+    ROOT.get().map(PathBuf::as_path)
+}
+
 /// The engine's Python: the one chosen in Settings, else Fonema's own.
 pub fn python(chosen: &str) -> PathBuf {
     if chosen.is_empty() {

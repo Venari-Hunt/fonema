@@ -11,3 +11,5 @@ models/
 *.onnx
 *.bin
 *.log
+proto/mock-help.html
+proto/mock-intro.html
