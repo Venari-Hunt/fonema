@@ -94,3 +94,9 @@ html[data-layout="book"] .stark .page-r .mk-note { position: static; display: in
 @media (max-width: 1100px) { html:not([data-rail="off"]) .work:has(.mk-panel) .col > :is(.ch-label, .ch-title) { padding-left: 86px; } }
 .mk-foot .mk-out { margin-left: auto; }
 .toast.lib-toast .toast-body p { overflow-wrap: anywhere; }
+/* marks found from the library's find box, under the books */
+.s-found { padding-top: 24px; font: 14px/20px var(--font-family); }
+.s-found .mk-row { grid-template-columns: minmax(0, 1fr); margin: 0; }
+.s-found .mk-row::before { left: 0; }
+.s-found .mk-row .mk-go { padding-inline: 12px 0; }
+.mk-go:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }

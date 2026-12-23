@@ -1,4 +1,5 @@
-import type { Mark } from '../../shared/api';
+import type { Book, Mark } from '../../shared/api';
+import { foundAt } from '../../shared/find';
 import { nameOf, type Label } from '../../shared/labels';
 import { clock } from '../../shared/format';
 
@@ -8,22 +9,9 @@ export type Filter = { find: string; kind: Kind; only: ReadonlySet<string> };
 export const NO_FILTER: Filter = { find: '', kind: 'all', only: new Set() };
 
 const ofKind = (m: Mark, k: Kind) => k === 'all' || (k === 'note' ? !!m.note.trim() : m.kind === k);
-const plainText = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** Where `find` stands in `s`, as [from, to), ignoring capitals and accents; null when it doesn't. */
-export function foundAt(s: string, find: string): [number, number] | null {
-  const f = plainText(find.trim());
-  if (!f) return null;
-  // each letter of the plain text remembers the character it came from: "é" may be one character or two
-  let flat = '';
-  const from: number[] = [];
-  for (let i = 0; i < s.length; i++) for (const c of plainText(s[i])) { flat += c; from.push(i); }
-  const at = flat.indexOf(f);
-  if (at < 0) return null;
-  let to = from[at + f.length - 1] + 1;
-  while (to < s.length && !plainText(s[to])) to++;
-  return [from[at], to];
-}
+/** Whether the words, the note or the label's name hold `find`. */
+const says = (m: Mark, label: Label | undefined, find: string) => [m.text, m.note, nameOf(label)].some((s) => foundAt(s, find));
 
 export type Group = { title: string; marks: Mark[] };
 export type Listed = { groups: Group[]; shown: number; chips: { label: Label; count: number }[] };
@@ -33,7 +21,7 @@ export type Listed = { groups: Group[]; shown: number; chips: { label: Label; co
 export function listMarks(marks: Mark[], labels: Label[], sections: { title: string; start: number }[], f: Filter): Listed {
   const byId = new Map(labels.map((l) => [l.id, l]));
   const find = f.find.trim();
-  const base = marks.filter((m) => ofKind(m, f.kind) && (!find || [m.text, m.note, nameOf(byId.get(m.label))].some((s) => foundAt(s, find))));
+  const base = marks.filter((m) => ofKind(m, f.kind) && (!find || says(m, byId.get(m.label), find)));
   const chips = labels.filter((l) => marks.some((m) => m.label === l.id)).map((label) => ({ label, count: base.filter((m) => m.label === label.id).length }));
   // a label whose last mark is gone has no chip to turn it off with: it no longer counts
   const only = chips.filter((c) => f.only.has(c.label.id)).map((c) => c.label.id);
@@ -51,3 +39,10 @@ export function listMarks(marks: Mark[], labels: Label[], sections: { title: str
 /** Chapters, or in a book without them its timed parts, as the chapter list on the left names them. */
 export const sectionsOf = (chaps: { title: string; start: number }[], parts: { start: number; end: number }[]) =>
   chaps.length > 1 ? chaps : parts.map((p) => ({ title: `${clock(p.start)} – ${clock(p.end)}`, start: p.start }));
+
+/** Marks of every book that hold `find` (the library's find box), book by book as given, each in book order. */
+export function findMarks<B extends Pick<Book, 'marks'>>(books: B[], labels: Label[], find: string): { book: B; mark: Mark }[] {
+  if (find.trim().length < 2) return [];
+  const byId = new Map(labels.map((l) => [l.id, l]));
+  return books.flatMap((book) => [...book.marks].sort((a, b) => a.t0 - b.t0).filter((m) => says(m, byId.get(m.label), find)).map((mark) => ({ book, mark })));
+}

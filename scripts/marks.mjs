@@ -1,6 +1,6 @@
 // Marks in mock mode (docs/mock.md): real mouse and keys over DevTools in a headless Edge (muted), on the first ready book.
 // Makes, changes and removes highlights, notes and bookmarks, and checks what the page shows and what was saved.
-// node scripts/marks.mjs [folder for screenshots] [page|panel]   (needs `npm run mock` running; the two parts can run side by side)
+// node scripts/marks.mjs [folder for screenshots] [page|panel|library]   (needs `npm run mock` running; the parts can run side by side)
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,7 +49,7 @@ const drawing = async (where) => {
   for (let i = 0; i < 20; i++) {
     const n = await run('window.__frames'); await sleep(150);
     if ((await run('window.__frames')) > n) return;
-    stalls.push(where); await cast();
+    stalls.push(where); await send('Page.bringToFront'); await send('Page.captureScreenshot', { format: 'jpeg', quality: 10 }); await cast();
   }
   throw new Error(`headless Edge stopped drawing (${where}); run it again`);
 };
@@ -88,7 +88,7 @@ try {
   const a = seen[3], b = seen[Math.min(seen.length - 1, 16)];
   const had = (await marks()).length;
 
-  if (part !== 'panel') {
+  if (!part || part === 'page') {
   const before = await time();
   await drag(a, b);
   ok('selecting words opens the bar, without moving the audio', (await run('document.querySelector(".mk-bar")?.getAttribute("aria-label")')) === 'Mark these words' && (await time()) === before);
@@ -182,7 +182,7 @@ try {
   }
 
   // the Marks panel and the labels
-  if (part !== 'page') {
+  if (!part || part === 'panel') {
     await size(1920, 1080); await load();
     const labels = () => run('window.__TAURI_INTERNALS__.invoke("get_settings").then((s) => s.labels)');
     const inPanel = (text) => run(`[...document.querySelectorAll('.mk-panel button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(text)})).click()`).then(() => sleep(250));
@@ -255,6 +255,26 @@ try {
     await run('document.documentElement.dataset.page = "sepia"; document.documentElement.dataset.theme = "light"; 1'); await sleep(300); await shot('p5-sepia');
     await key('Escape');
     ok('Esc closes the panel', await run('!document.querySelector(".mk-panel")'));
+  }
+  // the library's find box finds marks too
+  if (!part || part === 'library') {
+    await size(1440, 900); await load();
+    await drag(seen[10], seen[12]); await key('3'); await sleep(300);
+    const mine = (await marks()).find((x) => x.label === 'l3');
+    await run('[...document.querySelectorAll(".s-nav button")].find((x) => x.textContent === "Library").click()'); await until('!!document.querySelector(".s-books")', 3000);
+    const search = async (text) => { await run('(() => { const i = document.querySelector(".s-find input"); i.focus(); i.select(); })()'); await send('Input.insertText', { text }); await sleep(250); };
+    await search('blue');
+    ok('the library finds marks by label', (await run('document.querySelectorAll(".s-found .mk-row").length')) === 1, await run('document.querySelector(".s-list").textContent'));
+    ok('its color shows there', (await run('getComputedStyle(document.querySelector(".s-found .mk-row"), "::before").backgroundColor')) !== 'rgba(0, 0, 0, 0)');
+    await drawing('library'); await shot('p6-library');
+    await search('zzzz'); ok('nothing found says so', (await run('document.querySelector(".s-none").textContent')).includes('No book or mark'));
+    // as if the listener was far from the mark
+    await run(`window.__TAURI_INTERNALS__.invoke('update_book', { id: window.bookId, patch: { position: 300 } }).then(() => 1)`);
+    await search(mine.text.split(' ')[0]);
+    await run('document.querySelector(".s-found .mk-go").click()');
+    ok('a click opens the book at the mark', await until(`Math.abs((document.querySelector("audio")?.currentTime ?? -9) - ${mine.t0}) < 0.3`, 6000), [mine.t0, await time()]);
+    await sleep(300); await shot('p7-opened');
+    await button('Go back'); ok('Go back returns to where you were', Math.abs((await time()) - 300) < 0.5, await time());
   }
   ok('no script errors', !errors.length, errors);
   if (stalls.length) console.log(`note: the browser stopped drawing and was woken: ${stalls.join(', ')}`);

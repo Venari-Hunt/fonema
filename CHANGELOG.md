@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-23
 
+- Find marks in every book: the library's find box also looks through your highlights, notes, bookmarks and labels. A click opens the book there, with a button that takes you back to where you were.
 - Links to an audio file (archive.org, LibriVox, a podcast's MP3) download on their own, without yt-dlp. A download cut by the connection, or by closing Fonema, goes on from where it was instead of starting over.
 - Marks panel: the bookmark button in the reader now opens every highlight, note and bookmark of the book, chapter by chapter. Find by words, notes or a label (capitals and accents don't matter), show only highlights, notes or bookmarks, or only some labels; a click goes there and the pencil changes the mark, while the panel stays open. The download button copies or saves the marks on the list as Markdown (chapters, quotes, notes, times and labels), ready for Obsidian or any notes app.
 - Labels: give each highlight color your own meaning (Question, Beautiful, a character's name), pick any color, and add as many as you like, from the Marks panel or the + beside the colors. They work in every book. The settings file (Settings › Privacy) brings them to another PC.

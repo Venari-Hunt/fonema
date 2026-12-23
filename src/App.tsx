@@ -17,7 +17,7 @@ import { Help } from './help/Help';
 import { Shortcuts } from './help/Shortcuts';
 import { refreshSetup, runSetup, setupDone } from './shared/setup';
 
-type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
+type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string; at?: number } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
 
 /** The shortcuts sheet stays through every change of screen. */
 export const App = () => <><Screens /><Shortcuts /></>;
@@ -99,10 +99,11 @@ function Screens() {
   }, []);
 
   const introDone = () => api.settings().then((cur) => { const s = { ...cur, introDone: true }; setSettings(s); return api.saveSettings(s); }).catch(() => {});
-  const open = (id: string, play = false) => {
+  /** `at` = a mark's time, from the library's find box; else the book's own place */
+  const open = (id: string, play = false, at?: number) => {
     setAutoplay(play);
     api.updateBook(id, { opened: true });
-    setScreen({ s: 'reader', id });
+    setScreen({ s: 'reader', id, at });
   };
   const onFirstOpen = useCallback(() => setFirst(true), []);
   // the library row carries it from here, so a toast never comes back stale
@@ -140,7 +141,7 @@ function Screens() {
     return (
       <>
         <Reader key={current.id} book={current} now={now} ahead={books.find((b) => b.id === now.book)}
-          autoplay={autoplay} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: screen })} onFirstOpen={onFirstOpen} />
+          autoplay={autoplay} at={screen.s === 'reader' ? screen.at : undefined} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: { s: 'reader', id: current.id } })} onFirstOpen={onFirstOpen} />
         {ready}
         {toasts}
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}

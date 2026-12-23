@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Book, type Now } from '../shared/api';
 import { clock, gpuShort, hms } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
@@ -7,6 +7,12 @@ import { Arc, Icon, TitleBar, Top } from '../shared/ui';
 import { plain } from '../shared/errors';
 import { FailNote, retryBook } from '../shared/FailNote';
 import { SetupList, setupDone, useSetup } from '../shared/setup';
+import { labelVars, nameOf, toneOf, useLabels } from '../shared/labels';
+import { Lit } from '../shared/Lit';
+import { findMarks } from '../reader/domain/markList';
+
+/** Marks listed at once under the found books. */
+const MOST = 50;
 
 /** The badge text for a book's state, like the mock's ("Transcribing · 38% · playable to 3:41:00"). */
 export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'done' | 'wait' | 'fail'; text: string } {
@@ -101,7 +107,7 @@ function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]
   );
 }
 
-export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string, play?: boolean) => void; onAdd: (link?: string) => void; onSettings: () => void; onHelp: () => void }) {
+export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, now } = p;
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
   const hero = last ?? [...books].sort((a, b) => b.createdAt - a.createdAt)[0];
@@ -123,6 +129,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const isLink = /^https?:\/\/\S+\.\S+/.test(find.trim());
   const q = isLink ? '' : find.trim().toLowerCase();
   const shown = q ? books.filter((b) => [b.title, b.author, b.site].some((x) => x.toLowerCase().includes(q))) : books;
+  const { list: labels } = useLabels();
+  const found = useMemo(() => findMarks(books, labels, q), [books, labels, q]);
   const heardAll = books.reduce((s, b) => s + Math.min(b.position, b.duration), 0);
   const totalAll = books.reduce((s, b) => s + b.duration, 0);
   const lit = totalAll ? Math.round((heardAll / totalAll) * 120) : 0;
@@ -144,7 +152,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
       <Top nav={[{ label: 'Library', on: true }, { label: 'Settings', onClick: p.onSettings }, { label: 'Help', onClick: p.onHelp }]}>
         <label className="s-find">
           <Icon n="search" c="icon-sm" />
-          <input ref={findRef} placeholder="Find a book or paste a link" aria-label="Find a book or paste a link" value={find}
+          <input ref={findRef} placeholder="Find, or paste a link" aria-label="Find a book or a mark, or paste a link" value={find}
             onChange={(e) => setFind(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') { setFind(''); e.currentTarget.blur(); }
@@ -178,7 +186,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
         <aside className="s-books">
           <div className="s-hd s-k"><span>{q ? 'Found' : 'All books'}</span><span>{pad(shown.length)}</span></div>
           <div className="s-list thin-scroll">
-            {q && !shown.length && <p className="muted s-none">No book matches “{find.trim()}”.</p>}
+            {q && !shown.length && <p className="muted s-none">No book{found.length ? '' : ' or mark'} matches “{find.trim()}”.</p>}
             {shown.map((b) => {
               const s = statusOf(b, now, books);
               const ready = s.kind === 'done';
@@ -204,6 +212,21 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                 </Fragment>
               );
             })}
+            {found.length > 0 && (
+              <section className="s-found" aria-label="Marks found" style={labelVars(labels) as React.CSSProperties}>
+                <div className="s-hd s-k"><span>Marks</span><span>{pad(found.length)}</span></div>
+                {found.slice(0, MOST).map(({ book: b, mark: m }) => (
+                  <div key={b.id + m.id} className={`mk-row${m.kind === 'bookmark' ? ' fold' : ''}`} style={{ '--mk': toneOf(m.label) } as React.CSSProperties}>
+                    <button className="mk-go" onClick={() => p.onOpen(b.id, false, m.t0)}>
+                      <span className="mk-q"><Lit s={m.text} find={q} /></span>
+                      {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={q} /></span></span>}
+                      <span className="mk-m">{b.title} · {clock(m.t0)} · {m.kind === 'bookmark' && 'Bookmark · '}<Lit s={nameOf(labels.find((l) => l.id === m.label))} find={q} /></span>
+                    </button>
+                  </div>
+                ))}
+                {found.length > MOST && <p className="muted s-none">{found.length - MOST} more. Add a word to narrow it down.</p>}
+              </section>
+            )}
           </div>
           {books.length > 0 && (
             <div className="s-dots-wrap">
