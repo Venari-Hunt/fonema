@@ -70,6 +70,7 @@ export const LOOK_DEFAULTS = {
   pageLh: 'book' as 'book' | 'own',
   statChap: true,
   statBook: true,
+  statPage: true,
   statVoices: true,
   statMatch: true,
   rail: true,

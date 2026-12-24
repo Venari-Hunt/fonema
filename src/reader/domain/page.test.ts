@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { drawPart, heardOf, pageAt, pieces, type Doc, type Draw, type PNode } from './page';
+import { drawPart, heardOf, lastPage, pageAt, pieces, type Doc, type Draw, type PNode } from './page';
 
 /** Marks every word of a text as the book's, as epub.rs does. */
 const w = (s: string) => s.replace(/\S+/g, (x) => `\u0001${x}`);
@@ -76,4 +76,10 @@ test('pageAt names the page a word is on', () => {
   const pages: [number, string][] = [[3, 'ix'], [10, '1'], [20, '2']];
   expect([0, 3, 9, 10, 99].map((i) => pageAt(pages, i))).toEqual(['', 'ix', 'ix', '1', '2']);
   expect(pageAt(undefined, 5)).toBe('');
+});
+
+test('lastPage is the last one with a number', () => {
+  expect(lastPage([[3, 'ix'], [10, '1'], [20, '782'], [30, 'A1']])).toBe('782');
+  expect(lastPage([[3, 'ix']])).toBe('');
+  expect(lastPage(undefined)).toBe('');
 });
