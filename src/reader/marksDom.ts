@@ -34,9 +34,10 @@ export function placeNotes(page: HTMLElement) {
   page.querySelectorAll<HTMLElement>('.mk-note').forEach((n) => {
     n.style.removeProperty('--push');
     if (!margin) return;
-    const blk = n.closest('.blk');
+    const blk = n.closest('.blk, .bk-body');
     if (blk !== block) { block = blk; bottom = -Infinity; }
-    const t = n.offsetTop + (n.parentElement?.offsetTop ?? 0), push = Math.max(0, bottom + 8 - t);
+    // on the Book page a note stands from the page's edge itself, not from its line's
+    const t = n.offsetTop + (blk?.matches('.bk-body') ? 0 : n.parentElement?.offsetTop ?? 0), push = Math.max(0, bottom + 8 - t);
     if (push) n.style.setProperty('--push', `${push}px`);
     bottom = t + push + n.offsetHeight;
   });

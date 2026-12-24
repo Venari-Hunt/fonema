@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
-import { getLook, setColor, setLook, useLook, SHOW, PAGES } from '../shared/look';
+import { getLook, setColor, setLook, useLook, SHOW, PAGES, LAYOUTS, PAGE_FONTS } from '../shared/look';
 import { PageColors } from './PageColors';
 import { textMatch, voiceName } from '../shared/format';
 import { ColorPick, Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
@@ -55,10 +55,12 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
       <div className="lib thin-scroll"><div className="set-col">
         {head('reading', 'Reading')}
         <div className="list">
-          <Row title="Text layout" sub="Lines: one idea per line, stepped like code. Paragraphs: plain text, like a book page. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Paragraphs'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></Row>
-          <Row title="Text size" sub="Lines and Paragraphs; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title="Text layout" sub="Lines: one idea per line, stepped like code. Paragraphs: plain text. Book page: the EPUB’s own look. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={LAYOUTS} onChange={(v) => setLook('layout', v)} /></Row>
+          <Row title="Text size" sub="Every layout but One word; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
           <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
           <Row title="Line spacing" sub="Room between lines of text"><Range label="Line spacing" min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></Row>
+          <Row title="Book page font" sub="Book’s: the one the EPUB asks for"><Segmented label="Book page font" value={l.pageFont} options={PAGE_FONTS} onChange={(v) => setLook('pageFont', v)} /></Row>
+          <Row title="Book page line spacing" sub="Mine: the Line spacing above"><Segmented label="Book page line spacing" value={l.pageLh} options={[['book', 'Book’s'], ['own', 'Mine']]} onChange={(v) => setLook('pageLh', v)} /></Row>
           <Row title="Keep screen on while playing" sub="Also the SCREEN key on the player"><Toggle label="Keep screen on while playing" on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
           <Row title="Highlights" sub="How marked words look on the page"><Segmented label="Highlights" value={l.mkStyle} options={[['tint', 'Tint'], ['line', 'Underline']]} onChange={(v) => setLook('mkStyle', v)} /></Row>
           <Row title="Notes on the page" sub="Beside the text when there is room, else under their line"><Toggle label="Notes on the page" on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></Row>

@@ -23,6 +23,8 @@ export class Engine {
   lines: Line[] = [];
   sentStart: number[] = [];
   els: (HTMLElement | null)[] = [];
+  /** a word drawn in two pieces (a drop cap and the rest) has the others here */
+  more = new Map<number, HTMLElement[]>();
   lineEls: (HTMLElement | null)[] = [];
   cur = -1;
   sent = -1;
@@ -103,14 +105,18 @@ export class Engine {
     this.unlight(this.lit.length);
     this.els = new Array(this.words.length).fill(null);
     this.lineEls = new Array(this.lines.length).fill(null);
-    this.page.querySelectorAll<HTMLElement>('.w[data-i]').forEach((el) => { this.els[+el.dataset.i!] = el; });
+    this.more.clear();
+    this.page.querySelectorAll<HTMLElement>('.w[data-i]').forEach((el) => {
+      const i = +el.dataset.i!;
+      if (!this.els[i]) this.els[i] = el; else this.more.set(i, [...(this.more.get(i) ?? []), el]);
+    });
     this.page.querySelectorAll<HTMLElement>('.ln[data-l]').forEach((el) => { this.lineEls[+el.dataset.l!] = el; });
     // React keeps the word elements it can across a re-render, with the classes paint() gave them; forgetting cur and lit
     // without clearing them left those words glowing for good
     this.page.querySelectorAll<HTMLElement>('.w.cw, .w.cs, .w[style]').forEach((el) => { el.classList.remove('cw', 'cs'); el.style.removeProperty('--gl'); });
     this.page.querySelectorAll('.ln.cur').forEach((el) => el.classList.remove('cur'));
     this.page.querySelectorAll('.w.gs').forEach((el) => el.classList.remove('gs'));
-    for (const [a, b] of this.guessed) for (let k = a; k < b; k++) this.els[k]?.classList.add('gs');
+    for (const [a, b] of this.guessed) for (let k = a; k < b; k++) this.cls(k, 'gs', true);
     this.cur = -1;
     this.sent = -1;
     this.curLine = -1;
@@ -134,8 +140,8 @@ export class Engine {
   };
 
   private cls(i: number, c: string, on: boolean) {
-    const el = this.els[i];
-    if (el) el.classList.toggle(c, on);
+    this.els[i]?.classList.toggle(c, on);
+    if (this.more.size) this.more.get(i)?.forEach((el) => el.classList.toggle(c, on));
   }
 
   private sentenceRange(s: number): [number, number] {
@@ -154,7 +160,7 @@ export class Engine {
       if (i >= 0) this.cls(i, 'cw', true);
       // spoken so far
       if (jump) {
-        for (let k = 0; k < words.length; k++) { const el = this.els[k]; if (el) el.classList.toggle('sp', k <= i); }
+        for (let k = 0; k < words.length; k++) if (this.els[k]) this.cls(k, 'sp', k <= i);
       } else if (i > prev) {
         for (let k = Math.max(0, prev + 1); k <= i; k++) this.cls(k, 'sp', true);
       } else {
@@ -187,7 +193,7 @@ export class Engine {
         this.lineEls[this.curLine]?.classList.remove('cur');
         this.lineEls[li]?.classList.add('cur');
         this.curLine = li;
-        if (!this.lineEls[li] && this.lines.length) this.onChapterNeeded(t);
+        if (!this.lineEl(li) && this.lines.length) this.onChapterNeeded(t);
         const v = this.lines[li]?.v ?? 0;
         const [vn, tone] = this.voices(v);
         const nv = this.app.querySelector('[data-voice]');
@@ -206,7 +212,11 @@ export class Engine {
   // The trail fades here, not in a CSS animation: WebView2 left finished --gl animations stuck at their start value, so
   // passed words kept glowing for good (owner, 2026-12-21).
   private unlight(n: number) {
-    this.lit.splice(0, n).forEach(({ k }) => this.els[k]?.style.removeProperty('--gl'));
+    this.lit.splice(0, n).forEach(({ k }) => this.light(k, null));
+  }
+
+  private light(k: number, v: string | null) {
+    for (const el of [this.els[k], ...(this.more.get(k) ?? [])]) if (v === null) el?.style.removeProperty('--gl'); else el?.style.setProperty('--gl', v);
   }
 
   private fadeAt = 0;
@@ -221,7 +231,7 @@ export class Engine {
     for (const { k, at } of this.lit) {
       const x = (now - at) / trail;
       if (x >= 1) { gone++; continue; }
-      this.els[k]?.style.setProperty('--gl', (0.85 * (1 - x) ** 3).toFixed(3));
+      this.light(k, (0.85 * (1 - x) ** 3).toFixed(3));
     }
     // lit is in the order words were passed, so the finished ones are at the front
     if (gone) this.unlight(gone);
@@ -230,8 +240,31 @@ export class Engine {
 
   glide() { const l = getLook(); return l.focus && l.glide; }
 
+  /** Where a line stands: its own element, or on the Book page, which has the book's lines and not ours, its first word
+   * (past a drop cap, which is taller than its line). */
+  lineEl(li: number): HTMLElement | null {
+    const L = this.lines[li];
+    if (this.lineEls[li] || !L) return this.lineEls[li] ?? null;
+    for (let k = L.from; k < L.to; k++) if (this.els[k]) return this.more.get(k)?.at(-1) ?? this.els[k];
+    return null;
+  }
+
+  /** The last line that starts at or above y (inside the page), of those on the page. */
+  lineAt(y: number): number {
+    let lo = 0, hi = this.lines.length - 1, best = -1;
+    while (lo < hi && !this.lineEl(lo)) lo++;
+    while (hi > lo && !this.lineEl(hi)) hi--;
+    if (!this.lineEl(lo)) return -1;
+    best = lo;
+    while (lo <= hi) {
+      const m = (lo + hi) >> 1, el = this.lineEl(m);
+      if (el && topIn(el, this.page) <= y) { best = m; lo = m + 1; } else hi = m - 1;
+    }
+    return best;
+  }
+
   private lineCenter(li: number) {
-    const el = this.lineEls[li];
+    const el = this.lineEl(li);
     return el ? topIn(el, this.page) + el.offsetHeight / 2 : null;
   }
 

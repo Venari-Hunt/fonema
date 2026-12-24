@@ -5,6 +5,7 @@ mod busy;
 mod compress;
 mod data;
 mod direct;
+mod epub;
 mod jobs;
 mod library;
 mod links;
@@ -15,6 +16,7 @@ mod settings;
 mod setup;
 mod transcribe;
 mod voices;
+mod xhtml;
 mod ytdlp;
 
 use library::{Book, Chapter, Word};
@@ -247,12 +249,19 @@ fn keep_awake(on: bool) {
     awake::keep(on);
 }
 
-/// What the book text match knows about its words ({n, ranges: timing it guessed, paras: words a paragraph starts at}),
-/// or null before a match.
+/// What the book text match knows about its words (align.rs, `known`), or null before a match.
 #[tauri::command]
 fn get_guessed(s: S, id: String) -> Option<serde_json::Value> {
     let file = library::book_dir(&s.books_dir(), &id).join("words.guessed.json");
     serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
+}
+
+/// The EPUB's own pages for the reader's Book page (epub.rs), as saved, or null without an EPUB.
+#[tauri::command]
+async fn get_book_page(s: State<'_, Arc<Shared>>, id: String) -> Result<tauri::ipc::Response, String> {
+    let file = library::book_dir(&s.books_dir(), &id).join(epub::FOLDER).join("doc.json");
+    // the file is JSON already: it goes over as it is, and the page gets it parsed
+    Ok(tauri::ipc::Response::new(std::fs::read_to_string(file).unwrap_or_else(|_| "null".into())))
 }
 
 #[tauri::command]
@@ -680,6 +689,7 @@ pub fn run() {
             compress_status,
             get_words,
             get_guessed,
+            get_book_page,
             keep_awake,
             idle_seconds,
             power_action,

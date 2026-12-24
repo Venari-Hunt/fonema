@@ -3,7 +3,8 @@ import { currentColors, isLight, onColor } from './palette';
 
 /** Reading look: every taste value (owner, 2026-12-21: "configurable, preferably on the fly"). Defaults are the approved mock's. */
 export const LOOK_DEFAULTS = {
-  layout: 'lines' as 'lines' | 'word' | 'book',
+  /** 'book' is Paragraphs; 'page' is Book page, the EPUB's own look (without an EPUB it shows as Paragraphs) */
+  layout: 'lines' as 'lines' | 'word' | 'book' | 'page',
   bright: 'sentence' as 'line' | 'sentence' | 'spoken' | 'all',
   dim: 60,
   v: 'A' as 'A' | 'C',
@@ -64,6 +65,9 @@ export const LOOK_DEFAULTS = {
   accent: 'yellow' as 'yellow' | 'amber' | 'green' | 'cyan' | 'violet' | 'red' | 'white' | 'custom',
   density: 'comfortable' as 'comfortable' | 'compact',
   lh: 160,
+  // Book page (owner, 2026-12-23: exactly like the EPUB): the book's own font and line spacing unless the reader picks theirs
+  pageFont: 'book' as 'book' | 'sans' | 'serif' | 'mono',
+  pageLh: 'book' as 'book' | 'own',
   statChap: true,
   statBook: true,
   statVoices: true,
@@ -80,6 +84,8 @@ export const LOOK_DEFAULTS = {
   cMuted: '#a8a59e',
   cAccent: '#ffc933',
 };
+export const LAYOUTS: [Look['layout'], string][] = [['lines', 'Lines'], ['book', 'Paragraphs'], ['page', 'Book page'], ['word', 'One word']];
+export const PAGE_FONTS: [Look['pageFont'], string][] = [['book', 'Book’s'], ['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']];
 export const PAGES: [Look['page'], string][] = [['black', 'Black'], ['graphite', 'Graphite'], ['sepia', 'Sepia'], ['paper', 'Paper'], ['custom', 'Custom']];
 /** Sepia and Paper are light pages: the design system's light theme, with sepia's own warm tones on top (stark.css). */
 const LIGHT_PAGES: Look['page'][] = ['sepia', 'paper'];
@@ -103,7 +109,7 @@ export function apply(l: Look) {
   const r = document.documentElement;
   const on = (b: boolean) => (b ? 'on' : 'off');
   Object.assign(r.dataset, {
-    layout: l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
+    layout: l.layout === 'page' ? 'book' : l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
     chrome: on(l.chrome), glide: on(l.glide), band: on(l.band), past: on(l.past), next: on(l.next), wvoice: on(l.wvoice),
     marks: on(l.marks), hoverpause: on(l.hoverpause), covers: on(l.covers), leds: on(l.leds), dots: on(l.dots),
     keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), mk: l.mkStyle, notes: on(l.mkNotes), ticks: on(l.mkTicks), accent: l.accent, rail: on(l.rail), density: l.density, page: l.page, theme: (l.page === 'custom' ? isLight(l.cPage) : LIGHT_PAGES.includes(l.page)) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
@@ -142,7 +148,7 @@ export function setLook<K extends keyof Look>(k: K, v: Look[K]) {
 export const patchLook = (p: Partial<Look>) => commit(p);
 
 const ENUMS: { [K in keyof Look]?: Look[K][] } = {
-  layout: ['lines', 'word', 'book'], bright: ['line', 'sentence', 'spoken', 'all'], v: ['A', 'C'], font: ['sans', 'mono', 'serif'],
+  layout: ['lines', 'word', 'book', 'page'], pageFont: ['book', 'sans', 'serif', 'mono'], pageLh: ['book', 'own'], bright: ['line', 'sentence', 'spoken', 'all'], v: ['A', 'C'], font: ['sans', 'mono', 'serif'],
   sleepAct: ['pause', 'screen', 'sleep', 'shutdown'], accent: ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'],
   density: ['comfortable', 'compact'], mkStyle: ['tint', 'line'], page: ['black', 'graphite', 'sepia', 'paper', 'custom'],
 };
