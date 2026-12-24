@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-24
 
+- Poems: the verse numbers printed beside the lines (5, 10, 15) no longer count as words the reader should say, so they get no made-up timing and no glow. They still show on the Book page. Books you already have are fixed at the next start.
 - Fixed: a list's scrollbar showed only with the mouse right on the thin bar. It now shows as soon as the mouse is over the list.
 - Footnotes: a book with an EPUB shows the numbers of its notes in the text, in every layout and in Read mode. Click one, or press Enter on it, and the note opens beside it. The audio waits while you read and goes on when you close it (Esc, the ×, Space, or a click on the text). In One word, a "Note 3" button stays by the voice for about two sentences. Numbers never glow, and notes nobody reads aloud no longer stand in the text or throw its timing off; a note that is read aloud shows where you hear it. Books you already have get this by themselves at the next start.
 - Fixed: some YouTube links failed with "YouTube offered no audio Fonema can take". YouTube had changed its player, and older copies of yt-dlp (the part that gets the audio) stopped working. When a link fails that way, Fonema now gets the newest yt-dlp by itself and tries the link again. It also gets Deno (44 MB), which yt-dlp needs for YouTube, on PCs that don't have it.

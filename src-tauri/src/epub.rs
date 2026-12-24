@@ -4,6 +4,7 @@
 use crate::align::{norm, BookText, NoteRef, PARA};
 use crate::notes::{self, Mark, Notes};
 use crate::scrambled::Scrambled;
+use crate::verses::{self, Cut, Verses};
 use crate::xhtml::{parse, Node};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -19,12 +20,12 @@ pub struct Look {
 }
 
 /// The version of `Look::doc`; a book matched with an older one is matched again at start.
-pub const LOOK_V: u32 = 3;
+pub const LOOK_V: u32 = 4;
 
 /// In a text of the tree: the next word of the book starts here.
 const WORD: char = '\u{1}';
 /// In a text of the tree: what follows, up to the next WORD or the text's end, belongs to no word (an ornament, a printed
-/// page's number, a note's number).
+/// page's number, a note's number, a verse's number).
 const NO_WORD: char = '\u{2}';
 
 pub fn read(path: &Path) -> Result<BookText, String> {
@@ -58,11 +59,12 @@ pub fn read(path: &Path) -> Result<BookText, String> {
         trees.push((full.clone(), parse(&text)));
     }
     let notes = notes::find(&trees);
+    let verses = verses::find(trees.iter().map(|t| &t.1), &notes);
     let mut pages: Vec<Page> = vec![];
     let mut sheets = Sheets::default();
     for (file, tree) in &trees {
         let set = sheets.of(tree, file, &mut read);
-        pages.push(Page::new(&mut book, file, tree, set, &notes));
+        pages.push(Page::new(&mut book, file, tree, set, (&notes, &verses)));
     }
     if book.words.is_empty() {
         return Err("No text was found in this EPUB.".into());
@@ -258,6 +260,7 @@ struct Page {
 /// The page's text as it is walked: every character with the place it has in the tree.
 struct Walk<'a> {
     marks: &'a Notes,
+    verses: &'a Verses,
     chars: Vec<(char, Option<(usize, usize)>)>,
     texts: Vec<String>,
     ids: Vec<(String, usize)>,
@@ -270,8 +273,8 @@ struct Walk<'a> {
     /// Inside a note's number: its texts are no words.
     silent: bool,
     after: After,
-    /// Texts that open with what is left of a note's own number ("1<b>.</b> Text").
-    dots: Vec<usize>,
+    /// Stretches of a text that are no words: what is left of a note's own number ("1<b>.</b> Text"), a verse's number.
+    dots: Vec<(usize, usize)>,
 }
 
 /// What the text that comes next stands after.
@@ -294,7 +297,7 @@ impl Walk<'_> {
     fn node(&mut self, n: &Node, dir: &str) -> Option<Draft> {
         let Node::El { tag, kids, .. } = n else {
             let Node::Text(t) = n else { return None };
-            return Some(self.text(t, true));
+            return Some(self.words(t, self.verses.of(n)));
         };
         let tag = tag.as_str();
         if SKIP.contains(&tag) {
@@ -386,6 +389,27 @@ impl Walk<'_> {
         Some(Draft::El(known.copied().unwrap_or(if tag == "label" { "span" } else { "div" }), keep(n), kids))
     }
 
+    /// A text of the page, without the verse number in it.
+    fn words(&mut self, t: &str, verse: Option<Cut>) -> Draft {
+        let (head, tail) = match verse {
+            None => return self.text(t, true),
+            Some(Cut::All) => return self.text(t, false),
+            Some(Cut::Head(i)) => (i, t.len()),
+            Some(Cut::Tail(i)) => (0, i),
+        };
+        // the marks the tree uses are never in a book's text, so the places in it stay the same
+        let k = self.texts.len();
+        let from = self.chars.len();
+        let draft = self.text(t, true);
+        let mut at = from;
+        self.chars.retain(|(_, spot)| {
+            at += 1;
+            at <= from || !spot.is_some_and(|(x, i)| x == k && (i < head || i >= tail))
+        });
+        self.dots.push((k, if head > 0 { 0 } else { tail }));
+        draft
+    }
+
     fn text(&mut self, t: &str, read: bool) -> Draft {
         let t: String = t.chars().filter(|&c| c != WORD && c != NO_WORD).collect();
         let k = self.texts.len();
@@ -399,7 +423,7 @@ impl Walk<'_> {
                         from = t.len() - t.trim_start_matches([' ', '\u{a0}', '\n', '\t', '.', ')', ':', ']']).len();
                         self.chars.push((' ', None));
                         if from > 0 {
-                            self.dots.push(k);
+                            self.dots.push((k, 0));
                         }
                     }
                     _ => {}
@@ -437,15 +461,16 @@ fn keep(n: &Node) -> serde_json::Map<String, Value> {
 }
 
 impl Page {
-    fn new(book: &mut BookText, file: &str, tree: &Node, sheets: Vec<usize>, marks: &Notes) -> Page {
+    fn new(book: &mut BookText, file: &str, tree: &Node, sheets: Vec<usize>, (marks, verses): (&Notes, &Verses)) -> Page {
         let at = book.words.len();
         let body = tree.find("body").unwrap_or(tree);
-        let mut w = Walk { marks, chars: vec![], texts: vec![], ids: vec![], prints: vec![], pictures: vec![], refs: vec![], notes: vec![], silent: false, after: After::Text, dots: vec![] };
+        let mut w = Walk { marks, verses, chars: vec![], texts: vec![], ids: vec![], prints: vec![], pictures: vec![], refs: vec![], notes: vec![], silent: false, after: After::Text, dots: vec![] };
         let dir = dir_of(file);
         let drafts: Vec<Draft> = body.kids().iter().filter_map(|k| w.node(k, &dir)).collect();
         // words: as align.rs reads a plain text, but knowing where each one starts
         let mut starts: Vec<usize> = vec![];
-        let mut put: HashMap<usize, Vec<(usize, char)>> = w.dots.iter().map(|&k| (k, vec![(0, NO_WORD)])).collect();
+        let mut put: HashMap<usize, Vec<(usize, char)>> = HashMap::new();
+        w.dots.iter().for_each(|&(k, i)| put.entry(k).or_default().push((i, NO_WORD)));
         let para = PARA.chars().next().unwrap();
         // each paragraph: its characters and its words
         let mut paras: Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> = vec![];
@@ -473,7 +498,8 @@ impl Page {
                 book.words.push(word);
             }
         }
-        for (k, marks) in put {
+        for (k, mut marks) in put {
+            marks.sort_by_key(|m| m.0);
             for (i, c) in marks.into_iter().rev() {
                 w.texts[k].insert(i, c);
             }
@@ -685,6 +711,26 @@ pub mod tests {
         assert_eq!(noted(&b), ("I Five little books, emancipation. Still (9) here. Notes The first note. Goes on. Second. More. The end.".into(), vec!["The first note.".into(), "Goes on.".into(), "Second. More.".into()], vec![(4, 0, "1"), (5, 1, "d")]));
         assert_eq!(kids(&b)[4], json!(["p", { "class": "n", "note": 0 }, ["small", { "back": true }, ["a", { "id": "n1", "back": true }, "\u{2}1."]], "\u{2} \u{1}The \u{1}first \u{1}note."]));
         assert_eq!(kids(&b)[6][2], json!(["p", { "class": "n" }, ["a", { "id": "n2", "back": true }, "\u{2}d"], "\u{2}. \u{1}Second."]));
+    }
+
+    #[test]
+    fn verse_numbers_are_no_words() {
+        let line = |i: usize| match i {
+            10 => "<div>into the Hofgarten,<span class=\"n\">10</span></div>".to_string(),
+            i if i % 5 == 0 => format!("<div>we stopped<span class=\"n\">{i}</span></div>"),
+            _ => "<div>in sunlight</div>".into(),
+        };
+        let b = one(&(1..=15).map(line).collect::<String>());
+        assert_eq!(b.words.len(), 12 * 2 + 2 * 2 + 3);
+        assert_eq!(b.words.iter().filter(|w| w.contains(char::is_numeric)).count(), 0);
+        assert_eq!(kids(&b)[9], json!(["div", 0, "\u{1}into \u{1}the \u{1}Hofgarten,", ["span", { "class": "n" }, "\u{2}10"]]));
+        // in the line's own text, after it or before it
+        let b = one(&(1..=15).map(|i| if i % 5 == 0 { format!("<p>one line  {i}</p>") } else { "<p>one line</p>".into() }).collect::<String>());
+        assert_eq!((b.words.len(), b.paras.len()), (30, 15));
+        assert_eq!(kids(&b)[4], json!(["p", 0, "\u{1}one \u{1}line  \u{2}5"]));
+        let b = one(&(1..=15).map(|i| if i % 5 == 0 { format!("<p>{i} one line</p>") } else { "<p>one line</p>".into() }).collect::<String>());
+        assert_eq!((b.words.len(), b.paras.len()), (30, 15));
+        assert_eq!(kids(&b)[4], json!(["p", 0, "\u{2}5 \u{1}one \u{1}line"]));
     }
 
     #[test]
