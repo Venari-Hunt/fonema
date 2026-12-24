@@ -16,7 +16,7 @@ Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder 
 - `voices.prints.json`: one centroid per voice, to keep voices the same across pieces.
 - `voices.hints.json`: what the owner taught: merges (with the stretches of words each moved, so a merge can be split again, also for pieces heard after it) and pairs called different.
 - `book.<ext>`: the book text, if added (EPUB, PDF with real text, or TXT). When the transcript is done its words replace the heard ones in `words.json`, keeping their timing and voices; the heard words stay in `words.heard.json` so a new text can be matched again. `words.guessed.json` keeps what the match knows: guessed timing, paragraphs, printed pages, and `runs`, which word here is which word of the book.
-- `page\`: an EPUB's own look (`epub.rs`), for the Book page layout: `doc.json` (every page's elements, classes and style sheets, cleaned; words marked in the text) and the pictures and fonts it uses. Made again by each match, and at the next start when `epub::LOOK_V` changes.
+- `page\`: an EPUB's own look (`epub.rs`), for the Book page layout: `doc.json` (every page's elements, classes and style sheets, cleaned; words marked in the text) and the pictures and fonts it uses. Made again by each match, and at the next start when `epub::LOOK_V` changes. Fonts the publisher scrambled (IDPF or Adobe way) are saved unscrambled (`scrambled.rs`).
 
 Removing a book puts an empty file named after it in `.removed\` (in the books folder), which hides the book at once; its folder then goes to the Recycle Bin and the mark goes away. Nothing in the book's folder changes, so a restored folder is a normal book again at the next start.
 

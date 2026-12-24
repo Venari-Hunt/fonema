@@ -2,6 +2,7 @@
 //! tree of its own tags where every word knows its number, which the reader's Book page draws (src/reader/domain/page.ts).
 
 use crate::align::{norm, BookText, PARA};
+use crate::scrambled::Scrambled;
 use crate::xhtml::{parse, Node};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -17,7 +18,7 @@ pub struct Look {
 }
 
 /// The version of `Look::doc`; a book matched with an older one is matched again at start.
-pub const LOOK_V: u32 = 1;
+pub const LOOK_V: u32 = 2;
 
 /// In a text of the tree: the next word of the book starts here.
 const WORD: char = '\u{1}';
@@ -36,6 +37,7 @@ pub fn read(path: &Path) -> Result<BookText, String> {
     let container = parse(&read("META-INF/container.xml").ok_or("This EPUB has no container.")?);
     let opf_path = container.find("rootfile").and_then(|r| r.attr("full-path")).ok_or("This EPUB has no package file.")?.to_string();
     let opf = parse(&read(&opf_path).ok_or("This EPUB’s package file is missing.")?);
+    let scrambled = read("META-INF/encryption.xml").map(|t| Scrambled::of(&parse(&t), &opf, |f| resolve("", f))).unwrap_or_default();
     let base = dir_of(&opf_path);
     // manifest: id -> (full path, properties)
     let mut found = vec![];
@@ -102,8 +104,8 @@ pub fn read(path: &Path) -> Result<BookText, String> {
         }
         let Some(data) = bytes(&f) else { continue };
         let name = format!("{}.{ext}", files.len());
+        files.push((name.clone(), scrambled.restore(&f, data)));
         names.insert(f, json!(name));
-        files.push((name, data));
     }
     if let Some((f, _)) = cover {
         let ext = ext_of(f);
