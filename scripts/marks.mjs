@@ -1,7 +1,7 @@
 // Marks in mock mode (docs/mock.md): real mouse and keys over DevTools in a headless Edge (muted), on the first ready book.
 // Makes, changes and removes highlights, notes and bookmarks, and checks what the page shows and what was saved.
 // node scripts/marks.mjs [folder for screenshots] [page|panel|library]   (needs `npm run mock` running; the parts can run side by side)
-import { spawn } from 'node:child_process';
+import { AWAKE, openEdge } from './edge.mjs';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,9 +10,7 @@ const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-marks-'));
 mkdirSync(out, { recursive: true });
 const part = process.argv[3] ?? '';
 const BASE = 'http://localhost:1430/';
-const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const port = 9300 + Math.floor(Math.random() * 600);
-const edge = spawn(EDGE, ['--headless=new', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'fonema-marks-p-'))}`, 'about:blank'], { stdio: 'ignore' });
+const { edge, port } = openEdge('marks', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (what, good, more = '') => { if (!good) failed++; console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${good ? '' : ` ${JSON.stringify(more)}`}`); };
