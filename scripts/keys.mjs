@@ -14,14 +14,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93, F10: 121, F11: 122 };
 let failed = 0;
 
-async function page(name, query, size = [1440, 900]) {
+// all eight parts at once starve Edge: a tab stops answering, a different one each time (2026-12-24)
+const AT_ONCE = 2;
+const ANSWER_MS = 30_000;
+
+async function page(tabs, name, query, size = [1440, 900]) {
   const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl);
+  tabs.push(t.id);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
   let id = 0;
   const pending = new Map();
   ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id) { pending.get(d.id)?.(d); pending.delete(d.id); } });
-  const send = (method, params = {}) => new Promise((r) => { const n = ++id; pending.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  const send = (method, params = {}) => new Promise((r, no) => {
+    const n = ++id;
+    const late = setTimeout(() => { pending.delete(n); no(new Error(`${name}: Edge did not answer ${method} in ${ANSWER_MS / 1000} s`)); }, ANSWER_MS);
+    pending.set(n, (d) => { clearTimeout(late); r(d); });
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
   const run = async (js) => { const r = await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(`${name}: ${r.result.exceptionDetails.exception?.description}`); return r.result.result.value; };
   const key = async (k, shift = false) => {
     const p = { key: k, code: k === ' ' ? 'Space' : k, windowsVirtualKeyCode: CODES[k], modifiers: shift ? 8 : 0 };
@@ -81,7 +91,7 @@ const OFF = enc('This PC is offline. Connect to the internet and try again.');
 const DISK = enc('Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)');
 
 const runs = {
-  library: async () => {
+  library: async (page) => {
     const p = await page('library', '?fresh');
     await p.walk();
     await p.run(`document.querySelector('.s-bk').focus()`);
@@ -95,7 +105,7 @@ const runs = {
     await sleep(200);
     p.ok('Esc closes it and the book has the focus again', await p.run(`!document.querySelector('dialog[open]') && document.activeElement.classList.contains('s-bk')`), await p.here());
   },
-  add: async () => {
+  add: async (page) => {
     const p = await page('add book offline', `?fresh&link=${OFF}`);
     await p.run(`document.querySelector('.s-add').focus()`);
     await p.key('Enter');
@@ -114,7 +124,7 @@ const runs = {
     await p.key('Escape');
     p.ok('Esc closes it and Add book has the focus again', await p.run(`!document.querySelector('.overlay') && document.activeElement.classList.contains('s-add')`), await p.here());
   },
-  addFails: async () => {
+  addFails: async (page) => {
     const p = await page('add book fails', '?fresh&link=ok');
     await p.run(`document.querySelector('.s-add').click()`);
     await sleep(100);
@@ -128,7 +138,7 @@ const runs = {
     await p.key('Escape');
     p.ok('Esc closes the dialog, not full screen', await p.run(`!document.querySelector('.overlay') && document.documentElement.dataset.fs === 'on'`));
   },
-  failed: async () => {
+  failed: async (page) => {
     const p = await page('failed books', `?fresh&fail=${DISK}`);
     p.ok('no raw error on the page', await p.run(`!document.body.innerText.includes('os error') && document.body.innerText.includes('The disk is full')`));
     await p.shot('library-failed');
@@ -138,7 +148,7 @@ const runs = {
     const n = await page('failed books, narrow', `?fresh&fail=${DISK}`, [960, 1032]);
     await n.shot('library-failed-960');
   },
-  failedReader: async () => {
+  failedReader: async (page) => {
     const p = await page('failed book in the reader', `?fresh&fail=${DISK}`);
     await p.run(`document.querySelectorAll('.s-bk')[0].click()`);
     await sleep(1200);
@@ -148,7 +158,7 @@ const runs = {
     await sleep(400);
     await p.shot('library-failed-hero');
   },
-  reader: async () => {
+  reader: async (page) => {
     const id = await (await fetch(BASE + 'mock-books/_list')).json().then((b) => b.find((x) => /bohemia/i.test(x.id))?.id ?? b[0].id);
     const p = await page('reader', `?fresh&open=${enc(id)}`);
     await p.until(`!!document.querySelector('.ln')`);
@@ -186,7 +196,7 @@ const runs = {
     p.ok('Marks: Esc closes it and comes back', await p.until(`!document.querySelector('.mk-panel') && document.activeElement.getAttribute('aria-label') === 'Marks'`, 2000), await p.here());
     await p.walk(160);
   },
-  intro: async () => {
+  intro: async (page) => {
     const p = await page('intro', '?fresh&empty&intro&adds&link=ok&setup=failed');
     const h1 = () => p.run(`document.querySelector('.in-step h1').textContent`);
     const press = (sel) => p.run(`document.querySelector('${sel}').click()`);
@@ -251,8 +261,8 @@ const runs = {
     const e = await page('empty library later', '?fresh&empty');
     e.ok('no intro once it was done', await e.run(`!document.querySelector('.in-step') && !!document.querySelector('.empty-lib')`));
   },
-  settings: async () => { const p = await page('settings', '?fresh&screen=settings'); await p.walk(220); },
-  help: async () => {
+  settings: async (page) => { const p = await page('settings', '?fresh&screen=settings'); await p.walk(220); },
+  help: async (page) => {
     const p = await page('help', '?fresh&screen=help');
     const note = () => p.run(`document.getElementById('fb-note').textContent`);
     const press = (text) => p.run(`[...document.querySelectorAll('.hp-tell .btn, .hp-foot .btn')].find((b) => b.textContent.includes('${text}')).click()`);
@@ -325,7 +335,16 @@ const runs = {
 try {
   for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${port}/json`); break; } catch { if (i > 50) throw new Error('Edge did not start'); await sleep(200); } }
   const only = process.argv.slice(3);
-  await Promise.all(Object.entries(runs).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { failed++; console.log(`FAIL ${k}: ${e.message}`); })));
+  const left = Object.entries(runs).filter(([k]) => !only.length || only.includes(k));
+  const work = async () => {
+    for (let next; (next = left.shift());) {
+      const [k, f] = next;
+      const tabs = [];
+      try { await f((...a) => page(tabs, ...a)); } catch (e) { failed++; console.log(`FAIL ${k}: ${e.message}`); }
+      for (const t of tabs) await fetch(`http://127.0.0.1:${port}/json/close/${t}`).catch(() => {});
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
 } finally { edge.kill(); }
 console.log(failed ? `${failed} failed` : 'all ok', '· screenshots in', out);
 process.exit(failed ? 1 : 0);
