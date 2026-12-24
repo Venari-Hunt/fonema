@@ -354,16 +354,17 @@ mod tests {
     #[ignore = "needs the internet and an old yt-dlp"]
     fn an_old_ytdlp_repairs_itself() {
         let dir = std::env::temp_dir().join(format!("fonema-old-ytdlp-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::copy(std::env::var_os("FONEMA_OLD_YTDLP").expect("FONEMA_OLD_YTDLP"), dir.join("yt-dlp.exe")).unwrap();
-        std::fs::write(dir.join("yt-dlp.conf"), "--extractor-args youtube:player_client=tv_downgraded\n").unwrap();
+        let tools = dir.join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::copy(std::env::var_os("FONEMA_OLD_YTDLP").expect("FONEMA_OLD_YTDLP"), tools.join("yt-dlp.exe")).unwrap();
+        std::fs::write(tools.join("yt-dlp.conf"), "--extractor-args youtube:player_client=tv_downgraded\n").unwrap();
         std::env::set_var("FONEMA_NO_PATH", "1");
-        media::set_tools_dir(dir.clone());
+        setup::init(dir.clone());
         let old = ytdlp_status().version;
         let found = crate::links::probe("https://www.youtube.com/watch?v=_lOyCUiGL4U", &Opts::default());
         let new = ytdlp_status().version;
         eprintln!("{old} -> {new}: {found:?}");
-        let deno = dir.join("deno.exe").exists();
+        let deno = tools.join("deno.exe").exists();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(found.unwrap().duration > 0.0 && new > old && deno);
     }
