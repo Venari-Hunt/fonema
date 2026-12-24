@@ -5,6 +5,7 @@ Fonema works on a PC that has never seen it. Nothing to install by hand: on firs
 | Part | In Fonema's folder | From | Download |
 |---|---|---|---|
 | yt-dlp | `tools\yt-dlp.exe` | yt-dlp's GitHub, latest (YouTube changes often) | ~18 MB |
+| Deno | `tools\deno.exe` | Deno's GitHub, latest; only when the PC has none. yt-dlp needs a JavaScript runtime for most of YouTube's formats | ~44 MB |
 | FFmpeg, ffprobe | `tools\ffmpeg.exe`, `tools\ffprobe.exe` | gyan.dev release essentials | ~100 MB |
 | uv | `tools\uv.exe` | astral-sh/uv GitHub, pinned | ~20 MB |
 | Python 3.12 | `python\` | uv | ~40 MB |
@@ -16,6 +17,10 @@ Fonema works on a PC that has never seen it. Nothing to install by hand: on firs
 - Transcribing needs an NVIDIA graphics card. Without one, setup says so and skips the engine; books can't be transcribed on that PC.
 - The Visual C++ runtime is built into fonema.exe (`.cargo/config.toml`, `crt-static`), so a clean Windows needs no redistributable. The installer fetches WebView2 if Windows lacks it.
 - Downloads use Windows' own `curl.exe` (Windows 10 1803 and later).
+
+## When YouTube changes
+
+An old yt-dlp fails with "Requested format is not available" or the like (`stale` in `ytdlp.rs`). Fonema then gets the newest one into its own folder, Deno too if missing, and tries the link again by itself, at most every 6 hours; its own copy wins over the PC's from then on. Settings › Setup › Update does the same by hand. Each failure is in the log with yt-dlp's version. Check it with an old copy: `FONEMA_OLD_YTDLP=<yt-dlp.exe before 2026.11.23> cargo test --manifest-path src-tauri/Cargo.toml -- --ignored an_old_ytdlp`.
 
 ## Flow
 

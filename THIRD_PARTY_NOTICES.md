@@ -24,6 +24,7 @@ Fonema doesn't ship these: on first start it downloads each one from its own sou
 | Part | From | License |
 |---|---|---|
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | yt-dlp's GitHub releases | Unlicense |
+| [Deno](https://github.com/denoland/deno) | Deno's GitHub releases | MIT |
 | [FFmpeg](https://ffmpeg.org) (essentials build) | [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) | GPL-3.0 (that build) |
 | [uv](https://github.com/astral-sh/uv) and Python 3.12 | astral-sh/uv GitHub releases | MIT or Apache-2.0; Python: PSF License |
 | [dialogrs](https://github.com/avencera/dialogrs) (with scriptrs and speakrs) | PyPI | Apache-2.0 |
