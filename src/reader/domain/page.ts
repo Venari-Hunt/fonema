@@ -1,7 +1,9 @@
 /** An EPUB's own pages, as src-tauri/src/epub.rs saves them. A text holds \u0001 where a word of the book starts and
- * \u0002 where something that is no word does (an ornament, a printed page's number). */
+ * \u0002 where something that is no word does (an ornament, a printed page's number, a note's number). An element can say
+ * `ref` (a note's number in the text: which note), `frame` (what the book put around one), `note` (a paragraph of that
+ * note) and `back` (the note's own number, or its arrow back). */
 export type PNode = string | [tag: string, attrs: 0 | Attrs, ...kids: PNode[]];
-export type Attrs = Record<string, string | boolean>;
+export type Attrs = Record<string, string | boolean | number>;
 export type Section = { file: string; at: number; n: number; sheets: number[]; attrs: Attrs; kids: PNode[] };
 export type Doc = { v: number; words: number; sheets: { dir: string; css: string }[]; sections: Section[]; files: Record<string, string> };
 /** Which heard words are the book's: [word here, word of the book, how many in a row]. */
@@ -54,14 +56,18 @@ const INLINE = new Set('a abbr acronym b bdi bdo big br cite code data del dfn e
 const UNSAID = 40;
 
 /** The part of the book that belongs to the heard words [from, to): whole paragraphs, so one that a part's edge cuts shows
- * in both. Parts the audio skips are left out; an unread heading, pictures and ornaments stay with the paragraph they stand before. */
+ * in both. Parts the audio skips are left out; an unread heading, pictures and ornaments stay with the paragraph they stand before.
+ * Notes are not on the page (their numbers open them); one that is read aloud stands after the paragraph it is heard in. */
 export function drawPart(doc: Doc, heard: Int32Array, from: number, to: number): DrawSection[] {
   const out: DrawSection[] = [];
   let at = 0, open = -1;
   /** hit: heard in this part; far: heard, but in another one */
   type Flag = { hit: boolean; far: boolean; words: number };
+  /** notes heard in this part, with the first word of theirs in it */
+  const told: { from: number; d: Draw }[] = [];
 
-  const walk = (n: PNode, id: string): [Draw, Flag] => {
+  /** null: a note, or a box of nothing but notes */
+  const walk = (n: PNode, id: string): [Draw | null, Flag] => {
     if (typeof n === 'string') {
       const r = pieces(n, at, open);
       at = r.at; open = r.open;
@@ -77,17 +83,31 @@ export function drawPart(doc: Doc, heard: Int32Array, from: number, to: number):
     }
     const [tag, attrs, ...kids] = n;
     const f: Flag = { hit: false, far: false, words: 0 };
-    const got = kids.map((k, i) => walk(k, `${id}.${i}`));
+    const was = open, got = kids.map((k, i) => walk(k, `${id}.${i}`));
+    // a note's number stands inside its word: in "word¹." the dot is the word's
+    if (attrs && (attrs.ref !== undefined || attrs.frame)) open = was;
     for (const [, g] of got) { f.hit ||= g.hit; f.far ||= g.far; f.words += g.words; }
+    if (attrs && attrs.note !== undefined) {
+      const d = alone({ k: 'el', id, tag, attrs, kids: got.flatMap((g) => g[0] ?? []) });
+      if (f.hit) told.push({ from: Math.min(...wordsOf(d).filter((w) => w >= from && w < to)), d });
+      return [null, { hit: false, far: false, words: 0 }];
+    }
+    if (got.some((g) => !g[0]) && !f.hit && !f.far) return [null, { hit: false, far: false, words: 0 }];
     // a line of text is kept or left out whole; only a box of paragraphs is thinned
     const box = kids.some((k) => typeof k !== 'string' && !INLINE.has(k[0]));
-    return [{ k: 'el', id, tag, attrs: attrs || {}, kids: box ? thin(got) : got.map((g) => g[0]) }, f];
+    return [{ k: 'el', id, tag, attrs: attrs || {}, kids: box ? thin(got) : got.flatMap((g) => g[0] ?? []) }, f];
   };
-  const thin = (got: [Draw, Flag][]): Draw[] => {
+  const thin = (got: [Draw | null, Flag][]): Draw[] => {
     const res: Draw[] = [];
     // wait: what has no heard word since the last paragraph kept; tail: how much of it, without words, belongs to that one
     let wait: Draw[] = [], unsaid = 0, tail = 0, last = false;
     for (const [d, f] of got) {
+      if (!d) {
+        // the rule a book draws over its notes goes with them
+        while (wait.length && isRule(wait[wait.length - 1])) wait.pop();
+        tail = Math.min(tail, wait.length);
+        continue;
+      }
       if (f.hit) { res.push(...(unsaid > UNSAID ? [] : wait), d); wait = []; unsaid = tail = 0; last = true; continue; }
       // another part's paragraph ends what waits, however short it is
       if (f.far) { if (last) res.push(...wait.slice(0, tail)); wait = []; unsaid = tail = 0; last = false; continue; }
@@ -108,26 +128,37 @@ export function drawPart(doc: Doc, heard: Int32Array, from: number, to: number):
     let hit = false;
     for (let y = s.at; y < s.at + s.n && !hit; y++) hit = heard[y] >= from && heard[y] < to;
     if (!hit) return;
-    out.push({ id: i, attrs: s.attrs, sheets: s.sheets, kids: thin(s.kids.map((k, j) => walk(k, `${i}.${j}`))) });
+    const kids = thin(s.kids.map((k, j) => walk(k, `${i}.${j}`)));
+    if (kids.length) out.push({ id: i, attrs: s.attrs, sheets: s.sheets, kids });
   });
 
-  // every heard word must be on the page, or the glow would be lost: the ones drawn, then the ones the book doesn't have
-  const seen = new Set<number>();
-  const note = (d: Draw) => { if (d.k === 'text') d.pieces.forEach((p) => { if (p.word >= 0) seen.add(p.word); }); else if (d.k === 'el') d.kids.forEach(note); };
-  out.forEach((s) => s.kids.forEach(note));
+  // every heard word must be on the page, or the glow would be lost: the ones drawn, then the notes and the ones the book
+  // doesn't have
+  const seen = new Set([...out.flatMap((s) => s.kids), ...told.map((x) => x.d)].flatMap(wordsOf));
   const extras: [number, number][] = [];
   for (let w = from; w < to; w++) {
     if (seen.has(w)) continue;
     const l = extras[extras.length - 1];
     if (l && l[1] === w) l[1] = w + 1; else extras.push([w, w + 1]);
   }
-  for (const [a, b] of extras) addExtra(out, a, b);
+  const added = new Set<Draw>();
+  const add = [...told, ...extras.map(([a, b]) => ({ from: a, d: { k: 'extra', id: `x${a}`, from: a, to: b } as Draw }))];
+  for (const { from, d } of add.sort((x, y) => x.from - y.from)) { put(out, from, d, added); added.add(d); }
   return out;
 }
 
-/** Puts heard words the book lacks after the paragraph that holds the word before them, or at the very start. */
-function addExtra(out: DrawSection[], from: number, to: number) {
-  const extra: Draw = { k: 'extra', id: `x${from}`, from, to };
+const wordsOf = (d: Draw): number[] => (d.k === 'text' ? d.pieces.flatMap((p) => (p.word >= 0 ? p.word : [])) : d.k === 'el' ? d.kids.flatMap(wordsOf) : []);
+const isRule = (d: Draw): boolean => (d.k === 'text' ? !d.pieces.some((p) => p.text.trim()) : d.k === 'el' && d.tag === 'hr');
+
+/** A note taken out of its list, table or line stands as a paragraph of its own. */
+function alone(d: Draw & { k: 'el' }): Draw {
+  const cells = d.tag === 'tr' ? d.kids.map((k): Draw => (k.k === 'el' ? { ...k, tag: 'span' } : k)) : d.kids;
+  return { ...d, tag: CROWDED.has(d.tag) || INLINE.has(d.tag) ? 'div' : d.tag, kids: cells };
+}
+
+/** Puts what is heard from word `from` on, and has no place in the text, after the paragraph that holds the word before it, or
+ * at the very start. `added`: what was put this way before. */
+function put(out: DrawSection[], from: number, extra: Draw, added: Set<Draw>) {
   const holds = (d: Draw): boolean => (d.k === 'text' ? from > 0 && d.pieces.some((p) => p.word === from - 1) : d.k === 'el' ? d.kids.some(holds) : d.to === from);
   for (const s of out) {
     let kids = s.kids, i = kids.findIndex(holds);
@@ -139,6 +170,8 @@ function addExtra(out: DrawSection[], from: number, to: number) {
       if (j < 0 || (d.k === 'el' && d.kids[j].k === 'text')) break;
       kids = (d as { kids: Draw[] }).kids; i = j;
     }
+    // a second note of one paragraph goes after the first
+    while (i + 1 < kids.length && added.has(kids[i + 1])) i++;
     kids.splice(i + 1, 0, extra);
     return;
   }
@@ -156,3 +189,85 @@ export function pageAt(pages: [number, string][] | undefined, i: number): string
 
 /** The book's last numbered page, or '' (pages after it can have names of their own: "A1", "xii"). */
 export const lastPage = (pages: [number, string][] | undefined): string => pages?.findLast(([, name]) => /^\d+$/.test(name))?.[1] ?? '';
+
+/** What a note's popup shows of a paragraph: text, an element of a line, a picture, or the number of another note. */
+export type Rich = string | { tag: string; kids: Rich[] } | { src: string; alt: string } | { ref: number; label: string };
+
+/** Elements of a line that mean something without the book's own styles. */
+const TELLS = new Set('b bdi bdo br cite code del dfn em i ins kbd q s samp small strong sub sup u var'.split(' '));
+const plainText = (n: PNode): string => (typeof n === 'string' ? n.replace(/[\u0001\u0002]/g, '') : (n.slice(2) as PNode[]).map(plainText).join(''));
+
+/** A note's number as its name: "[1]" and "Note 1" are note 1. */
+export const noteName = (label: string) => label.trim().replace(/^(foot|end)?note\s+(?=\S)/i, '').replace(/^[[(]\s*(.+?)\s*[\])]$/, '$1');
+
+/** Note `k` as paragraphs, without its own number and its way back. */
+export function noteOf(doc: Doc, k: number): Rich[][] {
+  const out: Rich[][] = [];
+  let own = '';
+  const end = () => { if (out[out.length - 1]?.length !== 0) out.push([]); };
+  const add = (to: Rich[], x: Rich) => {
+    const l = to.length - 1;
+    if (typeof x !== 'string') to.push(x);
+    else if (typeof to[l] === 'string') to[l] = (to[l] + x).replace(/\s+/g, ' ');
+    else if (x) to.push(x.replace(/\s+/g, ' '));
+  };
+  /** `line`: the element of a line the text is in; none = the paragraph itself */
+  const walk = (n: PNode, line?: Rich[]) => {
+    const to = line ?? out[out.length - 1];
+    if (typeof n === 'string') { add(to, plainText(n)); return; }
+    const [tag, a, ...kids] = n;
+    if (a && a.back) { own ||= noteName(plainText(n)); return; }
+    if (a && String(a.type ?? '').includes('pagebreak')) return;
+    if (a && a.ref !== undefined) { add(to, { ref: Number(a.ref), label: plainText(n).trim() }); return; }
+    if (tag === 'img') { add(to, { src: String((a && a.src) || ''), alt: String((a && a.alt) || '') }); return; }
+    if (tag === 'hr') { if (!line) end(); return; }
+    // the number of a note is raised by our own style
+    if (INLINE.has(tag) && TELLS.has(tag) && !(a && a.frame)) {
+      const inside: Rich[] = [];
+      kids.forEach((x) => walk(x, inside));
+      if (inside.length || tag === 'br') add(to, { tag, kids: inside });
+      return;
+    }
+    if (INLINE.has(tag)) { kids.forEach((x) => walk(x, line)); return; }
+    // the cells of a row stand in one line
+    if (tag === 'td' || tag === 'th') { kids.forEach((x) => walk(x, line ?? out[out.length - 1])); add(line ?? out[out.length - 1], ' '); return; }
+    if (!line) end();
+    kids.forEach((x) => walk(x, line));
+    if (!line) end();
+  };
+  const find = (n: PNode) => {
+    if (typeof n === 'string') return;
+    if (n[1] && n[1].note === k) { end(); walk(n); end(); return; }
+    for (let i = 2; i < n.length; i++) find(n[i] as PNode);
+  };
+  doc.sections.forEach((s) => s.kids.forEach(find));
+
+  const blank = (x: Rich): boolean => (typeof x === 'string' ? !x.trim() : 'kids' in x && x.kids.every(blank));
+  const paras = out.filter((p) => !p.every(blank));
+  const first = paras[0];
+  if (first) {
+    // what is left of the note's own number: "[1] Text", "1. Text" without its link
+    const label = own || numberOf(doc, k);
+    let t = typeof first[0] === 'string' ? first[0].trimStart() : '';
+    if (own) t = t.replace(/^(\[\s*\]|\(\s*\))/, '').replace(/^[\s.:)\]]+/, '');
+    else if (label && t.startsWith(label)) t = t.slice(label.length).match(/^[\s.:)\]]+(.*)$/s)?.[1] ?? t;
+    if (typeof first[0] === 'string') { if (t) first[0] = t; else first.shift(); }
+  }
+  for (const p of paras) {
+    const l = p.length - 1, t = p[l];
+    if (typeof t === 'string') { if (t.trim()) p[l] = t.trimEnd(); else p.pop(); }
+  }
+  return paras;
+}
+
+/** The number that opens note `k` in the text. */
+function numberOf(doc: Doc, k: number): string {
+  const find = (n: PNode): string => {
+    if (typeof n === 'string') return '';
+    if (n[1] && n[1].ref === k) return noteName(plainText(n));
+    for (let i = 2; i < n.length; i++) { const r = find(n[i] as PNode); if (r) return r; }
+    return '';
+  };
+  for (const s of doc.sections) for (const x of s.kids) { const r = find(x); if (r) return r; }
+  return '';
+}

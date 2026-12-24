@@ -3,6 +3,7 @@ import { clock } from '../../shared/format';
 import { Icon } from '../../shared/ui';
 import { toneOf } from '../../shared/labels';
 import type { LineMarks } from '../domain/marks';
+import { noteName } from '../domain/page';
 import type { Line, W } from '../domain/shape';
 
 type Props = {
@@ -10,6 +11,8 @@ type Props = {
   voice: (v: number) => [string, string]; showNames: 'change' | 'every' | 'never';
   /** highlights, corners and notes by line; a new map only when what this part draws changed */
   drawn: Map<number, LineMarks>;
+  /** the book's notes by the word their numbers stand after: [which note, its number] */
+  refs?: Map<number, [number, string][]>;
 };
 const mkTone = (label: string) => ({ '--mk': toneOf(label) }) as React.CSSProperties;
 
@@ -27,8 +30,12 @@ export function blocksOf(lines: Line[], from: number, to: number): [number, numb
   return out;
 }
 
-export const Lines = memo(function Lines({ words, lines, from, to, voice, showNames, drawn }: Props) {
-  const word = (i: number) => { const w = words[i]; return <span key={i} className={`w${w.nm ? ' nm' : ''}${w.neg ? ' neg' : ''}`} data-i={i}>{w.w}</span>; };
+export const Lines = memo(function Lines({ words, lines, from, to, voice, showNames, drawn, refs }: Props) {
+  const word = (i: number) => {
+    const w = words[i], el = <span key={i} className={`w${w.nm ? ' nm' : ''}${w.neg ? ' neg' : ''}`} data-i={i}>{w.w}</span>, fn = refs?.get(i);
+    // the number never starts a line without its word
+    return fn ? <span key={i} className="fn-at">{el}{fn.map(([n, label], k) => <button key={k} className="fn" data-n={n} data-label={noteName(label)} aria-label={`Note ${noteName(label)}`} aria-expanded={false} aria-haspopup="dialog">{noteName(label)}</button>)}</span> : el;
+  };
   const spaced = (from: number, to: number) => { const out: ReactNode[] = []; for (let i = from; i < to; i++) { if (i > from) out.push(' '); out.push(word(i)); } return out; };
   const blocks = blocksOf(lines, from, to);
   return (
@@ -76,7 +83,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
 }, (a, b) => {
   // a landed piece hands new arrays but keeps every finished line the same object: skip the re-render when this part's
   // lines did not change (owner, 2026-12-22: each piece re-rendered the ~3k words on screen)
-  if (a.from !== b.from || a.to !== b.to || a.voice !== b.voice || a.showNames !== b.showNames || a.drawn !== b.drawn) return false;
+  if (a.from !== b.from || a.to !== b.to || a.voice !== b.voice || a.showNames !== b.showNames || a.drawn !== b.drawn || a.refs !== b.refs) return false;
   if (a.words === b.words && a.lines === b.lines) return true;
   for (let l = a.from; l < a.to; l++) if (a.lines[l] !== b.lines[l]) return false;
   return true;

@@ -29,8 +29,9 @@ export type Book = {
 export type RawWord = [string, number, number, number];
 /** The book text match beside the words. n: the word count it belongs to; ranges: words whose timing it guessed; paras: words
  * the book's paragraphs start at; runs: which words are the book's; pages: the word each printed page starts at and its name
- * (pagesEst: counted, the EPUB doesn't say); look: 0 without an EPUB. The last four are missing in older matches. */
-export type Guessed = { n: number; ranges: [number, number][]; paras?: number[]; runs?: Runs; pages?: [number, string][]; pagesEst?: boolean; look?: number };
+ * (pagesEst: counted, the EPUB doesn't say); look: 0 without an EPUB; notes: the numbers of its notes, each with the word it stands
+ * after, which note it opens (doc.json) and what it reads. The last five are missing in older matches. */
+export type Guessed = { n: number; ranges: [number, number][]; paras?: number[]; runs?: Runs; pages?: [number, string][]; pagesEst?: boolean; look?: number; notes?: [number, number, string][] };
 export type SetupStatus = { gpu: string; ytdlp: boolean; ffmpeg: boolean; engine: boolean; models: boolean; running: boolean };
 export type Tool = { version: string; own: boolean };
 export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[] };

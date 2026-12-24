@@ -1,7 +1,8 @@
 //! An EPUB's words, contents, cover and pages. Each page is kept twice: as words for the match (align.rs), and as a clean
 //! tree of its own tags where every word knows its number, which the reader's Book page draws (src/reader/domain/page.ts).
 
-use crate::align::{norm, BookText, PARA};
+use crate::align::{norm, BookText, NoteRef, PARA};
+use crate::notes::{self, Mark, Notes};
 use crate::scrambled::Scrambled;
 use crate::xhtml::{parse, Node};
 use serde_json::{json, Value};
@@ -18,11 +19,12 @@ pub struct Look {
 }
 
 /// The version of `Look::doc`; a book matched with an older one is matched again at start.
-pub const LOOK_V: u32 = 2;
+pub const LOOK_V: u32 = 3;
 
 /// In a text of the tree: the next word of the book starts here.
 const WORD: char = '\u{1}';
-/// In a text of the tree: what follows, up to the next WORD, belongs to no word (an ornament, a printed page's number).
+/// In a text of the tree: what follows, up to the next WORD or the text's end, belongs to no word (an ornament, a printed
+/// page's number, a note's number).
 const NO_WORD: char = '\u{2}';
 
 pub fn read(path: &Path) -> Result<BookText, String> {
@@ -47,16 +49,20 @@ pub fn read(path: &Path) -> Result<BookText, String> {
     let line = |name: &str| opf.find(name).map(|n| squeeze(&n.text())).unwrap_or_default();
     let mut book = BookText { title: line("title"), author: line("creator"), ..Default::default() };
 
-    let mut pages: Vec<Page> = vec![];
-    let mut sheets = Sheets::default();
+    let mut trees: Vec<(String, Node)> = vec![];
     let mut spine = vec![];
     opf.all("itemref", &mut spine);
     for tag in spine {
         let Some((full, _)) = tag.attr("idref").and_then(|id| items.get(id)) else { continue };
         let Some(text) = read(full) else { continue };
-        let tree = parse(&text);
-        let set = sheets.of(&tree, full, &mut read);
-        pages.push(Page::new(&mut book, full, &tree, set));
+        trees.push((full.clone(), parse(&text)));
+    }
+    let notes = notes::find(&trees);
+    let mut pages: Vec<Page> = vec![];
+    let mut sheets = Sheets::default();
+    for (file, tree) in &trees {
+        let set = sheets.of(tree, file, &mut read);
+        pages.push(Page::new(&mut book, file, tree, set, &notes));
     }
     if book.words.is_empty() {
         return Err("No text was found in this EPUB.".into());
@@ -221,18 +227,18 @@ fn imports(css: &str) -> Vec<String> {
 
 /// Tags inside a line of text: they leave no trace in the words, or a drop cap (`<span>P</span>aul`) would split its word
 /// in two. Any other tag (p, div, h1, li…) ends a paragraph.
-const INLINE: [&str; 33] = [
+pub const INLINE: [&str; 33] = [
     "a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em", "font", "i", "ins", "kbd", "mark", "q", "rb", "ruby", "s", "samp",
     "small", "span", "strike", "strong", "time", "tt", "u", "var", "wbr", "acronym", "label",
 ];
 /// Tags that part two words without ending the paragraph.
-const SPACE: [&str; 9] = ["br", "img", "image", "sub", "sup", "td", "th", "rt", "rp"];
+pub const SPACE: [&str; 9] = ["br", "img", "image", "sub", "sup", "td", "th", "rt", "rp"];
 /// Tags the reader may draw as they are; others become a div or a span. Nothing that runs, loads or takes input is here.
-const BLOCKS: [&str; 34] = [
+pub const BLOCKS: [&str; 34] = [
     "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "dl", "dt", "dd", "table", "caption", "thead", "tbody", "tfoot", "tr",
     "figure", "figcaption", "section", "article", "aside", "header", "footer", "main", "hr", "pre", "center", "address", "colgroup",
 ];
-const SKIP: [&str; 22] = [
+pub const SKIP: [&str; 22] = [
     "head", "script", "style", "title", "template", "iframe", "object", "embed", "audio", "video", "canvas", "form", "input", "button", "select", "textarea",
     "noscript", "math", "map", "link", "meta", "base",
 ];
@@ -250,13 +256,32 @@ struct Page {
 }
 
 /// The page's text as it is walked: every character with the place it has in the tree.
-#[derive(Default)]
-struct Walk {
+struct Walk<'a> {
+    marks: &'a Notes,
     chars: Vec<(char, Option<(usize, usize)>)>,
     texts: Vec<String>,
     ids: Vec<(String, usize)>,
     prints: Vec<(usize, String)>,
     pictures: Vec<String>,
+    /// Note numbers: where, which note, and what the number is.
+    refs: Vec<(usize, usize, String)>,
+    /// Paragraphs of notes, as stretches of `chars`.
+    notes: Vec<(usize, usize)>,
+    /// Inside a note's number: its texts are no words.
+    silent: bool,
+    after: After,
+    /// Texts that open with what is left of a note's own number ("1<b>.</b> Text").
+    dots: Vec<usize>,
+}
+
+/// What the text that comes next stands after.
+#[derive(PartialEq)]
+enum After {
+    Text,
+    /// A note's number in the text: "word¹." is the word "word."
+    Ref,
+    /// The number that opens a note: the dot after it goes with it.
+    Back,
 }
 
 /// The tree as it will be saved; a text is its number in `Walk::texts` until its words are marked.
@@ -265,7 +290,7 @@ enum Draft {
     El(&'static str, serde_json::Map<String, Value>, Vec<Draft>),
 }
 
-impl Walk {
+impl Walk<'_> {
     fn node(&mut self, n: &Node, dir: &str) -> Option<Draft> {
         let Node::El { tag, kids, .. } = n else {
             let Node::Text(t) = n else { return None };
@@ -278,6 +303,43 @@ impl Walk {
         if let Some(id) = n.attr("id") {
             self.ids.push((id.to_string(), self.chars.len()));
         }
+        match self.marks.of(n) {
+            Some(Mark::Ref(k)) => {
+                self.refs.push((self.chars.len(), k, squeeze(&n.text())));
+                return self.quiet(n, dir, ("ref", json!(k)), After::Ref);
+            }
+            Some(Mark::Back) => return self.quiet(n, dir, ("back", json!(true)), After::Back),
+            Some(Mark::Frame) => return self.quiet(n, dir, ("frame", json!(true)), After::Ref),
+            Some(m @ (Mark::Note(_) | Mark::Loose)) => {
+                let from = self.chars.len();
+                let mut draft = self.plain(n, tag, kids, dir);
+                self.notes.push((from, self.chars.len()));
+                if let (Some(Draft::El(_, a, _)), Mark::Note(k)) = (&mut draft, m) {
+                    a.insert("note".into(), json!(k));
+                }
+                return draft;
+            }
+            None => {}
+        }
+        self.plain(n, tag, kids, dir)
+    }
+
+    /// An element of a note's number: drawn, but its texts are no words and part none.
+    fn quiet(&mut self, n: &Node, dir: &str, key: (&str, Value), after: After) -> Option<Draft> {
+        let was = std::mem::replace(&mut self.silent, true);
+        let draft = self.plain(n, n.tag(), n.kids(), dir);
+        self.silent = was;
+        self.after = after;
+        draft.map(|d| match d {
+            Draft::El(tag, mut a, kids) => {
+                a.insert(key.0.into(), key.1);
+                Draft::El(tag, a, kids)
+            }
+            d => d,
+        })
+    }
+
+    fn plain(&mut self, n: &Node, tag: &str, kids: &[Node], dir: &str) -> Option<Draft> {
         let kind = n.attr("epub:type").unwrap_or_default();
         if kind.split_whitespace().any(|x| x == "pagebreak") || n.attr("role") == Some("doc-pagebreak") {
             let inside = squeeze(&n.text());
@@ -290,7 +352,9 @@ impl Walk {
             return Some(Draft::El("span", keep(n), draft.into_iter().collect()));
         }
         if tag == "img" || tag == "image" {
-            self.chars.push((' ', None));
+            if !self.silent {
+                self.chars.push((' ', None));
+            }
             let src = n.attr("src").or(n.attr("xlink:href")).or(n.attr("href"))?;
             let file = resolve(dir, src);
             let mut a = keep(n);
@@ -305,7 +369,9 @@ impl Walk {
             self.pictures.push(file);
             return Some(Draft::El("img", a, vec![]));
         }
-        let gap = if SPACE.contains(&tag) {
+        let gap = if self.silent {
+            None
+        } else if SPACE.contains(&tag) {
             Some(' ')
         } else if INLINE.contains(&tag) {
             None
@@ -323,8 +389,23 @@ impl Walk {
     fn text(&mut self, t: &str, read: bool) -> Draft {
         let t: String = t.chars().filter(|&c| c != WORD && c != NO_WORD).collect();
         let k = self.texts.len();
-        if read {
-            self.chars.extend(t.char_indices().map(|(i, c)| (c, Some((k, i)))));
+        if read && !self.silent {
+            let mut from = 0;
+            if !t.is_empty() {
+                match std::mem::replace(&mut self.after, After::Text) {
+                    // "word¹next" is two words
+                    After::Ref if t.starts_with(char::is_alphanumeric) => self.chars.push((' ', None)),
+                    After::Back => {
+                        from = t.len() - t.trim_start_matches([' ', '\u{a0}', '\n', '\t', '.', ')', ':', ']']).len();
+                        self.chars.push((' ', None));
+                        if from > 0 {
+                            self.dots.push(k);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            self.chars.extend(t[from..].char_indices().map(|(i, c)| (c, Some((k, from + i)))));
             self.texts.push(t);
         } else {
             self.texts.push(format!("{NO_WORD}{t}"));
@@ -356,16 +437,18 @@ fn keep(n: &Node) -> serde_json::Map<String, Value> {
 }
 
 impl Page {
-    fn new(book: &mut BookText, file: &str, tree: &Node, sheets: Vec<usize>) -> Page {
+    fn new(book: &mut BookText, file: &str, tree: &Node, sheets: Vec<usize>, marks: &Notes) -> Page {
         let at = book.words.len();
         let body = tree.find("body").unwrap_or(tree);
-        let mut w = Walk::default();
+        let mut w = Walk { marks, chars: vec![], texts: vec![], ids: vec![], prints: vec![], pictures: vec![], refs: vec![], notes: vec![], silent: false, after: After::Text, dots: vec![] };
         let dir = dir_of(file);
         let drafts: Vec<Draft> = body.kids().iter().filter_map(|k| w.node(k, &dir)).collect();
         // words: as align.rs reads a plain text, but knowing where each one starts
         let mut starts: Vec<usize> = vec![];
-        let mut put: HashMap<usize, Vec<(usize, char)>> = HashMap::new();
+        let mut put: HashMap<usize, Vec<(usize, char)>> = w.dots.iter().map(|&k| (k, vec![(0, NO_WORD)])).collect();
         let para = PARA.chars().next().unwrap();
+        // each paragraph: its characters and its words
+        let mut paras: Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> = vec![];
         for p in split(&w.chars, |c| c == para) {
             let words = words_of(&w.chars, p.clone());
             if words.is_empty() {
@@ -381,6 +464,7 @@ impl Page {
                 continue;
             }
             book.paras.push(book.words.len());
+            paras.push((p, book.words.len()..book.words.len() + words.len()));
             for (word, start) in words {
                 if let Some((k, i)) = w.chars[start].1 {
                     put.entry(k).or_default().push((i, WORD));
@@ -395,6 +479,11 @@ impl Page {
             }
         }
         let next = |pos: usize| at + starts.partition_point(|&s| s < pos);
+        for (pos, note, label) in &w.refs {
+            let Some((_, words)) = paras.iter().find(|(p, _)| p.start <= *pos && *pos <= p.end) else { continue };
+            book.refs.push(NoteRef { para: words.clone(), at: next(*pos), note: *note, label: label.clone() });
+        }
+        book.notes.extend(w.notes.iter().map(|&(a, b)| (next(a), next(b))).filter(|(a, b)| a < b));
         let ids = w.ids.iter().rev().map(|(id, pos)| (id.clone(), next(*pos))).collect();
         let prints = w.prints.iter().map(|(pos, name)| (next(*pos), name.clone())).collect();
         let mut attrs = keep(body);
@@ -464,12 +553,12 @@ fn words_of(chars: &Chars, p: std::ops::Range<usize>) -> Vec<(String, usize)> {
 
 // ---------- links ----------
 
-fn dir_of(path: &str) -> String {
+pub fn dir_of(path: &str) -> String {
     path.rfind('/').map(|i| path[..=i].to_string()).unwrap_or_default()
 }
 
 /// A link's target as a path inside the EPUB: relative to its file's folder, "../" folded, "%20" and the like decoded.
-fn resolve(dir: &str, href: &str) -> String {
+pub fn resolve(dir: &str, href: &str) -> String {
     let href = percent(href);
     let mut parts: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
     for p in href.split('/') {
@@ -484,7 +573,7 @@ fn resolve(dir: &str, href: &str) -> String {
     parts.join("/")
 }
 
-fn percent(s: &str) -> String {
+pub fn percent(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -574,6 +663,35 @@ pub mod tests {
         let b = one("<p onclick=\"x()\" class=\"a\">Hi <a href=\"http://x.y\" target=\"_blank\">there</a></p><iframe src=\"http://x.y\">no</iframe><form><input/>no</form><object data=\"x\">no</object><blink>you</blink>");
         assert_eq!(kids(&b), json!([["p", { "class": "a" }, "\u{1}Hi ", ["a", 0, "\u{1}there"]], ["div", 0, "\u{1}you"]]));
         assert_eq!(b.look.unwrap().doc["sections"][0]["attrs"], json!({ "class": "b", "lang": "en" }));
+    }
+
+    /// The words, the words of each note, and [words before, note, label] of each number.
+    fn noted(b: &BookText) -> (String, Vec<String>, Vec<(usize, usize, &str)>) {
+        (b.words.join(" "), b.notes.iter().map(|n| b.words[n.0..n.1].join(" ")).collect(), b.refs.iter().map(|r| (r.at, r.note, r.label.as_str())).collect())
+    }
+
+    #[test]
+    fn notes_the_book_marks() {
+        let b = one("<p>One two<a epub:type=\"noteref\" href=\"#n1\">1</a>. Three <a role=\"doc-noteref\" id=\"r2\" href=\"#n2\"><sup>2</sup></a>four.</p><p>Five.</p><aside epub:type=\"footnote\" id=\"n1\"><p>First note.</p><p>Its end.</p></aside><ol role=\"doc-endnotes\"><li role=\"doc-endnote\" id=\"n2\"><p>Second <a href=\"#r2\" role=\"doc-backlink\">↩</a></p></li><li role=\"doc-endnote\" id=\"n3\">Nobody asks.</li></ol>");
+        assert_eq!(noted(&b), ("One two. Three four. Five. First note. Its end. Second Nobody asks.".into(), vec!["First note. Its end.".into(), "Second".into(), "Nobody asks.".into()], vec![(2, 0, "1"), (3, 1, "2")]));
+        assert_eq!(kids(&b)[0], json!(["p", 0, "\u{1}One \u{1}two", ["a", { "type": "noteref", "ref": 0 }, "\u{2}1"], ". \u{1}Three ", ["a", { "id": "r2", "ref": 1 }, ["sup", 0, "\u{2}2"]], "\u{1}four."]));
+        assert_eq!(kids(&b)[2][1], json!({ "id": "n1", "type": "footnote", "note": 0 }));
+    }
+
+    #[test]
+    fn notes_only_their_links_tell() {
+        // as in "Amores" (Companhia das Letras): raised numbers, and small letters that are not raised
+        let b = one("<h2>I</h2><p class=\"t\">Five little books,<sup><a href=\"#n1\" id=\"r1\">1</a></sup></p><p class=\"t\">emancipation.<a href=\"#n2\" id=\"r2\">d</a> Still (<a href=\"#n9\">9</a>) here.</p><h2>Notes</h2><p class=\"n\"><small><a href=\"#r1\" id=\"n1\">1.</a></small> The first note.</p><p class=\"n\">Goes on.</p><div><p class=\"n\"><a href=\"#r2\" id=\"n2\">d</a>. Second.</p><p>More.</p></div><p class=\"t\" id=\"n9\">The end.</p>");
+        assert_eq!(noted(&b), ("I Five little books, emancipation. Still (9) here. Notes The first note. Goes on. Second. More. The end.".into(), vec!["The first note.".into(), "Goes on.".into(), "Second. More.".into()], vec![(4, 0, "1"), (5, 1, "d")]));
+        assert_eq!(kids(&b)[4], json!(["p", { "class": "n", "note": 0 }, ["small", { "back": true }, ["a", { "id": "n1", "back": true }, "\u{2}1."]], "\u{2} \u{1}The \u{1}first \u{1}note."]));
+        assert_eq!(kids(&b)[6][2], json!(["p", { "class": "n" }, ["a", { "id": "n2", "back": true }, "\u{2}d"], "\u{2}. \u{1}Second."]));
+    }
+
+    #[test]
+    fn a_contents_page_has_no_notes() {
+        let b = one("<p>Part <a href=\"#c1\" id=\"t1\">1</a></p><p><a href=\"#c2\" id=\"t2\">2</a></p><h2 id=\"c1\"><a href=\"#t1\">1</a> Loomings</h2><p>Call me.</p><p id=\"c2\"><a href=\"#t2\">2</a></p><p>x<sup>2</sup> and <sup><a href=\"http://x.y/#a\">3</a></sup></p>");
+        assert_eq!((b.notes.len(), b.refs.len()), (0, 0));
+        assert_eq!(b.words.join(" "), "Part 1 2 1 Loomings Call me. 2 x 2 and 3");
     }
 
     #[test]

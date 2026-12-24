@@ -8,6 +8,7 @@ import './styles/intro.css';
 import './styles/help.css';
 import './styles/marks.css';
 import './styles/bookpage.css';
+import './styles/notes.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';
 import { startUpdates } from './shared/updates';

@@ -7,7 +7,7 @@ import type { BookCss } from '../bookCss';
 import { fitDropCaps } from '../dropCaps';
 import type { Mark } from '../../shared/api';
 import type { LineMarks } from '../domain/marks';
-import type { Draw, DrawSection, Piece } from '../domain/page';
+import { noteName, type Draw, type DrawSection, type Piece } from '../domain/page';
 import { classes, WORD_TAG } from '../domain/pageCss';
 import type { Line, W } from '../domain/shape';
 
@@ -18,6 +18,7 @@ type Props = {
   /** the page took its final shape (drop caps, fonts): what stands on it may have moved */
   onSettled: () => void;
 };
+const textOf = (d: Draw): string => (d.k === 'text' ? d.pieces.map((p) => p.text).join('') : d.k === 'el' ? d.kids.map(textOf).join('') : '');
 const mkTone = (label: string) => ({ '--mk': toneOf(label) }) as React.CSSProperties;
 
 /** The Book page: the EPUB's own elements and styles, with every heard word in an element of its own (data-i) for the glow. */
@@ -90,6 +91,11 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
     if (d.k === 'text') return text(d.pieces);
     if (d.k === 'extra') return <p key={d.id} className="bk-said" title="Said in the audio, not in the book">{extra(d.from, d.to)}</p>;
     const a = d.attrs, props: Record<string, unknown> = { key, ...named(a) };
+    // a note's number keeps the book's look, and opens the note as a button does
+    if (a.ref !== undefined) {
+      const label = noteName(textOf(d));
+      Object.assign(props, { 'data-n': a.ref, 'data-label': label, role: 'button', tabIndex: 0, 'aria-label': `Note ${label}`, 'aria-expanded': false, 'aria-haspopup': 'dialog' });
+    }
     if (d.tag === 'img') {
       const src = picture(String(a.src));
       if (!src) return null;

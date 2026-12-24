@@ -51,13 +51,13 @@ for (let k = 0; k < +parts; k++) {
   await sleep(500);
   await run('document.fonts.ready.then(() => 1)');
   if (png && k === 1) writeFileSync(png, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
-  const ours = await run(`[...document.querySelectorAll('.bk-body')].map((b) => { const f = +(Object.entries(b.closest('.bk-page')).find(([k]) => k.startsWith('__reactFiber'))?.[1].key); return { f, w: b.clientWidth, at: ${PLACES}(b) }; })`);
+  const ours = await run(`[...document.querySelectorAll('.bk-body')].map((b) => { const f = +(Object.entries(b.closest('.bk-page')).find(([k]) => k.startsWith('__reactFiber'))?.[1].key); return { f, w: b.parentElement.clientWidth, at: ${PLACES}(b) }; })`);
   for (const s of ours) {
     if (!doc.sections[s.f]) continue;
     await send('Page.navigate', { url: RAW + doc.sections[s.f].file.split('/').map(encodeURIComponent).join('/') });
     await until(`document.readyState === 'complete' && !!document.body && location.href.startsWith('${RAW}')`);
-    // the same page box: width, font and size as the reader's; the browser's own 8 px margin goes
-    const theirs = await run(`(async () => { const c = new CSSStyleSheet(); c.replaceSync('html { font-family: Georgia, "Times New Roman", serif; } body { margin: 0; }'); document.adoptedStyleSheets = [c]; const b = document.body; b.style.setProperty('width', '${s.w}px', 'important'); b.style.setProperty('max-width', 'none', 'important'); await document.fonts.ready; return ${PLACES}(b, true); })()`);
+    // the same page box: width (a book's margins can be a share of it), font and size as the reader's; the browser's own 8 px margin goes
+    const theirs = await run(`(async () => { const c = new CSSStyleSheet(); c.replaceSync('html { font-family: Georgia, "Times New Roman", serif; } body { margin: 0; }'); document.adoptedStyleSheets = [c]; const b = document.body; document.documentElement.style.setProperty('width', '${s.w}px', 'important'); await document.fonts.ready; return ${PLACES}(b, true); })()`);
     const key = (a, i) => a.slice(i, i + 6).map((x) => x[0]).join(' ');
     const from = theirs.findIndex((_, i) => key(theirs, i) === key(s.at, 0));
     if (from < 0) { bad.push(`${doc.sections[s.f].file}: its start isn't in the raw page: ${key(s.at, 0)}`); continue; }

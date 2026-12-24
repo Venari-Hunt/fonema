@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-24
 
+- Footnotes: a book with an EPUB shows the numbers of its notes in the text, in every layout and in Read mode. Click one, or press Enter on it, and the note opens beside it. The audio waits while you read and goes on when you close it (Esc, the ×, Space, or a click on the text). In One word, a "Note 3" button stays by the voice for about two sentences. Numbers never glow, and notes nobody reads aloud no longer stand in the text or throw its timing off; a note that is read aloud shows where you hear it. Books you already have get this by themselves at the next start.
 - Fixed: some YouTube links failed with "YouTube offered no audio Fonema can take". YouTube had changed its player, and older copies of yt-dlp (the part that gets the audio) stopped working. When a link fails that way, Fonema now gets the newest yt-dlp by itself and tries the link again. It also gets Deno (44 MB), which yt-dlp needs for YouTube, on PCs that don't have it.
 - Fixed: Settings › Setup showed no Update button for yt-dlp when the PC had its own copy, although the error told you to press it.
 - Page number: a book with an EPUB shows which page of the printed book you are on, beside the text ("Page 110 / 782"). It follows the audio, and in Read mode your scrolling, where it also stands in the "Your place" line. An EPUB that doesn't mark its printed pages shows a count from the text instead, named "About page". Settings › Look › Side panel shows turns it off.
