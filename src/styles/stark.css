@@ -222,6 +222,12 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
 .ready-toast .toast-title + p { color: var(--color-text); }
 .ready-toast .toast-drain { height: 2px; }
 
+/* Read mode's bar has one button in the middle: the player's 560px there left "Your place" 130px at 960 wide */
+.stark .read-foot { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.stark .read-foot .pl-side small > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Short windows: with the page number, Match fell off the end of the side panel; the cover gives the room */
+@media (max-height: 868px) { .s-side:has(.s-side-page) .s-side-cover { width: 72px; height: 104px; } }
+
 /* Narrow windows. Kept last so they win over the base rules above (the side panel rule once sat before .s-side and lost:
    at 960 px the panel wrapped under the text and cut the page in half). */
 @media (max-width: 1100px) {

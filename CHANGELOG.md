@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-24
+
+- Page number: a book with an EPUB shows which page of the printed book you are on, beside the text ("Page 110 / 782"). It follows the audio, and in Read mode your scrolling, where it also stands in the "Your place" line. An EPUB that doesn't mark its printed pages shows a count from the text instead, named "About page". Settings › Look › Side panel shows turns it off.
+
 ## 2026-12-23
 
 - Book page: books whose publisher scrambled the fonts inside the EPUB now show in their own font too. Books you already have get it by themselves at the next start.

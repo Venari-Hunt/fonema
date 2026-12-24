@@ -153,3 +153,6 @@ export function pageAt(pages: [number, string][] | undefined, i: number): string
   while (lo <= hi) { const m = (lo + hi) >> 1; if (pages[m][0] <= i) { k = m; lo = m + 1; } else hi = m - 1; }
   return k < 0 ? '' : pages[k][1];
 }
+
+/** The book's last numbered page, or '' (pages after it can have names of their own: "A1", "xii"). */
+export const lastPage = (pages: [number, string][] | undefined): string => pages?.findLast(([, name]) => /^\d+$/.test(name))?.[1] ?? '';

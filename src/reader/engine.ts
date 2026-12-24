@@ -56,6 +56,10 @@ export class Engine {
   onSave: (t: number) => void = () => {};
   onPlaying: (on: boolean) => void = () => {};
   onLeave: (left: boolean) => void = () => {};
+  /** the printed page a word is on, and who to tell when the spoken word reaches another one */
+  pageOf: (i: number) => string = () => '';
+  onPage: (name: string) => void = () => {};
+  private pageNow = '';
   private off: (() => void)[] = [];
 
   constructor(public app: HTMLElement, public page: HTMLElement, public audio: HTMLAudioElement) {
@@ -203,6 +207,8 @@ export class Engine {
         if (this.follow && !this.still && !this.glide()) this.center(li, jump);
       }
       this.showWord(i);
+      const page = this.pageOf(i);
+      if (page !== this.pageNow) { this.pageNow = page; this.onPage(page); }
     }
     if (this.follow && !this.still && this.glide()) this.glideTo(t);
     if (jump) this.shown = { pos: '', p: '' };

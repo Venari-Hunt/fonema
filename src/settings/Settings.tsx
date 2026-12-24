@@ -18,7 +18,7 @@ import { plain } from '../shared/errors';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
 const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White'], ['custom', 'Custom']];
-const STATS = [['statChap', 'Chapter time'], ['statBook', 'Book %'], ['statVoices', 'Voices here'], ['statMatch', 'Text match']] as const;
+const STATS = [['statChap', 'Chapter time'], ['statBook', 'Book %'], ['statPage', 'Page'], ['statVoices', 'Voices here'], ['statMatch', 'Text match']] as const;
 
 export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onHelp: () => void; onDeleted: (s: S) => void }) {
   const full = useFullscreen();

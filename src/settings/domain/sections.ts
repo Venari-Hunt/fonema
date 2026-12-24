@@ -7,7 +7,7 @@ export const SECTIONS = {
   reading: { look: ['layout', 'size', 'font', 'lh', 'pageFont', 'pageLh', 'screenon', 'neg', 'mkStyle', 'mkNotes', 'mkTicks'], set: [] },
   look: {
     look: ['page', 'cPage', 'cPanel', 'cText', 'cMuted', 'accent', 'cAccent', 'density', 'covers', 'wash', 'hero', 'ruler', 'dots', 'leds',
-      'keylabels', 'readout', 'sidepanel', 'rail', 'colw', 'statChap', 'statBook', 'statVoices', 'statMatch'],
+      'keylabels', 'readout', 'sidepanel', 'rail', 'colw', 'statChap', 'statBook', 'statPage', 'statVoices', 'statMatch'],
     set: [],
   },
   glow: { look: ['bright', 'dim', 'v', 'glow', 'trail', 'syncms', 'guessed', 'characters'], set: [] },

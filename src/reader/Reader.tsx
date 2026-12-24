@@ -12,7 +12,7 @@ import { useMarks } from './useMarks';
 import { sectionsOf, type Group } from './domain/markList';
 import { fileName, marksMarkdown } from './domain/markdown';
 import { bookCss } from './bookCss';
-import { drawPart, heardOf, type Doc } from './domain/page';
+import { drawPart, heardOf, lastPage, pageAt, type Doc } from './domain/page';
 import { BookPage } from './components/BookPage';
 import { Lines } from './components/Lines';
 import { MarksPanel } from './components/MarksPanel';
@@ -66,6 +66,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
   const [savedAgo, setSavedAgo] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState(0);
+  const [heardPage, setHeardPage] = useState('');
   // Listen and Read share one place (Dudu, 2026-12-22: he starts listening and ends up just reading): where Read mode
   // left off is kept on the book, and Listen offers to go on from it while it is ahead of the audio
   const [readAt, setReadAt] = useState(book.readAt ?? 0);
@@ -224,6 +225,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
 
   const mk = useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page: pageRef, eng, play: (t) => listenFrom(t) });
 
+  // the printed book's pages; none without an EPUB, or when the words changed since the match
+  const prints = guessed?.pages?.length && guessed.n === raw.length ? guessed.pages : undefined;
+  const printsEnd = useMemo(() => lastPage(prints), [prints]);
+
   // Book page: the EPUB's own pages, read once the layout asks for them; null = none (no EPUB, or a match from before)
   const [doc, setDoc] = useState<Doc | null | undefined>(undefined);
   const wantsPage = look.layout === 'page';
@@ -271,6 +276,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const e = new Engine(app, page, audio);
     e.onLeave = setLeft;
     e.onPlaying = setPlaying;
+    e.onPage = setHeardPage;
     // never before the audio has jumped to the saved place: an audio that has not loaded reads 0 and would wipe it
     e.onSave = (t) => { if (placed.current !== book.id) return; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
     eng.current = e;
@@ -294,6 +300,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const e = eng.current;
     if (!e) return;
     e.setData(shaped.words, shaped.lines);
+    e.pageOf = (i) => pageAt(prints, i);
     // ranges from another version of the words (a re-transcribe since) would mark the wrong words
     e.guessed = guessed && guessed.n === shaped.words.length ? guessed.ranges : [];
     // reading scrolls by hand: a piece landing (a new bind) must not pull the page back to the audio
@@ -567,6 +574,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
   const toPart = (k: number) => { setPart(k); requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 })); };
   const placeLine = shaped.lines[place];
   const placeText = placeLine ? shaped.words.slice(placeLine.from, Math.min(placeLine.to, placeLine.from + 5)).map((w) => w.w).join(' ') : '';
+  const page = mode === 'read' ? pageAt(prints, placeLine?.from ?? -1) : heardPage;
   const readyPct = book.duration ? ((book.status === 'ready' ? book.duration : book.transcribedTo) / book.duration) * 100 : 0;
   const nowVoice = voice(0);
   // share of the words each voice speaks in the part on screen, biggest first
@@ -662,6 +670,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
           <Cover b={book} dir={booksDir} className="s-side-cover" />
           {look.statChap && <div><span className="s-k">{chaps.length > 1 ? ch.title : 'Book'}</span><b className="tnum"><span data-cpos>{clock(Math.max(0, book.position - ch.start))}</span> / {clock(ch.end - ch.start)}</b></div>}
           {look.statBook && chaps.length > 1 && <div><span className="s-k">Book</span><b className="tnum" data-bookpct>{book.duration ? Math.floor((book.position / book.duration) * 100) : 0}%</b></div>}
+          {look.statPage && prints && (
+            <div className="s-side-page" title={guessed?.pagesEst ? 'Counted from the text: this EPUB doesn’t say where its printed pages start' : 'The page of the printed book, as its EPUB marks it'}><span className="s-k">{guessed?.pagesEst ? 'About page' : 'Page'}</span><b className="tnum">{page || '–'}{printsEnd && ` / ${printsEnd}`}</b></div>
+          )}
           {look.statVoices && here.length > 0 && (
             <div><span className="s-k">Voices here</span>
               <div className="s-vc">{here.map(([v, share]) => (
@@ -705,7 +716,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
       {note && !mk.busy && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {mode === 'read' ? (
         <footer className="player read-foot">
-          <div className="pl-side"><small><Icon n="bookmark" c="icon-sm" /> Your place: line {place + 1}{placeText ? ` · “${placeText}”` : ''}</small></div>
+          <div className="pl-side"><small><Icon n="bookmark" c="icon-sm" /><span>Your place: {page && `${guessed?.pagesEst ? 'about page' : 'page'} ${page} · `}line {place + 1}{placeText ? ` · “${placeText}”` : ''}</span></small></div>
           <div className="pl-mid"><button className="btn btn-sm" disabled={!placeLine} onClick={() => placeLine && listenFrom(placeLine.t0)}><Icon n="play" c="icon-sm" /> Listen from here</button></div>
           <div className="pl-side end"><Saved ago={savedAgo} /></div>
         </footer>
