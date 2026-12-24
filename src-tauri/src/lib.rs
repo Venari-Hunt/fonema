@@ -11,6 +11,7 @@ mod library;
 mod links;
 mod log;
 mod marks;
+mod scrambled;
 mod media;
 mod settings;
 mod setup;
