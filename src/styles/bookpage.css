@@ -1,0 +1,29 @@
+/* Book page: an EPUB's own elements and styles (reader/bookCss.ts keeps the book's rules inside .bk-page). Everything here is
+   a browser's own starting point for a book, undone from what the app sets; the book's rules come on top. */
+.page-r .lines.bk { --bk-px: calc(var(--read-size, 20px) / 16); max-width: calc(var(--read-size, 20px) * 34 * var(--col-w, 1)); margin: 0 auto; font: 400 var(--read-size, 20px)/normal Georgia, "Times New Roman", serif; letter-spacing: normal; text-align: start; }
+.page-r .lines.bk[data-font="sans"] { font-family: var(--font-family); }
+.page-r .lines.bk[data-font="mono"] { font-family: var(--font-mono); }
+.bk :not(.icon, .icon *) { box-sizing: content-box; }
+.bk-page { display: flow-root; }
+.bk-page + .bk-page { margin-top: 2em; }
+/* the look panel, for a book without a Book page */
+.look-note { margin: 0; color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+/* corners and notes are placed from the page's edge */
+.bk-body { position: relative; }
+.bk img { max-width: 100%; height: auto; }
+.bk :is(table, hr) { border-color: var(--color-rule); }
+/* the reader's own font and spacing win over the book's */
+.bk-own-font .bk-body :not(.mk-note, .icon) { font-family: inherit !important; }
+.page-r .lines.bk-own-lh { line-height: var(--read-lh, 32px); }
+.bk-own-lh .bk-body :not(.mk-note, [data-cap], [data-cap] *) { line-height: inherit !important; }
+/* what the audio skips is as dim as the words that are not being read */
+[data-screen="listen"] .bk { color: color-mix(in srgb, var(--color-text) calc(var(--dim) * 100%), var(--color-surface)); }
+/* said in the audio, not in the book: an intro, a word from the reader */
+.bk-said { margin: 1em 0; padding-inline-start: 1em; border-inline-start: 2px solid var(--color-rule); font-family: var(--font-family); font-size: 0.8em; }
+/* the page is the book's: words that flip the meaning and guessed timing are not marked on it */
+html[data-guessed="on"] .bk .w.gs { text-decoration: inherit; }
+.bk .mk-at { user-select: none; }
+.bk .mk-h { position: static; }
+html[data-layout] .stark .page-r .bk .mk-fold { position: absolute; left: -36px; top: auto; height: 24px; }
+/* inline: a block would start under the line it belongs to */
+html[data-layout] .stark .page-r .has-margin .bk .mk-note, html[data-layout] .stark .page-r.has-margin .bk .mk-note { position: absolute; display: inline; left: calc(100% + 24px); top: auto; width: 200px; margin: var(--push, 0px) 0 0; padding: 2px 0 2px 12px; text-indent: 0; }

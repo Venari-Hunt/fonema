@@ -207,11 +207,14 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     Ok(())
 }
 
-/// Books matched by an older Fonema, whose words.guessed.json lacks something newer: matched again once, at start.
+/// Books matched by an older Fonema, whose match lacks something newer: matched again once, at start.
 fn match_old_books(app: &AppHandle, s: &Shared) {
     let books = s.books_dir();
     for b in library::list_books(&books) {
-        let old = || std::fs::read_to_string(library::book_dir(&books, &b.id).join("words.guessed.json")).map_or(true, |t| !t.contains("\"paras\""));
+        let old = || {
+            let known: serde_json::Value = std::fs::read_to_string(library::book_dir(&books, &b.id).join("words.guessed.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+            known["runs"].is_null() || (b.text_file.ends_with(".epub") && known["look"] != crate::epub::LOOK_V)
+        };
         if b.status == "ready" && b.text_share > 0.0 && old() {
             match_book_text(app, s, &b.id);
         }
@@ -230,11 +233,13 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         Err(_) => library::load_words(&books, id),
     };
     let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
-        crate::align::align(&heard, &book.words, &book.marks, &book.paras).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())
+        let m = crate::align::align(&heard, &book.words, &book.marks, &book.paras).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
+        Ok((m, book))
     });
     let mut chapters = vec![];
     let (share, note) = match result {
-        Ok(m) => {
+        Ok((m, book)) => {
+            let known = crate::align::known(&m, &book).to_string();
             chapters = m.chapters;
             let _g = s.book_lock.lock().unwrap();
             let saved = (|| {
@@ -250,9 +255,10 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
                     crate::sync::save(&dir, &fixes)?;
                 }
                 library::save_words(&books, id, &words)?;
-                // n: the word count these belong to; the reader drops them if words.json changed since
-                let guessed = serde_json::json!({ "n": m.words.len(), "ranges": m.guessed, "paras": m.paras });
-                library::write_atomic(&dir.join("words.guessed.json"), &guessed.to_string())
+                if let Some(look) = &book.look {
+                    crate::epub::save(&dir, look)?;
+                }
+                library::write_atomic(&dir.join("words.guessed.json"), &known)
             })();
             match saved {
                 Ok(()) => (m.share, String::new()),

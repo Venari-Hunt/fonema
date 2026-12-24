@@ -226,3 +226,5 @@ html[data-covers="off"] .fail-note.row { padding-inline-start: 0; }
 .page-r:focus-visible { outline-offset: -2px; }
 /* the app put the focus here, not Tab: no ring around the whole page */
 .page-r[data-quiet]:focus-visible { outline: none; }
+/* the icon sheet (main.tsx) */
+body > svg { position: absolute; }

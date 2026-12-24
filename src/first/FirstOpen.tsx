@@ -37,7 +37,8 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
   const edit = (i: number, e: Partial<Voice>) => setEdits({ ...edits, [i]: { ...edits[i], ...e } });
   const shown = voices.map((v, i) => [v, i] as const).filter(([v]) => v.secs > 0);
   const [names, setNames] = useState<'change' | 'never'>(book.showNames === 'never' ? 'never' : 'change');
-  const [layout, setLayout] = useState<'lines' | 'book'>(book.layout === 'book' ? 'book' : 'lines');
+  const epub = book.textFile.endsWith('.epub');
+  const [layout, setLayout] = useState<'lines' | 'book' | 'page'>(book.layout === 'book' || (epub && book.layout === 'page') ? book.layout as 'book' | 'page' : 'lines');
   const ch1 = book.chapters.length > 1 && book.chapters[0].start < 1 && /intro|opening|welcome|channel|abertura/i.test(book.chapters[0].title) ? book.chapters[1] : null;
   const [from, setFrom] = useState<'ch' | 'zero'>(ch1 ? 'ch' : 'zero');
   const hear = useHear(book);
@@ -78,7 +79,7 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
           </div>
           <div className="two">
             <div className="field"><label>Show names</label><Segmented label="Show names" value={names} onChange={setNames} options={[['change', 'When the voice changes'], ['never', 'Never']]} /></div>
-            <div className="field"><label>Text layout</label><Segmented label="Text layout" value={layout} onChange={setLayout} options={[['lines', 'Lines'], ['book', 'Paragraphs']]} /></div>
+            <div className="field"><label>Text layout</label><Segmented label="Text layout" value={layout} onChange={setLayout} options={[['lines', 'Lines'], ['book', 'Paragraphs'], ...(epub ? [['page', 'Book page'] as ['page', string]] : [])]} /></div>
           </div>
           <div className="field"><label>Start from</label>
             <Radios label="Start from" value={from} onChange={setFrom} options={[

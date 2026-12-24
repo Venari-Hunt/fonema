@@ -1,0 +1,607 @@
+//! An EPUB's words, contents, cover and pages. Each page is kept twice: as words for the match (align.rs), and as a clean
+//! tree of its own tags where every word knows its number, which the reader's Book page draws (src/reader/domain/page.ts).
+
+use crate::align::{norm, BookText, PARA};
+use crate::xhtml::{parse, Node};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::Path;
+
+/// The book's own look, saved in the book's `page` folder.
+pub struct Look {
+    /// `{ v, words, sheets: [{dir, css}], sections: [...], files: {path in the EPUB: file name} }`
+    pub doc: Value,
+    /// Fonts and pictures: file name and bytes.
+    pub files: Vec<(String, Vec<u8>)>,
+}
+
+/// The version of `Look::doc`; a book matched with an older one is matched again at start.
+pub const LOOK_V: u32 = 1;
+
+/// In a text of the tree: the next word of the book starts here.
+const WORD: char = '\u{1}';
+/// In a text of the tree: what follows, up to the next WORD, belongs to no word (an ornament, a printed page's number).
+const NO_WORD: char = '\u{2}';
+
+pub fn read(path: &Path) -> Result<BookText, String> {
+    let f = std::fs::File::open(path).map_err(|e| format!("Couldn’t open the EPUB: {e}"))?;
+    let mut zip = zip::ZipArchive::new(f).map_err(|_| "This EPUB couldn’t be opened.".to_string())?;
+    let mut bytes = |name: &str| -> Option<Vec<u8>> {
+        let mut v = Vec::new();
+        zip.by_name(name).ok()?.read_to_end(&mut v).ok()?;
+        Some(v)
+    };
+    let mut read = |name: &str| bytes(name).map(|v| String::from_utf8_lossy(&v).trim_start_matches('\u{feff}').to_string());
+    let container = parse(&read("META-INF/container.xml").ok_or("This EPUB has no container.")?);
+    let opf_path = container.find("rootfile").and_then(|r| r.attr("full-path")).ok_or("This EPUB has no package file.")?.to_string();
+    let opf = parse(&read(&opf_path).ok_or("This EPUB’s package file is missing.")?);
+    let base = dir_of(&opf_path);
+    // manifest: id -> (full path, properties)
+    let mut found = vec![];
+    opf.all("item", &mut found);
+    let items: HashMap<&str, (String, &str)> =
+        found.iter().filter_map(|t| Some((t.attr("id")?, (resolve(&base, t.attr("href")?), t.attr("properties").unwrap_or_default())))).collect();
+    let line = |name: &str| opf.find(name).map(|n| squeeze(&n.text())).unwrap_or_default();
+    let mut book = BookText { title: line("title"), author: line("creator"), ..Default::default() };
+
+    let mut pages: Vec<Page> = vec![];
+    let mut sheets = Sheets::default();
+    let mut spine = vec![];
+    opf.all("itemref", &mut spine);
+    for tag in spine {
+        let Some((full, _)) = tag.attr("idref").and_then(|id| items.get(id)) else { continue };
+        let Some(text) = read(full) else { continue };
+        let tree = parse(&text);
+        let set = sheets.of(&tree, full, &mut read);
+        pages.push(Page::new(&mut book, full, &tree, set));
+    }
+    if book.words.is_empty() {
+        return Err("No text was found in this EPUB.".into());
+    }
+
+    // table of contents and print pages: EPUB 3 nav, else the EPUB 2 NCX
+    let nav = items.values().find(|(_, props)| props.split_whitespace().any(|x| x == "nav")).and_then(|(f, _)| Some((dir_of(f), parse(&read(f)?))));
+    let ncx = opf.find("spine").and_then(|s| s.attr("toc")).and_then(|id| items.get(id)).and_then(|(f, _)| Some((dir_of(f), parse(&read(f)?))));
+    let place = |dir: &str, href: &str| -> Option<usize> {
+        let target = resolve(dir, href);
+        let (file, id) = target.split_once('#').unwrap_or((&target, ""));
+        let page = pages.iter().find(|p| p.file == file)?;
+        Some(page.ids.get(id).copied().unwrap_or(page.at))
+    };
+    let listed = |kind: &str, point: &str| -> Vec<(usize, String)> {
+        let mut links: Vec<_> = nav.iter().flat_map(|(dir, n)| nav_links(n, kind).into_iter().map(move |(h, t)| (dir, h, t))).collect();
+        if links.is_empty() {
+            links = ncx.iter().flat_map(|(dir, n)| ncx_points(n, point).into_iter().map(move |(h, t)| (dir, h, t))).collect();
+        }
+        let mut out: Vec<(usize, String)> = links.into_iter().filter_map(|(dir, href, title)| Some((place(dir, &href)?, title))).filter(|m| !m.1.is_empty()).collect();
+        out.sort_by_key(|m| m.0);
+        out
+    };
+    book.marks = listed("toc", "navpoint");
+    // the marks in the text stand at the exact word; the list may only name a page's file
+    let own: Vec<(usize, String)> = pages.iter().flat_map(|p| p.prints.iter().cloned()).collect();
+    book.prints = if own.is_empty() { listed("page-list", "pagetarget") } else { own };
+
+    // cover: the item marked cover-image (EPUB 3), else the one the "cover" meta names (EPUB 2)
+    let cover = items.values().find(|(_, props)| props.split_whitespace().any(|x| x == "cover-image")).or_else(|| {
+        let mut metas = vec![];
+        opf.all("meta", &mut metas);
+        items.get(metas.into_iter().find(|t| t.attr("name") == Some("cover"))?.attr("content")?)
+    });
+    // the look: the pages' trees, their style sheets, and the fonts and pictures they use
+    let mut wanted: Vec<String> = pages.iter().flat_map(|p| p.pictures.iter().cloned()).collect();
+    wanted.extend(items.values().map(|(f, _)| f.clone()).filter(|f| ["otf", "ttf", "woff", "woff2"].contains(&ext_of(f).as_str())));
+    wanted.sort();
+    wanted.dedup();
+    let (mut files, mut names) = (vec![], serde_json::Map::new());
+    for f in wanted {
+        let ext = ext_of(&f);
+        if !["otf", "ttf", "woff", "woff2", "jpg", "jpeg", "png", "gif", "webp", "svg"].contains(&ext.as_str()) {
+            continue;
+        }
+        let Some(data) = bytes(&f) else { continue };
+        let name = format!("{}.{ext}", files.len());
+        names.insert(f, json!(name));
+        files.push((name, data));
+    }
+    if let Some((f, _)) = cover {
+        let ext = ext_of(f);
+        if ["jpg", "jpeg", "png", "webp", "gif"].contains(&ext.as_str()) {
+            book.cover = bytes(f).map(|v| (v, ext));
+        }
+    }
+    let sections: Vec<Value> = pages.into_iter().map(|p| p.section).collect();
+    let doc = json!({ "v": LOOK_V, "words": book.words.len(), "sheets": sheets.list.iter().map(|(dir, css)| json!({ "dir": dir, "css": css })).collect::<Vec<_>>(), "sections": sections, "files": names });
+    book.look = Some(Look { doc, files });
+    Ok(book)
+}
+
+/// Where a book keeps its look: `page\doc.json` and the fonts and pictures beside it.
+pub const FOLDER: &str = "page";
+
+/// Saves the look, `doc.json` last: while it is missing the book has none.
+pub fn save(dir: &Path, look: &Look) -> Result<(), String> {
+    let to = dir.join(FOLDER);
+    let _ = std::fs::remove_dir_all(&to);
+    let fail = |e: std::io::Error| format!("Couldn’t save the book’s pages: {e}");
+    std::fs::create_dir_all(&to).map_err(fail)?;
+    for (name, bytes) in &look.files {
+        std::fs::write(to.join(name), bytes).map_err(fail)?;
+    }
+    crate::library::write_atomic(&to.join("doc.json"), &look.doc.to_string())
+}
+
+fn ext_of(f: &str) -> String {
+    f.rsplit('.').next().unwrap_or("").to_lowercase()
+}
+
+fn squeeze(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+// ---------- style sheets ----------
+
+/// Every style sheet the pages use, once: the folder its links start from, and its text.
+#[derive(Default)]
+struct Sheets {
+    list: Vec<(String, String)>,
+    by_file: HashMap<String, usize>,
+}
+
+impl Sheets {
+    /// The sheets a page uses, in order: linked, imported by those, and written in the page's head.
+    fn of(&mut self, page: &Node, file: &str, read: &mut impl FnMut(&str) -> Option<String>) -> Vec<usize> {
+        fn walk<'a>(n: &'a Node, out: &mut Vec<&'a Node>) {
+            if n.tag() == "link" || n.tag() == "style" {
+                out.push(n);
+            }
+            n.kids().iter().for_each(|k| walk(k, out));
+        }
+        let mut found = vec![];
+        walk(page, &mut found);
+        let dir = dir_of(file);
+        let mut out = vec![];
+        for n in found {
+            // a sheet for Kindle or for print is not this page's look
+            if n.attr("media").is_some_and(|m| !m.split(',').any(|x| ["", "all", "screen"].contains(&x.trim()))) {
+                continue;
+            }
+            if n.tag() == "style" {
+                self.add(&dir, n.text(), None, read, &mut out, 0);
+            } else if n.attr("rel").is_some_and(|r| r.split_whitespace().any(|x| x.eq_ignore_ascii_case("stylesheet"))) {
+                if let Some(h) = n.attr("href") {
+                    self.linked(&resolve(&dir, h), read, &mut out, 0);
+                }
+            }
+        }
+        out
+    }
+
+    fn linked(&mut self, file: &str, read: &mut impl FnMut(&str) -> Option<String>, out: &mut Vec<usize>, deep: usize) {
+        let known = self.by_file.get(file).copied();
+        // read again even when known: the sheets it imports go before it each time
+        let Some(css) = read(file) else { return };
+        self.add(&dir_of(file), css, Some((file, known)), read, out, deep);
+    }
+
+    fn add(&mut self, dir: &str, css: String, file: Option<(&str, Option<usize>)>, read: &mut impl FnMut(&str) -> Option<String>, out: &mut Vec<usize>, deep: usize) {
+        if deep < 4 {
+            for f in imports(&css) {
+                self.linked(&resolve(dir, &f), read, out, deep + 1);
+            }
+        }
+        let known = file.and_then(|f| f.1).or_else(|| self.list.iter().position(|s| s.0 == dir && s.1 == css));
+        let k = known.unwrap_or_else(|| {
+            self.list.push((dir.to_string(), css));
+            self.list.len() - 1
+        });
+        if let Some((f, None)) = file {
+            self.by_file.insert(f.to_string(), k);
+        }
+        if !out.contains(&k) {
+            out.push(k);
+        }
+    }
+}
+
+/// The files a style sheet's `@import` rules name.
+fn imports(css: &str) -> Vec<String> {
+    css.split("@import").skip(1).filter_map(|r| {
+        let rule = r.split(';').next()?.trim().trim_start_matches("url(").trim_start();
+        let q = rule.chars().next()?;
+        let name = if q == '"' || q == '\'' { rule[1..].split(q).next()? } else { rule.split([')', ' ']).next()? };
+        (!name.is_empty() && !name.contains("://")).then(|| name.to_string())
+    }).collect()
+}
+
+// ---------- one page ----------
+
+/// Tags inside a line of text: they leave no trace in the words, or a drop cap (`<span>P</span>aul`) would split its word
+/// in two. Any other tag (p, div, h1, li…) ends a paragraph.
+const INLINE: [&str; 33] = [
+    "a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em", "font", "i", "ins", "kbd", "mark", "q", "rb", "ruby", "s", "samp",
+    "small", "span", "strike", "strong", "time", "tt", "u", "var", "wbr", "acronym", "label",
+];
+/// Tags that part two words without ending the paragraph.
+const SPACE: [&str; 9] = ["br", "img", "image", "sub", "sup", "td", "th", "rt", "rp"];
+/// Tags the reader may draw as they are; others become a div or a span. Nothing that runs, loads or takes input is here.
+const BLOCKS: [&str; 34] = [
+    "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "dl", "dt", "dd", "table", "caption", "thead", "tbody", "tfoot", "tr",
+    "figure", "figcaption", "section", "article", "aside", "header", "footer", "main", "hr", "pre", "center", "address", "colgroup",
+];
+const SKIP: [&str; 22] = [
+    "head", "script", "style", "title", "template", "iframe", "object", "embed", "audio", "video", "canvas", "form", "input", "button", "select", "textarea",
+    "noscript", "math", "map", "link", "meta", "base",
+];
+
+struct Page {
+    file: String,
+    /// The book's word the page starts at.
+    at: usize,
+    /// Where each id stands: the next word after it.
+    ids: HashMap<String, usize>,
+    /// Printed pages that start here: the next word, and the page's name ("12", "xi").
+    prints: Vec<(usize, String)>,
+    pictures: Vec<String>,
+    section: Value,
+}
+
+/// The page's text as it is walked: every character with the place it has in the tree.
+#[derive(Default)]
+struct Walk {
+    chars: Vec<(char, Option<(usize, usize)>)>,
+    texts: Vec<String>,
+    ids: Vec<(String, usize)>,
+    prints: Vec<(usize, String)>,
+    pictures: Vec<String>,
+}
+
+/// The tree as it will be saved; a text is its number in `Walk::texts` until its words are marked.
+enum Draft {
+    Text(usize),
+    El(&'static str, serde_json::Map<String, Value>, Vec<Draft>),
+}
+
+impl Walk {
+    fn node(&mut self, n: &Node, dir: &str) -> Option<Draft> {
+        let Node::El { tag, kids, .. } = n else {
+            let Node::Text(t) = n else { return None };
+            return Some(self.text(t, true));
+        };
+        let tag = tag.as_str();
+        if SKIP.contains(&tag) {
+            return None;
+        }
+        if let Some(id) = n.attr("id") {
+            self.ids.push((id.to_string(), self.chars.len()));
+        }
+        let kind = n.attr("epub:type").unwrap_or_default();
+        if kind.split_whitespace().any(|x| x == "pagebreak") || n.attr("role") == Some("doc-pagebreak") {
+            let inside = squeeze(&n.text());
+            let name = [n.attr("title"), n.attr("aria-label"), Some(&inside)].into_iter().flatten().map(print_name).find(|x| !x.is_empty());
+            if let Some(name) = name {
+                self.prints.push((self.chars.len(), name));
+            }
+            // a number printed there is not read aloud
+            let draft = (!inside.is_empty()).then(|| self.text(&inside, false));
+            return Some(Draft::El("span", keep(n), draft.into_iter().collect()));
+        }
+        if tag == "img" || tag == "image" {
+            self.chars.push((' ', None));
+            let src = n.attr("src").or(n.attr("xlink:href")).or(n.attr("href"))?;
+            let file = resolve(dir, src);
+            let mut a = keep(n);
+            a.insert("src".into(), json!(file));
+            if tag == "img" {
+                for k in ["alt", "width", "height"] {
+                    if let Some(v) = n.attr(k) {
+                        a.insert(k.into(), json!(v));
+                    }
+                }
+            }
+            self.pictures.push(file);
+            return Some(Draft::El("img", a, vec![]));
+        }
+        let gap = if SPACE.contains(&tag) {
+            Some(' ')
+        } else if INLINE.contains(&tag) {
+            None
+        } else {
+            PARA.chars().next()
+        };
+        self.chars.extend(gap.map(|c| (c, None)));
+        let kids = kids.iter().filter_map(|k| self.node(k, dir)).collect();
+        self.chars.extend(gap.map(|c| (c, None)));
+        let known = BLOCKS.iter().chain(&INLINE).chain(&SPACE).chain(&["col"]).find(|x| **x == tag && tag != "label");
+        // an SVG around a picture is only its frame
+        Some(Draft::El(known.copied().unwrap_or(if tag == "label" { "span" } else { "div" }), keep(n), kids))
+    }
+
+    fn text(&mut self, t: &str, read: bool) -> Draft {
+        let t: String = t.chars().filter(|&c| c != WORD && c != NO_WORD).collect();
+        let k = self.texts.len();
+        if read {
+            self.chars.extend(t.char_indices().map(|(i, c)| (c, Some((k, i)))));
+            self.texts.push(t);
+        } else {
+            self.texts.push(format!("{NO_WORD}{t}"));
+        }
+        Draft::Text(k)
+    }
+}
+
+/// "Page 12" and "page_12" are page 12.
+fn print_name(s: &str) -> String {
+    let s = s.trim();
+    let low = s.to_lowercase();
+    let cut = ["page", "pg", "p."].iter().find(|x| low.starts_with(**x)).map_or(0, |x| x.len());
+    s.get(cut..).unwrap_or(s).trim_matches(|c: char| !c.is_alphanumeric()).to_string()
+}
+
+/// The attributes a style sheet can ask about, and the few that shape a list or a table.
+fn keep(n: &Node) -> serde_json::Map<String, Value> {
+    let mut out = serde_json::Map::new();
+    for (from, to) in [("class", "class"), ("id", "id"), ("style", "style"), ("lang", "lang"), ("xml:lang", "lang"), ("dir", "dir"), ("epub:type", "type"), ("align", "align"), ("colspan", "colspan"), ("rowspan", "rowspan"), ("start", "start"), ("value", "value")] {
+        if let Some(v) = n.attr(from).map(str::trim).filter(|v| !v.is_empty()) {
+            out.insert(to.into(), json!(v));
+        }
+    }
+    if n.attr("hidden").is_some() {
+        out.insert("hidden".into(), json!(true));
+    }
+    out
+}
+
+impl Page {
+    fn new(book: &mut BookText, file: &str, tree: &Node, sheets: Vec<usize>) -> Page {
+        let at = book.words.len();
+        let body = tree.find("body").unwrap_or(tree);
+        let mut w = Walk::default();
+        let dir = dir_of(file);
+        let drafts: Vec<Draft> = body.kids().iter().filter_map(|k| w.node(k, &dir)).collect();
+        // words: as align.rs reads a plain text, but knowing where each one starts
+        let mut starts: Vec<usize> = vec![];
+        let mut put: HashMap<usize, Vec<(usize, char)>> = HashMap::new();
+        let para = PARA.chars().next().unwrap();
+        for p in split(&w.chars, |c| c == para) {
+            let words = words_of(&w.chars, p.clone());
+            if words.is_empty() {
+                // an ornament ("* * *"): every text of it is marked as no word
+                let mut last = None;
+                for (c, spot) in &w.chars[p] {
+                    let Some((k, i)) = *spot else { continue };
+                    if !c.is_whitespace() && last != Some(k) {
+                        put.entry(k).or_default().push((i, NO_WORD));
+                        last = Some(k);
+                    }
+                }
+                continue;
+            }
+            book.paras.push(book.words.len());
+            for (word, start) in words {
+                if let Some((k, i)) = w.chars[start].1 {
+                    put.entry(k).or_default().push((i, WORD));
+                }
+                starts.push(start);
+                book.words.push(word);
+            }
+        }
+        for (k, marks) in put {
+            for (i, c) in marks.into_iter().rev() {
+                w.texts[k].insert(i, c);
+            }
+        }
+        let next = |pos: usize| at + starts.partition_point(|&s| s < pos);
+        let ids = w.ids.iter().rev().map(|(id, pos)| (id.clone(), next(*pos))).collect();
+        let prints = w.prints.iter().map(|(pos, name)| (next(*pos), name.clone())).collect();
+        let mut attrs = keep(body);
+        if let (None, Some(lang)) = (attrs.get("lang"), tree.find("html").and_then(|h| h.attr("lang").or(h.attr("xml:lang")))) {
+            attrs.insert("lang".into(), json!(lang));
+        }
+        let kids: Vec<Value> = drafts.into_iter().map(|d| d.save(&w.texts)).collect();
+        let section = json!({ "file": file, "at": at, "n": book.words.len() - at, "sheets": sheets, "attrs": attrs, "kids": kids });
+        Page { file: file.to_string(), at, ids, prints, pictures: w.pictures, section }
+    }
+}
+
+impl Draft {
+    /// A text is a string; an element is [tag, attributes or 0, ...what is in it].
+    fn save(self, texts: &[String]) -> Value {
+        match self {
+            Draft::Text(k) => json!(texts[k]),
+            Draft::El(tag, attrs, kids) => {
+                let mut v = vec![json!(tag), if attrs.is_empty() { json!(0) } else { Value::Object(attrs) }];
+                v.extend(kids.into_iter().map(|k| k.save(texts)));
+                Value::Array(v)
+            }
+        }
+    }
+}
+
+type Chars = [(char, Option<(usize, usize)>)];
+
+/// The stretches between the characters `at` picks, empty ones left out.
+fn split(chars: &Chars, at: impl Fn(char) -> bool) -> Vec<std::ops::Range<usize>> {
+    let mut out = vec![];
+    let mut from = 0;
+    for i in 0..=chars.len() {
+        if i == chars.len() || at(chars[i].0) {
+            if i > from {
+                out.push(from..i);
+            }
+            from = i + 1;
+        }
+    }
+    out
+}
+
+/// A paragraph's words and where each starts. A mark standing alone (a dash, a quote) joins the word before it, or the
+/// first word when it opens the paragraph. None when the paragraph has no letter or digit.
+fn words_of(chars: &Chars, p: std::ops::Range<usize>) -> Vec<(String, usize)> {
+    let mut out: Vec<(String, usize)> = vec![];
+    let mut lead: Option<(String, usize)> = None;
+    for r in split(&chars[p.clone()], char::is_whitespace) {
+        let t: String = chars[p.start + r.start..p.start + r.end].iter().map(|c| c.0).collect();
+        let at = p.start + r.start;
+        if norm(&t).is_empty() {
+            match (out.last_mut(), &mut lead) {
+                (Some(last), _) => last.0.push_str(&t),
+                (None, Some(l)) => l.0.push_str(&t),
+                (None, None) => lead = Some((t, at)),
+            }
+        } else {
+            out.push(match lead.take() {
+                Some((mark, from)) => (mark + &t, from),
+                None => (t, at),
+            });
+        }
+    }
+    out
+}
+
+// ---------- links ----------
+
+fn dir_of(path: &str) -> String {
+    path.rfind('/').map(|i| path[..=i].to_string()).unwrap_or_default()
+}
+
+/// A link's target as a path inside the EPUB: relative to its file's folder, "../" folded, "%20" and the like decoded.
+fn resolve(dir: &str, href: &str) -> String {
+    let href = percent(href);
+    let mut parts: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
+    for p in href.split('/') {
+        match p {
+            ".." => {
+                parts.pop();
+            }
+            "." | "" => {}
+            _ => parts.push(p),
+        }
+    }
+    parts.join("/")
+}
+
+fn percent(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = (b[i] == b'%').then(|| s.get(i + 1..i + 3)).flatten().and_then(|h| u8::from_str_radix(h, 16).ok());
+        out.push(hex.unwrap_or(b[i]));
+        i += if hex.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
+}
+
+/// (href, text) of each link in the nav of this kind ("toc", "page-list"); a contents page without kinds is its first nav.
+fn nav_links(page: &Node, kind: &str) -> Vec<(String, String)> {
+    let mut navs = vec![];
+    page.all("nav", &mut navs);
+    let has = |n: &&Node| n.attr("epub:type").or(n.attr("role")).is_some_and(|t| t.split_whitespace().any(|x| x == kind || x.strip_prefix("doc-") == Some(kind)));
+    let Some(nav) = navs.iter().copied().find(|n| has(n)).or(if kind == "toc" { navs.first().copied() } else { None }) else { return vec![] };
+    let mut links = vec![];
+    nav.all("a", &mut links);
+    links.into_iter().filter_map(|a| Some((a.attr("href")?.to_string(), squeeze(&a.text())))).collect()
+}
+
+/// (src, label) of each point of an NCX, in document order.
+fn ncx_points(ncx: &Node, point: &str) -> Vec<(String, String)> {
+    let mut points = vec![];
+    ncx.all(point, &mut points);
+    points.into_iter().filter_map(|p| {
+        // its own label and target come before the points inside it
+        let label = p.kids().iter().find(|k| k.tag() == "navlabel").map(|l| squeeze(&l.text())).unwrap_or_default();
+        let src = p.kids().iter().find(|k| k.tag() == "content")?.attr("src")?;
+        Some((src.to_string(), label))
+    }).collect()
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use std::io::Write;
+
+    /// A small EPUB with these files, in a temp folder.
+    fn epub(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+        let p = std::env::temp_dir().join(format!("fonema-test-{name}-{}.epub", std::process::id()));
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+        for (f, t) in files {
+            z.start_file(*f, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(t.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+        p
+    }
+
+    const BOX: (&str, &str) = ("META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"O/b.opf\"/></rootfiles></container>");
+
+    fn one(body: &str) -> BookText {
+        let name: usize = body.bytes().map(usize::from).sum();
+        let page = format!("<html xml:lang=\"en\"><head><title>x</title></head><body class=\"b\">{body}</body></html>");
+        let p = epub(&format!("one{name}"), &[BOX, ("O/b.opf", "<package><metadata><dc:title>T</dc:title></metadata><manifest><item id='a' href='a.xhtml'/></manifest><spine><itemref idref='a'/></spine></package>"), ("O/a.xhtml", &page)]);
+        let b = read(&p).unwrap();
+        let _ = std::fs::remove_file(p);
+        b
+    }
+
+    fn kids(b: &BookText) -> Value {
+        b.look.as_ref().unwrap().doc["sections"][0]["kids"].clone()
+    }
+
+    #[test]
+    fn a_drop_cap_is_part_of_its_word() {
+        let b = one("<h1>One</h1>\n<p><span class=\"cap\">P</span>aul <i>un</i>known,<sup>1</sup> he<br/>said.</p><p>* * *</p><p>— <b>Go</b>.</p>");
+        assert_eq!(b.words, vec!["One", "Paul", "unknown,", "1", "he", "said.", "—Go."]);
+        assert_eq!(b.paras, vec![0, 1, 6]);
+        assert_eq!(kids(&b), json!([
+            ["h1", 0, "\u{1}One"], "\n",
+            ["p", 0, ["span", { "class": "cap" }, "\u{1}P"], "aul ", ["i", 0, "\u{1}un"], "known,", ["sup", 0, "\u{1}1"], " \u{1}he", ["br", 0], "\u{1}said."],
+            ["p", 0, "\u{2}* * *"], ["p", 0, "\u{1}— ", ["b", 0, "Go"], "."]
+        ]));
+    }
+
+    #[test]
+    fn a_mark_alone_joins_the_word_before() {
+        let b = one("<p>“Which is it today,” I asked, &mdash; <i>morphine</i>&#8230;</p><script>var a;</script>");
+        assert_eq!(b.words, vec!["“Which", "is", "it", "today,”", "I", "asked,—", "morphine…"]);
+    }
+
+    #[test]
+    fn nothing_that_runs_or_loads_is_kept() {
+        let b = one("<p onclick=\"x()\" class=\"a\">Hi <a href=\"http://x.y\" target=\"_blank\">there</a></p><iframe src=\"http://x.y\">no</iframe><form><input/>no</form><object data=\"x\">no</object><blink>you</blink>");
+        assert_eq!(kids(&b), json!([["p", { "class": "a" }, "\u{1}Hi ", ["a", 0, "\u{1}there"]], ["div", 0, "\u{1}you"]]));
+        assert_eq!(b.look.unwrap().doc["sections"][0]["attrs"], json!({ "class": "b", "lang": "en" }));
+    }
+
+    #[test]
+    fn printed_pages_stand_at_the_next_word() {
+        let b = one("<p><span epub:type=\"pagebreak\" title=\"2\"/>One two <span role=\"doc-pagebreak\" id=\"page_3\" aria-label=\" Page 3 \">3</span>three.</p>");
+        assert_eq!(b.words, vec!["One", "two", "three."]);
+        assert_eq!(b.prints, vec![(0, "2".to_string()), (2, "3".to_string())]);
+    }
+
+    #[test]
+    fn contents_pages_pictures_and_sheets() {
+        let p = epub("full", &[
+            BOX,
+            ("O/b.opf", "<package><metadata><dc:title>The Book</dc:title><dc:creator>A &amp; B</dc:creator><meta name='cover' content='c'/></metadata><manifest><item id='n' href='toc.ncx'/><item id='a' href='t/a%20b.xhtml'/><item id='c' href='i/c.JPG'/><item id='f' href='f/x.otf'/></manifest><spine toc='n'><itemref idref='a'/></spine></package>"),
+            ("O/toc.ncx", "<ncx><navMap><navPoint><navLabel><text>Part</text></navLabel><content src='t/a%20b.xhtml'/><navPoint><navLabel><text>Two</text></navLabel><content src='t/a%20b.xhtml#two'/></navPoint></navPoint></navMap><pageList><pageTarget value='7'><navLabel><text>7</text></navLabel><content src='t/a%20b.xhtml#two'/></pageTarget></pageList></ncx>"),
+            ("O/t/a b.xhtml", "<html><head><link rel='stylesheet' href='../s/a.css'/><link rel='stylesheet' media='amzn-mobi' href='../s/k.css'/><style>p{margin:0}</style></head><body><p>One two</p><h2 id='two'>Three</h2><p>four <svg><image xlink:href='../i/c.JPG'/></svg></p></body></html>"),
+            ("O/s/a.css", "@import url(\"b.css\"); p { color: red }"),
+            ("O/s/b.css", "i { font-style: normal }"),
+            ("O/i/c.JPG", "jpg"),
+            ("O/f/x.otf", "otf"),
+        ]);
+        let b = read(&p).unwrap();
+        let _ = std::fs::remove_file(p);
+        assert_eq!((b.title.as_str(), b.author.as_str()), ("The Book", "A & B"));
+        assert_eq!(b.marks, vec![(0, "Part".to_string()), (2, "Two".to_string())]);
+        assert_eq!(b.prints, vec![(2, "7".to_string())]);
+        assert_eq!(b.cover, Some((b"jpg".to_vec(), "jpg".to_string())));
+        let look = b.look.unwrap();
+        assert_eq!(look.doc["files"], json!({ "O/f/x.otf": "0.otf", "O/i/c.JPG": "1.jpg" }));
+        assert_eq!(look.doc["sheets"], json!([{ "dir": "O/s/", "css": "i { font-style: normal }" }, { "dir": "O/s/", "css": "@import url(\"b.css\"); p { color: red }" }, { "dir": "O/t/", "css": "p{margin:0}" }]));
+        assert_eq!(look.doc["sections"][0]["sheets"], json!([0, 1, 2]));
+    }
+}

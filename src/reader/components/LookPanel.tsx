@@ -1,18 +1,21 @@
 import { useState, type ReactNode } from 'react';
-import { setLook, useLook, SHOW, PAGES } from '../../shared/look';
+import { setLook, useLook, SHOW, PAGES, LAYOUTS, PAGE_FONTS } from '../../shared/look';
 import { Icon, Range, Segmented, Toggle } from '../../shared/ui';
 
 const R = ({ label, children }: { label: string; children: ReactNode }) => <div className="look-row"><span>{label}</span>{children}</div>;
 
-/** Reading look: same controls as Settings › Reading, changed live while playing. */
-export function LookPanel() {
+/** Reading look: same controls as Settings › Reading, changed live while playing. `noPage`: why this book has no Book page. */
+export function LookPanel({ noPage }: { noPage: '' | 'epub' | 'match' }) {
   const l = useLook();
+  // on the Book page the book's own font and spacing are the start, and nothing is added to its words
+  const book = l.layout === 'page' && !noPage;
   const [tab, setTab] = useState<'text' | 'focus' | 'word'>(l.layout === 'word' ? 'word' : 'text');
   return (
     <div className="sleep-pop look thin-scroll" role="dialog" aria-label="Reading look" onClick={(e) => e.stopPropagation()}>
       <h3>Reading look</h3>
       <div className="look-body">
-        <R label="Layout"><Segmented label="Layout" value={l.layout} options={[['lines', 'Lines'], ['book', 'Paragraphs'], ['word', 'One word']]} onChange={(v) => setLook('layout', v)} /></R>
+        <R label="Layout"><Segmented label="Layout" value={l.layout} options={LAYOUTS} onChange={(v) => setLook('layout', v)} /></R>
+        {l.layout === 'page' && noPage && <p className="look-note">{noPage === 'epub' ? 'This book has no EPUB, so it shows as Paragraphs. Add one with a right-click on the text.' : 'The EPUB isn’t matched to the audio yet, so the book shows as Paragraphs.'}</p>}
         <div className="look-sep"><Segmented label="Settings group" value={tab} options={[['text', 'Text'], ['focus', 'Focus'], ['word', 'One word']]} onChange={setTab} /></div>
         {tab === 'text' && (
           <div className="look-pane">
@@ -24,12 +27,16 @@ export function LookPanel() {
             <R label="Trail"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></R>
             <R label="Glow timing"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></R>
             <R label="Text size"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
-            <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>
-            <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>
+            {book
+              ? <R label="Font"><Segmented label="Font" value={l.pageFont} options={PAGE_FONTS} onChange={(v) => setLook('pageFont', v)} /></R>
+              : <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>}
+            {book && <R label="Line spacing"><Segmented label="Line spacing" value={l.pageLh} options={[['book', 'Book’s'], ['own', 'Mine']]} onChange={(v) => setLook('pageLh', v)} /></R>}
+            {book && l.pageLh === 'own' && <R label="Mine"><Range label="My line spacing" min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></R>}
+            {!book && <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>}
             <R label="Characters"><Toggle label="Characters from quotes" on={l.characters} onChange={(v) => setLook('characters', v)} /></R>
             <R label="Highlights"><Segmented label="Highlights" value={l.mkStyle} options={[['tint', 'Tint'], ['line', 'Underline']]} onChange={(v) => setLook('mkStyle', v)} /></R>
             <R label="Notes"><Toggle label="Notes on the page" on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></R>
-            <R label="Flag words"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></R>
+            {!book && <R label="Flag words"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></R>}
           </div>
         )}
         {tab === 'focus' && (

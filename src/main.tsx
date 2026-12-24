@@ -7,6 +7,7 @@ import './styles/stark.css';
 import './styles/intro.css';
 import './styles/help.css';
 import './styles/marks.css';
+import './styles/bookpage.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';
 import { startUpdates } from './shared/updates';
@@ -22,7 +23,8 @@ const crash = (e: unknown) => { api.logScreenError((e instanceof Error ? e.stack
 window.addEventListener('error', (e) => crash(e.error ?? e.message));
 window.addEventListener('unhandledrejection', (e) => crash(e.reason));
 
-document.body.insertAdjacentHTML('afterbegin', sprite);
+// the security policy (tauri.conf.json) refuses styles written in HTML: app.css takes the sheet out of the page instead
+document.body.insertAdjacentHTML('afterbegin', sprite.replace(/ style="[^"]*"/, ''));
 createRoot(document.getElementById('root')!).render(<App />);
 startUpdates();
 initFullscreen();

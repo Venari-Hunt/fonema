@@ -1,5 +1,6 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { Doc, Runs } from '../reader/domain/page';
 
 export type Chapter = { title: string; start: number };
 /** A bookmark or a highlight (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none. */
@@ -26,6 +27,10 @@ export type Book = {
 };
 /** text, start, end, voice index */
 export type RawWord = [string, number, number, number];
+/** The book text match beside the words. n: the word count it belongs to; ranges: words whose timing it guessed; paras: words
+ * the book's paragraphs start at; runs: which words are the book's; pages: the word each printed page starts at and its name
+ * (pagesEst: counted, the EPUB doesn't say); look: 0 without an EPUB. The last four are missing in older matches. */
+export type Guessed = { n: number; ranges: [number, number][]; paras?: number[]; runs?: Runs; pages?: [number, string][]; pagesEst?: boolean; look?: number };
 export type SetupStatus = { gpu: string; ytdlp: boolean; ffmpeg: boolean; engine: boolean; models: boolean; running: boolean };
 export type Tool = { version: string; own: boolean };
 export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[] };
@@ -52,6 +57,9 @@ export type BookPatch = Partial<{
 
 export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';
 
+/** A font or picture of the EPUB, saved beside its pages. */
+export const fileUrl = (booksDir: string, id: string, name: string) => convertFileSrc(`${booksDir}/${id}/page/${name}`);
+
 export const api = {
   settings: () => invoke<Settings>('get_settings'),
   saveSettings: (settings: Settings) => invoke<void>('set_settings', { settings }),
@@ -74,8 +82,6 @@ export const api = {
   books: () => invoke<Book[]>('list_books'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),
-  /** from the book text match: word ranges whose timing it guessed, and the words the book's paragraphs start at; n is
-   * the word count they belong to */
   /** before an update: stop the transcriber at a piece boundary (true when it stopped in time); false lets it go on */
   prepareUpdate: (on: boolean) => invoke<boolean>('prepare_update', { on }),
   saveRestore: (state: unknown) => invoke<void>('save_restore', { state }),
@@ -90,7 +96,10 @@ export const api = {
   syncRetime: (id: string, t0: number, t1: number) => invoke<number>('sync_retime', { id, t0, t1 }),
   syncInfo: (id: string) => invoke<[number, boolean]>('sync_info', { id }),
   keepAwake: (on: boolean) => invoke<void>('keep_awake', { on }),
-  guessed: (id: string) => invoke<{ n: number; ranges: [number, number][]; paras?: number[] } | null>('get_guessed', { id }),
+  /** what the book text match knows (src-tauri/src/align.rs) */
+  guessed: (id: string) => invoke<Guessed | null>('get_guessed', { id }),
+  /** the EPUB's own pages (src-tauri/src/epub.rs); null without an EPUB */
+  bookPage: (id: string) => invoke<Doc | null>('get_book_page', { id }),
   compressStatus: () => invoke<CompressStatus>('compress_status'),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
   probeLink: (url: string) => invoke<Found>('probe_link', { url }),

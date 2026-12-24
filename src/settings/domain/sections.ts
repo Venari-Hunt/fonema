@@ -4,7 +4,7 @@ import type { Settings } from '../../shared/api';
 /** What each Settings section's Reset puts back. Folders (books, engine, models) are never reset: that would hide the
  *  library or download about 7 GB again; each has its own "Use Fonema's own" button. */
 export const SECTIONS = {
-  reading: { look: ['layout', 'size', 'font', 'lh', 'screenon', 'neg', 'mkStyle', 'mkNotes', 'mkTicks'], set: [] },
+  reading: { look: ['layout', 'size', 'font', 'lh', 'pageFont', 'pageLh', 'screenon', 'neg', 'mkStyle', 'mkNotes', 'mkTicks'], set: [] },
   look: {
     look: ['page', 'cPage', 'cPanel', 'cText', 'cMuted', 'accent', 'cAccent', 'density', 'covers', 'wash', 'hero', 'ruler', 'dots', 'leds',
       'keylabels', 'readout', 'sidepanel', 'rail', 'colw', 'statChap', 'statBook', 'statVoices', 'statMatch'],
