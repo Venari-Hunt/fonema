@@ -233,7 +233,7 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         Err(_) => library::load_words(&books, id),
     };
     let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
-        let m = crate::align::align(&heard, &book.words, &book.marks, &book.paras).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
+        let m = crate::align::align(&heard, &book.words, &book.marks, &book.paras, &book.notes).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
         Ok((m, book))
     });
     let mut chapters = vec![];

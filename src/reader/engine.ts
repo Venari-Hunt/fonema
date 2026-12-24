@@ -1,5 +1,6 @@
 import { clock, hms } from '../shared/format';
 import { getLook } from '../shared/look';
+import { noteName } from './domain/page';
 import { orp, wordAt, type Line, type W } from './domain/shape';
 
 export type Voices = (v: number) => [name: string, tone: string];
@@ -12,6 +13,9 @@ export function topIn(el: HTMLElement, page: HTMLElement) {
 }
 
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+/** One word offers a note this many words after its number (about two sentences). */
+const NOTE_STAYS = 40;
 
 /**
  * Drives the reader while it plays: glow, bright set, follow and glide, player numbers, One word, pause on mouse.
@@ -51,6 +55,8 @@ export class Engine {
   readyTo = 0;
   /** word ranges whose timing the book text match guessed (start, end exclusive), marked on bind */
   guessed: [number, number][] = [];
+  /** the numbers of the book's notes, in the order of the words they stand after: [word, which note, its number] */
+  notes: [number, number, string][] = [];
   voices: Voices = () => ['', 'info'];
   onChapterNeeded: (t: number) => void = () => {};
   onSave: (t: number) => void = () => {};
@@ -345,7 +351,26 @@ export class Engine {
     if (wv) wv.textContent = vn;
     this.app.querySelector('.wvoice')?.setAttribute('data-vi', String(this.words[j].v));
     this.app.querySelector<HTMLElement>('.wvoice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
+    // no running text to hold a note's number: it waits beside the voice for the next words
+    const fn = this.app.querySelector<HTMLElement>('.fn-word'), n = this.notes.findLast((x) => x[0] <= j);
+    if (!fn) return;
+    fn.hidden = !n || n[0] <= j - NOTE_STAYS;
+    if (!n || fn.hidden || fn.dataset.n === String(n[1])) return;
+    fn.dataset.n = String(n[1]);
+    fn.dataset.label = noteName(n[2]);
+    const said = fn.querySelector('span');
+    if (said) said.textContent = `Note ${noteName(n[2])}`;
   }
+
+  /** The audio waits while a note is open. True when it was playing, or about to (the mouse had paused One word). */
+  wait(): boolean {
+    const on = !this.audio.paused || this.autoP;
+    if (this.autoP) { this.autoP = false; const recap = this.app.querySelector<HTMLElement>('.recap'); if (recap) recap.hidden = true; }
+    this.audio.pause();
+    return on;
+  }
+  /** Plays on after a wait; the mouse that closed the note doesn't pause One word again at once. */
+  goOn() { this.graceUntil = performance.now() + 1000; this.audio.play().catch(() => {}); }
 
   // Pause on mouse (owner, 2026-12-21): in One word, moving the mouse pauses and shows the last lines; with no movement
   // for "Resume after" seconds it hides them and plays on. Each movement restarts the count; "Stay paused" stops it.
@@ -374,6 +399,8 @@ export class Engine {
       const txt = this.lineEls[k]?.querySelector('.txt');
       if (txt) nodes.push(txt.cloneNode(true));
     }
+    // the copy's note numbers would open nothing: the button beside the voice does
+    nodes.forEach((x) => (x as HTMLElement).querySelectorAll('.fn').forEach((n) => n.remove()));
     box.replaceChildren(...nodes);
   }
 

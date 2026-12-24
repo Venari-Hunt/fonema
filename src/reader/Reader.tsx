@@ -16,6 +16,7 @@ import { drawPart, heardOf, lastPage, pageAt, type Doc } from './domain/page';
 import { BookPage } from './components/BookPage';
 import { Lines } from './components/Lines';
 import { MarksPanel } from './components/MarksPanel';
+import { NotePop, type OpenNote } from './components/NotePop';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap, type Part } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
@@ -232,17 +233,20 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
   // Book page: the EPUB's own pages, read once the layout asks for them; null = none (no EPUB, or a match from before)
   const [doc, setDoc] = useState<Doc | null | undefined>(undefined);
   const wantsPage = look.layout === 'page';
+  // the pages also hold the notes: read when the first one is opened, in any layout
+  const [wantsNotes, setWantsNotes] = useState(false);
+  const wantsDoc = wantsPage || wantsNotes;
   const runs = guessed?.look && guessed.n === raw.length ? guessed.runs : undefined;
   useEffect(() => {
-    if (!wantsPage) return;
+    if (!wantsDoc) return;
     setDoc(undefined);
     if (!runs) { setDoc(null); return; }
     let live = true;
     api.bookPage(book.id).then((d) => { if (live) setDoc(d); }, () => { if (live) setDoc(null); });
     return () => { live = false; };
-  }, [wantsPage, runs, book.id]);
+  }, [wantsDoc, runs, book.id]);
   const file = useCallback((name: string) => fileUrl(booksDir, book.id, name), [booksDir, book.id]);
-  const css = useMemo(() => (doc ? bookCss(doc, file) : null), [doc, file]);
+  const css = useMemo(() => (doc && wantsPage ? bookCss(doc, file) : null), [doc, wantsPage, file]);
   useLayoutEffect(() => {
     if (!css) return;
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, css.sheet];
@@ -251,6 +255,14 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
   const heard = useMemo(() => (doc && runs ? heardOf(doc, runs) : null), [doc, runs]);
   const bookPart = useMemo(() => (wantsPage && doc && heard && lineFrom >= 0 && lineTo > lineFrom ? drawPart(doc, heard, shaped.lines[lineFrom].from, shaped.lines[lineTo - 1].to) : null), [wantsPage, doc, heard, shaped, lineFrom, lineTo]);
   const picture = useCallback((path: string) => (doc?.files[path] ? file(doc.files[path]) : ''), [doc, file]);
+  // the numbers of the book's notes, for the layouts of our own; the Book page draws the book's
+  const numbers = guessed?.notes?.length && guessed.n === raw.length ? guessed.notes : undefined;
+  const refs = useMemo(() => {
+    if (!numbers) return undefined;
+    const by = new Map<number, [number, string][]>();
+    for (const [i, n, label] of numbers) by.set(i, [...(by.get(i) ?? []), [n, label]]);
+    return by;
+  }, [numbers]);
   /** drop caps and fonts moved the text: the page goes back to the word being read */
   const settled = useCallback(() => { const e = eng.current; if (e && e.cur >= 0 && e.follow) e.paint(true); }, []);
 
@@ -301,6 +313,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     if (!e) return;
     e.setData(shaped.words, shaped.lines);
     e.pageOf = (i) => pageAt(prints, i);
+    e.notes = numbers ?? [];
     // ranges from another version of the words (a re-transcribe since) would mark the wrong words
     e.guessed = guessed && guessed.n === shaped.words.length ? guessed.ranges : [];
     // reading scrolls by hand: a piece landing (a new bind) must not pull the page back to the audio
@@ -326,6 +339,67 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
 
   useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = speed; }, [speed]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = vol / 100; }, [vol]);
+
+  // a note of the book: a click or a key on its number opens it, and the audio waits until it closes (owner, 2026-12-24)
+  const [fn, setFn] = useState<OpenNote | null>(null);
+  const fnNow = useRef(fn), waiting = useRef(false);
+  fnNow.current = fn;
+  /** `play`: go on with the audio if it was waiting; `focus`: the keyboard goes back to the number */
+  const closeNote = useCallback((play: boolean, focus: boolean) => {
+    const o = fnNow.current;
+    if (!o) return;
+    fnNow.current = null;
+    setFn(null);
+    if (eng.current) eng.current.still = false;
+    if (waiting.current && play) eng.current?.goOn();
+    waiting.current = false;
+    if (focus) { if (o.byKey && o.el.isConnected) o.el.focus({ preventScroll: true }); else focusPage(); }
+  }, []);
+  const openNote = (el: HTMLElement, byKey: boolean) => {
+    if (fnNow.current?.el === el) { closeNote(true, true); return; }
+    mk.close();
+    setPop('');
+    waiting.current = !!eng.current?.wait() || waiting.current;
+    if (eng.current) eng.current.still = true;
+    setWantsNotes(true);
+    setFn({ n: +el.dataset.n!, label: el.dataset.label ?? '', el, byKey });
+  };
+  const fnEl = fn?.el;
+  useLayoutEffect(() => {
+    if (!fnEl) return;
+    fnEl.setAttribute('aria-expanded', 'true');
+    return () => fnEl.setAttribute('aria-expanded', 'false');
+  }, [fnEl]);
+  useEffect(() => {
+    if (!fnEl) return;
+    const page = pageRef.current, top = page?.scrollTop ?? 0;
+    // a click on the text only closes the note; one on a button does what it says too
+    const click = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('.fn-pop, [data-n]')) return;
+      closeNote(!t.closest('.s-key.go'), false);
+      if (t.closest('.page-r, .rsvp')) { e.stopPropagation(); e.preventDefault(); }
+    };
+    // before fullscreen.ts and the reader hear the key: Esc closes only the note, Space plays on
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === 'Escape') { e.stopPropagation(); closeNote(true, true); }
+      else if (e.key === ' ' && !t.closest('input, button, textarea, select, .fn-pop, [role="button"]')) closeNote(false, false);
+    };
+    const away = () => closeNote(true, false);
+    const scroll = () => { if (page && Math.abs(page.scrollTop - top) > 24) away(); };
+    window.addEventListener('click', click, true);
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('resize', away);
+    page?.addEventListener('scroll', scroll, { passive: true });
+    return () => {
+      window.removeEventListener('click', click, true);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('resize', away);
+      page?.removeEventListener('scroll', scroll);
+    };
+  }, [fnEl, closeNote]);
+  useEffect(() => () => closeNote(false, false), [mode, lineFrom, book.id, look.layout, closeNote]);
 
   const popNow = useRef(pop), marksNow = useRef(mk);
   // the find box counts only with results under it: just passing through it with Tab opens nothing
@@ -357,7 +431,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
         if (l.layout === 'word' && mode === 'listen') setLook('wsize', Math.min(160, Math.max(32, l.wsize + (up ? 8 : -8))));
         else setLook('size', Math.min(48, Math.max(16, l.size + (up ? 2 : -2))));
       }
-      if (e.key === ' ' && mode === 'listen' && !(e.target as HTMLElement).closest('input, button, textarea, select')) { e.preventDefault(); eng.current?.togglePlay(); }
+      if (e.key === ' ' && mode === 'listen' && !(e.target as HTMLElement).closest('input, button, textarea, select, .fn-pop, [role="button"]')) { e.preventDefault(); eng.current?.togglePlay(); }
     };
     document.addEventListener('click', close);
     document.addEventListener('keydown', key);
@@ -427,6 +501,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
 
   const pageClick = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
+    const num = t.closest<HTMLElement>('[data-n]');
+    if (num) { openNote(num, e.detail === 0); return; }
     if (mk.onClick(e)) return;
     const vn = t.closest<HTMLElement>('[data-vi]');
     if (vn) { editVoiceAt(vn); return; }
@@ -436,6 +512,12 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     if (x == null) return;
     if (mode === 'read') { const li = w ? shaped.words[+w.dataset.i!].line : +(t.closest<HTMLElement>('.ln')?.dataset.l ?? -1); if (li >= 0) setPlace(li); return; }
     eng.current?.seek(x);
+  };
+
+  // the Book page's numbers are the book's own elements, not buttons: they take the keys of one here
+  const pageKey = (e: React.KeyboardEvent) => {
+    const num = e.target as HTMLElement;
+    if (num.matches('[role="button"][data-n]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openNote(num, true); }
   };
 
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -497,8 +579,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
   // Right-click menu (owner, 2026-12-21): what you can do with the word, line and voice under the pointer, then the book
   const contextMenu = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('input, textarea, .menu, .look, .sleep-pop, .mk-bar, .mk-panel')) return;
+    if (t.closest('input, textarea, .menu, .look, .sleep-pop, .mk-bar, .mk-panel, .fn-pop')) return;
     e.preventDefault();
+    closeNote(true, false);
     const picked = mk.sel();
     const over = t.closest('.page-r') && picked ? [picked.from, picked.to] as [number, number] : null;
     const sel = window.getSelection()?.toString().trim() ?? '';
@@ -630,7 +713,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
       <div className="work">
         <Rail book={book} now={now} chaps={chaps} cur={chap} parts={parts} part={part} ahead={ahead} onChapter={goChapter} onPart={goPart} />
         <div className="reader-cell">
-          <section className="page-r thin-scroll" ref={pageRef} aria-label="Book text" tabIndex={0} onBlur={(e) => { if (e.target === e.currentTarget) delete e.currentTarget.dataset.quiet; }} onClick={pageClick} onScroll={onScroll}>
+          <section className="page-r thin-scroll" ref={pageRef} aria-label="Book text" tabIndex={0} onBlur={(e) => { if (e.target === e.currentTarget) delete e.currentTarget.dataset.quiet; }} onClick={pageClick} onKeyDown={pageKey} onScroll={onScroll}>
             <div className="col">
               {!bookPart && <p className="ch-label">{[chaps.length > 1 ? `Chapter ${chap + 1}` : book.author, pt.n > 1 ? `part ${pt.k + 1} of ${pt.n}` : ''].filter(Boolean).join(' · ') || ' '}</p>}
               {pt.k > 0 && mode === 'read' && <button className="btn btn-sm part-nav" onClick={() => toPart(part - 1)}><Icon n="chevron-up" c="icon-sm" /> Earlier part · from {clock(parts[part - 1].start)}</button>}
@@ -650,7 +733,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
               ) : (
                 <>
                   {bookPart && css && <BookPage sections={bookPart} css={css} words={shaped.words} lines={shaped.lines} drawn={mk.drawn} picture={picture} onSettled={settled} />}
-                  {lineFrom >= 0 && !bookPart && !(wantsPage && doc === undefined) && <Lines words={shaped.words} lines={shaped.lines} from={lineFrom} to={lineTo} voice={voice} showNames={look.voices ? book.showNames : 'never'} drawn={mk.drawn} />}
+                  {lineFrom >= 0 && !bookPart && !(wantsPage && doc === undefined) && <Lines words={shaped.words} lines={shaped.lines} from={lineFrom} to={lineTo} voice={voice} showNames={look.voices ? book.showNames : 'never'} drawn={mk.drawn} refs={refs} />}
                   {lineFrom < 0 && !chapterDone && <div className="more muted"><Icon n="ellipsis" /> This chapter isn’t transcribed yet · starts at {clock(ch.start)}</div>}
                   {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about {Math.max(10, Math.round(1200 / speedOf(book) / 6))} s. Your GPU is on {chaps.length > 1 ? `chapter ${chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1}` : clock(book.transcribedTo)}.</small></span></div>}
                   {!chapterDone && lineFrom >= 0 && <div className="more muted"><Icon n="ellipsis" /> {chaps.length > 1 ? `Chapter ${chap + 1}` : 'The book'} goes on · {span(ch.end - Math.max(ch.start, book.transcribedTo))}</div>}
@@ -662,7 +745,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
           <div className="rsvp" aria-live="off">
             <div className="rsvp-top"><div className="recap" hidden><p className="recap-k">Just said</p><div className="recap-lines"></div><div className="recap-foot"><span className="muted"><span data-foot>Starts again in </span><b className="tnum" data-left>3 s</b></span><button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); eng.current?.stayPaused(); }}><Icon n="pause" c="icon-sm" /> Stay paused</button></div><div className="drain"><span data-drain></span></div></div></div>
             <div className="rsvp-word"><span className="pre"></span><span className="piv"></span><span className="post"></span></div>
-            <div className="rsvp-bot"><button className="wvoice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => { e.stopPropagation(); editVoiceAt(e.currentTarget); }}><span className="vdot"></span><span data-wvoice></span></button></div>
+            <div className="rsvp-bot"><button className="wvoice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => { e.stopPropagation(); editVoiceAt(e.currentTarget); }}><span className="vdot"></span><span data-wvoice></span></button><button className="btn btn-sm fn-word" hidden aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); openNote(e.currentTarget, e.detail === 0); }}><Icon n="file-text" c="icon-sm" /> <span></span></button></div>
           </div>
           {left && mode === 'listen' && <button className="btn btn-sm back-now" onClick={() => eng.current?.backToNow()}><Icon n="play" c="icon-sm" /> Back to now</button>}
         </div>
@@ -700,6 +783,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label="Reader" />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
       {mk.layer}
+      {fn && doc !== undefined && <NotePop {...fn} doc={doc} picture={picture} onOpen={(n, label, byKey) => setFn({ ...fn, n, label, byKey: fn.byKey || byKey })} onClose={() => closeNote(true, true)} />}
       {readAhead && !note && !mk.busy && (
         <div className="toast flat ready-toast lib-toast" role="status">
           <Icon n="bookmark" />

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { drawPart, heardOf, lastPage, pageAt, pieces, type Doc, type Draw, type PNode } from './page';
+import { drawPart, heardOf, lastPage, noteName, noteOf, pageAt, pieces, type Doc, type Draw, type PNode } from './page';
 
 /** Marks every word of a text as the book's, as epub.rs does. */
 const w = (s: string) => s.replace(/\S+/g, (x) => `\u0001${x}`);
@@ -82,4 +82,49 @@ test('lastPage is the last one with a number', () => {
   expect(lastPage([[3, 'ix'], [10, '1'], [20, '782'], [30, 'A1']])).toBe('782');
   expect(lastPage([[3, 'ix']])).toBe('');
   expect(lastPage(undefined)).toBe('');
+});
+
+const ref = (k: number, label: string): PNode => ['sup', { frame: true }, ['a', { ref: k }, `\u0002${label}`]];
+const back = (label: string): PNode => ['a', { back: true }, `\u0002${label}`];
+/** Two paragraphs with a number each, and their notes at the end: 0-3 and 4-6 are the text, 7-8 and 9-10 the notes. */
+const noted = () => doc([['p', 0, w('one two'), ref(0, '1'), '. ', w('three four')], ['p', 0, w('five'), ref(1, '2'), w(' six seven')], ['hr', 0], ['section', 0, ['h3', 0, w('Notes')], ['p', { note: 0 }, back('1'), '\u0002. ', w('first note')], ['p', { note: 1 }, back('2'), ' ', w('second note')]]]);
+
+test('a number in a word leaves the word whole, and glows with nothing', () => {
+  const d = noted(), [s] = drawPart(d, heardOf(d, [[0, 0, 7]]), 0, 7);
+  const p = s.kids[0] as Draw & { k: 'el' };
+  expect(p.kids.flatMap((k) => (k.k === 'text' ? k.pieces : [])).filter((x) => x.text.trim())).toEqual([{ text: 'one', word: 0 }, { text: 'two', word: 1 }, { text: '.', word: 1 }, { text: 'three', word: 2 }, { text: 'four', word: 3 }]);
+});
+
+test('notes the audio skips are not on the page, nor their heading and rule', () => {
+  const d = noted();
+  expect(drawn(d, heardOf(d, [[0, 0, 7]]), 0, 7)).toEqual(['p(one twosup(a(1)). three four)p(fivesup(a(2)) six seven)']);
+});
+
+test('notes read aloud stand after the paragraph they are heard in, in the order heard', () => {
+  const d = noted();
+  // both after the first sentence, then the text goes on; between them a word the book lacks
+  const heard = heardOf(d, [[0, 0, 2], [2, 8, 2], [5, 10, 2], [7, 2, 5]]);
+  expect(drawn(d, heard, 0, 12)).toEqual(['p(one twosup(a(1)). three four)p(a(1). first note)+4-5p(a(2) second note)p(fivesup(a(2)) six seven)']);
+});
+
+test('a note of a list is a paragraph of its own when it is read', () => {
+  const d = doc([['p', 0, w('one two'), ref(0, '1')], ['ol', 0, ['li', { note: 0 }, ['p', 0, w('the note')]], ['li', { note: 1 }, w('not read')]]], [['p', 0, w('three')]]);
+  expect(drawn(d, heardOf(d, [[0, 0, 4], [4, 6, 1]]), 0, 5)).toEqual(['p(one twosup(a(1)))div(p(the note))', 'p(three)']);
+});
+
+test('noteOf gives a note without its number and its way back', () => {
+  const d = doc([
+    ['p', 0, w('one'), ref(0, '[1]'), ref(1, '*'), ref(2, '3')],
+    ['div', { note: 0 }, '\n ', ['p', 0, '\u0002[', back('1'), '\u0002] ', w('From the '), ['i', 0, w('French.')], '\n'], ['p', 0, w('See '), ref(2, '3'), ' ', back('↩')]],
+    ['p', { note: 1 }, w('* (Not) a list')],
+    ['table', 0, ['tr', { note: 2 }, ['td', 0, w('3.')], ['td', 0, w('3 cats'), ['span', { type: 'pagebreak' }, '\u000212'], ['br', 0], ['img', { src: 'a.png', alt: 'A cat' }]]]],
+  ]);
+  expect(noteOf(d, 0)).toEqual([['From the ', { tag: 'i', kids: ['French.'] }], ['See ', { ref: 2, label: '3' }]]);
+  expect(noteOf(d, 1)).toEqual([['(Not) a list']]);
+  expect(noteOf(d, 2)).toEqual([['3 cats', { tag: 'br', kids: [] }, { src: 'a.png', alt: 'A cat' }]]);
+  expect(noteOf(d, 9)).toEqual([]);
+});
+
+test('noteName drops what only frames a number', () => {
+  expect(['[12]', '(a)', 'Note 3', '*', ' 4 ', 'Notebook'].map(noteName)).toEqual(['12', 'a', '3', '*', '4', 'Notebook']);
 });

@@ -37,8 +37,23 @@ pub struct BookText {
     pub cover: Option<(Vec<u8>, String)>,
     /// Printed pages: (index of the page's first word, its name).
     pub prints: Vec<(usize, String)>,
+    /// Footnotes and endnotes: their words, as ranges (end exclusive), in book order.
+    pub notes: Vec<(usize, usize)>,
+    /// The note numbers in the text; they are no words.
+    pub refs: Vec<NoteRef>,
     /// The EPUB's own pages and styles, for the reader's Book page.
     pub look: Option<crate::epub::Look>,
+}
+
+/// A note's number in the text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NoteRef {
+    /// The words of the paragraph it stands in, and the first one after it.
+    pub para: std::ops::Range<usize>,
+    pub at: usize,
+    pub note: usize,
+    /// The number as printed: "12", "*".
+    pub label: String,
 }
 
 // ---------- reading the book ----------
@@ -315,85 +330,242 @@ fn solid_edges(pairs: &[(usize, usize)]) -> &[(usize, usize)] {
     &pairs[lo..hi]
 }
 
-/// The book's words with the transcript's timing. None when too little matched to trust.
-pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)], starts: &[usize]) -> Option<Matched> {
+/// A note the reader reads aloud: the heard words it takes, and which of them are which words of the book.
+struct Told {
+    heard: std::ops::Range<usize>,
+    note: (usize, usize),
+    pairs: Vec<(usize, usize)>,
+}
+
+/// The notes that are read aloud, in the order heard, wherever they stand in the book. Most of a note's words must be there
+/// in a row, on words the text itself has no use for (`taken`): a few small words in common are never a note.
+fn told(a: &[String], b: &[String], notes: &[(usize, usize)], taken: &[bool]) -> Vec<Told> {
+    let mut grams: HashMap<&[String], Vec<(usize, usize)>> = HashMap::new();
+    for (k, &(from, to)) in notes.iter().enumerate() {
+        for q in from..(to + 1).saturating_sub(3).max(from) {
+            grams.entry(&b[q..q + 3]).or_default().push((k, q - from));
+        }
+    }
+    // where each note would start, by every three words of it that are heard
+    let mut starts: Vec<Vec<isize>> = vec![vec![]; notes.len()];
+    if !grams.is_empty() {
+        for (p, g) in a.windows(3).enumerate() {
+            for &(k, q) in grams.get(g).into_iter().flatten() {
+                starts[k].push(p as isize - q as isize);
+            }
+        }
+    }
+    let mut out: Vec<Told> = vec![];
+    for (k, &(from, to)) in notes.iter().enumerate() {
+        let (at, n) = (&mut starts[k], to - from);
+        at.sort_unstable();
+        let slack = n / 4 + 3;
+        let near = |i: usize| at.partition_point(|&s| s <= at[i] + slack as isize) - i;
+        let Some(best) = (0..at.len()).max_by_key(|&i| (near(i), std::cmp::Reverse(i))) else { continue };
+        if near(best) * 4 < n - 2 {
+            continue;
+        }
+        let lo = (at[best] - 2).max(0) as usize;
+        let hi = ((at[best] + 2).max(0) as usize + n + slack).min(a.len());
+        let mut pairs = vec![];
+        lcs(a, b, lo, hi, from, to, &mut pairs);
+        // a small word on its own, away from the rest, is not where the note starts or ends
+        let far = |p: (usize, usize), q: (usize, usize)| q.0 - p.0 > q.1 - p.1 + 3;
+        while pairs.len() > 1 && far(pairs[0], pairs[1]) {
+            pairs.remove(0);
+        }
+        while pairs.len() > 1 && far(pairs[pairs.len() - 2], pairs[pairs.len() - 1]) {
+            pairs.pop();
+        }
+        if pairs.len() < 3 || pairs.len() * 10 < n * 6 {
+            continue;
+        }
+        let (mut x0, mut x1) = (pairs[0].0, pairs[pairs.len() - 1].0 + 1);
+        let used = taken[x0..x1].iter().filter(|t| **t).count();
+        if used * 4 > x1 - x0 || out.iter().any(|t| t.heard.start < x1 && x0 < t.heard.end) {
+            continue;
+        }
+        // its first or last words may have been misheard
+        let free = |x: usize| !taken[x] && !out.iter().any(|t| t.heard.contains(&x));
+        let (lead, tail) = (pairs[0].1 - from, to - 1 - pairs[pairs.len() - 1].1);
+        x0 = (x0.saturating_sub(lead)..x0).rev().take_while(|&x| free(x)).last().unwrap_or(x0);
+        x1 = (x1..(x1 + tail).min(a.len())).take_while(|&x| free(x)).last().map_or(x1, |x| x + 1);
+        out.push(Told { heard: x0..x1, note: (from, to), pairs });
+    }
+    out.sort_by_key(|t| t.heard.start);
+    out
+}
+
+/// The matched words as they are put together, in the order heard.
+struct Out<'a> {
+    heard: &'a [Word],
+    book: &'a [String],
+    starts: &'a [usize],
+    words: Vec<Word>,
+    guessed: Vec<(usize, usize)>,
+    paras: Vec<usize>,
+    runs: Vec<(usize, usize, usize)>,
+    /// The book's paragraph the words are in.
+    open: Option<usize>,
+    /// The next word starts a run of its own: a note never shares one with the text.
+    cut: bool,
+}
+
+impl Out<'_> {
+    fn put(&mut self, y: usize, t0: f64, t1: f64, voice: usize) {
+        let at = self.words.len();
+        // a paragraph starts where the words come from another one than the word before: its own first word may not be heard
+        let p = Some(self.starts.partition_point(|&s| s <= y));
+        if p != self.open && !self.starts.is_empty() {
+            self.paras.push(at);
+            self.open = p;
+        }
+        match self.runs.last_mut() {
+            Some((a, b, n)) if !self.cut && *a + *n == at && *b + *n == y => *n += 1,
+            _ => self.runs.push((at, y, 1)),
+        }
+        self.cut = false;
+        self.words.push((self.book[y].clone(), t0, t1, voice));
+    }
+
+    fn say(&mut self, r: std::ops::Range<usize>) {
+        self.words.extend_from_slice(&self.heard[r]);
+    }
+
+    /// Between two matched words: heard words `r` and the book's words `ys`. `before`: when the word before ended, and its voice.
+    fn fill(&mut self, r: std::ops::Range<usize>, ys: &[usize], before: (f64, usize)) {
+        let gap_a = &self.heard[r.clone()];
+        if ys.is_empty() {
+            // the reader said more than the book holds (an intro, a correction): keep it
+            if gap_a.len() > 3 {
+                self.say(r);
+            }
+            return;
+        }
+        if ys.len() > 3 * gap_a.len() + 20 {
+            // the audio skipped this part of the book (a table, a letter)
+            self.say(r);
+            return;
+        }
+        // heard words can overlap a little (an end past the next start): never run past the next word
+        let next_t = self.heard.get(r.end).map_or(f64::MAX, |w| w.1);
+        let (t0, t1) = match (gap_a.first(), gap_a.last()) {
+            (Some(f), Some(l)) => (f.1.min(next_t), l.2.min(next_t)),
+            _ => (before.0.min(next_t), next_t),
+        };
+        let voices: Vec<usize> = gap_a.iter().map(|w| w.3).collect();
+        let chars: Vec<f64> = ys.iter().map(|&y| self.book[y].chars().count().max(1) as f64).collect();
+        let total: f64 = chars.iter().sum();
+        let mut t = t0;
+        self.guessed.push((self.words.len(), self.words.len() + ys.len()));
+        for (i, &y) in ys.iter().enumerate() {
+            let d = (t1 - t0) * chars[i] / total;
+            let voice = if voices.is_empty() { before.1 } else { voices[(i * voices.len() / ys.len()).min(voices.len() - 1)] };
+            self.put(y, t, t + d, voice);
+            t += d;
+        }
+    }
+
+    /// A note, from its first word to its last.
+    fn tell(&mut self, n: &Told) {
+        self.cut = true;
+        let (mut x, mut y) = (n.heard.start, n.note.0);
+        for &(px, py) in &n.pairs {
+            // words before the first one heard have no time of their own
+            if px > x || y > n.note.0 {
+                let ys: Vec<usize> = (y..py).collect();
+                let before = if x > 0 { (self.heard[x - 1].2, self.heard[x - 1].3) } else { (0.0, self.heard[x].3) };
+                self.fill(x..px, &ys, before);
+            }
+            self.put(py, self.heard[px].1, self.heard[px].2, self.heard[px].3);
+            (x, y) = (px + 1, py + 1);
+        }
+        if n.heard.end > x {
+            let ys: Vec<usize> = (y..n.note.1).collect();
+            self.fill(x..n.heard.end, &ys, (self.heard[x - 1].2, self.heard[x - 1].3));
+        }
+        self.cut = true;
+    }
+}
+
+/// The book's words with the transcript's timing. None when too little matched to trust. `notes`: the words of its
+/// footnotes, which the text goes on without; one that is read aloud stands where it is heard.
+pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)], starts: &[usize], notes: &[(usize, usize)]) -> Option<Matched> {
     let a: Vec<String> = heard.iter().map(|w| norm(&w.0)).collect();
-    let b: Vec<String> = book.iter().map(|w| norm(w)).collect();
+    let all: Vec<String> = book.iter().map(|w| norm(w)).collect();
+    // the text alone, and the word of the book each of its words is
+    let text = without(book.len(), notes);
+    let b: Vec<String> = text.iter().map(|&y| all[y].clone()).collect();
     let mut pairs = Vec::new();
     match_ranges(&a, &b, 0, a.len(), 0, b.len(), &mut pairs);
     let pairs = dense(&pairs);
-    let pairs = solid_edges(&pairs);
-    let (first, last) = (*pairs.first()?, *pairs.last()?);
-    let span = last.1 - first.1 + 1;
+    let mut pairs = solid_edges(&pairs).to_vec();
+    let span = pairs.last()?.1 - pairs.first()?.1 + 1;
     let share = pairs.len() as f64 / span as f64;
     if pairs.len() < 20 || share < 0.5 {
         return None;
     }
+    let mut taken = vec![false; a.len()];
+    pairs.iter().for_each(|p| taken[p.0] = true);
+    let told = told(&a, &all, notes, &taken);
+    if !told.is_empty() {
+        pairs.retain(|p| !told[..told.partition_point(|t| t.heard.start <= p.0)].last().is_some_and(|t| t.heard.contains(&p.0)));
+    }
+    let (first, last) = (*pairs.first()?, *pairs.last()?);
+    // the notes read in this stretch, and what is heard around them
+    let parted = |r: std::ops::Range<usize>| {
+        let inside = &told[told.partition_point(|t| t.heard.start < r.start)..told.partition_point(|t| t.heard.start < r.end)];
+        let edges: Vec<usize> = std::iter::once(r.start).chain(inside.iter().flat_map(|t| [t.heard.start, t.heard.end])).chain([r.end]).collect();
+        (inside, edges.chunks(2).map(|c| c[0]..c[1]).collect::<Vec<_>>())
+    };
 
-    let mut out: Vec<Word> = heard[..first.0].to_vec();
-    let mut guessed = Vec::new();
-    let mut runs: Vec<(usize, usize, usize)> = vec![];
-    let mut from_book = |at: usize, y: usize| match runs.last_mut() {
-        Some((a, b, n)) if *a + *n == at && *b + *n == y => *n += 1,
-        _ => runs.push((at, y, 1)),
-    };
-    // a paragraph starts where the words come from another one than the word before: its own first word may not be heard
-    let (mut paras, mut open) = (vec![], None);
-    let mut place = |y: usize, at: usize| {
-        let p = Some(starts.partition_point(|&s| s <= y));
-        if p != open && !starts.is_empty() {
-            paras.push(at);
-            open = p;
+    let mut out = Out { heard, book, starts, words: vec![], guessed: vec![], paras: vec![], runs: vec![], open: None, cut: false };
+    let (inside, free) = parted(0..first.0);
+    for (i, r) in free.into_iter().enumerate() {
+        out.say(r);
+        if let Some(n) = inside.get(i) {
+            out.tell(n);
         }
-    };
+    }
     for k in 0..pairs.len() {
         let (x, y) = pairs[k];
         let h = &heard[x];
-        place(y, out.len());
-        from_book(out.len(), y);
-        out.push((book[y].clone(), h.1, h.2, h.3));
+        out.put(text[y], h.1, h.2, h.3);
         let Some(&(nx, ny)) = pairs.get(k + 1) else { break };
-        let gap_a = &heard[x + 1..nx];
-        let gap_b = &book[y + 1..ny];
-        if gap_b.is_empty() {
-            // the reader said more than the book holds (an intro, a correction): keep it
-            if gap_a.len() > 3 {
-                out.extend_from_slice(gap_a);
+        let (inside, free) = parted(x + 1..nx);
+        // the book's own words go where most is heard beside the notes
+        let main = (0..free.len()).max_by_key(|&i| (free[i].len(), std::cmp::Reverse(i))).unwrap_or(0);
+        for (i, r) in free.into_iter().enumerate() {
+            let before = &heard[r.start - 1];
+            out.fill(r, if i == main { &text[y + 1..ny] } else { &[] }, (before.2, before.3));
+            if let Some(n) = inside.get(i) {
+                out.tell(n);
             }
-            continue;
-        }
-        if gap_b.len() > 3 * gap_a.len() + 20 {
-            // the audio skipped this part of the book (a footnote, a table)
-            out.extend_from_slice(gap_a);
-            continue;
-        }
-        // heard words can overlap a little (an end past the next start): never run past the next word
-        let next_t = heard[nx].1;
-        let (t0, t1) = match (gap_a.first(), gap_a.last()) {
-            (Some(f), Some(l)) => (f.1.min(next_t), l.2.min(next_t)),
-            _ => (h.2.min(next_t), next_t),
-        };
-        let chars: Vec<f64> = gap_b.iter().map(|w| w.chars().count().max(1) as f64).collect();
-        let total: f64 = chars.iter().sum();
-        let mut t = t0;
-        guessed.push((out.len(), out.len() + gap_b.len()));
-        for (i, w) in gap_b.iter().enumerate() {
-            let d = (t1 - t0) * chars[i] / total;
-            let spk = if gap_a.is_empty() { h.3 } else { gap_a[(i * gap_a.len() / gap_b.len()).min(gap_a.len() - 1)].3 };
-            place(y + 1 + i, out.len());
-            from_book(out.len(), y + 1 + i);
-            out.push((w.clone(), t, t + d, spk));
-            t += d;
         }
     }
     // what is read after the book ends
-    if !starts.is_empty() && last.0 + 1 < heard.len() {
-        paras.push(out.len());
+    let (inside, free) = parted(last.0 + 1..heard.len());
+    for (i, r) in free.into_iter().enumerate() {
+        if !starts.is_empty() && !r.is_empty() {
+            out.paras.push(out.words.len());
+        }
+        out.say(r);
+        if let Some(n) = inside.get(i) {
+            out.tell(n);
+        }
     }
-    out.extend_from_slice(&heard[last.0 + 1..]);
-    fix_names(&mut out, book);
-    let chapters = chapters_at(heard, pairs, marks);
-    Some(Matched { words: out, share, chapters, guessed, paras, runs })
+    let Out { mut words, guessed, paras, runs, .. } = out;
+    fix_names(&mut words, book);
+    let pairs: Vec<(usize, usize)> = pairs.iter().map(|p| (p.0, text[p.1])).collect();
+    let chapters = chapters_at(heard, &pairs, marks);
+    Some(Matched { words, share, chapters, guessed, paras, runs })
+}
+
+/// The words of a book of `n` that are in none of its notes.
+fn without(n: usize, notes: &[(usize, usize)]) -> Vec<usize> {
+    let mut text = vec![true; n];
+    notes.iter().for_each(|&(a, b)| text[a..b].fill(false));
+    (0..n).filter(|&y| text[y]).collect()
 }
 
 /// What the reader needs to know about the match besides the words, saved as words.guessed.json: the word count it
@@ -406,16 +578,26 @@ pub fn known(m: &Matched, book: &BookText) -> serde_json::Value {
     let prints: Vec<(usize, String)> = if est { (0..book.words.len().div_ceil(EST)).map(|k| (k * EST, (k + 1).to_string())).collect() } else { book.prints.clone() };
     // a page starts at its first heard word; of pages that start at the same one, only the last is being read
     let mut pages: Vec<(usize, String)> = vec![];
+    // a note read aloud in the middle of a page is printed on another one
+    let text: Vec<_> = m.runs.iter().copied().filter(|r| !book.notes.iter().any(|n| n.0 <= r.1 && r.1 < n.1)).collect();
     for (y, name) in prints {
-        let k = m.runs.partition_point(|&(_, b, n)| b + n <= y);
-        let Some(&(a, b, _)) = m.runs.get(k) else { break };
+        let k = text.partition_point(|&(_, b, n)| b + n <= y);
+        let Some(&(a, b, _)) = text.get(k) else { break };
         let at = a + y.saturating_sub(b);
         match pages.last_mut() {
             Some(l) if l.0 == at => l.1 = name,
             _ => pages.push((at, name)),
         }
     }
-    serde_json::json!({ "n": m.words.len(), "ranges": m.guessed, "paras": m.paras, "runs": m.runs, "pages": pages, "pagesEst": est, "look": book.look.as_ref().map_or(0, |_| crate::epub::LOOK_V) })
+    let notes: Vec<_> = book.refs.iter().filter_map(|r| Some((after(&m.runs, r)?, r.note, &r.label))).collect();
+    serde_json::json!({ "notes": notes, "n": m.words.len(), "ranges": m.guessed, "paras": m.paras, "runs": m.runs, "pages": pages, "pagesEst": est, "look": book.look.as_ref().map_or(0, |_| crate::epub::LOOK_V) })
+}
+
+/// The word here that a note's number stands after: the last one before it in its paragraph, or the first after it when the
+/// paragraph's start is not read. None when none of the paragraph is: then its number is not on the page either.
+fn after(runs: &[(usize, usize, usize)], r: &NoteRef) -> Option<usize> {
+    let here = |y: usize| runs.iter().find(|&&(_, b, n)| b <= y && y < b + n).map(|&(a, b, _)| a + y - b);
+    (r.para.start..r.at).rev().find_map(here).or_else(|| (r.at..r.para.end).find_map(here))
 }
 
 /// Heard words left in (an intro, a stretch the matcher couldn't place) still carry the transcriber's guesses at names
@@ -528,7 +710,7 @@ mod tests {
         let book = tokens(&"Sherlock Holmes took his bottle from the corner of the mantelpiece, and his hypodermic syringe from its neat morocco case. ".repeat(3));
         let mut h = heard(&"sherlock holmes took his bottle from the corner of the mantel piece and his hypodermic syringe from its neat morocco case".repeat(3).replace("casesherlock", "case sherlock"));
         h[3].3 = 1;
-        let m = align(&h, &book, &[], &[]).expect("matched");
+        let m = align(&h, &book, &[], &[], &[]).expect("matched");
         assert_eq!(m.words[0].0, "Sherlock");
         assert_eq!(m.words[3], ("his".to_string(), 3.0, 3.5, 1));
         assert!(m.words.iter().any(|w| w.0 == "mantelpiece,"));
@@ -542,7 +724,7 @@ mod tests {
         // the transcript missed "worst of" in the book's "the worst of times"
         let book = tokens(story);
         let h = heard(&story.replacen("worst of ", "", 1));
-        let m = align(&h, &book, &[], &[]).expect("matched");
+        let m = align(&h, &book, &[], &[], &[]).expect("matched");
         assert_eq!(m.guessed.len(), 1);
         let (a, b) = m.guessed[0];
         let got: Vec<&str> = m.words[a..b].iter().map(|w| w.0.as_str()).collect();
@@ -555,7 +737,7 @@ mod tests {
         let story = "it was the best of times it was the worst of times it was the age of wisdom it was the age of foolishness it was the epoch of belief";
         let book = tokens(&format!("This eBook is for the use of anyone. {filler}{story} {filler}"));
         let h = heard(&format!("this is a librivox recording {story}"));
-        let m = align(&h, &book, &[], &[]).expect("matched");
+        let m = align(&h, &book, &[], &[], &[]).expect("matched");
         assert_eq!(m.words[0].0, "this");
         assert_eq!(m.words.len(), h.len());
     }
@@ -565,7 +747,7 @@ mod tests {
         let text: String = (0..40).map(|i| format!("w{i} ")).collect();
         let h: Vec<Word> = text.split_whitespace().enumerate().map(|(i, w)| (w.to_string(), i as f64, i as f64 + 1.3, 0)).collect();
         let book = tokens(&text.replace("w10 ", "w10 extra words "));
-        let m = align(&h, &book, &[], &[]).expect("matched");
+        let m = align(&h, &book, &[], &[], &[]).expect("matched");
         assert_eq!(m.words.len(), 42);
         assert!(m.words.windows(2).all(|p| p[1].1 >= p[0].1));
     }
@@ -573,7 +755,7 @@ mod tests {
     #[test]
     fn too_little_in_common_keeps_the_transcript() {
         let book = tokens("completely different words here that never appear");
-        assert!(align(&heard("hello there my friend how are you"), &book, &[], &[]).is_none());
+        assert!(align(&heard("hello there my friend how are you"), &book, &[], &[], &[]).is_none());
     }
 
     #[test]
@@ -598,10 +780,59 @@ mod tests {
         push_tokens(&mut b, &story.replace(". ", &format!(".{PARA}")));
         // the reader opens with two words of his own, skips "The old" and ends with a thank you
         let h = heard(&format!("chapter one {} thank you", story.to_lowercase().replace("the old woman", "woman")));
-        let m = align(&h, &b.words, &[], &b.paras).expect("matched");
+        let m = align(&h, &b.words, &[], &b.paras, &b.notes).expect("matched");
         let first: Vec<&str> = m.paras.iter().map(|&i| m.words[i].0.as_str()).collect();
         assert_eq!(first, vec!["It", "The", "Is", "thank"]);
-        assert!(align(&h, &b.words, &[], &[]).unwrap().paras.is_empty());
+        assert!(align(&h, &b.words, &[], &[], &[]).unwrap().paras.is_empty());
+    }
+
+    /// A book of three paragraphs with a note after the first: its words are 12 to 17.
+    const TALE: &str = "it was the best of times it was the worst of times | see the letters of an old friend | it was the age of wisdom it was the age of foolishness | it was the epoch of belief it was the epoch of incredulity";
+
+    fn tale() -> BookText {
+        let mut b = BookText::default();
+        push_tokens(&mut b, &TALE.replace(" | ", PARA));
+        b.notes = vec![(12, 19)];
+        b.refs = vec![NoteRef { para: 0..12, at: 6, note: 0, label: "1".into() }];
+        b
+    }
+
+    #[test]
+    fn a_note_the_audio_skips_is_not_in_the_text() {
+        let b = tale();
+        let h = heard(&TALE.replace(" | see the letters of an old friend", "").replace(" | ", " "));
+        let m = align(&h, &b.words, &[], &b.paras, &b.notes).expect("matched");
+        assert_eq!((m.words.len(), m.guessed.len(), m.share), (h.len(), 0, 1.0));
+        assert_eq!(known(&m, &b)["notes"], serde_json::json!([[5, 0, "1"]]));
+    }
+
+    #[test]
+    fn a_note_read_aloud_stands_where_it_is_heard() {
+        let b = tale();
+        let texts = |m: &Matched| m.words.iter().map(|w| w.0.clone()).collect::<Vec<_>>().join(" ");
+        // read where its number is, with one word misheard, then the paragraph goes on
+        let h = heard(&TALE.replace(" | see the letters of an old friend", "").replace(" | ", " ").replacen("of times", "of times see the letter of an old friend", 1));
+        let m = align(&h, &b.words, &[], &b.paras, &b.notes).expect("matched");
+        assert!(texts(&m).starts_with("it was the best of times see the letters of an old friend it was the worst"));
+        assert_eq!(m.runs, vec![(0, 0, 6), (6, 12, 7), (13, 6, 6), (19, 19, 24)]);
+        assert_eq!(&m.paras[..4], [0, 6, 13, 19]);
+        assert!(m.words.windows(2).all(|p| p[1].1 >= p[0].1));
+        // read at the very end
+        let h = heard(&format!("{} see the letters of an old friend", TALE.replace(" | see the letters of an old friend", "").replace(" | ", " ")));
+        let m = align(&h, &b.words, &[], &b.paras, &b.notes).expect("matched");
+        assert!(texts(&m).ends_with("epoch of incredulity see the letters of an old friend"));
+        assert_eq!(m.runs.last(), Some(&(36, 12, 7)));
+    }
+
+    #[test]
+    fn a_note_with_the_texts_own_words_is_not_read() {
+        let mut b = tale();
+        // the note quotes the text
+        b.words.splice(12..19, "It was the age of wisdom.".split(' ').map(String::from));
+        b.notes = vec![(12, 18)];
+        let h = heard(&TALE.replace(" | see the letters of an old friend", "").replace(" | ", " "));
+        let m = align(&h, &b.words, &[], &[], &b.notes).expect("matched");
+        assert!(m.runs.iter().all(|&(_, y, n)| y + n <= 12 || y >= 18));
     }
 
     #[test]
@@ -624,7 +855,7 @@ mod tests {
         let story = "it was the best of times it was the worst of times it was the age of wisdom it was the age of foolishness it was the epoch of belief";
         let book = tokens(&format!("By Charles Dickens {story}"));
         // two words of the reader's own first, and a book word the transcript missed
-        let m = align(&heard(&format!("chapter one {}", story.replacen("worst ", "", 1))), &book, &[], &[]).expect("matched");
+        let m = align(&heard(&format!("chapter one {}", story.replacen("worst ", "", 1))), &book, &[], &[], &[]).expect("matched");
         assert_eq!(m.runs, vec![(2, 3, story.split(' ').count())]);
         assert!(m.runs.iter().all(|&(a, b, n)| (0..n).all(|k| m.words[a + k].0 == book[b + k])));
         assert_eq!(norm("Ação,"), "acao");
@@ -643,8 +874,21 @@ mod real_book_full {
         let book = book_text(Path::new(&std::env::var("FONEMA_EPUB").unwrap())).unwrap();
         // the reader never says the front matter: heard from the first long run of prose on
         let from = book.paras.windows(2).find(|p| p[1] - p[0] > 40).map_or(0, |p| p[0]);
-        let heard: Vec<Word> = book.words[from..].iter().take(60_000).enumerate().map(|(i, w)| (w.to_lowercase(), i as f64 / 3.0, i as f64 / 3.0 + 0.3, 0)).collect();
-        let m = align(&heard, &book.words, &book.marks, &book.paras).unwrap();
+        // the reader leaves the notes out, or (FONEMA_NOTES=read) says each one after the sentence its number is in
+        let read = std::env::var("FONEMA_NOTES").is_ok_and(|v| v == "read");
+        let mut said: Vec<&String> = vec![];
+        let (mut later, mut told) = (vec![], std::collections::HashSet::new());
+        let text = without(book.words.len(), &book.notes);
+        for y in text.into_iter().filter(|&y| y >= from) {
+            later.extend(book.refs.iter().filter(|r| read && r.at == y + 1 && told.insert(r.note)).filter_map(|r| book.notes.get(r.note)));
+            said.push(&book.words[y]);
+            if book.words[y].contains(['.', '?', '!']) {
+                later.drain(..).for_each(|&(a, b)| said.extend(&book.words[a..b]));
+            }
+        }
+        println!("{} note numbers, {} notes", book.refs.len(), book.notes.len());
+        let heard: Vec<Word> = said.into_iter().take(60_000).enumerate().map(|(i, w)| (w.to_lowercase(), i as f64 / 3.0, i as f64 / 3.0 + 0.3, 0)).collect();
+        let m = align(&heard, &book.words, &book.marks, &book.paras, &book.notes).unwrap();
         std::fs::create_dir_all(&out).unwrap();
         std::fs::write(out.join("words.json"), serde_json::to_string(&m.words).unwrap()).unwrap();
         std::fs::write(out.join("words.guessed.json"), known(&m, &book).to_string()).unwrap();
@@ -667,7 +911,7 @@ mod real_book_full {
         let t = book_text(&dir.join("book.epub")).unwrap();
         println!("title {:?} author {:?} cover {:?} marks {}", t.title, t.author, t.cover.as_ref().map(|c| (c.0.len(), c.1.clone())), t.marks.len());
         for m in t.marks.iter().take(8) { println!("  mark {} {:?}", m.0, m.1); }
-        let m = align(&heard, &t.words, &t.marks, &t.paras).unwrap();
+        let m = align(&heard, &t.words, &t.marks, &t.paras, &t.notes).unwrap();
         println!("share {:.3} chapters {}", m.share, m.chapters.len());
         for c in m.chapters.iter().take(6) { println!("  {:>8.1}s {}", c.start, c.title); }
         for c in m.chapters.iter().rev().take(3) { println!("  {:>8.1}s {}", c.start, c.title); }
