@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-24
 
+- Fixed: some YouTube links failed with "YouTube offered no audio Fonema can take". YouTube had changed its player, and older copies of yt-dlp (the part that gets the audio) stopped working. When a link fails that way, Fonema now gets the newest yt-dlp by itself and tries the link again. It also gets Deno (44 MB), which yt-dlp needs for YouTube, on PCs that don't have it.
+- Fixed: Settings › Setup showed no Update button for yt-dlp when the PC had its own copy, although the error told you to press it.
 - Page number: a book with an EPUB shows which page of the printed book you are on, beside the text ("Page 110 / 782"). It follows the audio, and in Read mode your scrolling, where it also stands in the "Your place" line. An EPUB that doesn't mark its printed pages shows a count from the text instead, named "About page". Settings › Look › Side panel shows turns it off.
 
 ## 2026-12-23

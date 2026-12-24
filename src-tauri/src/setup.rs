@@ -12,6 +12,7 @@ static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
 const FFMPEG_URL: &str = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
+const DENO_URL: &str = "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip";
 const UV_URL: &str = "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-x86_64-pc-windows-msvc.zip";
 const PYTHON: &str = "3.12";
 /// The versions tested on the owner's PC (docs/transcription.md).
@@ -89,7 +90,8 @@ pub struct Status {
 pub fn status(python: &str, models_dir: &str) -> Status {
     Status {
         gpu: media::gpu_name(),
-        ytdlp: media::has_tool("yt-dlp", "--version"),
+        // without Deno yt-dlp loses most of YouTube's formats, so a PC without it is not set up
+        ytdlp: media::has_tool("yt-dlp", "--version") && has_deno(),
         ffmpeg: media::has_tool("ffmpeg", "-version") && media::has_tool("ffprobe", "-version"),
         engine: engine_ready(python),
         models: models_ready(&models(models_dir)),
@@ -210,10 +212,24 @@ fn tools() -> Result<PathBuf, String> {
 }
 
 fn get_ffmpeg() -> Result<(), String> {
+    get_zip(FFMPEG_URL, "ffmpeg.zip", &["ffmpeg.exe", "ffprobe.exe"])
+}
+
+/// The JavaScript runtime yt-dlp solves YouTube's player with. Deno, as yt-dlp advises: QuickJS is 2 MB instead of 44, but
+/// took 17 s a link against Deno's 5 (2026-12-24).
+pub fn get_deno() -> Result<(), String> {
+    get_zip(DENO_URL, "deno.zip", &["deno.exe"])
+}
+
+pub fn has_deno() -> bool {
+    media::has_tool("deno", "--version")
+}
+
+fn get_zip(url: &str, zip: &str, names: &[&str]) -> Result<(), String> {
     let dir = tools()?;
-    let zip = dir.join("ffmpeg.zip");
-    media::download_file(FFMPEG_URL, &zip)?;
-    let r = unzip(&zip, &dir, &["ffmpeg.exe", "ffprobe.exe"]);
+    let zip = dir.join(zip);
+    media::download_file(url, &zip)?;
+    let r = unzip(&zip, &dir, names);
     let _ = std::fs::remove_file(&zip);
     r
 }

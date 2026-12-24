@@ -10,7 +10,7 @@ type Part = 'ytdlp' | 'ffmpeg' | 'engine' | 'models';
 type Step = { part: Part; state: 'working' | 'done' | 'failed' | 'skipped'; note: string };
 
 const PARTS: [Part, string, string][] = [
-  ['ytdlp', 'yt-dlp', 'Gets the audio from YouTube and other links · about 18 MB'],
+  ['ytdlp', 'yt-dlp', 'Gets the audio from YouTube and other links · about 62 MB with Deno, which it needs'],
   ['ffmpeg', 'FFmpeg', 'Reads and cuts the audio · about 100 MB'],
   ['engine', 'Transcription engine', 'Turns speech into timed words on the graphics card · about 2.1 GB'],
   ['models', 'Voice models', 'Words and speakers, downloaded once · about 4.8 GB'],
@@ -82,7 +82,7 @@ export function SetupList(p: { repair?: boolean; retry?: boolean }) {
       {PARTS.map(([part, title, what]) => {
         const x = stateOf(part, s, st[part]);
         // yt-dlp must stay current: YouTube changes often and old copies stop working
-        const update = p.repair && part === 'ytdlp' && s.ytdlp && yt.tool?.own;
+        const update = p.repair && part === 'ytdlp' && s.ytdlp;
         return (
           <Row key={part} lead={<span className={`setup-lead is-${x.state}`}>{LEAD[x.state]}</span>} title={title}
             sub={update ? (yt.err || (yt.busy ? 'Downloading the latest yt-dlp…' : `Version ${yt.tool?.version} · update it when YouTube links stop working`)) : x.note || what}>

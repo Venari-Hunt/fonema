@@ -9,6 +9,7 @@ export const MODELS: Credit[] = [
 export const PARTS: Credit[] = [
   { name: 'dialogrs, scriptrs, speakrs', url: 'https://github.com/avencera/dialogrs', use: 'Running the models', license: 'Apache-2.0' },
   { name: 'yt-dlp', url: 'https://github.com/yt-dlp/yt-dlp', use: 'Getting audio from links', license: 'Unlicense' },
+  { name: 'Deno', url: 'https://github.com/denoland/deno', use: 'Runs the scripts yt-dlp needs for YouTube', license: 'MIT' },
   { name: 'FFmpeg', url: 'https://ffmpeg.org', use: 'Reading and cutting audio', license: 'GPL-3.0 (gyan.dev build)' },
   { name: 'uv and Python 3.12', url: 'https://github.com/astral-sh/uv', use: 'Setting up the engine', license: 'MIT or Apache-2.0; PSF License' },
   { name: 'NVIDIA CUDA libraries', url: 'https://developer.nvidia.com/cuda-toolkit', use: 'Using the graphics card', license: 'NVIDIA Software License' },
