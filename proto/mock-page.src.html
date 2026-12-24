@@ -1,0 +1,154 @@
+<!doctype html>
+<!-- Go to a typed page, mock (Board). Built by `node proto/build.mjs page` into mock-page.html, on the app's own CSS and the reader's
+     real markup. The text is A Scandal in Bohemia (LibriVox, public domain) and stays where it is; the page numbers are Dune's.
+     URL: ?state=rest|edit|past|waiting|moved  &look=number|button  &page=black|graphite|sepia|paper -->
+<html lang="en" data-iconset="solid" data-density="comfortable" data-v="A" data-focus="off" data-layout="lines" data-fs="off" data-bright="sentence" data-font="mono" data-voices="on" data-neg="on" data-chrome="on" data-covers="on" data-leds="on" data-dots="on" data-keylabels="on" data-readout="on" data-ruler="on" data-sidepanel="on" data-guessed="on" data-accent="yellow" data-rail="on" data-page="black" data-theme="dark" data-look="number" style="--band: 192px; --dim: 0.6; --glow: 1.5; --trail: 4s; --word-size: 56px; --side: 0.4; --read-size: 20px; --wash: 13%; --col-w: 1; --hero: 112px; --read-lh: 32px;">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema go to page (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+/* everything from here to "mock only" goes to the app (styles/stark.css) */
+/* the number is the way in; its face reaches 8 px to the left so the digits stay on the panel's edge, and nothing moves when
+   it turns into a field */
+.s-page-row { display: flex; align-items: center; height: 32px; margin-left: -9px; font-family: var(--font-mono); font-size: 18px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.s-page-no { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.s-page-no .icon { opacity: 0; color: var(--color-text-muted); }
+.s-page-no:is(:hover, :focus-visible) .icon { opacity: 1; }
+.s-page-no:hover { background: var(--color-raised); }
+.s-page-no:focus-visible, .s-page-in:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.s-page-in { box-sizing: border-box; width: 64px; height: 32px; padding: 0 8px; border: 1px solid var(--color-control-border); border-radius: 6px; background: var(--color-sunken); color: var(--color-text); font: inherit; }
+.s-page-in[aria-invalid="true"] { border-color: var(--color-negative); }
+.s-page-row > .of { margin-left: 8px; white-space: nowrap; }
+.stark .s-side .s-page-row > .btn.btn-sm { --btn-text-inset: 8px; margin-left: auto; min-width: 0; min-height: 32px; height: 32px; font-size: 14px; }
+.s-page-say { display: flex; gap: 8px; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--color-text); }
+.s-page-say .icon { flex: none; color: var(--color-negative); }
+/* mock only */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; } body > svg { position: absolute; width: 0; height: 0; }
+.fn-mock { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); white-space: nowrap; }
+.fn-mock select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; height: 24px; }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div class="app stark s-reader" data-screen="listen" style="--book: var(--color-violet);"><div class="title-bar"><div class="title-bar-start"><svg class="icon title-bar-icon" aria-hidden="true"><use href="#i-file-text"></use></svg><span class="title-bar-name">Fonema</span></div><div class="fn-mock">MOCK <label>way in <select name="look"><option value="number">the number<option value="button">a button</select></label><label>state <select name="state"><option value="rest">resting<option value="edit">typing<option value="past">no such page<option value="waiting">not transcribed yet<option value="moved">after the jump</select></label><label>page <select name="page"><option value="black">black<option value="graphite">graphite<option value="sepia">sepia<option value="paper">paper</select></label></div><div class="title-bar-end"><span class="caps"><button class="cap" aria-label="Full screen" title="Full screen (F11)"></button><button class="cap" aria-label="Minimize"></button><button class="cap" aria-label="Maximize"></button><button class="cap close" aria-label="Close"></button></span></div></div><header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span><nav class="s-nav" aria-label="Screens"><button class="" title="Library"><span class="s-nav-t">Library</span></button><button class="on long" aria-current="page" title="Sir Arthur Conan Doyle · archive.org"><span class="s-nav-t">01 - A Scandal in Bohemia</span></button></nav><span class="grow"></span><nav class="s-nav" aria-label="Mode"><button class="on" aria-current="page" title="Listen"><span class="s-nav-t">Listen</span></button><button class="" title="Read"><span class="s-nav-t">Read</span></button></nav><div class="bar-tools"><div class="look-wrap"><label class="s-find s-find-book"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"></use></svg><input placeholder="Find in book" aria-label="Find in book" value=""><kbd>CTRL F</kbd></label></div><div class="look-wrap"><button class="btn btn-ghost btn-sm btn-icon" aria-label="Reading look" aria-expanded="false"><svg class="icon " aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg></button></div><div class="look-wrap"><button class="btn btn-ghost btn-sm btn-icon" id="marks" aria-label="Marks" title="Marks" aria-expanded="false"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"></use></svg></button></div><button class="btn btn-ghost btn-sm btn-icon" aria-label="Settings"><svg class="icon " aria-hidden="true"><use href="#i-settings"></use></svg></button></div></header><div class="work"><aside class="rail"><div class="rail-head s-k"><span>Parts</span><span>03</span></div><ol class="chapters thin-scroll"><li><button class="chap cur" aria-current="true"><span class="num">01</span><span class="chap-name tnum">0:00 – 30:00</span><small class="chap-len tnum">30m</small></button></li><li><button class="chap"><span class="num">02</span><span class="chap-name tnum">30:00 – 1:00:00</span><small class="chap-len tnum">30m</small></button></li><li><button class="chap"><span class="num">03</span><span class="chap-name tnum">1:00:00 – 1:05:06</span><small class="chap-len tnum">5m</small></button></li></ol></aside><div class="reader-cell"><section class="page-r thin-scroll" aria-label="Book text" tabindex="0" data-quiet="1"><div class="col"><p class="ch-label">Sir Arthur Conan Doyle · part 1 of 3</p><h2 class="ch-title">01 - A Scandal in Bohemia</h2><div class="lines"></div><div class="catch" data-caught="true" hidden=""><svg class="icon " aria-hidden="true"><use href="#i-sparkles"></use></svg><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about 10 s. Your GPU is on 1:05:06.</small></span></div></div></section><div class="rsvp" aria-live="off"><div class="rsvp-top"><div class="recap" hidden=""><p class="recap-k">Just said</p><div class="recap-lines"></div><div class="recap-foot"><span class="muted"><span data-foot="true">Starts again in </span><b class="tnum" data-left="true">3 s</b></span><button class="btn btn-sm"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pause"></use></svg> Stay paused</button></div><div class="drain"><span data-drain="true"></span></div></div></div><div class="rsvp-word"><span class="pre"><span class="past">silhouette against  </span><span>t</span></span><span class="piv">h</span><span class="post"><span>e</span><span class="next">  blind. He</span></span></div><div class="rsvp-bot"><button class="wvoice" data-vi="0" title="Rename or recolor this voice"><span class="vdot" style="--tone: var(--color-info);"></span><span data-wvoice="true">Narrator</span></button></div></div></div><aside class="s-side"><span class="gen s-side-cover" aria-hidden="true" style="--tone: var(--color-violet);"><i></i><span>A Scandal in Bohemia</span><span>Doyle</span></span><div><span class="s-k">Book</span><b class="tnum"><span data-cpos="true">4:54</span> / 1:05:06</b></div><div class="s-side-page"><span class="s-k">Page</span><div id="pg"></div></div><div><span class="s-k">Voices here</span><div class="s-vc"><button data-vi="0" title="Rename or recolor this voice" style="--c: var(--color-info);">Narrator<em>100%</em></button></div></div><div><span class="s-k">Match</span><b>90%</b></div></aside></div><footer class="player s-player"><div class="scrub s-scrub" tabindex="0" role="slider" aria-label="Place in the book" aria-valuemin="0" aria-valuemax="3907" aria-valuenow="0" aria-valuetext="0:00 of 1:05:06" title="Drag to move through the book"><span class="mk-ticks" aria-hidden="true"></span><span class="ready" style="width: 100%;"></span><span class="done" data-done="true" style="width: 7.54%;"></span><span class="head" data-head="true" style="left: 7.54%;"></span></div><div class="who"><button class="now-voice" data-vi="0" title="Rename or recolor this voice"><span class="vdot" style="--tone: var(--color-info);"></span><b data-voice="true">Narrator</b><svg class="icon icon-sm ve-pen" aria-hidden="true"><use href="#i-pencil"></use></svg></button><span class="s-k">01 - A Scandal in Bohemia · <span class="tnum" data-pos="true">4:54</span></span></div><div class="s-keys"><button class="s-key" aria-label="Back 15 seconds"><svg class="icon " aria-hidden="true"><use href="#i-undo-2"></use></svg><small>-15S</small></button><button class="s-key go" aria-label="Play"><svg class="icon " aria-hidden="true"><use href="#i-play"></use></svg><small>PLAY</small></button><button class="s-key" aria-label="Forward 15 seconds"><svg class="icon " aria-hidden="true"><use href="#i-redo-2"></use></svg><small>+15S</small></button><button class="s-key mk-key" aria-label="Bookmark this line; hold to highlight the sentence" title="Tap: bookmark this line. Hold, or press H: highlight the sentence"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"></use></svg><small>MARK</small></button><span class="s-sleep-wrap"><button class="s-key led" aria-label="Sleep timer" aria-expanded="false" title="Sleep timer"><svg class="icon " aria-hidden="true"><use href="#i-moon"></use></svg><small class="">SLEEP</small></button></span>            <button class="s-key led on" aria-label="Keep screen on while playing" aria-pressed="true" title="Keep screen on while playing"><svg class="icon " aria-hidden="true"><use href="#i-sun"></use></svg><small>SCREEN</small></button></div><div class="s-r"><button class="s-read-btn" aria-label="Speed" title="Click for the next speed"><span class="s-k">Speed</span><b>1.0×</b></button><span><span class="s-k">Left</span><b class="tnum" data-rest="true">01:00:12</b></span><span class="vol"><span class="s-k">Volume</span><input class="range" min="0" max="100" aria-label="Volume" type="range" value="70"></span><span class="sync" title="Your place is saved in the books folder"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>Saved</span></div></footer></div>
+<script>
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], q = new URLSearchParams(location.search), html = document.documentElement;
+const ic = (n, c = 'icon-sm') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t) % 60).padStart(2, '0')}`;
+const LINES = [
+{"t":120.88,"ind":2,"w":[["strong",120.88,121.52],["emotion",121.52,122.48],["in",122.48,122.8],["a",122.8,123.12],["nature",123.12,123.76],["such",123.76,124.16],["as",124.16,124.48],["his.",124.48,125.04]]},
+{"t":125.04,"ind":0,"w":[["And",125.04,125.28],["yet",125.28,125.6],["there",125.76,126.08],["was",126.08,126.32]]},
+{"t":126.32,"ind":1,"w":[["but",126.32,126.56],["one",126.56,126.8],["woman",126.8,127.2],["to",127.2,127.52],["him,",127.52,127.92]]},
+{"t":127.92,"ind":1,"w":[["and",127.92,128.16],["that",128.16,128.4],["woman",128.4,128.88],["was",128.88,129.04],["the",129.04,129.2],["late",129.2,129.6],["Irene",129.6,130.08,"nm"],["Adler,",130.24,131.12,"nm"]]},
+{"t":131.12,"ind":1,"w":[["of",131.12,131.44],["dubious",131.44,132.32],["and",132.32,132.64],["questionable",132.64,133.6],["memory.",133.6,135.12]]},
+{"t":135.12,"ind":0,"w":[["I",135.12,135.44],["have",135.44,135.68],["seen",135.68,136.08],["little",136.08,136.24],["of",136.24,136.4],["Holmes",136.4,137.04,"nm"],["lately.",137.04,137.6]]},
+{"t":137.6,"ind":0,"w":[["My",137.6,137.84],["marriage",137.84,138.16],["had",138.16,138.32],["drifted",138.32,138.8],["us",139.44,139.68],["away",139.68,140.08],["from",140.08,140.32],["each",140.32,140.64],["other,",140.64,141.2]]},
+{"t":141.2,"ind":1,"w":[["my",141.2,141.52],["own",141.52,142],["complete",142,142.48],["happiness",142.48,143.28],["and",143.28,143.44],["the",143.44,143.6],["home",143.6,143.92],["centered",144.16,144.88],["interests",144.88,145.68]]},
+{"t":145.68,"ind":2,"w":[["which",145.68,146],["rise",146,146.64],["up",146.64,146.96],["around",146.96,147.52],["the",147.52,147.84],["man",147.84,148.16]]},
+{"t":148.16,"ind":2,"w":[["who",148.16,148.48],["first",148.48,148.8],["finds",148.8,149.2],["himself",149.2,149.84],["master",149.84,150.4],["of",150.4,150.64],["his",150.64,150.88],["own",150.88,151.2],["establishment",151.2,152.32]]},
+{"t":152.64,"ind":2,"w":[["were",152.64,152.96],["sufficient",153.12,153.92],["to",153.92,154.24],["absorb",154.24,154.88],["all",154.88,155.2],["my",155.2,155.52],["attentions,",155.52,156.48]]},
+{"t":156.48,"ind":2,"w":[["while",156.48,156.8],["Holmes,",156.8,157.68,"nm"]]},
+{"t":157.68,"ind":2,"w":[["who",157.68,158],["loathed",158,158.64],["every",158.88,159.36],["form",159.36,159.6],["of",159.6,159.84],["society",159.84,160.24],["with",160.24,160.4],["his",161.04,161.36],["whole",161.36,161.84]]},
+{"t":162.08,"ind":2,"w":[["bohemian",162.08,162.96],["soul,",163.28,164]]},
+{"t":164,"ind":2,"w":[["remained",164,164.64],["in",164.64,164.88],["our",164.88,165.12],["lodgings",165.12,165.84],["in",165.84,166.16],["Baker",166.16,166.88,"nm"],["Street.",166.88,168.8,"nm"]]},
+{"t":168.8,"ind":0,"w":[["Buried",168.8,169.52],["among",169.52,169.92],["his",169.92,170.16],["old",170.16,170.56],["books",170.56,170.88]]},
+{"t":171.12,"ind":1,"w":[["and",171.12,171.44],["altering",171.44,172.08],["from",172.08,172.32],["week",172.32,172.72],["to",172.72,172.88],["week",172.88,173.28],["between",173.28,174],["cocaine",174,174.72]]},
+{"t":175.04,"ind":2,"w":[["and",175.04,175.36],["ambition,",175.36,176.56]]},
+{"t":176.56,"ind":2,"w":[["the",176.56,176.88],["drowsiness",176.88,177.76],["of",177.76,177.92],["the",177.92,178.24],["drug",178.24,178.56]]},
+{"t":178.88,"ind":2,"w":[["and",178.88,179.04],["the",179.04,179.28],["fierce",179.28,179.84],["energy",179.84,180.32],["of",180.32,180.48],["his",180.48,180.72],["own",180.72,181.04],["keen",181.04,181.52],["nature.",181.52,182.08]]},
+{"t":182.08,"ind":0,"w":[["He",182.08,182.4],["was",182.8,183.12],["still,",183.12,183.84]]},
+{"t":183.84,"ind":1,"w":[["as",183.84,184.16],["ever,",184.16,184.64]]},
+{"t":184.64,"ind":1,"w":[["deeply",184.64,185.2],["attracted",185.2,185.92],["by",185.92,186.08],["the",186.08,186.32],["study",186.32,186.8],["of",186.8,187.04],["crime,",187.04,187.92]]},
+{"t":187.92,"ind":1,"w":[["and",187.92,188.24],["occupied",188.24,189.12],["his",189.12,189.44],["immense",189.44,190.16],["faculties",190.16,190.88]]},
+{"t":191.12,"ind":2,"w":[["and",191.12,191.36],["extraordinary",191.36,192.4],["powers",192.4,192.96],["of",192.96,193.28],["observation",193.28,194.16],["in",194.4,194.72],["following",194.72,195.36],["out",195.36,195.6],["these",195.6,195.92]]},
+{"t":195.92,"ind":2,"w":[["clues",195.92,196.4],["and",196.64,196.88],["clearing",196.88,197.6],["up",197.6,197.84],["those",197.84,198.24],["mysteries",198.24,199.12]]},
+{"t":199.44,"ind":2,"w":[["which",199.44,199.76],["had",199.76,200.08],["been",200.08,200.32],["abandoned",200.64,201.52],["as",201.52,201.84],["hopeless",201.84,202.72],["by",202.72,202.96],["the",202.96,203.12],["official",203.12,203.76]]},
+{"t":203.76,"ind":2,"w":[["police.",203.76,204.24]]},
+{"t":204.72,"ind":0,"w":[["From",204.72,205.12],["time",205.12,205.44],["to",205.44,205.76],["time",205.76,206],["I",206.16,206.4],["heard",206.4,206.96],["some",206.96,207.2],["vague",207.2,207.84],["account",207.84,208.48]]},
+{"t":208.48,"ind":1,"w":[["of",208.48,208.8],["his",208.8,209.04],["doings,",209.04,209.76]]},
+{"t":209.76,"ind":1,"w":[["of",209.76,210],["his",210,210.24],["summons",210.24,210.72],["to",210.72,210.96],["Odessa",210.96,211.6,"nm"],["in",211.84,212],["the",212,212.16],["case",212.16,212.4],["of",212.4,212.56]]},
+{"t":212.56,"ind":2,"w":[["the",212.56,212.8],["Tripoff",212.8,213.68,"nm"],["murder,",213.92,214.8]]},
+{"t":214.8,"ind":2,"w":[["of",214.8,215.12],["his",215.12,215.44],["clearing",215.44,216.16],["up",216.16,216.4],["of",216.4,216.72],["the",216.72,217.04],["singular",217.04,217.68],["tragedy",217.68,218.48],["of",218.48,218.72]]},
+{"t":218.72,"ind":2,"w":[["the",218.72,218.96],["Atkinson",218.96,219.92,"nm"],["brothers",219.92,220.64],["at",220.64,220.96],["Tricomale,",220.96,222.48,"nm"]]},
+{"t":222.48,"ind":2,"w":[["and",222.48,222.8],["finally",222.8,223.36],["of",223.6,223.92],["the",223.92,224.24],["mission",224.24,224.88]]},
+{"t":224.88,"ind":2,"w":[["which",224.88,225.12],["he",225.12,225.36],["had",225.36,225.6],["accomplished",225.6,226.16],["so",227.12,227.44],["delicately",227.44,228.56]]},
+{"t":228.56,"ind":2,"w":[["and",228.56,228.88],["successfully",228.88,229.92],["for",230.16,230.48],["the",230.48,230.72],["reigning",230.72,231.44],["family",231.44,231.84],["of",231.84,232.08],["Holland.",232.08,233.2,"nm"]]},
+{"t":233.2,"ind":0,"w":[["Beyond",233.2,233.84],["these",233.84,234.16],["signs",234.16,234.56],["of",234.56,234.8],["his",234.8,235.12],["activity,",235.12,235.84]]},
+{"t":235.84,"ind":1,"w":[["however,",235.84,236.56],["which",236.56,236.88],["I",236.88,237.12],["merely",237.12,237.6],["shared",237.6,238.24],["with",238.24,238.48],["all",238.48,238.64]]},
+{"t":260.56,"ind":0,"w":[["Through",260.56,260.88],["Baker",260.88,261.44,"nm"],["Street.",261.44,262.08,"nm"]]},
+{"t":262.08,"ind":0,"w":[["As",262.08,262.4],["I",262.4,262.72],["passed",262.72,263.12],["the",263.12,263.44],["well",263.44,263.76],["remembered",263.76,264.56],["door,",264.56,265.28]]},
+{"t":265.28,"ind":1,"w":[["which",265.28,265.6],["must",265.6,266],["always",266,266.64],["be",266.64,266.88],["associated",266.88,267.76],["in",267.76,268],["my",268,268.24],["mind",268.24,268.48],["with",268.72,268.96]]},
+{"t":268.96,"ind":2,"w":[["my",268.96,269.28],["woeing",269.28,270],["and",270.16,270.4],["with",270.4,270.56],["the",270.56,270.8],["dark",270.8,271.28],["incidents",271.28,271.68],["of",271.68,271.92],["the",271.92,272.08]]},
+{"t":272.08,"ind":2,"w":[["Stoty",272.08,272.8,"nm"],["in",272.96,273.2],["Scarlet,",273.2,274.32,"nm"]]},
+{"t":274.32,"ind":2,"w":[["I",274.32,274.56],["was",274.56,274.88],["seized",274.88,275.44],["with",275.44,275.6],["a",275.6,275.84],["keen",275.84,276.32],["desire",276.32,276.88],["to",276.88,277.12],["see",277.12,277.36]]},
+{"t":277.36,"ind":2,"w":[["Holmes",277.36,277.92,"nm"],["again,",277.92,278.56]]},
+{"t":278.56,"ind":2,"w":[["and",278.56,278.8],["to",278.8,279.04],["know",279.04,279.36],["how",279.36,279.6],["he",279.6,279.84],["was",279.84,280.08],["employing",280.08,280.8],["his",280.8,281.04],["extraordinary",281.04,282]]},
+{"t":282,"ind":2,"w":[["powers.",282,282.8]]},
+{"t":282.8,"ind":0,"w":[["His",282.8,283.2],["rooms",283.2,283.84],["were",283.84,284.08],["brilliantly",284.08,284.96],["lit,",284.96,285.76]]},
+{"t":285.76,"ind":1,"w":[["and",285.76,286.08],["even",286.08,286.4],["as",286.4,286.72],["I",286.72,286.96],["looked",286.96,287.52],["up",287.52,287.68],["I",287.92,288.16],["saw",288.16,288.72],["his",288.72,289.04]]},
+{"t":289.04,"ind":2,"w":[["tall,",289.04,289.92],["spare",289.92,290.56],["figure",290.56,291.12],["pass",291.44,291.76],["twice",291.92,292.48],["in",292.48,292.64],["a",292.64,292.88],["dark",292.88,293.28],["silhouette",293.28,293.84]]},
+{"t":294.08,"ind":2,"w":[["against",294.08,294.48],["the",294.48,294.72],["blind.",294.72,295.6]]},
+{"t":295.6,"ind":0,"w":[["He",295.6,295.92],["was",295.92,296.24],["pacing",296.24,296.96],["the",296.96,297.2],["room",297.2,297.84],["swiftly,",298.24,299.36]]},
+{"t":299.36,"ind":1,"w":[["eagerly,",299.36,300.88],["with",300.88,301.2],["his",301.44,301.76],["head",301.76,302.32],["sunk",302.32,302.88],["upon",302.88,303.44],["his",303.44,303.68],["chest",303.68,304.08]]},
+{"t":304.24,"ind":2,"w":[["and",304.24,304.48],["his",304.48,304.72],["hands",304.72,305.12],["clasped",305.12,305.76],["behind",305.76,306.32],["him.",306.32,306.8]]},
+{"t":306.8,"ind":0,"w":[["To",306.8,307.12],["me",307.12,307.36],["who",307.52,307.76],["knew",307.76,308.16],["his",308.16,308.32],["every",308.32,308.72],["mood",308.72,309.12]]},
+{"t":309.12,"ind":1,"w":[["and",309.12,309.28],["habit,",309.28,310.08]]},
+{"t":310.08,"ind":1,"w":[["his",310.08,310.32],["attitude",310.32,310.88],["and",310.88,311.12],["manner,",311.12,311.6]]},
+{"t":312.08,"ind":1,"w":[["told",312.08,312.56],["their",312.56,312.8],["own",312.8,313.2],["story.",313.2,313.92]]},
+{"t":313.92,"ind":0,"w":[["He",313.92,314.16],["was",314.16,314.4],["at",314.4,314.72],["work",314.72,314.96],["again.",314.96,315.68]]},
+{"t":315.68,"ind":0,"w":[["He",315.68,315.92],["had",315.92,316.24],["risen",316.24,316.8],["out",316.8,317.12],["of",317.12,317.44],["his",317.44,317.76],["drug",317.76,318.08],["created",318.32,318.88],["dreams,",318.88,319.52]]},
+{"t":319.52,"ind":1,"w":[["and",319.52,319.68],["was",319.68,319.92],["hot",319.92,320.16],["upon",320.32,320.64],["the",320.64,320.88],["scent",320.88,321.28],["of",321.28,321.6],["some",321.6,321.84],["new",321.84,322.32]]},
+{"t":322.32,"ind":2,"w":[["problem.",322.32,323.12]]},
+{"t":330.64,"ind":0,"w":[["His",330.64,330.96],["manner",330.96,331.6],["was",331.6,331.92],["not",331.92,332.24,"neg"],["effusive.",332.24,333.2]]},
+{"t":333.2,"ind":0,"w":[["It",333.2,333.36],["seldom",333.36,333.6,"neg"],["was,",334.4,335.12]]}];
+const words = LINES.flatMap((l, li) => l.w.map((w) => ({ li, w: w[0], t0: w[1], c: w[3] ?? '' })));
+$('.lines').innerHTML = '<div class="blk">' + LINES.map((l, li) => `<div class="ln" data-l="${li}" style="--tone:var(--color-info);--ind:${l.ind}"><button class="gut" tabindex="-1" aria-label="Play from ${clock(l.t)}">${clock(l.t)}</button><p class="txt">${words.map((w, i) => ({ ...w, i })).filter((w) => w.li === li).map((w) => `<span class="w ${w.c}" data-i="${w.i}">${esc(w.w)}</span>`).join(' ')} </p></div>`).join('') + '</div>';
+const cur = words.findIndex((w) => w.t0 >= 163);
+$$('.w').forEach((e) => { const i = +e.dataset.i; e.classList.toggle('sp', i <= cur); e.classList.toggle('cs', Math.abs(words[i].li - words[cur].li) < 2); e.classList.toggle('cw', i === cur); });
+$('.ln[data-l="' + words[cur].li + '"]').classList.add('cur');
+$('.ln.cur').scrollIntoView({ block: 'center' });
+
+// Dune's EPUB has pages 3 to 782; here the transcript has reached page 312
+const FIRST = 3, LAST = 782, TOLD = 312;
+let at = 110, was = 0;
+const pg = $('#pg');
+const rest = (focus) => {
+  pg.innerHTML = html.dataset.look === 'button'
+    ? `<div class="s-page-row"><span style="padding-left:9px">${at}</span><span class="of">/ ${LAST}</span></div><button class="btn btn-sm" id="go" style="margin-top:4px">${ic('file-text')} Go to page</button>`
+    : `<div class="s-page-row"><button class="s-page-no" id="go" aria-label="Page ${at} of ${LAST}. Go to a page" title="Go to a page">${at} <span>/ ${LAST}</span>${ic('pencil')}</button></div>`;
+  $('#go').onclick = () => edit();
+  if (focus) $('#go').focus();
+};
+const edit = (value = at, say = '') => {
+  pg.innerHTML = `<div class="s-page-row"><input class="s-page-in" aria-label="Go to page" autocomplete="off" spellcheck="false" value="${esc(String(value))}" ${say ? 'aria-invalid="true" aria-describedby="say"' : ''}><span class="of">/ ${LAST}</span><button class="btn btn-sm">Go</button></div>${say ? `<p class="s-page-say" id="say" role="alert">${ic('triangle-alert')}<span>${say}</span></p>` : ''}`;
+  const i = $('.s-page-in');
+  i.focus(); i.select();
+  i.onkeydown = (e) => { if (e.key === 'Enter') go(i.value); if (e.key === 'Escape') rest(true); };
+  $('.btn', pg).onclick = () => go(i.value);
+};
+const go = (v) => {
+  const n = +v;
+  if (!/^\d+$/.test(v.trim()) || n < FIRST || n > LAST) return edit(v, `This book has pages ${FIRST} to ${LAST}.`);
+  if (n > TOLD) return edit(v, `Page ${n} isn’t transcribed yet. The text reaches page ${TOLD} so far.`);
+  if (n !== at) { was = at; at = n; toast(); }
+  rest(true);
+};
+const toast = () => {
+  $('.ready-toast')?.remove();
+  $('.app').insertAdjacentHTML('beforeend', `<div class="toast flat ready-toast lib-toast" role="status">${ic('check', '')}<div class="toast-body"><p class="toast-title">At page ${at}</p><p>You were at page ${was}.</p></div><div class="toast-side"><button class="btn btn-sm" id="back">Go back</button><button class="toast-close" aria-label="Close" id="x">${ic('x', '')}</button></div></div>`);
+  $('#x').onclick = () => $('.ready-toast').remove();
+  $('#back').onclick = () => { at = was; $('.ready-toast').remove(); rest(true); };
+};
+document.addEventListener('pointerdown', (e) => { if ($('.s-page-in') && !e.target.closest('#pg, .fn-mock')) rest(); });
+const state = (v) => {
+  $('.ready-toast')?.remove();
+  at = 110;
+  if (v === 'edit') edit(); else if (v === 'past') go('900'); else if (v === 'waiting') go('640'); else if (v === 'moved') go('245'); else rest();
+};
+const set = (n, v) => { if (n === 'page') { html.dataset.page = v; html.dataset.theme = v === 'sepia' || v === 'paper' ? 'light' : 'dark'; } else if (n === 'look') html.dataset.look = v; };
+$$('.fn-mock select').forEach((el) => { const v = q.get(el.name) ?? el.value; el.value = v; set(el.name, v); el.onchange = () => { set(el.name, el.value); state($('[name="state"]').value); }; });
+state($('[name="state"]').value);
+</script>
+</body></html>

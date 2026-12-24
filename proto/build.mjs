@@ -1,8 +1,8 @@
-// Builds a mock (node proto/build.mjs help | intro | marks | notes) into proto/mock-<name>.html, one file that opens by double click: the app's CSS, icons and
+// Builds a mock (node proto/build.mjs help | intro | marks | notes | page) into proto/mock-<name>.html, one file that opens by double click: the app's CSS, icons and
 // real content (the clip, the changelog) put inside mock-<name>.src.html. Built files are not kept in the repo.
 import { readFileSync, writeFileSync } from 'node:fs';
 const name = process.argv[2];
-if (!name) { console.error('usage: node proto/build.mjs <help|intro|marks|notes>'); process.exit(2); }
+if (!name) { console.error('usage: node proto/build.mjs <help|intro|marks|notes|page>'); process.exit(2); }
 const read = (p, enc = 'utf8') => readFileSync(new URL(p, import.meta.url), enc);
 const css = ['tokens', 'components', 'mock', 'app', 'stark'].map((n) => read(`../src/styles/${n}.css`)).join('\n');
 
