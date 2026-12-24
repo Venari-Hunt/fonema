@@ -1,14 +1,12 @@
 // Is the Book page exactly the EPUB's page? Opens each page of an unpacked EPUB raw in a headless Edge, at the same width,
 // font and size, and compares where every word stands with the reader's Book page (mock mode must be running, docs/mock.md).
 // node scripts/bookpage.mjs <book id> <folder of the unpacked EPUB> [parts to check, 4] [screenshot.png]
-import { spawn } from 'node:child_process';
+import { openEdge } from './edge.mjs';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
 const [id, dir, parts = '4', png] = process.argv.slice(2);
-const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const TYPES = { '.xhtml': 'application/xhtml+xml', '.html': 'application/xhtml+xml', '.htm': 'application/xhtml+xml', '.css': 'text/css', '.otf': 'font/otf', '.ttf': 'font/ttf', '.woff': 'font/woff', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const raw = createServer((q, r) => {
   const f = join(dir, decodeURIComponent(q.url.split('?')[0]));
@@ -17,8 +15,7 @@ const raw = createServer((q, r) => {
   r.end(readFileSync(f));
 }).listen(0);
 const RAW = `http://localhost:${raw.address().port}/`;
-const port = 9300 + Math.floor(Math.random() * 600);
-const edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'fonema-page-'))}`, 'about:blank'], { stdio: 'ignore' });
+const { edge, port } = openEdge('page');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let t;
 for (let i = 0; i < 80 && !t; i++) { await sleep(100); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page'); } catch { /* starting */ } }

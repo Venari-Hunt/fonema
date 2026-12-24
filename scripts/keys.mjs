@@ -1,7 +1,7 @@
 // Keyboard-only run of every screen in mock mode (docs/mock.md): real Tab, Enter, Esc and arrow keys over DevTools in a
 // headless Edge (muted). Checks that every stop is visible and shows its focus, that Esc closes the top layer and that the
 // focus comes back. node scripts/keys.mjs [folder for screenshots]   (needs `npm run mock` running)
-import { spawn } from 'node:child_process';
+import { AWAKE, openEdge } from './edge.mjs';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,9 +9,7 @@ import { join } from 'node:path';
 const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-keys-'));
 mkdirSync(out, { recursive: true });
 const BASE = 'http://localhost:1430/';
-const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const port = 9300 + Math.floor(Math.random() * 600);
-const edge = spawn(EDGE, ['--headless=new', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'fonema-keys-p-'))}`, 'about:blank'], { stdio: 'ignore' });
+const { edge, port } = openEdge('keys', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93, F10: 121, F11: 122 };
 let failed = 0;

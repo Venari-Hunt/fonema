@@ -2,7 +2,7 @@
 // has notes. Opens them in every layout and in Read mode, and checks the audio, the focus and what closes them.
 // node scripts/notes.mjs [folder for screenshots] [book id] [lines|big|page|word|read]   (needs `npm run mock` running; the parts can
 // run side by side)
-import { spawn } from 'node:child_process';
+import { AWAKE, openEdge } from './edge.mjs';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,9 +11,7 @@ const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-notes-'));
 mkdirSync(out, { recursive: true });
 const [, , , id0 = '', part = ''] = process.argv;
 const BASE = 'http://localhost:1430/';
-const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const port = 9300 + Math.floor(Math.random() * 600);
-const edge = spawn(EDGE, ['--headless=new', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'fonema-notes-p-'))}`, 'about:blank'], { stdio: 'ignore' });
+const { edge, port } = openEdge('notes', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (what, good, more = '') => { if (!good) failed++; console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${good ? '' : ` ${JSON.stringify(more)}`}`); };

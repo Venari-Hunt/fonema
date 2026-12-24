@@ -1,16 +1,11 @@
 // Screenshots of mock mode (docs/mock.md) after clicks, over the Chrome DevTools protocol in a headless Edge (muted).
 // node scripts/shot.mjs <url> <out.png> [step ...]   step: click=<css> | wait=<ms> | key=<Key> | eval=<js> | size=<w>x<h>
 // Example: node scripts/shot.mjs "http://localhost:1430/?open=<id>" sleep.png "click=[aria-label='Sleep timer']" wait=400
-import { spawn } from 'node:child_process';
-import { writeFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { AWAKE, openEdge } from './edge.mjs';
+import { writeFileSync } from 'node:fs';
 
 const [url, out, ...steps] = process.argv.slice(2);
-const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const port = 9300 + Math.floor(Math.random() * 600);
-const profile = mkdtempSync(join(tmpdir(), 'fonema-shot-'));
-const edge = spawn(EDGE, ['--headless=new', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+const { edge, port } = openEdge('shot', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let target;
