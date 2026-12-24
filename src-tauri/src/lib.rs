@@ -17,6 +17,7 @@ mod media;
 mod settings;
 mod setup;
 mod transcribe;
+mod verses;
 mod voices;
 mod xhtml;
 mod ytdlp;

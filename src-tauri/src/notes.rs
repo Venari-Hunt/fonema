@@ -20,6 +20,13 @@ pub enum Mark {
     Loose,
 }
 
+impl Mark {
+    /// A note's text, not a number that leads to it or back.
+    pub fn is_note(self) -> bool {
+        matches!(self, Mark::Note(_) | Mark::Loose)
+    }
+}
+
 /// What each element of the pages is, by its address: the trees must not move while this is used.
 #[derive(Default)]
 pub struct Notes(HashMap<*const Node, Mark>);
