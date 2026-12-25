@@ -5,7 +5,6 @@ html[data-big="on"] [data-screen="listen"] .page-r { --band: max(240px, min(calc
 html[data-big="on"] .col { max-width: none; padding-inline: clamp(24px, 4cqw, 72px); }
 html[data-big="on"] .page-r .lines.bk { max-width: none; }
 html[data-big="on"] .lines { --step: 0.6em; overflow-wrap: anywhere; }
-html[data-big="on"] .lines .gut { display: none; }
 html[data-big="on"] .lines :is(.ln, .voice) { grid-template-columns: minmax(0, 1fr); }
 html[data-big="on"] .lines .voice > span:first-child { display: none; }
 html[data-big="on"] .lines .mk-note { grid-column: 1; }
