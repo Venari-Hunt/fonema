@@ -15,6 +15,7 @@ export const PARTS: Credit[] = [
   { name: 'FFmpeg', url: 'https://ffmpeg.org', use: 'cut', license: 'GPL-3.0 (gyan.dev build)' },
   { name: 'uv and Python 3.12', url: 'https://github.com/astral-sh/uv', use: 'engine', license: 'MIT or Apache-2.0; PSF License' },
   { name: 'NVIDIA CUDA libraries', url: 'https://developer.nvidia.com/cuda-toolkit', use: 'gpu', license: 'NVIDIA Software License' },
+  { name: 'Wiktionary, through Wiktextract', url: 'https://kaikki.org', use: 'meaning', license: 'CC BY-SA 4.0' },
   { name: 'Tauri 2', url: 'https://tauri.app', use: 'window', license: 'MIT or Apache-2.0' },
   { name: 'React', url: 'https://react.dev', use: 'ui', license: 'MIT' },
   { name: 'serde, serde_json', url: 'https://serde.rs', use: 'saving', license: 'MIT or Apache-2.0' },

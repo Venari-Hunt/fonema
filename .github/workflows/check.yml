@@ -50,3 +50,5 @@ jobs:
       # Tauri's build step wants the web build's folder; the tests don't use what is in it
       - run: mkdir -p dist && echo "<!doctype html>" > dist/index.html
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      # the dictionary the app downloads is really there, and can be read
+      - run: cargo test --manifest-path src-tauri/Cargo.toml -- --ignored dictionary_release

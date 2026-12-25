@@ -235,7 +235,7 @@ fn get_zip(url: &str, zip: &str, names: &[&str]) -> Result<(), String> {
 }
 
 /// Takes the named files out of a zip, wherever they sit in it.
-fn unzip(zip: &Path, to: &Path, names: &[&str]) -> Result<(), String> {
+pub fn unzip(zip: &Path, to: &Path, names: &[&str]) -> Result<(), String> {
     let bad = |_| "The download was damaged. Try again.".to_string();
     let mut a = zip::ZipArchive::new(File::open(zip).map_err(|e| e.to_string())?).map_err(bad)?;
     let mut got = 0;

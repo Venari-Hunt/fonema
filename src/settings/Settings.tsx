@@ -14,6 +14,7 @@ import type { SectionId } from './domain/sections';
 import { setAuto } from '../shared/updates';
 import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
 import { refreshSetup, SetupList } from '../shared/setup';
+import { Dictionaries } from './Dictionaries';
 import { plain } from '../shared/errors';
 import { T } from '../text';
 
@@ -149,6 +150,10 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         <h3 className="sec-h">{T.set.h.setup}</h3>
         <div className="list">
           <SetupList repair />
+        </div>
+        <h3 className="sec-h">{T.set.h.words}</h3>
+        <div className="list">
+          <Dictionaries />
         </div>
         {head('sources', T.set.h.sources)}
         <div className="list">

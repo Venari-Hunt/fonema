@@ -147,7 +147,7 @@ export const pt: Text = {
     words: (n) => String(n), // "2 palavras" would break beside the slider, and its row already says what is counted
   },
   set: {
-    h: { reading: 'Leitura', look: 'Aparência', glow: 'Brilho', focus: 'Modo foco', word: 'Uma palavra', transcribing: 'Transcrição', storage: 'Armazenamento', setup: 'Instalação', sources: 'Fontes', sync: 'Sincronização', presence: 'Você ainda está aí', window: 'Janela', updates: 'Atualizações' },
+    h: { reading: 'Leitura', look: 'Aparência', glow: 'Brilho', focus: 'Modo foco', word: 'Uma palavra', transcribing: 'Transcrição', storage: 'Armazenamento', setup: 'Instalação', words: 'Dicionários', sources: 'Fontes', sync: 'Sincronização', presence: 'Você ainda está aí', window: 'Janela', updates: 'Atualizações' },
     wordNote: 'quando o Formato do texto é Uma palavra',
     layout: ['Formato do texto', 'Linhas: uma ideia por linha. Parágrafos: texto corrido. Página do livro: a cara do EPUB. Uma palavra: uma de cada vez.'],
     size: ['Tamanho do texto', 'Em todo formato menos Uma palavra; Ctrl + e Ctrl − mudam durante a leitura'],
@@ -227,7 +227,7 @@ export const pt: Text = {
       h: 'Privacidade e seus dados', file: 'Configurações do Fonema', books: (n) => `${n} livro${s(n)}`,
       saved: (f) => `Salvo em ${f}`, imported: 'Importado. Todas as configurações do arquivo já valem', undone: 'Suas configurações voltaram a ser as de antes',
       here: ['Neste PC.', ' Seus livros, as palavras, vozes, marcas, notas e lugares deles ficam em ', '. Suas configurações ficam em ', '. O motor de transcrição e os modelos de voz que o Fonema baixou ficam em ', ', com um pequeno registro do que o Fonema fez, para relatar erros (sem títulos de livros nem links). A transcrição acontece aqui, na sua placa de vídeo.'],
-      online: ['Na internet.', ' O Fonema não tem conta nem rastreamento, e nunca envia seus livros. Ele só usa a internet para baixar: os links que você adiciona (arquivos de áudio e podcasts direto, outros links pelo yt-dlp), versões novas do Fonema (GitHub) e as partes que ele instala (GitHub, gyan.dev, PyPI e Hugging Face). Quando você busca um podcast pelo nome, ou cola um link do Apple Podcasts, esse nome ou o número do link vai para a lista de podcasts da Apple, e mais nada vai. Com o Login do YouTube ligado, o yt-dlp lê o login do seu navegador neste PC e só o usa no site que pede. Ajuda › Fale com a gente não envia nada: você copia a mensagem, ou abre no GitHub pelo navegador.'],
+      online: ['Na internet.', ' O Fonema não tem conta nem rastreamento, e nunca envia seus livros. Ele só usa a internet para baixar: os links que você adiciona (arquivos de áudio e podcasts direto, outros links pelo yt-dlp), versões novas do Fonema (GitHub), os dicionários, quando você pede um (GitHub), e as partes que ele instala (GitHub, gyan.dev, PyPI e Hugging Face). As palavras que você procura ficam neste PC. Quando você busca um podcast pelo nome, ou cola um link do Apple Podcasts, esse nome ou o número do link vai para a lista de podcasts da Apple, e mais nada vai. Com o Login do YouTube ligado, o yt-dlp lê o login do seu navegador neste PC e só o usa no site que pede. Ajuda › Fale com a gente não envia nada: você copia a mensagem, ou abre no GitHub pelo navegador.'],
       settings: ['Arquivo de configurações', 'Sua aparência, escolhas e etiquetas das marcas, para guardar ou levar a outro PC. As pastas e o login do YouTube ficam de fora'], undoImport: 'Desfazer importação', import: 'Importar…', export: 'Exportar…',
       all: 'Apagar todos os meus dados', allSub: 'Todos os livros e configurações, para a Lixeira', allSize: (books, sz) => `${books} (${sz}) e todas as configurações, para a Lixeira`, delete: 'Apagar…',
       q: 'Apagar todos os seus dados?', go: 'Isto vai para a Lixeira:', everyBook: 'Todos os livros', bookParts: ': áudio, texto do livro, transcrição, nomes das vozes, correções de sincronia, marcadores, destaques, notas e seu lugar',
@@ -244,7 +244,7 @@ export const pt: Text = {
     source: 'Código no GitHub', modelsCap: 'Os modelos que ouvem as palavras e as vozes', model: 'Modelo', does: 'O que faz aqui', credit: 'Crédito e licença', rest: 'Tudo mais de que o Fonema é feito', tools: 'Bibliotecas e ferramentas', part: 'Parte',
     uses: {
       words: 'As palavras e o tempo delas', apart: 'Separar as vozes', run: 'Rodar os modelos', links: 'Pegar o áudio de links', scripts: 'Roda os scripts de que o yt-dlp precisa no YouTube', cut: 'Ler e cortar o áudio', engine: 'Instalar o motor', gpu: 'Usar a placa de vídeo',
-      window: 'Janela, diálogos, atualizações', ui: 'Interface', saving: 'Salvar livros e configurações', game: 'Ver quando um jogo está aberto', epub: 'Ler arquivos EPUB', pdf: 'Ler o texto de PDFs', sample: 'A amostra da apresentação',
+      window: 'Janela, diálogos, atualizações', ui: 'Interface', saving: 'Salvar livros e configurações', game: 'Ver quando um jogo está aberto', epub: 'Ler arquivos EPUB', pdf: 'Ler o texto de PDFs', meaning: 'O que as palavras significam', sample: 'A amostra da apresentação',
     },
     hint: 'Nada é enviado sozinho. O registro não tem títulos de livros nem o nome de usuário do Windows. O que você posta no GitHub é público.', emptyLog: 'O registro ainda está vazio, então a mensagem vai sem ele.', noLog: 'Não deu para ler o registro, então a mensagem vai sem ele. Abrir registros mostra a pasta.',
     write: 'Escreva uma linha antes, para sabermos o que olhar.', copied: (who) => `Copiado. Cole em uma mensagem no Discord para ${who}, ou onde quiser.`, noCopy: 'Não deu para copiar. Abra “Ver a mensagem inteira”, selecione o texto e aperte Ctrl C.',
@@ -351,6 +351,14 @@ export const pt: Text = {
     link: 'Ligar a outro trecho', here: (q) => `Ligar aqui a “${q}”`, stop: 'Cancelar a ligação', list: 'Trechos ligados', to: (where) => `Ligado a ${where}`,
     hand: (q, book) => `Ligando “${q}”, de ${book}`, handSub: 'Selecione o outro trecho, neste livro ou em outro, e escolha Ligar aqui.',
     made: 'Ligados', madeSub: (a, b) => `“${a}” e “${b}”`, gone: 'Ligação removida', go: (book, at) => `Abrir: ${book}, ${at}`, drop: 'Remover esta ligação',
+  },
+  meaning: {
+    h: 'Significado', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q) => `Significado de “${q}”`, names: { pt: 'Dicionário de português', en: 'Dicionário de inglês' },
+    getSub: (mb) => `O Fonema pode procurar palavras sem internet. O dicionário é baixado uma vez só: ${mb} MB.`, get: 'Baixar', getting: 'Baixando…',
+    none: (q) => `“${q}” não está no dicionário`, noneSub: 'Faltam alguns nomes, palavras inventadas e grafias antigas.',
+    setSub: (mb) => `Diz o que uma palavra significa durante a leitura, sem internet · download de ${mb} MB`, here: (mb) => `Neste PC, ${mb} MB`,
+    kinds: { noun: 'substantivo', verb: 'verbo', adj: 'adjetivo', adv: 'advérbio', name: 'nome próprio', phrase: 'expressão', proverb: 'provérbio', intj: 'interjeição', conj: 'conjunção', det: 'determinante', article: 'artigo', pron: 'pronome', prep: 'preposição', prep_phrase: 'locução prepositiva', postp: 'posposição', num: 'numeral', contraction: 'contração', particle: 'partícula', abbrev: 'abreviatura', symbol: 'símbolo', punct: 'pontuação', character: 'letra', prefix: 'prefixo', suffix: 'sufixo', infix: 'infixo', interfix: 'interfixo', circumfix: 'circunfixo', root: 'radical' },
+    tags: { archaic: 'arcaico', obsolete: 'em desuso', dated: 'antiquado', historical: 'histórico', slang: 'gíria', informal: 'informal', colloquial: 'coloquial', formal: 'formal', literary: 'literário', poetic: 'poético', figuratively: 'figurado', vulgar: 'vulgar', derogatory: 'depreciativo', offensive: 'ofensivo', rare: 'raro', regional: 'regional', Brazil: 'Brasil', Portugal: 'Portugal', UK: 'Reino Unido', US: 'EUA', Scotland: 'Escócia', Ireland: 'Irlanda', Australia: 'Austrália' },
   },
   ink: {
     draw: 'Desenhar na página', drawLong: 'Desenhar na página com o mouse ou uma caneta (D)', noWord: 'Uma palavra não tem página para desenhar', bar: 'Desenho', tool: 'Ferramenta', pen: 'Caneta', eraser: 'Borracha', done: 'Pronto', undoKey: 'Ctrl Z', doneKey: 'Esc',

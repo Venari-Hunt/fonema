@@ -47,7 +47,7 @@ const select = async (n) => {
   return row.slice(0, 4).map((w) => w.w.trim()).join(' ');
 };
 const bar = () => run('!!document.querySelector(".link-bar")');
-const LINK = '.mk-links > .btn';
+const LINK = '.mk-links > .btn:last-child';
 
 try {
   await send('Runtime.enable'); await send('Page.enable'); await size(1920, 1080);

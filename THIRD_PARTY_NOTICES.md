@@ -30,6 +30,14 @@ Fonema doesn't ship these: on first start it downloads each one from its own sou
 | [dialogrs](https://github.com/avencera/dialogrs) (with scriptrs and speakrs) | PyPI | Apache-2.0 |
 | NVIDIA CUDA libraries (cuBLAS, NVRTC, runtime, cuDNN) | PyPI | NVIDIA Software License Agreement |
 
+## Dictionaries
+
+Downloaded when the reader asks for a word's meaning, from this repository's `dictionary-*` releases (see [docs/dictionary.md](docs/dictionary.md)). They are shortened from Wiktionary and keep its license.
+
+| Part | Made from | License |
+|---|---|---|
+| Portuguese and English dictionaries | [Wiktionary](https://www.wiktionary.org), by its contributors, as extracted by [Wiktextract](https://kaikki.org) (Tatu Ylonen) | CC BY-SA 4.0 |
+
 ## Models
 
 Downloaded from Hugging Face on the first transcription.

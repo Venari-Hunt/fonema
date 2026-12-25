@@ -27,6 +27,8 @@ type P = {
   books: Book[];
   /** goes to a linked passage, in this book or another */
   openEnd: (to: End) => void;
+  /** looks the words [from, to) up; null = these can't be */
+  meaning: (from: number, to: number) => { text: string; open: () => void } | null;
 };
 
 const OWN = '.mk-bar, .mk-pen, .mk-fold, .mk-note, .ink, .toast, .s-key, .menu, input, textarea';
@@ -35,7 +37,7 @@ const same = (a: Mark | undefined, b: Mark | null) => (!a || !b ? !a && !b : a.l
 const labelOf = (id: string) => getLabels().list.find((l) => l.id === id);
 
 /** Marks in the reader: drawn on the page, made from selected words, the H key or the MARK key, changed in a bar. */
-export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page, eng, play, books, openEnd }: P) {
+export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page, eng, play, books, openEnd, meaning }: P) {
   const { words, lines } = shaped;
   const labels = useLabels();
   // by content: every saved place sends a new book object, and new marks would draw the part again
@@ -170,8 +172,11 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const unlink = (m: Mark, to: End) => {
     Promise.all(unlinked(endOf(now(m)), to).map((e) => api.updateBook(e.book.id, { mark: e.mark }))).then(() => say({ title: T.links.gone, sub: T.links.madeSub(short(m.text), short(to.mark.text)), undo: () => { api.updateBook(book.id, { mark: linkedTo(now(m), to) }).catch(failed); } }), failed);
   };
-  const act = async (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove' | 'link' | 'unhold') => {
+  const spot = current && placed.find((p) => p.m.id === current.id && current.kind === 'highlight');
+  const asked = !open ? null : 'from' in open ? meaning(open.from, open.to) : spot ? meaning(spot.from, spot.to) : null;
+  const act = async (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove' | 'link' | 'unhold' | 'meaning') => {
     if (!open) return;
+    if (what === 'meaning') { asked?.open(); return; }
     const text = current ? current.text : 'from' in open ? words.slice(open.from, open.to).map((w) => w.w).join(' ') : '';
     if (what === 'copy') { navigator.clipboard.writeText(text).catch(() => {}); shut(); }
     if (what === 'note' && 'from' in open) { const { from, to } = open; const m = await make(from, to, getLabels().last, false); if (m) edit(m.id, true); }
@@ -229,12 +234,13 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     // the pencil shows while the pointer is on any line of its highlight
     let lit = '';
     const over = (e: MouseEvent) => {
-      const id = (e.target as Element).closest<HTMLElement>('.mk-h')?.dataset.m ?? '';
+      const id = e.type === 'mouseleave' ? '' : (e.target as Element).closest<HTMLElement>('.mk-h')?.dataset.m ?? '';
       if (id === lit) return;
       lit = id;
       p?.querySelectorAll<HTMLElement>('.mk-h').forEach((x) => x.classList.toggle('mk-on', x.dataset.m === id));
     };
     p?.addEventListener('mouseover', over);
+    p?.addEventListener('mouseleave', over);
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('pointerup', up);
     // before fullscreen.ts and the reader hear Esc: it closes only the bar
@@ -246,6 +252,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
       window.removeEventListener('keydown', key, true);
       p?.removeEventListener('scroll', scroll);
       p?.removeEventListener('mouseover', over);
+      p?.removeEventListener('mouseleave', over);
     };
   }, [page, eng, shut]);
 
@@ -348,8 +355,8 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   );
   const layer = (
     <>
-      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} held={inHand ? { text: inHand.mark.text, own: false } : undefined} />}
-      {open && 'id' in open && current && <MarkBar key={open.id} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act}
+      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} meaning={asked?.text} held={inHand ? { text: inHand.mark.text, own: false } : undefined} />}
+      {open && 'id' in open && current && <MarkBar key={open.id} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act} meaning={asked?.text}
         links={linksOf(current)} onOpen={(l) => { shut(); openEnd(l); }} onUnlink={(l) => unlink(current, l)} held={inHand ? { text: inHand.mark.text, own: inHand.book.id === book.id && inHand.mark.id === current.id } : undefined} />}
       {news && <MarkToast news={news} onClose={closeNews} />}
     </>

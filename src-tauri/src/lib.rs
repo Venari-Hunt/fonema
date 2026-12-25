@@ -4,6 +4,7 @@ mod sync;
 mod busy;
 mod compress;
 mod data;
+mod dictionary;
 mod direct;
 mod epub;
 mod feed;
@@ -719,6 +720,10 @@ pub fn run() {
             log::log_screen_error,
             log::windows_version,
             log::open_link,
+            dictionary::dictionaries,
+            dictionary::get_dictionary,
+            dictionary::drop_dictionary,
+            dictionary::look_up,
             list_books,
             get_book,
             audio_path,

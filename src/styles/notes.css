@@ -26,3 +26,18 @@
 .fn-body:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: 0 0 11px 11px; }
 /* One word shows no running text: the number waits beside the voice until two sentences have passed */
 .fn-word { margin-left: 16px; vertical-align: middle; } .fn-word[hidden] { display: none; } .fn-word[aria-expanded="true"] { border-color: var(--color-accent-ink); }
+/* what a word means (docs/dictionary.md): the words asked about stay marked in the text, by a line as well as by the color */
+.stark .lines .w.asked { border-radius: 4px; background: color-mix(in srgb, var(--color-accent-ink) 20%, transparent); color: var(--color-text) !important; opacity: 1 !important; text-decoration: underline 2px var(--color-accent-ink); text-underline-offset: 0.2em; }
+.mean + .mean { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.mean h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; font: 600 1.15em/1.4 var(--font-family); }
+.mean h3 small { font: 400 max(13px, 0.75em)/1.4 var(--font-family); color: var(--color-text-muted); }
+.fn-body .mean-p { margin: 8px 0 0; font-size: max(13px, 0.8em); font-weight: 600; color: var(--color-text-muted); }
+.fn-body .mean-f { color: var(--color-text-muted); font-size: max(13px, 0.85em); } .mean-f b { color: var(--color-text); font-weight: 600; }
+.fn-body .mean-t { margin: 0; font-weight: 600; }
+.mean ol { margin: 0; padding: 0 0 0 1.5em; } .mean ol.one { padding: 0; list-style: none; }
+.mean li + li { margin-top: 4px; } .mean li::marker { color: var(--color-text-muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.mean li i { color: var(--color-text-muted); }
+.mean-get .btn { margin-top: 12px; }
+.mean-err { display: flex; align-items: center; gap: 8px; color: var(--color-negative-ink, var(--color-negative)); }
+.mean-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 16px 4px 4px; border-top: 1px solid var(--color-border); font: 400 13px/20px var(--font-family); color: var(--color-text-muted); }
+.mean-foot small { font-size: 13px; }

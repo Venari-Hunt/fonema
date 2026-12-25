@@ -106,7 +106,7 @@ try {
   ok('the pencil shows from any line of the highlight', (await run('getComputedStyle(document.querySelector(".mk-pen")).opacity')) === '1');
   await click(w.x + 4, w.y + 8);
   ok('a click on a highlighted word plays from it', Math.abs((await time()) - (await run(`(await_ => await_)(window.__TAURI_INTERNALS__.invoke("get_words", { id: window.bookId, from: ${a + 1} }).then((x) => x[0][1]))`))) < 0.3);
-  await sleep(300);
+  await mouse('mouseMoved', 4, 500, { button: 'none', buttons: 0 }); await sleep(400);
   let pen = await rect('document.querySelector(".mk-pen")');
   ok('unseen, the pencil is not in the way', await run(`document.elementFromPoint(${pen.x + 12}, ${pen.y + 12}).closest('.mk-pen') === null`));
   // from the highlight to it, as a hand moves
