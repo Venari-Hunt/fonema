@@ -15,7 +15,7 @@ html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:h
 .stark .title-bar { background: transparent; }
 
 .s-k { font-family: var(--font-mono); font-size: 10.5px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); }
-.stark button { font: inherit; color: inherit; }
+.stark button:where(:not(.btn)) { font: inherit; color: inherit; }
 
 /* top row: logo square, nav with lights, find, add */
 .stark .s-top { gap: 36px; padding: 0 var(--pad-x); }
@@ -39,8 +39,10 @@ html[data-leds="off"] .s-nav button::before { display: none; }
 .s-find input::placeholder { color: var(--color-text-muted); }
 .s-find kbd { flex: none; font-family: var(--font-mono); font-size: 10px; color: var(--color-text-muted); }
 .s-find-book { width: 220px; }
-.s-add { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 7px 16px; border: 1px solid var(--color-text); border-radius: var(--radius-pill); background: none; cursor: pointer; }
-.s-add:hover { background: color-mix(in srgb, var(--color-text) 8%, transparent); }
+/* the shared button's face, as high as the find box beside it */
+.stark .s-add { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--btn-r); background: var(--btn-fill); font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.stark .s-add:hover { background: color-mix(in srgb, var(--color-text) 8%, var(--btn-fill)); }
+.stark .s-add:active { background: color-mix(in srgb, var(--color-text) 14%, var(--btn-fill)); }
 
 /* library: hero book on the left, the book list on the right */
 .s-lib { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; padding: 28px var(--pad-x) 0; min-height: 0; }
@@ -338,8 +340,8 @@ html[data-rail="off"][data-sidepanel="off"] .stark .work { grid-template-columns
   --color-accent-hover: color-mix(in srgb, var(--c-accent) 85%, var(--c-text)); --color-accent-pressed: color-mix(in srgb, var(--c-accent) 85%, var(--c-page, #000));
   --color-accent-soft: color-mix(in srgb, var(--c-accent) 18%, var(--color-surface));
 }
-/* Back to now floats over the text, so it gets a solid face: the see-through outline look let the words show through
-   and it got lost on Sepia and Paper (Dudu, 2026-12-22). Selector matches components.css's outline rule so it wins. */
-:root:not([data-style="flat"]) .btn.back-now:not(.btn-primary):not(.btn-key):not(.btn-ghost):not(.btn-danger) { --btn-bg: var(--color-raised); }
+/* Back to now floats over the text, so it gets a solid face: a see-through one let the words show through and it got lost on
+   Sepia and Paper (Dudu, 2026-12-22) */
+.btn.back-now { --btn-bg: color-mix(in srgb, var(--color-text) 11%, var(--color-void)); }
 /* the Reading look panel ends above the player and scrolls (it ran under the player, and off a 1280×800 window) */
 .stark .look:not(.find) { max-height: calc(100vh - var(--title-bar-h) - 64px - 104px - 16px); overflow-y: auto; }

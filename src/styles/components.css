@@ -348,25 +348,24 @@ body {
 :root:not([data-style="flat"]) .list-row:not(.no-lead) + .list-row:not(.no-lead)::before { left: calc(var(--space-lg) + 2.25rem + var(--space-md)); }
 :root:not([data-style="flat"]) .table td { border-top-color: var(--color-rule); }
 
-/* Buttons: no outline on secondary (the label identifies them); press shrinks slightly, no layout shift */
-:root:not([data-style="flat"]) .btn { --btn-border: transparent; }
-:root:not([data-style="flat"]) .btn:not(.btn-primary):not(.btn-key):not(.btn-ghost):not(.btn-danger) { --btn-bg: transparent; --btn-border: var(--color-control-border); border-radius: var(--radius-pill); }
-:root:not([data-style="flat"]) .btn:not(.btn-primary):not(.btn-key):not(.btn-ghost):not(.btn-danger):active { transform: scale(0.96); }
-:root:not([data-style="flat"]) .btn-danger { --btn-border: var(--color-control-border); border-radius: var(--radius-pill); }
-:root:not([data-style="flat"]) .btn:active { transform: scale(0.98); }
-:root:not([data-style="flat"]) .btn { transition: background var(--motion-fast) var(--motion-ease-out), transform var(--motion-fast) var(--motion-ease-out); }
-/* Pill button padding (docs/design-practices.md L9, reel DgQdaYhCFeA): text inset = wanted edge room - (1 - pi/4) x real radius (half the height, never 999px);
-   the icon gets a margin on first-child / last-child that makes it concentric with the round end, so it works at either end or alone. */
-:root:not([data-style="flat"]) .btn:not(.btn-ghost):not(.btn-icon) {
-  --btn-h: var(--size-control); --btn-edge: var(--space-lg);
-  --btn-text-inset: calc(0.6 * var(--btn-h) - var(--comp-border-hair)); /* M3 pill: 40 tall = 24 sides */
-  --btn-icon-edge: calc(-0.2 * var(--btn-h)); /* icon side 0.4 x height = 2/3 of the text side (M3 16/24, Atlassian 8/12) */
-  padding-inline: var(--btn-text-inset);
-}
-:root:not([data-style="flat"]) .btn-sm:not(.btn-ghost):not(.btn-icon) { --btn-h: var(--size-control-sm); --btn-edge: var(--space-md); }
+/* Buttons (owner, 2026-12-24, option A of mock-neutral-button-options; replaces the outlined pill, "starting to look hideous"): a quiet
+   filled face with small corners, no outline, as high as a field. The fill is see-through, so it stands one step above any surface; a
+   button that floats over text sets a solid --btn-bg. Main and danger buttons share the shape. A button's edge needs no contrast of its
+   own while its label is readable (Fluent 2). :where() keeps these as weak as .btn, so a screen can still adjust one. The transparent border shows in Windows High Contrast. */
+:root { --btn-h: 32px; --btn-r: var(--space-sm); --btn-fill: color-mix(in srgb, var(--color-text) 11%, transparent); }
+:root[data-density="compact"] { --btn-h: 28px; }
+@media (pointer: coarse) { :root { --btn-h: 44px; --btn-r: var(--space-md); } }
+:where(:root:not([data-style="flat"])) .btn { --btn-bg: var(--btn-fill); --btn-border: transparent; transition: background var(--motion-fast) var(--motion-ease-out), transform var(--motion-fast) var(--motion-ease-out); }
+:where(:root:not([data-style="flat"])) .btn:is(.btn-ghost, .btn-danger-text) { --btn-bg: transparent; }
+:where(:root:not([data-style="flat"])) .btn:where(:not(.btn-icon)) { min-width: 48px; min-height: var(--btn-h); padding-inline: var(--space-md); border-radius: var(--btn-r); font-weight: 500; }
+@media not (pointer: coarse) { :where(:root:not([data-style="flat"])) .btn:where(:not(.btn-icon)) { font-size: 14px; line-height: 20px; } }
+:where(:root:not([data-style="flat"])) .btn:not(.btn-primary):not(.btn-key):not(.btn-danger):active:not(:disabled) { background: color-mix(in srgb, var(--color-text) 14%, var(--btn-bg)); }
+:where(:root:not([data-style="flat"])) .btn:active:not(:disabled) { transform: scale(0.97); }
+/* an icon's drawing stops short of its box: 2 px less room on its side looks even */
+:where(:root:not([data-style="flat"])) .btn:not(.btn-icon):not(.icon-after) > .icon:first-child { margin-inline-start: -2px; }
 /* Labels are bare text nodes, which :last-child ignores, so a leading icon is also :last-child: the end margin needs .icon-after (icon after the label). */
-:root:not([data-style="flat"]) .btn:not(.btn-ghost):not(.btn-icon):not(.icon-after) > .icon:first-child { margin-inline-start: var(--btn-icon-edge); }
-:root:not([data-style="flat"]) .btn.icon-after:not(.btn-ghost):not(.btn-icon) > .icon:last-child { margin-inline-end: var(--btn-icon-edge); }
+:where(:root:not([data-style="flat"])) .btn.icon-after:not(.btn-icon) > .icon:last-child { margin-inline-end: -2px; }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-style="flat"])) .btn:active:not(:disabled) { transform: none; } }
 
 /* Type: large page title, tighter heading tracking */
 .page-title { margin: 0; font-size: var(--type-display-size); line-height: var(--type-display-line); font-weight: var(--type-display-weight); }
@@ -962,7 +961,7 @@ input[type="range"].range:disabled { opacity: var(--state-disabled-content); cur
 .btn-sm.morph .morph-row { padding-inline: var(--space-md); }
 .morph-row.in, .morph-row.out { opacity: 0; }
 .morph-row.out { transition-duration: 160ms; }
-.btn.morph:is(.busy, .done, .fail, .undone), .btn.morph:is(.busy, .done, .fail, .undone):hover { background: var(--color-raised); border-color: var(--color-control-border); color: var(--color-text); cursor: default; transform: none; }
+.btn.morph:is(.busy, .done, .fail, .undone), .btn.morph:is(.busy, .done, .fail, .undone):hover { background: var(--btn-fill); border-color: transparent; color: var(--color-text); cursor: default; transform: none; }
 .btn.morph:is(.busy, .done, .fail, .undone) .icon { color: currentColor; }
 .btn.morph.undone { color: var(--color-text-muted); }
 .btn.morph.done .morph-ok { color: var(--color-positive); }
@@ -1058,8 +1057,6 @@ html[data-fs="on"] .title-bar { height: 0; overflow: hidden; visibility: hidden;
 .toast .toast-title { flex: 1 1 100%; width: 100%; margin: 0; font-weight: 600; }
 .toast.flat:is(.tone-positive, .tone-negative, .tone-warning, .tone-info) .toast-title { color: var(--tone); }
 .toast-title + p { color: var(--color-text-muted); }
-.toast.flat .toast-side .btn { background: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); }
-.toast.flat .toast-side .btn:hover { background: color-mix(in srgb, var(--color-text) 24%, var(--color-surface)); }
 .toast-close { display: inline-grid; place-items: center; flex: none; width: var(--size-control-sm); height: var(--size-control-sm); padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-muted); cursor: pointer; }
 .toast-close:hover { background: color-mix(in srgb, var(--color-text) 18%, var(--color-surface)); color: var(--color-text); }
 .toast-close:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 2px; }
