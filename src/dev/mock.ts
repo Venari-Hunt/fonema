@@ -8,6 +8,7 @@
  * ?fail=<text> makes the first two books failed with that error (the first without audio), ?link=<text> is the error a link
  * look-up gives (?link=ok finds one),
  * ?show finds a podcast show behind every link (?show=long a very long one, =book a LibriVox book, =slow answers after 2 s), and every name finds shows but "nothing",
+ * ?edition has the other edition of each book that has an edition.json,
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
@@ -36,6 +37,9 @@ const wordsOf = async (id: string) => {
 };
 const book = (id: string) => books.find((b) => b.id === id)!;
 
+const kept = new Map<string, unknown>();
+const editionOf = (id: string) => fetch(`/mock-books/${encodeURIComponent(id)}/edition.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+if (q.has('edition')) for (const b of books) b.edition = (await editionOf(b.id))?.title;
 const dicts = new Set(q.has('dict') && q.get('dict') !== 'fail' ? ['pt', 'en'] : []);
 const dictList = () => [['pt', 74e6], ['en', 166e6]].map(([lang, bytes]) => ({ lang, bytes: dicts.has(lang as string) ? bytes : 0 }));
 
@@ -121,6 +125,12 @@ mockIPC(async (cmd, args) => {
       return q.get('log') === 'empty' ? [] : ['2026-12-23 09:41:02 start 0.0.0-mock', '2026-12-23 09:41:10 book 3f2a: opened', '2026-12-23 09:52:18 book 9c01: added from a link', '2026-12-23 09:52:41 book 9c01: downloading failed (try 1): HTTP Error 403: Forbidden'];
     case 'windows_version': return 'Windows 11 (26300)';
     case 'open_link': (window as unknown as { mockLink: unknown }).mockLink = a.url; return null;
+    // the other edition: edition.json in a book's folder is what picking any file gives (?edition = already picked); its pairs stay in this page
+    case 'set_edition': { await new Promise((r) => setTimeout(r, 400)); const e = await editionOf(a.id as string); if (!e) throw 'No text was found in this file.'; book(a.id as string).edition = e.title; void emit('book', { ...book(a.id as string) }); return book(a.id as string); }
+    case 'drop_edition': book(a.id as string).edition = ''; void emit('book', { ...book(a.id as string) }); return book(a.id as string);
+    case 'get_edition': return editionOf(a.id as string);
+    case 'get_edition_pairs': return kept.get(a.id as string) ?? null;
+    case 'save_edition_pairs': kept.set(a.id as string, a.pairs); return null;
     // dictionaries: none here at first (?dict = all), a download takes a second (?dict=fail: it fails), words from dictionary.json
     case 'dictionaries': return dictList();
     case 'get_dictionary': await new Promise((r) => setTimeout(r, 1000)); if (q.get('dict') === 'fail') throw 'The download was damaged. Try again.'; dicts.add(a.lang as string); return dictList();

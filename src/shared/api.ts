@@ -1,6 +1,7 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { DictLang, Entry } from '../reader/domain/meaning';
+import type { Paired } from '../reader/domain/editions';
 import type { Doc, Runs } from '../reader/domain/page';
 
 export type Chapter = { title: string; start: number };
@@ -24,6 +25,8 @@ export type Book = {
   marks: Mark[]; openedAt: number; createdAt: number; tone: string;
   /** the collection it is kept in, by name (library/domain/collections.ts) */
   collection?: string;
+  /** the title of the other edition read beside it (reader/components/EditionPanel.tsx) */
+  edition?: string;
   /** cover image file name in the book's folder, empty when the book text had none */
   cover: string;
   /** book text match: share of its words heard (0 = not matched yet), or why it didn't match */
@@ -63,6 +66,10 @@ export type CompressStatus = { now: { book: string; title: string; progress: num
 export type DataInfo = { books: number; bookBytes: number; booksDir: string; settingsDir: string; engineDir: string };
 /** An offline dictionary (docs/dictionary.md); bytes 0 = not on this PC. */
 export type Dictionary = { lang: DictLang; bytes: number };
+/** Another edition of a book: its words, and those a paragraph starts at. */
+export type Edition = { title: string; author: string; words: string[]; paras: number[] };
+/** key: the words of both that it was made for (reader/useEdition.ts) */
+export type KeptPairs = Paired & { key: string };
 export type NewBook = {
   source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];
   textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
@@ -103,6 +110,12 @@ export const api = {
   windowsVersion: () => invoke<string>('windows_version'),
   /** opens a web page (https only) in the browser */
   openLink: (url: string) => invoke<void>('open_link', { url }),
+  /** a file as the other edition of a book, its words, and the pairing kept for it (src-tauri/src/editions.rs) */
+  setEdition: (id: string, path: string) => invoke<Book>('set_edition', { id, path }),
+  dropEdition: (id: string) => invoke<Book>('drop_edition', { id }),
+  edition: (id: string) => invoke<Edition | null>('get_edition', { id }),
+  editionPairs: (id: string) => invoke<KeptPairs | null>('get_edition_pairs', { id }),
+  saveEditionPairs: (id: string, pairs: KeptPairs) => invoke<void>('save_edition_pairs', { id, pairs }),
   dictionaries: () => invoke<Dictionary[]>('dictionaries'),
   getDictionary: (lang: DictLang) => invoke<Dictionary[]>('get_dictionary', { lang }),
   dropDictionary: (lang: DictLang) => invoke<Dictionary[]>('drop_dictionary', { lang }),

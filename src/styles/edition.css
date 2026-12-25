@@ -1,0 +1,27 @@
+/* The other edition beside the text (reader/components/EditionPanel.tsx, docs/editions.md): a column of its own in place of the
+   side panel; under 1380 px the chapter list goes too, for two texts need the room.
+   .work twice: over the columns of a hidden list or side panel */
+html .stark .work.work:has(.ed-panel) { grid-template-columns: 260px minmax(0, 1fr) minmax(0, 42%); --rail-w: calc(-1 * var(--space-sm)); /* Hide edges: the text stays beside its pair */ }
+.work:has(.ed-panel) .s-side { display: none; }
+html[data-rail="off"] .stark .work.work:has(.ed-panel) { grid-template-columns: minmax(0, 1fr) minmax(0, 44%); }
+@media (max-width: 1380px) {
+  html .stark .work.work:has(.ed-panel) { grid-template-columns: minmax(0, 1fr) minmax(0, 44%); }
+  .work:has(.ed-panel) > .rail { display: none; }
+}
+.ed-panel { container-type: size; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--color-rule); font: 14px/20px var(--font-family); }
+.ed-panel .mk-head { transition: opacity 600ms var(--motion-ease-in); }
+.ed-panel .mk-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-say { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 24px; color: var(--color-text); } .ed-say.bad { color: var(--color-negative); }
+/* it fades at both ends, and has room there, so any passage can stand beside its place */
+.ed-body { flex: 1; mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent); min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 40cqh 32px; font-size: var(--read-size, 20px); line-height: var(--read-lh, 1.6); color: var(--color-text-muted); }
+html[data-font="serif"] .ed-body { font-family: var(--font-serif, Georgia, serif); }
+.ed-body p { max-width: 68ch; margin: 0 auto 0.8em; text-wrap: pretty; }
+.ed-body:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.ed-s { border-radius: 4px; cursor: pointer; transition: color var(--motion-fast) var(--motion-ease-out); }
+.ed-s.lone { font-style: italic; }
+.ed-s.on { color: var(--color-text); }
+/* the pointer on a passage, in either text: the same one in both */
+.stark :is(.ed-s, .lines .w).peer { background: color-mix(in srgb, var(--color-accent-ink) 16%, transparent); }
+.ed-s.peer { color: var(--color-text); }
+html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has(.look:not([hidden]))) .ed-panel .mk-head { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ed-s { transition: none; } }

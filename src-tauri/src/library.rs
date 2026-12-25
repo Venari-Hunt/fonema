@@ -67,6 +67,9 @@ pub struct Book {
     /// The collection it is kept in, by name; empty = none. A collection is nothing but its books' names for it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub collection: String,
+    /// The title of the other edition read beside it (editions.rs); empty = none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub edition: String,
     pub opened_at: u64,
     pub created_at: u64,
     pub tone: String,
@@ -122,6 +125,7 @@ impl Default for Book {
             text_note: String::new(),
             speed: 0.0,
             collection: String::new(),
+            edition: String::new(),
             cover: String::new(),
             compressed: false,
             audio_saved: 0,

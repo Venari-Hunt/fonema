@@ -6,5 +6,6 @@ Topic docs. One file per area, read on demand. CLAUDE.md links each one.
 - `docs/app.md` — the PC app: books folder files, transcription queue, reader engine, Help and the log, YouTube login, how Claude checks it.
 - `docs/setup.md` — first start on a new PC: tools, engine and models fetched into Fonema's folder; the fresh-PC checks.
 - `docs/dictionary.md` — the meaning of words: the offline dictionaries, how they are made and looked up.
+- `docs/editions.md` — another edition beside the text: its files, how passages are paired, the panel.
 - `docs/updates.md` — releases from CI, the in-app updater, Settings › Updates.
 - `sync-fix.md` — plan: fixing the glow timing of one stretch (not built yet).

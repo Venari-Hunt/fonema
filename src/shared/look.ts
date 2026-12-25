@@ -46,6 +46,8 @@ export const LOOK_DEFAULTS = {
   ruler: true,
   hero: 112,
   sidepanel: true,
+  // the panel with the other edition of a book, open where a book has one
+  edition: false,
   // sync (owner, 2026-12-22, docs/sync-fix.md): glow later by this many ms (Bluetooth lag); dotted line under guessed timing
   syncms: 0,
   // keep screen on while playing (owner, 2026-12-22)

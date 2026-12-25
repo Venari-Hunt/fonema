@@ -14,6 +14,7 @@ import './styles/voices.css';
 import './styles/look.css';
 import './styles/big.css';
 import './styles/notes.css';
+import './styles/edition.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';
 import { startUpdates } from './shared/updates';
