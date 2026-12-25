@@ -128,6 +128,8 @@ export class Engine {
   }
 
   destroy() {
+    // a pause by the mouse would count down and play on without a reader
+    this.autoP = false;
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.fadeRaf);
     clearTimeout(this.sleepT);
