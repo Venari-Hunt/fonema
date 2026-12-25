@@ -4,8 +4,8 @@
 .stark .look { border: 1px solid var(--color-border); background: var(--color-raised); }
 .stark .look-panel { display: flex; flex-direction: column; width: 440px; max-width: calc(100vw - 32px); max-height: calc(100vh - var(--title-bar-h) - 64px - 104px - 16px); }
 .look-arrow { position: absolute; top: -9px; right: 15px; width: 16px; height: 16px; rotate: 45deg; border: 1px solid var(--color-border); border-right: 0; border-bottom: 0; border-top-left-radius: 2px; background: var(--color-raised); }
-.look-wrap > .btn[aria-expanded="true"] { border-color: var(--color-selected-edge); background: var(--color-accent-soft); color: var(--color-accent-ink); }
-.look-wrap > .btn[aria-expanded="true"] .icon { color: var(--color-accent-ink); }
+:is(.look-wrap, .bar-tools) > .btn:is([aria-expanded="true"], [aria-pressed="true"]) { border-color: var(--color-selected-edge); background: var(--color-accent-soft); color: var(--color-accent-ink); }
+:is(.look-wrap, .bar-tools) > .btn:is([aria-expanded="true"], [aria-pressed="true"]) .icon { color: var(--color-accent-ink); }
 .look-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg); }
 .look-head h3 { padding: 0; }
 

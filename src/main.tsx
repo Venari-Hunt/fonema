@@ -7,6 +7,7 @@ import './styles/stark.css';
 import './styles/intro.css';
 import './styles/help.css';
 import './styles/marks.css';
+import './styles/ink.css';
 import './styles/bookpage.css';
 import './styles/said.css';
 import './styles/voices.css';

@@ -1,0 +1,22 @@
+/* Freehand ink on the page (reader/domain/ink.ts, inkDom.ts). --mk is the label's color, as for every mark. */
+.ink { position: absolute; z-index: 1; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+:is(.ink, .ink-live) path { fill: none; stroke: var(--mk); stroke-linecap: round; stroke-linejoin: round; }
+/* only the line itself takes the pointer: the words inside a ring still play */
+.ink .hit { stroke: transparent; pointer-events: stroke; cursor: pointer; }
+.ink:hover .hit { stroke: color-mix(in srgb, var(--mk) 24%, transparent); }
+.ink.is-open .hit { stroke: color-mix(in srgb, var(--mk) 40%, transparent); }
+html[data-ink="off"] .ink { display: none; }
+/* ink in the margin reaches further out than a note (.blk clips what stands outside it, marks.css) */
+.blk:has(> .ink) { overflow-clip-margin: 100vw; }
+.ink-live { position: absolute; z-index: 2; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+/* while drawing, the page takes the pen and its words don't take clicks */
+.page-r[data-ink] { touch-action: none; user-select: none; cursor: crosshair; }
+/* and shows whole, also where Focus mode fades it */
+html[data-focus] [data-screen] .page-r[data-ink].page-r { mask-image: none; }
+.page-r[data-ink] .col { pointer-events: none; }
+.page-r[data-ink] .ink .hit { pointer-events: none; }
+.page-r[data-ink="eraser"] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") 10 10, cell; }
+.mk-inks .icon { display: none; }
+@media (max-width: 1560px) { .mk-inks .icon { display: block; margin: auto; } .mk-inks span { display: none; } }
+.ink-bar { position: absolute; z-index: 20; left: 50%; bottom: 16px; translate: -50% 0; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 32px); padding: 8px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-raised); font: 14px/20px var(--font-family); color: var(--color-text); }
+.ink-bar .segmented button { display: inline-flex; align-items: center; gap: 8px; }

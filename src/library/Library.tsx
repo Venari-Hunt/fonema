@@ -9,7 +9,7 @@ import { FailNote, retryBook } from '../shared/FailNote';
 import { SetupList, setupDone, useSetup } from '../shared/setup';
 import { labelVars, nameOf, toneOf, useLabels } from '../shared/labels';
 import { Lit } from '../shared/Lit';
-import { findMarks } from '../reader/domain/markList';
+import { findMarks, kindOf } from '../reader/domain/markList';
 import { T } from '../text';
 
 /** Marks listed at once under the found books. */
@@ -222,7 +222,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                     <button className="mk-go" onClick={() => p.onOpen(b.id, false, m.t0)}>
                       <span className="mk-q"><Lit s={m.text} find={q} /></span>
                       {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={q} /></span></span>}
-                      <span className="mk-m">{b.title} · {clock(m.t0)} · {m.kind === 'bookmark' && `${T.library.bookmark} · `}<Lit s={nameOf(labels.find((l) => l.id === m.label))} find={q} /></span>
+                      <span className="mk-m">{b.title} · {clock(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={nameOf(labels.find((l) => l.id === m.label))} find={q} /></span>
                     </button>
                   </div>
                 ))}

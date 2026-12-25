@@ -7,7 +7,7 @@ import { hexOf } from '../../shared/palette';
 import { Lit } from '../../shared/Lit';
 import { Menu } from '../../shared/Menu';
 import { Icon } from '../../shared/ui';
-import { listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
+import { kindOf, listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
 import type { Box } from './MarkBar';
 import { T } from '../../text';
 
@@ -70,6 +70,8 @@ function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExpor
           </label>
           <div className="segmented" role="group" aria-label={T.marks.kind}>
             {KINDS().map(([k, n]) => <button key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}>{n}</button>)}
+            {/* only in a book with drawings, and a picture where the panel is narrow: four words fill the row */}
+            {marks.some((m) => m.kind === 'ink') && <button className="mk-inks" aria-label={T.marks.inks} title={T.marks.inks} aria-pressed={f.kind === 'ink'} onClick={() => setF({ ...f, kind: 'ink' })}><Icon n="pen" c="icon-sm" /><span>{T.marks.inks}</span></button>}
           </div>
           {chips.length > 0 && (
             <div className="chips" role="group" aria-label={T.marks.labels}>
@@ -101,9 +103,9 @@ function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExpor
                 <button className="mk-go" onClick={() => onGo(m)}>
                   <span className="mk-q"><Lit s={m.text} find={f.find} /></span>
                   {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={f.find} /></span></span>}
-                  <span className="mk-m">{clock(m.t0)} · {m.kind === 'bookmark' && `${T.marks.bookmark} · `}<Lit s={name(m)} find={f.find} /></span>
+                  <span className="mk-m">{clock(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={name(m)} find={f.find} /></span>
                 </button>
-                <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>
+                <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : m.kind === 'ink' ? T.marks.inkTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>
               </div>
             ))}
           </section>

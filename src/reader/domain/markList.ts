@@ -2,9 +2,10 @@ import type { Book, Mark } from '../../shared/api';
 import { foundAt } from '../../shared/find';
 import { nameOf, type Label } from '../../shared/labels';
 import { clock } from '../../shared/format';
+import { T } from '../../text';
 
 /** What the Marks panel shows of a book's marks: which kinds, which labels, and words to find. */
-export type Kind = 'all' | 'highlight' | 'note' | 'bookmark';
+export type Kind = 'all' | 'highlight' | 'note' | 'bookmark' | 'ink';
 export type Filter = { find: string; kind: Kind; only: ReadonlySet<string> };
 export const NO_FILTER: Filter = { find: '', kind: 'all', only: new Set() };
 
@@ -12,6 +13,9 @@ const ofKind = (m: Mark, k: Kind) => k === 'all' || (k === 'note' ? !!m.note.tri
 
 /** Whether the words, the note or the label's name hold `find`. */
 const says = (m: Mark, label: Label | undefined, find: string) => [m.text, m.note, nameOf(label)].some((s) => foundAt(s, find));
+
+/** What a list says of a mark besides its label; a highlight is what marks are. */
+export const kindOf = (m: Mark) => (m.kind === 'bookmark' ? T.marks.bookmark : m.kind === 'ink' ? T.marks.ink : '');
 
 export type Group = { title: string; marks: Mark[] };
 export type Listed = { groups: Group[]; shown: number; chips: { label: Label; count: number }[] };

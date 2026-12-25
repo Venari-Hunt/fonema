@@ -66,6 +66,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title={T.set.screenon[0]} sub={T.set.screenon[1]}><Toggle label={T.set.screenon[0]} on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
           <Row title={T.set.marks[0]} sub={T.set.marks[1]}><Segmented label={T.set.marks[0]} value={l.mkStyle} options={[['tint', T.set.tint], ['line', T.set.underline]]} onChange={(v) => setLook('mkStyle', v)} /></Row>
           <Row title={T.set.notes[0]} sub={T.set.notes[1]}><Toggle label={T.set.notes[0]} on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></Row>
+          <Row title={T.set.ink[0]} sub={T.set.ink[1]}><Toggle label={T.set.ink[0]} on={l.mkInk} onChange={(v) => setLook('mkInk', v)} /></Row>
           <Row title={T.set.ticks[0]} sub={T.set.ticks[1]}><Toggle label={T.set.ticks[0]} on={l.mkTicks} onChange={(v) => setLook('mkTicks', v)} /></Row>
           <Row title={T.set.neg[0]} sub={T.set.neg[1]}><Toggle label={T.set.neg[0]} on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
         </div>

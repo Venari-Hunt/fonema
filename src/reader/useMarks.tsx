@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { api, type Book, type Mark, type RawWord } from '../shared/api';
 import { addLabel, getLabels, labelVars, nameOf, removeLabel, setLast, toneOf, useLabels, type Label } from '../shared/labels';
-import type { Look } from '../shared/look';
+import { setLook, type Look } from '../shared/look';
 import type { MenuItem } from '../shared/Menu';
 import type { Engine } from './engine';
+import { strokesOf } from './domain/ink';
+import { drawInk, type Ink } from './inkDom';
+import { InkPen, type InkChange } from './components/InkPen';
 import { bookmark, drawMarks, highlight, place, sentenceAt, type LineMarks } from './domain/marks';
 import type { Shaped } from './domain/shape';
 import { MarkBar, type Box } from './components/MarkBar';
@@ -19,8 +22,10 @@ type P = {
   play: (t: number) => void;
 };
 
-const OWN = '.mk-bar, .mk-pen, .mk-fold, .mk-note, .toast, .s-key, .menu, input, textarea';
+const OWN = '.mk-bar, .mk-pen, .mk-fold, .mk-note, .ink, .toast, .s-key, .menu, input, textarea';
 const short = (s: string) => (s.length > 44 ? s.slice(0, 44).trimEnd() + '…' : s);
+/** Whether the saved mark is the one drawn here; its other fields come from these. */
+const same = (a: Mark | undefined, b: Mark | null) => (!a || !b ? !a && !b : a.label === b.label && a.note === b.note && JSON.stringify(a.ink) === JSON.stringify(b.ink));
 const labelOf = (id: string) => getLabels().list.find((l) => l.id === id);
 
 /** Marks in the reader: drawn on the page, made from selected words, the H key or the MARK key, changed in a bar. */
@@ -29,7 +34,15 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const labels = useLabels();
   // by content: every saved place sends a new book object, and new marks would draw the part again
   const key = JSON.stringify(book.marks);
-  const marks = useMemo(() => JSON.parse(key) as Mark[], [key]);
+  const saved = useMemo(() => JSON.parse(key) as Mark[], [key]);
+  // drawings as last drawn: a line shows at once and the next one goes on from it, before the saved book comes back
+  const [ahead, setAhead] = useState<ReadonlyMap<string, Mark | null>>(new Map()), [sending, setSending] = useState(0);
+  const marks = useMemo(() => (ahead.size ? [...saved.filter((m) => !ahead.has(m.id)), ...[...ahead.values()].filter((m) => m !== null)] : saved), [saved, ahead]);
+  useEffect(() => {
+    if (sending || !ahead.size) return;
+    const left = [...ahead].filter(([id, m]) => !same(saved.find((x) => x.id === id), m));
+    if (left.length < ahead.size) setAhead(new Map(left));
+  }, [saved, ahead, sending]);
   const placed = useMemo(() => (words.length === raw.length ? place(raw, marks) : []), [raw, marks, words]);
   const was = useRef<{ sig: string; out: Map<number, LineMarks> }>({ sig: '', out: new Map() });
   const drawn = useMemo(() => {
@@ -38,19 +51,40 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     return was.current.out;
   }, [placed, words, lines, lineFrom, lineTo]);
 
+  const inks = useMemo((): Ink[] => {
+    if (lineFrom < 0 || lineFrom >= lineTo) return [];
+    const w0 = lines[lineFrom].from, w1 = lines[lineTo - 1].to;
+    return placed.filter((p) => p.m.kind === 'ink' && p.from < w1 && p.to > w0).map((p) => ({ m: p.m, strokes: strokesOf(p.m, p.from, p.to) })).filter((x) => x.strokes.length);
+  }, [placed, lines, lineFrom, lineTo]);
+  // One word has no page to draw on
+  const canDraw = words.length > 0 && words.length === raw.length && !(look.layout === 'word' && mode === 'listen');
+  const [pen, setPen] = useState(false), drawing = pen && canDraw;
+  useEffect(() => { if (!canDraw) setPen(false); }, [canDraw]);
+  const togglePen = () => { if (!drawing && !look.mkInk) setLook('mkInk', true); shut(); setPen(!drawing && canDraw); };
+
   const [open, setOpen] = useState<Open | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
   const [panel, setPanel] = useState<{ labels: boolean; fresh?: string } | null>(null);
   const dropLabel = (l: Label) => { const undo = removeLabel(l.id); say({ title: T.marks.dropped(nameOf(l)), sub: T.marks.droppedSub, undo }); };
   /** Where a mark's words are now: a sync fix may have moved them since it was made. */
-  const timeOf = (m: Mark) => { const p = m.kind === 'highlight' && placed.find((x) => x.m.id === m.id); return p ? raw[p.from][1] : m.t0; };
+  const timeOf = (m: Mark) => { const p = m.kind !== 'bookmark' && placed.find((x) => x.m.id === m.id); return p ? raw[p.from][1] : m.t0; };
   const [news, setNews] = useState<MarkNews | null>(null);
   const closeNews = useCallback(() => setNews(null), []);
   const say = (n: Omit<MarkNews, 'id'>) => setNews({ id: Date.now(), ...n });
   const put = (mark: Mark) => api.updateBook(book.id, { mark });
   const drop = (unmark: string) => api.updateBook(book.id, { unmark });
   const failed = () => say({ title: T.marks.failed, sub: T.marks.failedSub, bad: true });
+
+  // one at a time: two changes of a drawing on their way together could land in the wrong order
+  const sent = useRef(Promise.resolve());
+  const saveInk = (changes: InkChange[]) => {
+    const next = changes.map(({ was, now }): [string, Mark | null] => [(now ?? was)!.id, now]);
+    setAhead((a) => new Map([...a, ...next]));
+    setSending((n) => n + 1);
+    sent.current = sent.current.then(async () => { for (const [id, m] of next) await (m ? put(m) : drop(id)); })
+      .catch(() => { setAhead((a) => new Map([...a].filter(([id]) => !next.some((x) => x[0] === id)))); failed(); }).then(() => setSending((n) => n - 1));
+  };
 
   const shut = useCallback(() => {
     if (!openRef.current) return;
@@ -61,7 +95,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   useEffect(shut, [mode, lineFrom, book.id, shut]);
   // the text stands still under the bar and while words are being selected; the audio plays on
   const barTop = useRef(0);
-  useLayoutEffect(() => { if (eng.current) eng.current.still = !!open; barTop.current = page.current?.scrollTop ?? 0; }, [open, eng, page]);
+  useLayoutEffect(() => { if (eng.current) eng.current.still = !!open || drawing; barTop.current = page.current?.scrollTop ?? 0; }, [open, drawing, eng, page]);
 
   /** Marks the words [from, to). Highlights they cover give way, and their notes move to the new one. */
   const make = async (from: number, to: number, label: string, byKey: boolean) => {
@@ -121,19 +155,21 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   };
   const remove = (m: Mark) => {
     shut();
-    drop(m.id).then(() => say({ title: m.kind === 'bookmark' ? T.marks.bookGone : T.marks.highGone, sub: `“${short(m.text)}”`, undo: () => { put(m).catch(failed); } }), failed);
+    drop(m.id).then(() => say({ title: m.kind === 'bookmark' ? T.marks.bookGone : m.kind === 'ink' ? T.marks.inkGone : T.marks.highGone, sub: `“${short(m.text)}”`, undo: () => { put(m).catch(failed); } }), failed);
   };
 
   // the handlers below live on the document: they read what is on screen now through this
-  const live = useRef({ make, markSentence, pick, words, mode });
-  live.current = { make, markSentence, pick, words, mode };
+  const live = useRef({ make, markSentence, pick, togglePen, words, mode, drawing });
+  live.current = { make, markSentence, pick, togglePen, words, mode, drawing };
   useEffect(() => {
     let onPage = false;
     const down = (e: PointerEvent) => {
+      if (live.current.drawing) return;
       onPage = e.button === 0 && !!page.current?.contains(e.target as Node);
       if (onPage && eng.current) eng.current.still = true;
     };
     const up = (e: PointerEvent) => {
+      if (live.current.drawing) return;
       if (eng.current) eng.current.still = !!openRef.current;
       if (e.button !== 0 || (e.target as Element).closest?.(OWN)) return;
       // a selection left on the page is not made again by a click elsewhere
@@ -151,6 +187,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
       if (e.key === 'Escape' && o) { e.stopPropagation(); shut(); return; }
       if (e.ctrlKey || e.altKey || e.metaKey || el.closest('input, textarea, select, [aria-modal="true"], .menu')) return;
       if (o && /^[1-9]$/.test(e.key)) { const l = getLabels().list[+e.key - 1]; if (l) { e.preventDefault(); live.current.pick(l.id); } return; }
+      if (e.key.toLowerCase() === 'd' && !e.repeat && !el.closest('.look')) { live.current.togglePen(); return; }
       if (e.key.toLowerCase() === 'h' && !e.repeat) {
         if (o && 'from' in o) { live.current.make(o.from, o.to, getLabels().last, true); shut(); } else if (!o && live.current.mode === 'listen') live.current.markSentence();
       }
@@ -185,7 +222,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const openId = current?.id;
   useLayoutEffect(() => {
     if (!openId) return;
-    const els = [...(page.current?.querySelectorAll(`.mk-h[data-m="${CSS.escape(openId)}"]`) ?? [])];
+    const els = [...(page.current?.querySelectorAll(`:is(.mk-h, .ink)[data-m="${CSS.escape(openId)}"]`) ?? [])];
     els.forEach((x) => x.classList.add('is-open'));
     return () => els.forEach((x) => x.classList.remove('is-open'));
   }, [openId, drawn, page]);
@@ -201,10 +238,26 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     return () => ro.disconnect();
   }, [page, drawn, look.mkNotes, look.layout, look.size, look.colw]);
 
+  const redraw = useRef(() => {});
+  useLayoutEffect(() => {
+    const p = page.current, col = p?.querySelector('.col');
+    if (!p || !col) return;
+    const ro = new ResizeObserver(() => redraw.current());
+    // text that gets its real height, another font, a wider window: the words moved
+    const watch = () => { ro.disconnect(); ro.observe(p); const text = col.querySelector('.lines'); if (text) ro.observe(text); };
+    redraw.current = () => { if (look.mkInk) drawInk(p, inks); if (inks.length) placeNotes(p); };
+    redraw.current();
+    watch();
+    // the Book page comes after its files are read
+    const mo = new MutationObserver(() => { redraw.current(); watch(); });
+    mo.observe(col, { childList: true });
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, [page, inks, look]);
+
   /** Everything of the mark that is on screen, so the bar opens beside it and never on top of it. */
   const around = (id: string): Box => {
     const rs = [...(page.current?.querySelectorAll<HTMLElement>(`.lines [data-m="${CSS.escape(id)}"]`) ?? [])]
-      .filter((e) => !e.matches('.mk-pen') && !(e.matches('.mk-note') && e.closest('.has-margin'))).map((e) => e.getBoundingClientRect()).filter((r) => r.height);
+      .filter((e) => !e.matches('.mk-pen') && !(e.matches('.mk-note') && e.closest('.has-margin'))).map((e) => (e.querySelector('path') ?? e).getBoundingClientRect()).filter((r) => r.height || r.width);
     // One word shows no lines: the bar stands over the player
     if (!rs.length) return { left: window.innerWidth / 2, width: 0, top: window.innerHeight - 120, bottom: window.innerHeight - 120 };
     const left = Math.min(...rs.map((r) => r.left)), right = Math.max(...rs.map((r) => r.right));
@@ -233,9 +286,9 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
 
   /** A click on the page: true when it was for a mark, or only ended a selection or closed the bar. */
   const onClick = (e: React.MouseEvent): boolean => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('.mk-pen, .mk-fold, .mk-note');
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.mk-pen, .mk-fold, .mk-note, .ink');
     if (b) { edit(b.dataset.m!, b.matches('.mk-note')); return true; }
-    return !!openRef.current || !getSelection()?.isCollapsed;
+    return drawing || !!openRef.current || !getSelection()?.isCollapsed;
   };
   /** The right-click menu's part, for the word or line it opened on. */
   const menuItems = (wi: number, li: number, sel: [number, number] | null): MenuItem[] => {
@@ -251,6 +304,12 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     return items;
   };
 
+  /** The menu's part for a drawing under the pointer. */
+  const inkItems = (id: string): MenuItem[] => {
+    const m = marks.find((x) => x.id === id);
+    return m ? [{ icon: 'pencil', label: T.marks.inkTip, onClick: () => edit(m.id, false) }, { icon: 'trash-2', label: T.marks.dropInk, onClick: () => remove(m) }] : [];
+  };
+
   const ticks = look.mkTicks && book.duration > 0 && marks.length > 0 && (
     <span className="mk-ticks" aria-hidden="true">
       {marks.map((m) => <i key={m.id} className={m.kind === 'bookmark' ? 'fold' : undefined} style={{ left: `${(m.t0 / book.duration) * 100}%`, '--mk': toneOf(m.label) } as React.CSSProperties}></i>)}
@@ -263,5 +322,6 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
       {news && <MarkToast news={news} onClose={closeNews} />}
     </>
   );
-  return { say, panel, setPanel, dropLabel, timeOf, edit, marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, close: shut, busy: !!news, sel: () => (page.current ? selectedWords(page.current) : null) };
+  return { say, panel, setPanel, dropLabel, timeOf, edit, marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, inkItems, drawing, canDraw, togglePen, settled: () => redraw.current(),
+    pen: drawing && <InkPen page={page} raw={raw} lineOf={(i) => { const L = lines[words[i].line]; return [L.from, L.to]; }} inks={inks} save={saveInk} onClose={() => setPen(false)} />, close: shut, busy: !!news, sel: () => (page.current ? selectedWords(page.current) : null) };
 }
