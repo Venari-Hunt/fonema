@@ -1,0 +1,57 @@
+name: GPUI try-out
+
+# Builds proto/gpui (its README.md), runs it for a few seconds on the runner's own screen and keeps the program, a picture and
+# the numbers. The runner has no graphics card: its numbers say that it works, not how fast it is.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["proto/gpui/**", ".github/workflows/gpui.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: proto/gpui
+      - run: cargo clippy --release --manifest-path proto/gpui/Cargo.toml -- -D warnings
+      - run: cargo build --release --manifest-path proto/gpui/Cargo.toml
+      - name: Run it and take a picture
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/font.zip"
+          curl.exe -sL -o $zip https://github.com/microsoft/cascadia-code/releases/download/v2407.24/CascadiaCode-2407.24.zip
+          Expand-Archive $zip "$env:RUNNER_TEMP/font"
+          $ttf = Get-ChildItem "$env:RUNNER_TEMP/font" -Recurse -Filter CascadiaMono.ttf | Select-Object -First 1
+          Copy-Item $ttf.FullName "$env:WINDIR/Fonts/CascadiaMono.ttf"
+          New-ItemProperty "HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Fonts" -Name "Cascadia Mono (TrueType)" -Value CascadiaMono.ttf -Force | Out-Null
+          mkdir out | Out-Null
+          $exe = "proto/gpui/target/release/fonema-gpui.exe"
+          $p = Start-Process $exe -ArgumentList "proto/gpui/sample/sign-of-the-four-2.json", "--at", "60", "--size", "1000x700", "--bench", "12", "out/numbers.json" -PassThru -RedirectStandardError out/errors.txt -RedirectStandardOutput out/said.txt
+          Start-Sleep 7
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$pwd/out/screen.png")
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); Write-Host "it did not end by itself" }
+          Get-Content out/errors.txt, out/said.txt
+          if (-not (Test-Path out/numbers.json)) { throw "no numbers: it did not draw" }
+          Copy-Item $exe out/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fonema-gpui
+          path: out
