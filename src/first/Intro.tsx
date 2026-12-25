@@ -10,6 +10,7 @@ import { FirstBook, NoCard } from './components/FirstBook';
 import { SetupFoot } from './components/SetupFoot';
 import { TryReading, type Tried } from './components/TryReading';
 import { FREE } from './domain/sample';
+import { T } from '../text';
 
 /**
  * First start (approved mock: proto/mock-intro.src.html, 2026-12-23): three screens that teach by doing, while setup
@@ -47,8 +48,8 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
   return (
     <div className="app stark in-app" data-screen="listen">
       <TitleBar />
-      <Top nav={['Read along', 'Your book', 'Its text'].slice(0, last).map((label, i) => ({ label, on: step === i + 1, onClick: () => setStep(i + 1) }))}>
-        <button className="s-alt in-skip" onClick={onDone}>Skip intro</button>
+      <Top nav={T.intro.steps.slice(0, last).map((label, i) => ({ label, on: step === i + 1, onClick: () => setStep(i + 1) }))}>
+        <button className="s-alt in-skip" onClick={onDone}>{T.intro.skip}</button>
       </Top>
       <main className="in-step thin-scroll" key={step} ref={main}>
         {step === 1 && <TryReading tried={tried} onTry={(t) => setTried((all) => (all.includes(t) ? all : [...all, t]))} />}
@@ -58,11 +59,11 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
       <footer className="in-foot">
         <SetupFoot />
         <div className="in-go">
-          {step > 1 && <button className="btn" onClick={() => setStep(step - 1)}><Icon n="arrow-left" c="icon-sm" /> Back</button>}
+          {step > 1 && <button className="btn" onClick={() => setStep(step - 1)}><Icon n="arrow-left" c="icon-sm" /> {T.intro.back}</button>}
           <button className={`btn${primary ? ' btn-primary' : ''}${step < last ? ' icon-after' : ''}`} disabled={adding} onClick={next}>
-            {step === last ? (title && !noCard ? <><Icon n="sparkles" c="icon-sm" /> Add and transcribe</> : 'Open the library')
-              : step === 2 ? <>{picking ? `Use ${pickLine(src.show!, src.picks).split(' · ')[0]}` : title ? 'Add its text' : 'Not now'} {arrow}</>
-                : <>{noCard ? 'Next' : 'Add your first book'} {arrow}</>}
+            {step === last ? (title && !noCard ? <><Icon n="sparkles" c="icon-sm" /> {T.add.go}</> : T.intro.openLibrary)
+              : step === 2 ? <>{picking ? T.intro.use(pickLine(src.show!, src.picks).split(' · ')[0]) : title ? T.intro.addText : T.intro.notNow} {arrow}</>
+                : <>{noCard ? T.add.next : T.library.first} {arrow}</>}
           </button>
         </div>
       </footer>

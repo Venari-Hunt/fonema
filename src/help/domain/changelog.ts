@@ -1,3 +1,5 @@
+import { LANG } from '../../text';
+
 export type NewsItem = { lead: string; rest: string };
 export type NewsDay = { date: string; items: NewsItem[] };
 
@@ -30,5 +32,5 @@ export function visibleNews(all: NewsDay[], opened: number): { days: NewsDay[]; 
 
 export const longDate = (iso: string) => {
   const d = new Date(`${iso}T12:00`);
-  return isNaN(+d) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return isNaN(+d) ? iso : d.toLocaleDateString(LANG === 'pt' ? 'pt-BR' : 'en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 };

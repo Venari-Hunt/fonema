@@ -4,7 +4,7 @@ import { plain } from './errors';
 describe('plain', () => {
   it('leaves a message already in plain words alone', () => {
     const m = 'This video is private. Try another link, or download the audio yourself and pick it as a file.';
-    expect(plain(m)).toEqual({ text: m, detail: '', offline: false });
+    expect(plain(m)).toEqual({ text: m, detail: '', offline: false, said: m });
   });
   it('reads the Windows error number, whatever language the text is in', () => {
     const p = plain('Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)');
@@ -21,7 +21,7 @@ describe('plain', () => {
   });
   it('keeps the second line as the detail', () => {
     expect(plain('The download didn’t finish. Check the internet and try again.\ncurl: (6) Could not resolve host: x')).toMatchObject({ offline: false, detail: expect.stringContaining('curl') });
-    expect(plain('Fonema couldn’t get the audio from this link. Try again.\n[x] y: Odd')).toEqual({ text: 'Fonema couldn’t get the audio from this link. Try again.', detail: '[x] y: Odd', offline: false });
+    expect(plain('Fonema couldn’t get the audio from this link. Try again.\n[x] y: Odd')).toEqual({ text: 'Fonema couldn’t get the audio from this link. Try again.', detail: '[x] y: Odd', offline: false, said: 'Fonema couldn’t get the audio from this link. Try again.' });
   });
   it('knows offline', () => {
     expect(plain('This PC is offline. Connect to the internet and try again.').offline).toBe(true);

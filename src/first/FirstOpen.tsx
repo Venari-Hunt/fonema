@@ -4,11 +4,11 @@ import { clock } from '../shared/format';
 import { setLook } from '../shared/look';
 import { useModal } from '../shared/focus';
 import { Icon, Radios, Segmented } from '../shared/ui';
+import { T } from '../text';
 
-export const COLORS: [string, string][] = [['info', 'Blue'], ['violet', 'Violet'], ['teal', 'Teal'], ['warning', 'Amber'], ['positive', 'Green'], ['negative', 'Red'], ['accent', 'Accent'],
-  // the page's own text color: a voice that should not stand out
-  ['text', 'Plain']];
-const nextColor = (c: string) => COLORS[(COLORS.findIndex(([k]) => k === c) + 1) % COLORS.length][0];
+/** A voice's colors, named in T.look.voices; 'text' is the page's own, for a voice that should not stand out. */
+export const COLORS = ['info', 'violet', 'teal', 'warning', 'positive', 'negative', 'accent', 'text'];
+const nextColor = (c: string) => COLORS[(COLORS.indexOf(c) + 1) % COLORS.length];
 
 /** Plays a few seconds of one voice from the book's audio, for "Hear". */
 export function useHear(book: Book) {
@@ -35,7 +35,7 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
   const big = book.voices.reduce((b, v, i) => (v.secs > book.voices[b].secs ? i : b), 0);
   // edits by voice index over the live list: transcription can find more voices while this is open
   const [edits, setEdits] = useState<Record<number, Partial<Voice>>>({});
-  const voices: Voice[] = book.voices.map((v, i) => ({ ...v, name: v.name || (i === big ? 'Narrator' : ''), ...edits[i] }));
+  const voices: Voice[] = book.voices.map((v, i) => ({ ...v, name: v.name || (i === big ? T.book.narrator : ''), ...edits[i] }));
   const edit = (i: number, e: Partial<Voice>) => setEdits({ ...edits, [i]: { ...edits[i], ...e } });
   const shown = voices.map((v, i) => [v, i] as const).filter(([v]) => v.secs > 0);
   const [names, setNames] = useState<'change' | 'never'>(book.showNames === 'never' ? 'never' : 'change');
@@ -60,37 +60,35 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
   return (
     <>
       <div className="scrim"></div>
-      <div className="dlg" ref={dlg} tabIndex={-1} role="dialog" aria-label="Before you start" aria-modal="true">
-        <div className="dialog-head"><h2>Before you start</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={() => save(true)}><Icon n="x" /></button></div>
+      <div className="dlg" ref={dlg} tabIndex={-1} role="dialog" aria-label={T.intro.before} aria-modal="true">
+        <div className="dialog-head"><h2>{T.intro.before}</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={() => save(true)}><Icon n="x" /></button></div>
         <div className="dlg-body thin-scroll">
-          <p className="muted intro-p">{shown.length > 1
-            ? `Fonema found ${shown.length} voices${book.status === 'ready' ? '' : ' so far'}. Name them so the text shows who is talking.`
-            : `Fonema found one voice${book.status === 'ready' ? '' : ' so far'}. Name it, or keep “Narrator”.`}</p>
+          <p className="muted intro-p">{T.intro.voices(shown.length, book.status !== 'ready')}</p>
           <div className="list voices">
             {shown.map(([v, i]) => (
               <div className="list-row" key={i}>
-                <button className="btn btn-ghost btn-sm swatch" aria-label={`Color of voice ${i + 1}: ${COLORS.find(([k]) => k === v.color)?.[1] ?? v.color}. Click for the next color`}
+                <button className="btn btn-ghost btn-sm swatch" aria-label={T.intro.colorOf(i + 1, T.look.voices[v.color] ?? v.color)}
                   onClick={() => edit(i, { color: nextColor(v.color) })}>
                   <span className="vdot big" style={{ '--tone': `var(--color-${v.color})` } as React.CSSProperties}></span><Icon n="chevron-down" c="icon-sm" />
                 </button>
-                <span className="list-main"><input className="input" value={v.name} placeholder={i === 0 ? 'Narrator' : `Voice ${i + 1}`} aria-label={`Name of voice ${i + 1}`}
+                <span className="list-main"><input className="input" value={v.name} placeholder={i === 0 ? T.book.narrator : T.book.voice(i + 1)} aria-label={T.set.nameOf(i + 1)}
                   onChange={(e) => edit(i, { name: e.target.value })} /></span>
-                <span className="list-trail"><span className="muted tnum">{Math.round((v.secs / total) * 100)}%</span><button className="btn btn-ghost btn-sm" disabled={v.sample < 0} onClick={() => hear(v.sample)}><Icon n="play" c="icon-sm" /> Hear</button></span>
+                <span className="list-trail"><span className="muted tnum">{Math.round((v.secs / total) * 100)}%</span><button className="btn btn-ghost btn-sm" disabled={v.sample < 0} onClick={() => hear(v.sample)}><Icon n="play" c="icon-sm" /> {T.set.hear}</button></span>
               </div>
             ))}
           </div>
           <div className="two">
-            <div className="field"><label>Show names</label><Segmented label="Show names" value={names} onChange={setNames} options={[['change', 'When the voice changes'], ['never', 'Never']]} /></div>
-            <div className="field"><label>Text layout</label><Segmented label="Text layout" value={layout} onChange={setLayout} options={[['lines', 'Lines'], ['book', 'Paragraphs'], ...(epub ? [['page', 'Book page'] as ['page', string]] : [])]} /></div>
+            <div className="field"><label>{T.set.showNames}</label><Segmented label={T.set.showNames} value={names} onChange={setNames} options={[['change', T.set.whenChange], ['never', T.set.never]]} /></div>
+            <div className="field"><label>{T.set.layout[0]}</label><Segmented label={T.set.layout[0]} value={layout} onChange={setLayout} options={[['lines', T.look.layouts.lines], ['book', T.look.layouts.book], ...(epub ? [['page', T.look.layouts.page] as ['page', string]] : [])]} /></div>
           </div>
-          <div className="field"><label>Start from</label>
-            <Radios label="Start from" value={from} onChange={setFrom} options={[
-              ...(ch1 ? [['ch', ch1.title, `Skips the ${clock(ch1.start)} ${book.chapters[0].title.toLowerCase()}`] as ['ch', string, string]] : []),
-              ['zero', 'The very start', '0:00'],
+          <div className="field"><label>{T.intro.from}</label>
+            <Radios label={T.intro.from} value={from} onChange={setFrom} options={[
+              ...(ch1 ? [['ch', ch1.title, T.intro.skips(clock(ch1.start), book.chapters[0].title.toLowerCase())] as ['ch', string, string]] : []),
+              ['zero', T.intro.veryStart, '0:00'],
             ]} />
           </div>
         </div>
-        <div className="dialog-foot"><span className="muted foot-hint">You can change these in Settings</span><button className="btn" onClick={() => save(true)}>Skip</button><button className="btn btn-primary" onClick={() => save(false)}><Icon n="play" /> Start listening</button></div>
+        <div className="dialog-foot"><span className="muted foot-hint">{T.intro.hint}</span><button className="btn" onClick={() => save(true)}>{T.intro.skipBtn}</button><button className="btn btn-primary" onClick={() => save(false)}><Icon n="play" /> {T.intro.go}</button></div>
       </div>
     </>
   );

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../../shared/api';
-import { clock } from '../../shared/format';
+import { clock, dec } from '../../shared/format';
 import { plain } from '../../shared/errors';
 import { useReturnFocus } from '../../shared/focus';
 import { Icon, Segmented } from '../../shared/ui';
 import type { W } from '../domain/shape';
+import { T } from '../../text';
 
 type Props = {
   bookId: string;
@@ -99,43 +100,44 @@ export function SyncPanel(p: Props) {
 
   const text = p.words.slice(p.a, p.b).map((w) => w.w).join(' ');
   const ready = mode === 'audio' ? true : mode === 'tap' ? taps.length === 2 && taps[1] > taps[0] : mode === 'nudge' ? d !== 0 : info[1];
-  const modes: [Mode, string][] = [['audio', 'Auto'], ['tap', 'Tap'], ['nudge', 'Nudge']];
-  if (info[1]) modes.push(['heard', 'As heard']);
+  const modes: [Mode, string][] = [['audio', T.sync.auto], ['tap', T.sync.tap], ['nudge', T.sync.nudge]];
+  const say = T.sync.tapSub(LEAD, first.w, last.w);
+  if (info[1]) modes.push(['heard', T.sync.heard]);
 
   return (
-    <div className="sleep-pop running s-sync-pop" ref={box} tabIndex={-1} role="dialog" aria-label="Fix sync here" style={{ left: pos.left, top: pos.top }} onClick={(e) => e.stopPropagation()}>
-      <h3>Fix sync here<button className="btn-tool" type="button" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></h3>
+    <div className="sleep-pop running s-sync-pop" ref={box} tabIndex={-1} role="dialog" aria-label={T.sync.h} style={{ left: pos.left, top: pos.top }} onClick={(e) => e.stopPropagation()}>
+      <h3>{T.sync.h}<button className="btn-tool" type="button" aria-label={T.common.close} onClick={p.onClose}><Icon n="x" /></button></h3>
       <div className="s-sync-body">
         <p className="s-sync-text">“{text.length > 140 ? text.slice(0, 140) + '…' : text}”<span className="sleep-dim tnum"> {clock(first.t)}–{clock(last.e)}</span></p>
-        <Segmented label="How to fix it" value={mode} options={modes} onChange={(m) => { setMode(m); setErr(''); }} />
+        <Segmented label={T.sync.how} value={mode} options={modes} onChange={(m) => { setMode(m); setErr(''); }} />
         {mode === 'tap' && (
           <>
-            <p className="sleep-dim">Play the stretch (it starts {LEAD} s before). Tap <kbd>Space</kbd> when you hear “{first.w}”, and again at “{last.w}”.</p>
+            <p className="sleep-dim">{say[0]}<kbd>{T.help.space}</kbd>{say[1]}</p>
             <div className="s-sync-row">
-              <button className="btn" type="button" onClick={play}><Icon n="play" c="icon-sm" />Play stretch</button>
-              <button className="btn" type="button" onClick={tap}>Tap <kbd>Space</kbd></button>
-              <span className="sleep-dim tnum">{taps.length ? `First ${clock(taps[0])}` : 'No taps yet'}{taps.length > 1 ? ` · last ${clock(taps[1])}` : ''}</span>
+              <button className="btn" type="button" onClick={play}><Icon n="play" c="icon-sm" />{T.sync.play}</button>
+              <button className="btn" type="button" onClick={tap}>{T.sync.tap} <kbd>{T.help.space}</kbd></button>
+              <span className="sleep-dim tnum">{taps.length ? T.sync.firstTap(clock(taps[0])) : T.sync.noTaps}{taps.length > 1 ? T.sync.lastTap(clock(taps[1])) : ''}</span>
             </div>
           </>
         )}
         {mode === 'nudge' && (
           <>
-            <p className="sleep-dim">Moves the glow on these words, never past the lines around them. Later if the glow runs ahead of the voice.</p>
+            <p className="sleep-dim">{T.sync.nudgeSub}</p>
             <div className="s-sync-row">
-              <button className="btn" type="button" onClick={() => setD((v) => Math.round((v - 0.1) * 10) / 10)}><kbd>[</kbd> Earlier</button>
-              <b className="tnum s-sync-d">{d > 0 ? '+' : d < 0 ? '−' : ''}{Math.abs(d).toFixed(1)} s</b>
-              <button className="btn" type="button" onClick={() => setD((v) => Math.round((v + 0.1) * 10) / 10)}>Later <kbd>]</kbd></button>
-              <button className="btn btn-ghost" type="button" onClick={play}><Icon n="play" c="icon-sm" />Play stretch</button>
+              <button className="btn" type="button" onClick={() => setD((v) => Math.round((v - 0.1) * 10) / 10)}><kbd>[</kbd> {T.sync.earlier}</button>
+              <b className="tnum s-sync-d">{d > 0 ? '+' : d < 0 ? '−' : ''}{dec(Math.abs(d).toFixed(1))} s</b>
+              <button className="btn" type="button" onClick={() => setD((v) => Math.round((v + 0.1) * 10) / 10)}>{T.sync.later} <kbd>]</kbd></button>
+              <button className="btn btn-ghost" type="button" onClick={play}><Icon n="play" c="icon-sm" />{T.sync.play}</button>
             </div>
           </>
         )}
-        {mode === 'audio' && <p className="sleep-dim">Fonema listens to this part again and moves the words onto what it hears. Takes a few seconds on the graphics card; nothing to press while it listens.</p>}
-        {mode === 'heard' && <p className="sleep-dim">Shows the words the transcript heard here instead of the book’s, with their own timing. For a part where the reader said something else than the book text.</p>}
+        {mode === 'audio' && <p className="sleep-dim">{T.sync.autoSub}</p>}
+        {mode === 'heard' && <p className="sleep-dim">{T.sync.heardSub}</p>}
         {err && <p className="set-err" role="alert">{err}</p>}
       </div>
       <div className="sleep-foot">
-        {info[0] > 0 && <button className="btn btn-ghost" type="button" disabled={busy} onClick={undo}>Undo last fix ({info[0]})</button>}
-        <button className="btn btn-primary" type="button" disabled={!ready || busy} onClick={save}>{mode === 'audio' ? (busy ? 'Listening…' : 'Re-time') : 'Save fix'}</button>
+        {info[0] > 0 && <button className="btn btn-ghost" type="button" disabled={busy} onClick={undo}>{T.sync.undo(info[0])}</button>}
+        <button className="btn btn-primary" type="button" disabled={!ready || busy} onClick={save}>{mode === 'audio' ? (busy ? T.sync.listening : T.sync.retime) : T.sync.save}</button>
       </div>
     </div>
   );

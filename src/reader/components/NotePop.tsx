@@ -1,6 +1,7 @@
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../shared/ui';
 import { noteName, noteOf, type Doc, type Rich } from '../domain/page';
+import { T } from '../../text';
 
 export type OpenNote = { n: number; label: string; /** the number it was opened from */ el: HTMLElement; byKey: boolean };
 type Props = OpenNote & {
@@ -50,15 +51,15 @@ export function NotePop({ n, label, el, byKey, doc, picture, onOpen, onClose }: 
 
   const draw = (x: Rich, k: number): ReactNode => {
     if (typeof x === 'string') return x;
-    if ('ref' in x) return <button key={k} className="fn" aria-label={`Note ${noteName(x.label)}`} onClick={(e) => onOpen(x.ref, noteName(x.label), e.detail === 0)}>{noteName(x.label)}</button>;
+    if ('ref' in x) return <button key={k} className="fn" aria-label={T.read.note(noteName(x.label))} onClick={(e) => onOpen(x.ref, noteName(x.label), e.detail === 0)}>{noteName(x.label)}</button>;
     if ('src' in x) { const src = picture(x.src); return src ? <img key={k} src={src} alt={x.alt} draggable={false} /> : x.alt; }
     return createElement(x.tag, { key: k }, ...x.kids.map(draw));
   };
   return (
-    <div ref={ref} className="fn-pop" role="dialog" aria-label={`Note ${label}`} style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
-      <div className="fn-head">Note {label}<button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" title="Close (Esc)" onClick={onClose}><Icon n="x" c="icon-sm" /></button></div>
-      <div ref={body} className="fn-body thin-scroll" tabIndex={0} role="region" aria-label={`Text of note ${label}`}>
-        {paras.length ? paras.map((p, i) => <p key={i}>{p.map(draw)}</p>) : <p>This note has no text in the book’s file.</p>}
+    <div ref={ref} className="fn-pop" role="dialog" aria-label={T.read.note(label)} style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
+      <div className="fn-head">{T.read.note(label)}<button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} title={T.read.closeEsc} onClick={onClose}><Icon n="x" c="icon-sm" /></button></div>
+      <div ref={body} className="fn-body thin-scroll" tabIndex={0} role="region" aria-label={T.read.noteText(label)}>
+        {paras.length ? paras.map((p, i) => <p key={i}>{p.map(draw)}</p>) : <p>{T.read.noteEmpty}</p>}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SetupList, setupDone, setupParts, useSetup } from '../../shared/setup';
 import { setupPercent } from '../../shared/setupProgress';
 import { Arc, Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 /** Setup goes on under the intro: a line over the footer, what it is getting now, and every part on a click. */
 export function SetupFoot() {
@@ -29,10 +30,10 @@ export function SetupFoot() {
       {/* parts sit before their button in the page so that Tab goes back into them, and on screen above it */}
       {open && <div className="in-parts list"><SetupList retry /></div>}
       <button className="in-setup" ref={btn} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="s-k">{work ? 'Setting up' : 'Setup'}</span>
+        <span className="s-k">{work ? T.library.settingUp : T.set.h.setup}</span>
         <b>
           {work ? <Arc sm /> : <span className={done ? 'ok' : failed ? 'bad' : ''}><Icon n={!status.gpu ? 'info' : done ? 'circle-check' : 'circle-alert'} c="icon-sm" /></span>}
-          <span>{work ? [work.title, work.note].filter(Boolean).join(' · ') : failed ? `${failed.title} didn’t download` : !status.gpu ? 'No NVIDIA graphics card' : 'Everything is here'}</span>
+          <span>{work ? [work.title, work.note].filter(Boolean).join(' · ') : failed ? T.intro.didnt(failed.title) : !status.gpu ? T.intro.noCard : T.setup.all}</span>
           <Icon n={open ? 'chevron-down' : 'chevron-up'} c="icon-sm" />
         </b>
       </button>

@@ -1,6 +1,7 @@
 import { toggleFullscreen, useFullscreen } from './fullscreen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { T } from '../text';
 
 export const Icon = ({ n, c = '' }: { n: string; c?: string }) => (
   <svg className={`icon ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>
@@ -85,9 +86,9 @@ export function TitleBar() {
       <span data-tauri-drag-region></span>
       <div className="title-bar-end">
         <span className="caps">
-          <button className="cap" aria-label="Minimize" onClick={() => w.minimize()}>{'\uE921'}</button>
-          <button className="cap" aria-label={max ? 'Restore' : 'Maximize'} onClick={() => w.toggleMaximize()}>{max ? '\uE923' : '\uE922'}</button>
-          <button className="cap close" aria-label="Close" onClick={() => w.close()}>{'\uE8BB'}</button>
+          <button className="cap" aria-label={T.window.minimize} onClick={() => w.minimize()}>{'\uE921'}</button>
+          <button className="cap" aria-label={max ? T.window.restore : T.window.maximize} onClick={() => w.toggleMaximize()}>{max ? '\uE923' : '\uE922'}</button>
+          <button className="cap close" aria-label={T.common.close} onClick={() => w.close()}>{'\uE8BB'}</button>
         </span>
       </div>
     </div>
@@ -108,7 +109,7 @@ export const Nav = ({ items, label }: { items: NavItem[]; label: string }) => (
 /** Full screen, in and out: at the end of every screen's top row, so it is also there once the title bar is gone. */
 function FullButton() {
   const full = useFullscreen();
-  const name = full ? 'Leave full screen' : 'Full screen';
+  const name = full ? T.window.fullOut : T.window.fullIn;
   return <button className="btn btn-ghost btn-sm btn-icon" aria-label={name} title={`${name} (F11)`} onClick={toggleFullscreen}><Icon n={full ? 'corners-in' : 'corners-out'} /></button>;
 }
 
@@ -116,7 +117,7 @@ function FullButton() {
 export const Top = ({ nav, children }: { nav: NavItem[]; children?: ReactNode }) => (
   <header className="s-top bar">
     <span className="s-logo" aria-hidden="true"><i></i>FONEMA</span>
-    <Nav items={nav} label="Screens" />
+    <Nav items={nav} label={T.common.screens} />
     <span className="grow"></span>
     {children}
     <FullButton />

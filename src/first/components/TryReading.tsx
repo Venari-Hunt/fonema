@@ -5,6 +5,7 @@ import { Icon, Range } from '../../shared/ui';
 import { SAMPLE, SAMPLE_READER, SAMPLE_SECONDS } from '../domain/sample';
 // inline: Tauri serves built files without byte ranges, which seeking in audio needs
 import sample from '../sample.opus?inline';
+import { T } from '../../text';
 
 export type Tried = 'play' | 'jump' | 'size';
 const VOICE = { '--tone': 'var(--color-info)' } as React.CSSProperties;
@@ -82,19 +83,19 @@ export function TryReading({ tried, onTry }: { tried: Tried[]; onTry: (t: Tried)
   const item = (t: Tried, text: string, more?: React.ReactNode) => (
     <li>
       {tried.includes(t) ? <Icon n="circle-check" /> : <span className="ring"></span>}
-      <span>{text}{tried.includes(t) && <span className="in-sr"> (done)</span>}</span>
+      <span>{text}{tried.includes(t) && <span className="in-sr">{T.intro.done}</span>}</span>
       {more}
     </li>
   );
   return (
     <>
       <div>
-        <h1 tabIndex={-1}>Read along with the voice</h1>
-        <p className="in-lead">Fonema turns an audiobook into text and lights each word as it is spoken. Try it on this page.</p>
+        <h1 tabIndex={-1}>{T.intro.try[0]}</h1>
+        <p className="in-lead">{T.intro.try[1]}</p>
         <ul className="in-try">
-          {item('play', 'Press Play, or the Space key')}
-          {item('jump', 'Click any word to jump there')}
-          {item('size', 'Make the text your size', <Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => { setLook('size', v); onTry('size'); }} />)}
+          {item('play', T.intro.doPlay)}
+          {item('jump', T.intro.doJump)}
+          {item('size', T.intro.doSize, <Range label={T.set.size[0]} min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => { setLook('size', v); onTry('size'); }} />)}
         </ul>
       </div>
       <div className="in-stage">
@@ -105,13 +106,13 @@ export function TryReading({ tried, onTry }: { tried: Tried[]; onTry: (t: Tried)
           <div className="voice" style={VOICE}><span></span><span className="vname">{SAMPLE_READER}</span></div>
           {SAMPLE.lines.map((L, i) => (
             <div className="ln" key={i} style={{ ...VOICE, '--ind': L.ind } as React.CSSProperties}>
-              <button className="gut" tabIndex={-1} data-at={L.t0} aria-label={`Play from ${clock(L.t0)}`}>{clock(L.t0)}</button>
+              <button className="gut" tabIndex={-1} data-at={L.t0} aria-label={T.intro.playFrom(clock(L.t0))}>{clock(L.t0)}</button>
               <p className="txt">{SAMPLE.words.slice(L.from, L.to).map((w, k) => <span key={k}><span className="w" data-at={w.t}>{w.w}</span>{' '}</span>)}</p>
             </div>
           ))}
         </div>
         <div className="in-play">
-          <button className="s-resume" onClick={toggle}><span className="dot"><Icon n={playing ? 'pause' : 'play'} /></span><span>{playing ? 'Pause' : ended ? 'Play again' : 'Play'}</span></button>
+          <button className="s-resume" onClick={toggle}><span className="dot"><Icon n={playing ? 'pause' : 'play'} /></span><span>{playing ? T.intro.pause : ended ? T.intro.playAgain : T.intro.play}</span></button>
           <span className="in-clock">{clock(at)} / {clock(SAMPLE_SECONDS)}</span>
         </div>
         <audio ref={audio} src={sample} preload="auto" onPlay={() => { setPlaying(true); setEnded(false); }} onPause={() => setPlaying(false)} onEnded={() => setEnded(true)} />

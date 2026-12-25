@@ -1,3 +1,5 @@
+import { T } from '../../text';
+
 /** The message Help › Tell us makes: the owner's words, this PC, and the log's end. Nothing here sends anything. */
 export type Report = { words: string; version: string; windows: string; gpu: string; log: string[] };
 
@@ -13,7 +15,7 @@ export const pcLine = (r: Report) => [`Fonema ${r.version}`, r.windows, r.gpu ? 
 
 export function messageText(r: Report): string {
   const log = r.log.length ? `\n\nLast log lines\n${r.log.join('\n')}` : '';
-  return `${r.words.trim() || '(your words go here)'}\n\n${pcLine(r)}${log}`;
+  return `${r.words.trim() || T.help.yourWords}\n\n${pcLine(r)}${log}`;
 }
 
 const title = (words: string) => {
@@ -34,5 +36,5 @@ export function issueLink(r: Report): { url: string; lines: number; paste: boole
     const url = link(t, n ? `${base}\n\nLast log lines\n\`\`\`\n${r.log.slice(-n).join('\n')}\n\`\`\`` : base);
     if (url.length <= MAX_LINK) return { url, lines: n, paste: false };
   }
-  return { url: link(t, 'Paste the message here (Ctrl V): it is copied already.'), lines: 0, paste: true };
+  return { url: link(t, T.help.pasteHere), lines: 0, paste: true };
 }

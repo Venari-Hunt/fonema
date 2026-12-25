@@ -5,8 +5,9 @@ import { plain } from '../shared/errors';
 import { Icon } from '../shared/ui';
 import { MODELS, PARTS, type Credit } from './domain/credits';
 import { REPO } from './domain/message';
+import { LANG, T } from '../text';
 
-const built = new Date(`${__BUILT__}T12:00`).toLocaleDateString('en-US', { dateStyle: 'medium' });
+const built = () => new Date(`${__BUILT__}T12:00`).toLocaleDateString(LANG === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' });
 
 /** Help › About: version, license, and who made what Fonema is built on. */
 export function About() {
@@ -19,24 +20,24 @@ export function About() {
     <table className="hp-cred">
       <caption className="hp-sr">{caption}</caption>
       <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-      <tbody>{rows.map((c) => <tr key={c.name}><th scope="row"><Out url={c.url} go={go}>{c.name}</Out></th><td>{c.use}</td><td>{c.license}</td></tr>)}</tbody>
+      <tbody>{rows.map((c) => <tr key={c.name}><th scope="row"><Out url={c.url} go={go}>{c.name}</Out></th><td>{T.help.uses[c.use]}</td><td>{c.license}</td></tr>)}</tbody>
     </table>
   );
   return (
     <>
       <div className="hp-about">
-        <div className="s-read"><span className="s-k">Version</span><span className="s-k">Built</span><span className="s-k">License</span><span></span><b>{version}</b><b>{built}</b><b>FSL 1.1</b><span></span></div>
-        <p>Made by Venari. Free to read, use, change and share, except to make a competing product. Each version turns Apache 2.0 two years after it comes out.</p>
+        <div className="s-read"><span className="s-k">{T.help.version}</span><span className="s-k">{T.help.built}</span><span className="s-k">{T.help.license}</span><span></span><b>{version}</b><b>{built()}</b><b>FSL 1.1</b><span></span></div>
+        <p>{T.help.made}</p>
         <div className="hp-acts">
-          <button className="btn btn-sm" onClick={() => go(REPO)}><Icon n="external-link" c="icon-sm" /> Source on GitHub</button>
-          <button className="btn btn-sm" onClick={() => go(`${REPO}/blob/master/LICENSE.md`)}><Icon n="file-text" c="icon-sm" /> License</button>
+          <button className="btn btn-sm" onClick={() => go(REPO)}><Icon n="external-link" c="icon-sm" /> {T.help.source}</button>
+          <button className="btn btn-sm" onClick={() => go(`${REPO}/blob/master/LICENSE.md`)}><Icon n="file-text" c="icon-sm" /> {T.help.license}</button>
         </div>
         {err && <p className="hp-note bad" role="alert">{err}</p>}
       </div>
-      {table('The models that hear the words and the voices', ['Model', 'What it does here', 'Credit and license'], MODELS)}
+      {table(T.help.modelsCap, [T.help.model, T.help.does, T.help.credit], MODELS)}
       <details className="hp-all">
-        <summary className="hp-sum"><span>Everything else Fonema is built on</span><Icon n="chevron-down" c="icon-sm" /></summary>
-        {table('Libraries and tools', ['Part', 'What it does here', 'License'], PARTS)}
+        <summary className="hp-sum"><span>{T.help.rest}</span><Icon n="chevron-down" c="icon-sm" /></summary>
+        {table(T.help.tools, [T.help.part, T.help.does, T.help.license], PARTS)}
       </details>
     </>
   );

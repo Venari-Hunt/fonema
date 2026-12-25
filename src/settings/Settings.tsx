@@ -15,10 +15,11 @@ import { setAuto } from '../shared/updates';
 import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
 import { refreshSetup, SetupList } from '../shared/setup';
 import { plain } from '../shared/errors';
+import { T } from '../text';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
-const ACCENTS: [string, string][] = [['yellow', 'Yellow'], ['amber', 'Amber'], ['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['red', 'Red'], ['white', 'White'], ['custom', 'Custom']];
-const STATS = [['statChap', 'Chapter time'], ['statBook', 'Book %'], ['statPage', 'Page'], ['statVoices', 'Voices here'], ['statMatch', 'Text match']] as const;
+const ACCENTS = ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'] as const;
+const STATS = ['statChap', 'statBook', 'statPage', 'statVoices', 'statMatch'] as const;
 
 export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onHelp: () => void; onDeleted: (s: S) => void }) {
   const full = useFullscreen();
@@ -51,128 +52,129 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   return (
     <div className="app lib-app set-app stark s-set-app">
       <TitleBar />
-      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: 'Settings', on: true }, { label: 'Help', onClick: p.onHelp }]} />
+      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: T.common.settings, on: true }, { label: T.common.help, onClick: p.onHelp }]} />
       <div className="lib thin-scroll"><div className="set-col">
-        {head('reading', 'Reading')}
+        {head('reading', T.set.h.reading)}
         <div className="list">
-          <Row title="Text layout" sub="Lines: one idea per line, stepped like code. Paragraphs: plain text. Book page: the EPUB’s own look. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={LAYOUTS} onChange={(v) => setLook('layout', v)} /></Row>
-          <Row title="Text size" sub="Every layout but One word; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={TEXT[0]} max={TEXT[1]} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
-          <Row title="Text size in bed" sub="The BED key on the player, or B, switches to it: big text with the whole window to itself. Press again for your usual size."><Range label="Text size in bed" min={TEXT[0]} max={TEXT[1]} value={l.bedSize} show={SHOW.bedSize} onChange={(v) => setLook('bedSize', v)} /></Row>
-          <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
-          <Row title="Line spacing" sub="Room between lines of text"><Range label="Line spacing" min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></Row>
-          <Row title="Book page font" sub="Book’s: the one the EPUB asks for"><Segmented label="Book page font" value={l.pageFont} options={PAGE_FONTS} onChange={(v) => setLook('pageFont', v)} /></Row>
-          <Row title="Book page line spacing" sub="Mine: the Line spacing above"><Segmented label="Book page line spacing" value={l.pageLh} options={[['book', 'Book’s'], ['own', 'Mine']]} onChange={(v) => setLook('pageLh', v)} /></Row>
-          <Row title="Keep screen on while playing" sub="Also the SCREEN key on the player"><Toggle label="Keep screen on while playing" on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
-          <Row title="Highlights" sub="How marked words look on the page"><Segmented label="Highlights" value={l.mkStyle} options={[['tint', 'Tint'], ['line', 'Underline']]} onChange={(v) => setLook('mkStyle', v)} /></Row>
-          <Row title="Notes on the page" sub="Beside the text when there is room, else under their line"><Toggle label="Notes on the page" on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></Row>
-          <Row title="Marks on the progress line" sub="A tick for every highlight and bookmark"><Toggle label="Marks on the progress line" on={l.mkTicks} onChange={(v) => setLook('mkTicks', v)} /></Row>
-          <Row title="Flag words that flip the meaning" sub="not, never, seldom… in red"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
+          <Row title={T.set.layout[0]} sub={T.set.layout[1]}><Segmented label={T.set.layout[0]} value={l.layout} options={LAYOUTS()} onChange={(v) => setLook('layout', v)} /></Row>
+          <Row title={T.set.size[0]} sub={T.set.size[1]}><Range label={T.set.size[0]} min={TEXT[0]} max={TEXT[1]} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title={T.set.bedSize[0]} sub={T.set.bedSize[1]}><Range label={T.set.bedSize[0]} min={TEXT[0]} max={TEXT[1]} value={l.bedSize} show={SHOW.bedSize} onChange={(v) => setLook('bedSize', v)} /></Row>
+          <Row title={T.set.font}><Segmented label={T.set.font} value={l.font} options={[['sans', T.look.fonts.sans], ['serif', T.look.fonts.serif], ['mono', T.look.fonts.mono]]} onChange={(v) => setLook('font', v)} /></Row>
+          <Row title={T.set.lh[0]} sub={T.set.lh[1]}><Range label={T.set.lh[0]} min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></Row>
+          <Row title={T.set.pageFont[0]} sub={T.set.pageFont[1]}><Segmented label={T.set.pageFont[0]} value={l.pageFont} options={PAGE_FONTS()} onChange={(v) => setLook('pageFont', v)} /></Row>
+          <Row title={T.set.pageLh[0]} sub={T.set.pageLh[1]}><Segmented label={T.set.pageLh[0]} value={l.pageLh} options={[['book', T.look.fonts.book], ['own', T.set.mine]]} onChange={(v) => setLook('pageLh', v)} /></Row>
+          <Row title={T.set.screenon[0]} sub={T.set.screenon[1]}><Toggle label={T.set.screenon[0]} on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
+          <Row title={T.set.marks[0]} sub={T.set.marks[1]}><Segmented label={T.set.marks[0]} value={l.mkStyle} options={[['tint', T.set.tint], ['line', T.set.underline]]} onChange={(v) => setLook('mkStyle', v)} /></Row>
+          <Row title={T.set.notes[0]} sub={T.set.notes[1]}><Toggle label={T.set.notes[0]} on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></Row>
+          <Row title={T.set.ticks[0]} sub={T.set.ticks[1]}><Toggle label={T.set.ticks[0]} on={l.mkTicks} onChange={(v) => setLook('mkTicks', v)} /></Row>
+          <Row title={T.set.neg[0]} sub={T.set.neg[1]}><Toggle label={T.set.neg[0]} on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
         </div>
-        {head('look', 'Look')}
+        {head('look', T.set.h.look)}
         <div className="list">
-          <Row title="Page" sub="Pick one, or change a color below to make your own"><Segmented label="Page" value={l.page} options={PAGES} onChange={(v) => setLook('page', v)} /></Row>
+          <Row title={T.set.page[0]} sub={T.set.page[1]}><Segmented label={T.set.page[0]} value={l.page} options={PAGES()} onChange={(v) => setLook('page', v)} /></Row>
           <PageColors />
-          <Row title="Accent color" sub="Logo, lights, the play key and the bright word's glow; the well picks any color">
+          <Row title={T.set.accent[0]} sub={T.set.accent[1]}>
             <span className="color-row">
-              <span className="select-wrap"><select className="input" aria-label="Accent color" value={l.accent} onChange={(e) => setLook('accent', e.target.value as typeof l.accent)}>{ACCENTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><Icon n="chevron-down" c="icon-sm" /></span>
-              <ColorPick label="Custom accent color" value={l.cAccent} onChange={(v) => setColor('cAccent', v)} />
+              <span className="select-wrap"><select className="input" aria-label={T.set.accent[0]} value={l.accent} onChange={(e) => setLook('accent', e.target.value as typeof l.accent)}>{ACCENTS.map((k) => <option key={k} value={k}>{T.look.accents[k]}</option>)}</select><Icon n="chevron-down" c="icon-sm" /></span>
+              <ColorPick label={T.set.accentWell} value={l.cAccent} onChange={(v) => setColor('cAccent', v)} />
             </span>
           </Row>
-          <Row title="Density" sub="Compact makes buttons, menus and labels smaller; the book text keeps its size"><Segmented label="Density" value={l.density} options={[['comfortable', 'Comfortable'], ['compact', 'Compact']]} onChange={(v) => setLook('density', v)} /></Row>
-          <Row title="Covers" sub="On the library, the book list and beside the text; books without one get a generated cover"><Toggle label="Covers" on={l.covers} onChange={(v) => setLook('covers', v)} /></Row>
-          <Row title="Cover color" sub="How much of the cover's color tints the page"><Range label="Cover color" min={0} max={30} value={l.wash} show={SHOW.wash} onChange={(v) => setLook('wash', v)} /></Row>
-          <Row title="Book title size" sub="The big title on the library"><Range label="Book title size" min={48} max={160} value={l.hero} show={SHOW.hero} onChange={(v) => setLook('hero', v)} /></Row>
-          <Row title="Chapter ruler" sub="A tick per chapter under the title, the heard part in the accent color"><Toggle label="Chapter ruler" on={l.ruler} onChange={(v) => setLook('ruler', v)} /></Row>
-          <Row title="Library dots" sub="How much of the whole library you have heard"><Toggle label="Library dots" on={l.dots} onChange={(v) => setLook('dots', v)} /></Row>
-          <Row title="Nav lights" sub="A small light beside the screen you are on"><Toggle label="Nav lights" on={l.leds} onChange={(v) => setLook('leds', v)} /></Row>
-          <Row title="Key labels" sub="PLAY, -15S, MARK under the player keys"><Toggle label="Key labels" on={l.keylabels} onChange={(v) => setLook('keylabels', v)} /></Row>
-          <Row title="Engine readout" sub="What the graphics card is doing, on the library's player"><Toggle label="Engine readout" on={l.readout} onChange={(v) => setLook('readout', v)} /></Row>
-          <Row title="Side panel" sub="Cover, chapter time and the voices in this part, right of the text"><Toggle label="Side panel" on={l.sidepanel} onChange={(v) => setLook('sidepanel', v)} /></Row>
-          <Row title="Chapter list" sub="Left of the text; the chapter is still on the player"><Toggle label="Chapter list" on={l.rail} onChange={(v) => setLook('rail', v)} /></Row>
-          <Row title="Text width" sub="How wide the column of text can get"><Range label="Text width" min={60} max={140} step={5} value={l.colw} show={SHOW.colw} onChange={(v) => setLook('colw', v)} /></Row>
-          <Row title="Side panel shows" sub="Pick the numbers beside the text"><span className="stat-picks">{STATS.map(([k, n]) => <label key={k} className="check"><input type="checkbox" checked={l[k]} disabled={!l.sidepanel} onChange={(e) => setLook(k, e.target.checked)} /> {n}</label>)}</span></Row>
+          <Row title={T.set.density[0]} sub={T.set.density[1]}><Segmented label={T.set.density[0]} value={l.density} options={[['comfortable', T.set.comfortable], ['compact', T.set.compact]]} onChange={(v) => setLook('density', v)} /></Row>
+          <Row title={T.set.covers[0]} sub={T.set.covers[1]}><Toggle label={T.set.covers[0]} on={l.covers} onChange={(v) => setLook('covers', v)} /></Row>
+          <Row title={T.set.wash[0]} sub={T.set.wash[1]}><Range label={T.set.wash[0]} min={0} max={30} value={l.wash} show={SHOW.wash} onChange={(v) => setLook('wash', v)} /></Row>
+          <Row title={T.set.hero[0]} sub={T.set.hero[1]}><Range label={T.set.hero[0]} min={48} max={160} value={l.hero} show={SHOW.hero} onChange={(v) => setLook('hero', v)} /></Row>
+          <Row title={T.set.ruler[0]} sub={T.set.ruler[1]}><Toggle label={T.set.ruler[0]} on={l.ruler} onChange={(v) => setLook('ruler', v)} /></Row>
+          <Row title={T.set.dots[0]} sub={T.set.dots[1]}><Toggle label={T.set.dots[0]} on={l.dots} onChange={(v) => setLook('dots', v)} /></Row>
+          <Row title={T.set.leds[0]} sub={T.set.leds[1]}><Toggle label={T.set.leds[0]} on={l.leds} onChange={(v) => setLook('leds', v)} /></Row>
+          <Row title={T.set.keylabels[0]} sub={T.set.keylabels[1]}><Toggle label={T.set.keylabels[0]} on={l.keylabels} onChange={(v) => setLook('keylabels', v)} /></Row>
+          <Row title={T.set.readout[0]} sub={T.set.readout[1]}><Toggle label={T.set.readout[0]} on={l.readout} onChange={(v) => setLook('readout', v)} /></Row>
+          <Row title={T.set.sidepanel[0]} sub={T.set.sidepanel[1]}><Toggle label={T.set.sidepanel[0]} on={l.sidepanel} onChange={(v) => setLook('sidepanel', v)} /></Row>
+          <Row title={T.set.rail[0]} sub={T.set.rail[1]}><Toggle label={T.set.rail[0]} on={l.rail} onChange={(v) => setLook('rail', v)} /></Row>
+          <Row title={T.set.colw[0]} sub={T.set.colw[1]}><Range label={T.set.colw[0]} min={60} max={140} step={5} value={l.colw} show={SHOW.colw} onChange={(v) => setLook('colw', v)} /></Row>
+          <Row title={T.set.stats[0]} sub={T.set.stats[1]}><span className="stat-picks">{STATS.map((k) => <label key={k} className="check"><input type="checkbox" checked={l[k]} disabled={!l.sidepanel} onChange={(e) => setLook(k, e.target.checked)} /> {T.set.stat[k]}</label>)}</span></Row>
         </div>
-        {head('glow', 'Glow')}
+        {head('glow', T.set.h.glow)}
         <div className="list">
-          <Row title="Bright words" sub="The rest stay muted while you listen"><Segmented label="Bright words" value={l.bright} options={[['line', 'Line'], ['sentence', 'Sentence'], ['spoken', 'Spoken so far'], ['all', 'All']]} onChange={(v) => setLook('bright', v)} /></Row>
-          <Row title="Other words" sub="How bright the words outside the bright set stay"><Range label="Brightness of the other words" min={10} max={100} value={l.dim} show={SHOW.dim} onChange={(v) => setLook('dim', v)} /></Row>
-          <Row title="Glow" sub="How the spoken word lights up"><Segmented label="Glow" value={l.v} options={[['A', 'Fades'], ['C', 'Current word only']]} onChange={(v) => setLook('v', v)} /></Row>
-          <Row title="Glow strength" sub="Drawn behind the letters"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></Row>
-          <Row title="Trail" sub="How long a spoken word keeps its glow"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></Row>
-          <Row title="Glow timing" sub="Move it later if the glow runs ahead of the voice; Bluetooth headphones need about +150 to +250 ms"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></Row>
-          <Row title="Mark guessed timing" sub="A dotted line under words the audio didn't clearly say; the glow can drift there"><Toggle label="Mark guessed timing" on={l.guessed} onChange={(v) => setLook('guessed', v)} /></Row>
-          <Row title="Colored letters" sub="In books with more than one voice, each voice’s words take its color; pick the colors under Voices, or click a name in the text"><Toggle label="Colored letters" on={l.vtext} onChange={(v) => setLook('vtext', v)} /></Row>
-          <Row title="Characters from quotes" sub="When one narrator reads the book, quoted lines take the color and name of the person who says them, worked out from the book text"><Toggle label="Characters from quotes" on={l.characters} onChange={(v) => setLook('characters', v)} /></Row>
+          <Row title={T.set.bright[0]} sub={T.set.bright[1]}><Segmented label={T.set.bright[0]} value={l.bright} options={[['line', T.set.line], ['sentence', T.set.sentence], ['spoken', T.set.spokenLong], ['all', T.set.all]]} onChange={(v) => setLook('bright', v)} /></Row>
+          <Row title={T.set.dim[0]} sub={T.set.dim[1]}><Range label={T.set.dimName} min={10} max={100} value={l.dim} show={SHOW.dim} onChange={(v) => setLook('dim', v)} /></Row>
+          <Row title={T.set.h.glow} sub={T.set.glow[1]}><Segmented label={T.set.h.glow} value={l.v} options={[['A', T.set.fades], ['C', T.set.currentOnly]]} onChange={(v) => setLook('v', v)} /></Row>
+          <Row title={T.set.strength[0]} sub={T.set.strength[1]}><Range label={T.set.strength[0]} min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></Row>
+          <Row title={T.set.trail[0]} sub={T.set.trail[1]}><Range label={T.set.trail[0]} min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></Row>
+          <Row title={T.set.timing[0]} sub={T.set.timing[1]}><Range label={T.set.timing[0]} min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></Row>
+          <Row title={T.set.guessed[0]} sub={T.set.guessed[1]}><Toggle label={T.set.guessed[0]} on={l.guessed} onChange={(v) => setLook('guessed', v)} /></Row>
+          <Row title={T.set.vtext[0]} sub={T.set.vtext[1]}><Toggle label={T.set.vtext[0]} on={l.vtext} onChange={(v) => setLook('vtext', v)} /></Row>
+          <Row title={T.set.characters[0]} sub={T.set.characters[1]}><Toggle label={T.set.characters[0]} on={l.characters} onChange={(v) => setLook('characters', v)} /></Row>
         </div>
-        {head('focus', 'Focus mode')}
+        {head('focus', T.set.h.focus)}
         <div className="list">
-          <Row title="Use Focus mode" sub="Keeps your eye on the spoken line; each part below has its own switch"><Toggle label="Focus mode" on={l.focus} onChange={(v) => setLook('focus', v)} /></Row>
-          <Row title="Hide edges while playing" sub="Rail, player and time stamps fade out; the mouse brings them back"><Toggle label="Hide edges while playing" on={l.chrome} onChange={(v) => setLook('chrome', v)} /></Row>
-          <Row title="Glide with the voice" sub="The text moves up slowly and evenly instead of a step per line"><Toggle label="Glide with the voice" on={l.glide} onChange={(v) => setLook('glide', v)} /></Row>
-          <Row title="Focus band" sub="Lines fade the farther they are from the center"><Toggle label="Focus band" on={l.band} onChange={(v) => setLook('band', v)} /></Row>
-          <Row title="Band height"><Range label="Focus band height" min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></Row>
-          <Row title="Follow the voice" sub="Keeps the spoken line at the center"><Toggle label="Follow the voice" on={l.follow} onChange={(v) => setLook('follow', v)} /></Row>
+          <Row title={T.set.focus[0]} sub={T.set.focus[1]}><Toggle label={T.set.h.focus} on={l.focus} onChange={(v) => setLook('focus', v)} /></Row>
+          <Row title={T.set.chrome[0]} sub={T.set.chrome[1]}><Toggle label={T.set.chrome[0]} on={l.chrome} onChange={(v) => setLook('chrome', v)} /></Row>
+          <Row title={T.set.glide[0]} sub={T.set.glide[1]}><Toggle label={T.set.glide[0]} on={l.glide} onChange={(v) => setLook('glide', v)} /></Row>
+          <Row title={T.set.band[0]} sub={T.set.band[1]}><Toggle label={T.set.band[0]} on={l.band} onChange={(v) => setLook('band', v)} /></Row>
+          <Row title={T.set.bandH[0]}><Range label={T.set.bandH[1]} min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></Row>
+          <Row title={T.set.follow[0]} sub={T.set.follow[1]}><Toggle label={T.set.follow[0]} on={l.follow} onChange={(v) => setLook('follow', v)} /></Row>
         </div>
-        {head('word', 'One word', 'when Text layout is One word')}
+        {head('word', T.set.h.word, T.set.wordNote)}
         <div className="list">
-          <Row title="Word size" sub="Ctrl + and Ctrl − change it while One word shows"><Range label="Word size" min={WORD[0]} max={WORD[1]} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></Row>
-          <Row title="Word size in bed" sub="While the BED key is on"><Range label="Word size in bed" min={WORD[0]} max={WORD[1]} value={l.bedWsize} show={SHOW.bedWsize} onChange={(v) => setLook('bedWsize', v)} /></Row>
-          <Row title="Words before" sub="Already said, dimmed, left of the word"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></Row>
-          <Row title="How many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
-          <Row title="Words after" sub="Coming next, dimmed, right of the word"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></Row>
-          <Row title="How many after"><Range label="How many words after" min={1} max={5} value={l.nextn} show={SHOW.nextn} onChange={(v) => setLook('nextn', v)} /></Row>
-          <Row title="Brightness of words around"><Range label="Brightness of words before and after" min={10} max={100} value={l.side} show={SHOW.side} onChange={(v) => setLook('side', v)} /></Row>
-          <Row title="Pause on mouse" sub="Moving the mouse pauses and shows what was just said"><Toggle label="Pause when the mouse moves" on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></Row>
-          <Row title="Resume after" sub="Seconds without mouse movement"><Range label="Resume after seconds" min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>
+          <Row title={T.set.wsize[0]} sub={T.set.wsize[1]}><Range label={T.set.wsize[0]} min={WORD[0]} max={WORD[1]} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></Row>
+          <Row title={T.set.bedWsize[0]} sub={T.set.bedWsize[1]}><Range label={T.set.bedWsize[0]} min={WORD[0]} max={WORD[1]} value={l.bedWsize} show={SHOW.bedWsize} onChange={(v) => setLook('bedWsize', v)} /></Row>
+          <Row title={T.set.past[0]} sub={T.set.past[1]}><Toggle label={T.set.past[2]} on={l.past} onChange={(v) => setLook('past', v)} /></Row>
+          <Row title={T.set.pastn[0]}><Range label={T.set.pastn[1]} min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
+          <Row title={T.set.next[0]} sub={T.set.next[1]}><Toggle label={T.set.next[2]} on={l.next} onChange={(v) => setLook('next', v)} /></Row>
+          <Row title={T.set.nextn[0]}><Range label={T.set.nextn[1]} min={1} max={5} value={l.nextn} show={SHOW.nextn} onChange={(v) => setLook('nextn', v)} /></Row>
+          <Row title={T.set.side[0]}><Range label={T.set.side[1]} min={10} max={100} value={l.side} show={SHOW.side} onChange={(v) => setLook('side', v)} /></Row>
+          <Row title={T.set.hover[0]} sub={T.set.hover[1]}><Toggle label={T.set.hover[2]} on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></Row>
+          <Row title={T.set.resume[0]} sub={T.set.resume[1]}><Range label={T.set.resume[2]} min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>
         </div>
         {p.book && <Speakers book={p.book} />}
-        {head('transcribing', 'Transcribing')}
+        {head('transcribing', T.set.h.transcribing)}
         <div className="list">
-          <Row title="When to start" sub="Default for new books"><Segmented label="When to start" value={p.settings.startDefault} options={[['stream', 'Play while it transcribes'], ['all', 'Wait for all']]} onChange={(v) => set({ startDefault: v })} /></Row>
-          <Row title="Engine" sub={`Parakeet v3 with speakers, on ${gpu || 'the graphics card'}`} />
-          <Row title="Engine program" sub={p.settings.python ? <span className="path">{p.settings.python}</span> : 'Fonema’s own, set up by itself'}>
-            {p.settings.python && <button className="btn btn-ghost btn-sm" onClick={() => set({ python: '' })}>Use Fonema’s own</button>}
-            <button className="btn btn-sm" onClick={pickPython}><Icon n="folder" c="icon-sm" /> Change</button>
+          <Row title={T.set.when[0]} sub={T.set.when[1]}><Segmented label={T.set.when[0]} value={p.settings.startDefault} options={[['stream', T.set.stream], ['all', T.set.waitAll]]} onChange={(v) => set({ startDefault: v })} /></Row>
+          <Row title={T.set.engine} sub={T.set.engineOn(gpu)} />
+          <Row title={T.set.program[0]} sub={p.settings.python ? <span className="path">{p.settings.python}</span> : T.set.program[1]}>
+            {p.settings.python && <button className="btn btn-ghost btn-sm" onClick={() => set({ python: '' })}>{T.set.own}</button>}
+            <button className="btn btn-sm" onClick={pickPython}><Icon n="folder" c="icon-sm" /> {T.set.change}</button>
           </Row>
-          <Row title="Voice models folder" sub={p.settings.modelsDir ? <span className="path">{p.settings.modelsDir}</span> : 'Fonema’s own folder · about 4.8 GB'}>
-            {p.settings.modelsDir && <button className="btn btn-ghost btn-sm" onClick={() => set({ modelsDir: '' })}>Use Fonema’s own</button>}
-            <button className="btn btn-sm" onClick={pickModels}><Icon n="folder" c="icon-sm" /> Change</button>
+          <Row title={T.set.models[0]} sub={p.settings.modelsDir ? <span className="path">{p.settings.modelsDir}</span> : T.set.models[1]}>
+            {p.settings.modelsDir && <button className="btn btn-ghost btn-sm" onClick={() => set({ modelsDir: '' })}>{T.set.own}</button>}
+            <button className="btn btn-sm" onClick={pickModels}><Icon n="folder" c="icon-sm" /> {T.set.change}</button>
           </Row>
-          <Row title="Pause while a game runs" sub="Frees the graphics card for the game; the library offers Start anyway"><Toggle label="Pause while a game runs" on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
+          <Row title={T.set.games[0]} sub={T.set.games[1]}><Toggle label={T.set.games[0]} on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
         </div>
-        {head('storage', 'Storage')}
+        {head('storage', T.set.h.storage)}
         <div className="list">
           <Storage settings={p.settings} set={set} />
         </div>
-        <h3 className="sec-h">Setup</h3>
+        <h3 className="sec-h">{T.set.h.setup}</h3>
         <div className="list">
           <SetupList repair />
         </div>
-        {head('sources', 'Sources')}
+        {head('sources', T.set.h.sources)}
         <div className="list">
-          <Row title="YouTube login" sub="When YouTube asks this PC to sign in, Fonema can borrow your browser’s login to get the audio">
-            <span className="select-wrap"><select className="input" aria-label="YouTube login" value={p.settings.cookiesFrom} onChange={(e) => set({ cookiesFrom: e.target.value })}><option value="">Don’t use</option><option value="firefox">Firefox</option><option value="edge">Edge</option><option value="chrome">Chrome</option></select><Icon n="chevron-down" c="icon-sm" /></span>
+          <Row title={T.set.login[0]} sub={T.set.login[1]}>
+            <span className="select-wrap"><select className="input" aria-label={T.set.login[0]} value={p.settings.cookiesFrom} onChange={(e) => set({ cookiesFrom: e.target.value })}><option value="">{T.set.noLogin}</option><option value="firefox">Firefox</option><option value="edge">Edge</option><option value="chrome">Chrome</option></select><Icon n="chevron-down" c="icon-sm" /></span>
           </Row>
         </div>
-        <h3 className="sec-h">Sync</h3>
+        <h3 className="sec-h">{T.set.h.sync}</h3>
         <div className="list">
-          <Row title="Books folder" sub={<><span className="path">{p.settings.booksDir}</span> · Syncthing can mirror it to your phone</>}><button className="btn btn-sm" onClick={pickFolder}><Icon n="folder" c="icon-sm" /> Change</button></Row>
-          <Row title="Wi-Fi sync" sub="Comes with the phone app"><Toggle label="Wi-Fi sync" on={false} disabled onChange={() => {}} /></Row>
+          <Row title={T.set.folder[0]} sub={<><span className="path">{p.settings.booksDir}</span>{T.set.folder[1]}</>}><button className="btn btn-sm" onClick={pickFolder}><Icon n="folder" c="icon-sm" /> {T.set.change}</button></Row>
+          <Row title={T.set.wifi[0]} sub={T.set.wifi[1]}><Toggle label={T.set.wifi[0]} on={false} disabled onChange={() => {}} /></Row>
         </div>
-        {head('presence', 'Are you still there')}
+        {head('presence', T.set.h.presence)}
         <div className="list">
-          <Row title="Ask if I'm still listening" sub="While a book plays and no key or mouse is used anywhere on the PC. Never while a sleep timer runs"><Toggle label="Ask if I'm still listening" on={l.askIdle} onChange={(v) => setLook('askIdle', v)} /></Row>
-          <Row title="Ask after"><Range label="Ask after minutes" min={5} max={90} step={5} value={l.askAfter} show={SHOW.askAfter} onChange={(v) => setLook('askAfter', v)} /></Row>
-          <Row title="Time to answer" sub="Then the voice fades out and it pauses"><Range label="Time to answer in seconds" min={15} max={180} step={15} value={l.askAnswer} show={SHOW.askAnswer} onChange={(v) => setLook('askAnswer', v)} /></Row>
-          <Row title="Soft chime when it asks"><Toggle label="Soft chime when it asks" on={l.askChime} onChange={(v) => setLook('askChime', v)} /></Row>
-          <Row title="Go back to where things went quiet" sub="Instead of staying where it paused"><Toggle label="Go back to where things went quiet" on={l.askBack} onChange={(v) => setLook('askBack', v)} /></Row>
+          <Row title={T.set.ask[0]} sub={T.set.ask[1]}><Toggle label={T.set.ask[0]} on={l.askIdle} onChange={(v) => setLook('askIdle', v)} /></Row>
+          <Row title={T.set.askAfter[0]}><Range label={T.set.askAfter[1]} min={5} max={90} step={5} value={l.askAfter} show={SHOW.askAfter} onChange={(v) => setLook('askAfter', v)} /></Row>
+          <Row title={T.set.answer[0]} sub={T.set.answer[1]}><Range label={T.set.answer[2]} min={15} max={180} step={15} value={l.askAnswer} show={SHOW.askAnswer} onChange={(v) => setLook('askAnswer', v)} /></Row>
+          <Row title={T.set.chime}><Toggle label={T.set.chime} on={l.askChime} onChange={(v) => setLook('askChime', v)} /></Row>
+          <Row title={T.set.back[0]} sub={T.set.back[1]}><Toggle label={T.set.back[0]} on={l.askBack} onChange={(v) => setLook('askBack', v)} /></Row>
         </div>
-        {head('window', 'Window')}
+        {head('window', T.set.h.window)}
         <div className="list">
-          <Row title="Remember size and place" sub="Fonema opens where and as big as it was when you closed it"><Toggle label="Remember size and place" on={p.settings.rememberWindow} onChange={(v) => set({ rememberWindow: v })} /></Row>
-          <Row title="Full screen" sub={<>Only the book, edge to edge. <kbd>F11</kbd> goes in and out, <kbd>Esc</kbd> leaves</>}><button className="btn btn-sm" onClick={toggleFullscreen}>{full ? 'Leave full screen' : 'Full screen'}</button></Row>
+          <Row title={T.set.language[0]} sub={T.set.language[1]}><Segmented label={T.set.language[0]} value={l.lang} options={[['auto', T.set.langAuto], ['en', 'English'], ['pt', 'Português']]} onChange={(v) => setLook('lang', v)} /></Row>
+          <Row title={T.set.remember[0]} sub={T.set.remember[1]}><Toggle label={T.set.remember[0]} on={p.settings.rememberWindow} onChange={(v) => set({ rememberWindow: v })} /></Row>
+          <Row title={T.window.fullIn} sub={<>{T.set.full[0]}<kbd>F11</kbd>{T.set.full[1]}<kbd>Esc</kbd>{T.set.full[2]}</>}><button className="btn btn-sm" onClick={toggleFullscreen}>{full ? T.window.fullOut : T.window.fullIn}</button></Row>
         </div>
-        <Updates head={head('updates', 'Updates')} auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
+        <Updates head={head('updates', T.set.h.updates)} auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
         <Privacy settings={p.settings} set={set} onDeleted={p.onDeleted} />
         {err && <p className="set-err" role="alert">{err}</p>}
       </div></div>
@@ -192,35 +194,35 @@ function Speakers({ book }: { book: Book }) {
   const saveVoices = (voices = book.voices.map((v, i) => ({ ...v, name: names[i] ?? v.name }))) => api.updateBook(book.id, { voices });
   return (
     <>
-      <h3 className="sec-h">Speakers <span className="muted">{book.title}</span></h3>
+      <h3 className="sec-h">{T.set.speakers} <span className="muted">{book.title}</span></h3>
       <div className="list">
-        <Row title="Show names"><Segmented label="Show names" value={book.showNames} options={[['change', 'When the voice changes'], ['every', 'Every line'], ['never', 'Never']]} onChange={(v) => api.updateBook(book.id, { showNames: v })} /></Row>
+        <Row title={T.set.showNames}><Segmented label={T.set.showNames} value={book.showNames} options={[['change', T.set.whenChange], ['every', T.set.every], ['never', T.set.never]]} onChange={(v) => api.updateBook(book.id, { showNames: v })} /></Row>
         {book.voices.map((v, i) => v.secs <= 0 ? null : (
           <div className="list-row" key={i}>
             <span className="vdot big" style={{ '--tone': `var(--color-${v.color})` } as React.CSSProperties}></span>
-            <span className="list-main"><input className="input name-in" value={names[i] ?? ''} placeholder={voiceName('', i)} aria-label={`Name of voice ${i + 1}`} onChange={(e) => setNames(names.map((n, k) => (k === i ? e.target.value : n)))} onBlur={() => saveVoices()} /></span>
+            <span className="list-main"><input className="input name-in" value={names[i] ?? ''} placeholder={voiceName('', i)} aria-label={T.set.nameOf(i + 1)} onChange={(e) => setNames(names.map((n, k) => (k === i ? e.target.value : n)))} onBlur={() => saveVoices()} /></span>
             <span className="list-trail">
-              <span className="muted tnum">{Math.round((v.secs / total) * 100)}% of the book</span>
+              <span className="muted tnum">{T.set.ofBook(Math.round((v.secs / total) * 100))}</span>
               <span className="select-wrap color-pick">
                 <span className="vdot" style={{ '--tone': `var(--color-${v.color})` } as React.CSSProperties}></span>
-                <select className="input" aria-label={`Color of ${voiceName(v.name, i)}`} value={v.color} onChange={(e) => saveVoices(book.voices.map((x, k) => (k === i ? { ...x, name: names[k] ?? x.name, color: e.target.value } : { ...x, name: names[k] ?? x.name })))}>
-                  {COLORS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                <select className="input" aria-label={T.set.colorOf(voiceName(v.name, i))} value={v.color} onChange={(e) => saveVoices(book.voices.map((x, k) => (k === i ? { ...x, name: names[k] ?? x.name, color: e.target.value } : { ...x, name: names[k] ?? x.name })))}>
+                  {COLORS.map((k) => <option key={k} value={k}>{T.look.voices[k]}</option>)}
                 </select><Icon n="chevron-down" c="icon-sm" />
               </span>
-              <button className="btn btn-ghost btn-sm" disabled={v.sample < 0} onClick={() => hear(v.sample)}><Icon n="play" c="icon-sm" /> Hear</button>
+              <button className="btn btn-ghost btn-sm" disabled={v.sample < 0} onClick={() => hear(v.sample)}><Icon n="play" c="icon-sm" /> {T.set.hear}</button>
             </span>
           </div>
         ))}
         {live.length > 1 && (merging ? (
-          <Row title="Merge two voices" sub="Every word of the first voice goes to the second">
-            <VoicePick label="Voice to merge" value={from} onChange={setFrom} options={live} name={(i) => voiceName(names[i] ?? '', i)} />
-            <span className="muted">into</span>
-            <VoicePick label="Voice that keeps the words" value={into} onChange={setInto} options={live} name={(i) => voiceName(names[i] ?? '', i)} />
-            <button className="btn btn-sm" onClick={() => setMerging(false)}>Cancel</button>
-            <button className="btn btn-primary btn-sm" disabled={from === into} onClick={() => api.mergeVoices(book.id, from, into).then(() => setMerging(false))}>Merge</button>
+          <Row title={T.set.merge[0]} sub={T.set.merge[2]}>
+            <VoicePick label={T.set.mergeFrom} value={from} onChange={setFrom} options={live} name={(i) => voiceName(names[i] ?? '', i)} />
+            <span className="muted">{T.set.into}</span>
+            <VoicePick label={T.set.mergeInto} value={into} onChange={setInto} options={live} name={(i) => voiceName(names[i] ?? '', i)} />
+            <button className="btn btn-sm" onClick={() => setMerging(false)}>{T.common.cancel}</button>
+            <button className="btn btn-primary btn-sm" disabled={from === into} onClick={() => api.mergeVoices(book.id, from, into).then(() => setMerging(false))}>{T.set.mergeGo}</button>
           </Row>
         ) : (
-          <Row title="Merge two voices" sub="When one narrator was split by mistake"><button className="btn btn-sm" onClick={() => { setFrom(live[live.length - 1]); setInto(live[0]); setMerging(true); }}><Icon n="user" c="icon-sm" /> Merge…</button></Row>
+          <Row title={T.set.merge[0]} sub={T.set.merge[1]}><button className="btn btn-sm" onClick={() => { setFrom(live[live.length - 1]); setInto(live[0]); setMerging(true); }}><Icon n="user" c="icon-sm" /> {T.set.mergeAsk}</button></Row>
         ))}
         <BookText book={book} />
       </div>
@@ -232,13 +234,13 @@ function Speakers({ book }: { book: Book }) {
 function BookText({ book }: { book: Book }) {
   const [err, setErr] = useState('');
   const pick = async () => {
-    const f = await open({ multiple: false, filters: [{ name: 'Book text', extensions: ['epub', 'pdf', 'txt'] }] });
+    const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: ['epub', 'pdf', 'txt'] }] });
     if (typeof f === 'string') api.setBookText(book.id, f).then(() => setErr(''), (e) => setErr(plain(e).text));
   };
   const sub = err || textMatch(book).long;
   return (
-    <Row title="Book text" sub={sub}>
-      <button className="btn btn-sm" onClick={pick}><Icon n="file-text" c="icon-sm" /> {book.textFile ? 'Change' : 'Add…'}</button>
+    <Row title={T.library.bookText} sub={sub}>
+      <button className="btn btn-sm" onClick={pick}><Icon n="file-text" c="icon-sm" /> {book.textFile ? T.set.change : T.set.addDots}</button>
     </Row>
   );
 }

@@ -9,8 +9,9 @@ import { Menu } from '../../shared/Menu';
 import { Icon } from '../../shared/ui';
 import { listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
 import type { Box } from './MarkBar';
+import { T } from '../../text';
 
-const KINDS: [Kind, string][] = [['all', 'All'], ['highlight', 'Highlights'], ['note', 'Notes'], ['bookmark', 'Bookmarks']];
+const KINDS = (): [Kind, string][] => [['all', T.marks.all], ['highlight', T.marks.highlights], ['note', T.marks.notes], ['bookmark', T.marks.bookmarks]];
 const tone = (id: string) => ({ '--mk': toneOf(id) }) as React.CSSProperties;
 
 type Props = {
@@ -40,7 +41,7 @@ export function MarksPanel(p: Props) {
     if (!p.fresh && document.activeElement?.matches('button:focus-visible')) (ref.current?.querySelector<HTMLElement>('input') ?? ref.current?.querySelector<HTMLElement>('button'))?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <aside className="mk-panel" aria-label="Marks" ref={ref}>
+    <aside className="mk-panel" aria-label={T.marks.h} ref={ref}>
       {p.labels ? <LabelEditor {...p} /> : <MarkList {...p} f={f} setF={setF} />}
     </aside>
   );
@@ -57,21 +58,21 @@ function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExpor
   return (
     <>
       <div className="mk-head">
-        <h2>Marks</h2>
-        <button className="btn btn-ghost btn-sm" onClick={() => onLabels(true)}><Icon n="tag" c="icon-sm" /> Labels</button>
-        <button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={onClose}><Icon n="x" /></button>
+        <h2>{T.marks.h}</h2>
+        <button className="btn btn-ghost btn-sm" onClick={() => onLabels(true)}><Icon n="tag" c="icon-sm" /> {T.marks.labels}</button>
+        <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={onClose}><Icon n="x" /></button>
       </div>
       {marks.length > 0 && (
         <div className="mk-tools">
           <label className="s-find">
             <Icon n="search" c="icon-sm" />
-            <input ref={field} placeholder="Words, notes or a label" aria-label="Find in marks" value={f.find} onChange={(e) => setF({ ...f, find: e.target.value })} />
+            <input ref={field} placeholder={T.marks.find} aria-label={T.marks.findLong} value={f.find} onChange={(e) => setF({ ...f, find: e.target.value })} />
           </label>
-          <div className="segmented" role="group" aria-label="Kind">
-            {KINDS.map(([k, n]) => <button key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}>{n}</button>)}
+          <div className="segmented" role="group" aria-label={T.marks.kind}>
+            {KINDS().map(([k, n]) => <button key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}>{n}</button>)}
           </div>
           {chips.length > 0 && (
-            <div className="chips" role="group" aria-label="Labels">
+            <div className="chips" role="group" aria-label={T.marks.labels}>
               {chips.map(({ label, count }) => (
                 <button key={label.id} className="chip" style={tone(label.id)} aria-pressed={f.only.has(label.id)} onClick={() => toggle(label.id)}><i></i><span className="mk-cut">{nameOf(label)}</span> <small>{count}</small></button>
               ))}
@@ -82,15 +83,15 @@ function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExpor
       <div className="mk-list thin-scroll">
         {!marks.length ? (
           <div className="mk-empty">
-            <b>No marks in this book yet</b>
-            <p>Select words on the page and pick a color.</p>
-            <p>While listening, press <kbd className="kbd">H</kbd> or hold the MARK key to highlight the sentence you hear. A tap on MARK bookmarks the line.</p>
+            <b>{T.marks.none}</b>
+            <p>{T.marks.none1}</p>
+            <p>{T.marks.none2[0]}<kbd className="kbd">H</kbd>{T.marks.none2[1]}</p>
           </div>
         ) : !groups.length ? (
           <div className="mk-empty">
-            <b>Nothing matches</b>
-            <p>Try fewer words, or show every mark.</p>
-            <button className="btn btn-sm" onClick={() => { setF(NO_FILTER); field.current?.focus(); }}>Show all marks</button>
+            <b>{T.marks.noMatch}</b>
+            <p>{T.marks.noMatchSub}</p>
+            <button className="btn btn-sm" onClick={() => { setF(NO_FILTER); field.current?.focus(); }}>{T.marks.showAll}</button>
           </div>
         ) : groups.map((g, i) => (
           <section key={i} aria-label={g.title}>
@@ -100,20 +101,20 @@ function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExpor
                 <button className="mk-go" onClick={() => onGo(m)}>
                   <span className="mk-q"><Lit s={m.text} find={f.find} /></span>
                   {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={f.find} /></span></span>}
-                  <span className="mk-m">{clock(m.t0)} · {m.kind === 'bookmark' && 'Bookmark · '}<Lit s={name(m)} find={f.find} /></span>
+                  <span className="mk-m">{clock(m.t0)} · {m.kind === 'bookmark' && `${T.marks.bookmark} · `}<Lit s={name(m)} find={f.find} /></span>
                 </button>
-                <button className="btn btn-ghost btn-sm btn-icon" aria-label={`Change this ${m.kind === 'bookmark' ? 'bookmark' : 'highlight'}`} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>
+                <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>
               </div>
             ))}
           </section>
         ))}
       </div>
-      <div className="mk-foot"><button className="btn btn-sm" disabled={!onBookmark} onClick={() => onBookmark?.()}><Icon n="bookmark" c="icon-sm" /> Bookmark this line</button>
-        <button className="btn btn-ghost btn-sm btn-icon mk-out" aria-label="Export these marks" title="Export these marks" aria-haspopup="menu" aria-expanded={!!menu} disabled={!groups.length}
+      <div className="mk-foot"><button className="btn btn-sm" disabled={!onBookmark} onClick={() => onBookmark?.()}><Icon n="bookmark" c="icon-sm" /> {T.marks.line}</button>
+        <button className="btn btn-ghost btn-sm btn-icon mk-out" aria-label={T.marks.export} title={T.marks.export} aria-haspopup="menu" aria-expanded={!!menu} disabled={!groups.length}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right, y: r.bottom + 4 }); }}><Icon n="download" /></button>
-        {menu && <Menu x={menu.x} y={menu.y} alignRight onClose={closeMenu} label="Export these marks" items={[
-          { icon: 'copy', label: 'Copy as Markdown', onClick: () => onExport(groups, 'copy') },
-          { icon: 'download', label: 'Save as Markdown…', onClick: () => onExport(groups, 'file') },
+        {menu && <Menu x={menu.x} y={menu.y} alignRight onClose={closeMenu} label={T.marks.export} items={[
+          { icon: 'copy', label: T.marks.md, onClick: () => onExport(groups, 'copy') },
+          { icon: 'download', label: T.marks.mdFile, onClick: () => onExport(groups, 'file') },
         ]} />}
       </div>
     </>
@@ -130,23 +131,23 @@ function LabelEditor({ fresh, onLabels, onRemoveLabel, onClose }: Props) {
   return (
     <>
       <div className="mk-head">
-        <button className="btn btn-ghost btn-sm btn-icon" aria-label="Back to the marks" onClick={() => onLabels(false)}><Icon n="arrow-left" /></button>
-        <h2>Labels</h2>
-        <button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={onClose}><Icon n="x" /></button>
+        <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.marks.back} onClick={() => onLabels(false)}><Icon n="arrow-left" /></button>
+        <h2>{T.marks.labels}</h2>
+        <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={onClose}><Icon n="x" /></button>
       </div>
       <div className="mk-list thin-scroll">
         <div className="mk-edit" ref={box}>
-          <p>Give a color your own meaning. Removing a label keeps its marks, without a label.</p>
+          <p>{T.marks.labelsSub}</p>
           {list.map((l) => (
             <div key={l.id} className="mk-lab" style={tone(l.id)}>
-              <label className="mk-well"><i></i><input type="color" aria-label={`Color of ${nameOf(l)}`} value={hexOf(l.color)} onChange={(e) => editLabel(l.id, { color: e.target.value })} /></label>
-              <input className="input" data-n={l.id} value={l.name} maxLength={40} placeholder={`${nameOf({ ...l, name: '' })}, no name yet`} aria-label={`Name of ${nameOf(l)}`} onChange={(e) => editLabel(l.id, { name: e.target.value })} />
-              <button className="btn btn-ghost btn-sm btn-icon" aria-label={`Remove ${nameOf(l)}`} onClick={() => onRemoveLabel(l)}><Icon n="trash-2" c="icon-sm" /></button>
+              <label className="mk-well"><i></i><input type="color" aria-label={T.marks.colorOf(nameOf(l))} value={hexOf(l.color)} onChange={(e) => editLabel(l.id, { color: e.target.value })} /></label>
+              <input className="input" data-n={l.id} value={l.name} maxLength={40} placeholder={T.marks.noName(nameOf({ ...l, name: '' }))} aria-label={T.marks.nameOf(nameOf(l))} onChange={(e) => editLabel(l.id, { name: e.target.value })} />
+              <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.marks.remove(nameOf(l))} onClick={() => onRemoveLabel(l)}><Icon n="trash-2" c="icon-sm" /></button>
             </div>
           ))}
         </div>
       </div>
-      <div className="mk-foot"><button className="btn btn-sm" onClick={() => setNext(addLabel().id)}><Icon n="plus" c="icon-sm" /> New label</button></div>
+      <div className="mk-foot"><button className="btn btn-sm" onClick={() => setNext(addLabel().id)}><Icon n="plus" c="icon-sm" /> {T.marks.newLabel}</button></div>
     </>
   );
 }

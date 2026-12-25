@@ -62,7 +62,7 @@ html[data-layout="book"] .stark .page-r .mk-note { position: static; display: in
 .mk-head h2 { margin: 0 auto 0 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .mk-tools { display: flex; flex-direction: column; gap: 12px; padding: 0 24px 16px; border-bottom: 1px solid var(--color-rule); }
 .stark .mk-tools .s-find { width: 100%; box-sizing: border-box; }
-.mk-tools .segmented { display: flex; } .mk-tools .segmented button { flex: 1; padding-inline: 4px; font-size: 13px; }
+.mk-tools .segmented { display: flex; } .mk-tools .segmented button { flex: auto; padding-inline: 4px; font-size: 13px; }
 .mk-tools .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding-inline: 12px; font-size: 13px; }
 .chip > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mk); }
 .stark .mk-tools .chip[aria-pressed="true"] { border-color: var(--mk); background: color-mix(in srgb, var(--mk) 16%, transparent); color: var(--color-text); }

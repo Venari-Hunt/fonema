@@ -5,6 +5,7 @@ import { voiceName } from '../../shared/format';
 import { plain } from '../../shared/errors';
 import { useReturnFocus } from '../../shared/focus';
 import { Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 /**
  * Rename and recolor one voice right where its name shows (owner, 2026-12-21: "edit the voices naming and colors by
@@ -51,25 +52,25 @@ export function VoiceEdit(p: { book: Book; v: number; x: number; y: number; name
   useEffect(() => { if (placed) { const inp = ref.current?.querySelector('input'); inp?.focus(); inp?.select(); } }, [placed]);
   if (!voice) return null;
   return (
-    <div ref={ref} className="menu floating voice-edit" role="dialog" aria-label={`Edit ${voiceName(voice.name, p.v)}`}
+    <div ref={ref} className="menu floating voice-edit" role="dialog" aria-label={T.voice.edit(voiceName(voice.name, p.v))}
       style={pos ?? { left: p.x, top: p.y, visibility: 'hidden' }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
-      <label className="ve-k" htmlFor="ve-name">Name</label>
+      <label className="ve-k" htmlFor="ve-name">{T.voice.name}</label>
       <input id="ve-name" className="input" value={name} placeholder={voiceName('', p.v)} onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { save.current(); onClose(); } }} />
       {p.names.length > 0 && (
-        <div className="ve-names" role="group" aria-label="Names the text gives this voice">
-          <span className="ve-k">The text calls this voice</span>
+        <div className="ve-names" role="group" aria-label={T.voice.namesText}>
+          <span className="ve-k">{T.voice.calls}</span>
           <div className="ve-chips">
             {p.names.map((x) => (
-              <button key={x.name} className="btn btn-sm" onClick={() => setName(x.name)} title={`“said ${x.name}” next to this voice ${x.n} times`}>
+              <button key={x.name} className="btn btn-sm" onClick={() => setName(x.name)} title={T.voice.saidBy(x.name, x.n)}>
                 <Icon n="sparkles" c="icon-sm" />{x.name}<span className="muted tnum">{x.n}×</span>
               </button>
             ))}
           </div>
         </div>
       )}
-      <span className="ve-k">Color</span>
-      <div className="ve-colors" role="group" aria-label="Color">
+      <span className="ve-k">{T.voice.color}</span>
+      <div className="ve-colors" role="group" aria-label={T.voice.color}>
         {COLORS.map(([k, n]) => (
           <button key={k} className="btn btn-ghost btn-sm btn-icon" aria-label={n} aria-pressed={voice.color === k} title={n}
             onClick={() => save.current(k)}>
@@ -82,24 +83,24 @@ export function VoiceEdit(p: { book: Book; v: number; x: number; y: number; name
         const into = a === p.v ? b : p.v, from = a === p.v ? p.v : a;
         return (
           <div className="ve-alike" key={other}>
-            <span><Icon n="user" c="icon-sm" /> Sounds like <b>{nameOf(other)}</b> <span className="muted tnum">{Math.round(like * 100)}% alike</span></span>
+            <span><Icon n="user" c="icon-sm" /> {T.voice.sounds} <b>{nameOf(other)}</b> <span className="muted tnum">{T.voice.alike(Math.round(like * 100))}</span></span>
             <span className="ve-acts">
               <button className="btn btn-sm" onClick={() => act(() => api.mergeVoices(p.book.id, from, into))}>
-                Same reader
+                {T.voice.same}
               </button>
-              <button className="btn btn-ghost btn-sm" title="Never offered or joined again" onClick={() => act(() => api.notAlike(p.book.id, p.v, other), false)}>
-                Different
+              <button className="btn btn-ghost btn-sm" title={T.voice.never} onClick={() => act(() => api.notAlike(p.book.id, p.v, other), false)}>
+                {T.voice.different}
               </button>
             </span>
           </div>
         );
       })}
       {others.length > 0 && (
-        <div className="ve-alike" role="group" aria-label="Same reader as">
-          <span className="ve-k">Same reader as</span>
+        <div className="ve-alike" role="group" aria-label={T.voice.sameAs}>
+          <span className="ve-k">{T.voice.sameAs}</span>
           <div className="ve-chips">
             {others.map((i) => (
-              <button key={i} className="btn btn-sm" title={`Every word of this voice goes to ${nameOf(i)}, now and in later parts`}
+              <button key={i} className="btn btn-sm" title={T.voice.goes(nameOf(i))}
                 onClick={() => act(() => api.mergeVoices(p.book.id, p.v, i))}>
                 <span className="vdot" style={{ '--tone': `var(--color-${p.book.voices[i].color})` } as React.CSSProperties}></span>{nameOf(i)}
               </button>
@@ -108,14 +109,14 @@ export function VoiceEdit(p: { book: Book; v: number; x: number; y: number; name
         </div>
       )}
       {mergedHere.length > 0 && (
-        <div className="ve-alike" role="group" aria-label="Merged into this voice">
-          <span className="ve-k">Merged into this voice</span>
+        <div className="ve-alike" role="group" aria-label={T.voice.merged}>
+          <span className="ve-k">{T.voice.merged}</span>
           {mergedHere.map((i) => (
             <span key={i} className="ve-merged">
               <span>{nameOf(i)}</span>
-              <button className="btn btn-ghost btn-sm" title="Its words come back to it, and the two stay apart from now on"
+              <button className="btn btn-ghost btn-sm" title={T.voice.split}
                 onClick={() => act(() => api.splitVoice(p.book.id, i))}>
-                These are different
+                {T.voice.apart}
               </button>
             </span>
           ))}

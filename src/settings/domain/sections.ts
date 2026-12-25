@@ -17,7 +17,7 @@ export const SECTIONS = {
   storage: { look: [], set: ['compressAudio', 'compressKbps'] },
   sources: { look: [], set: ['cookiesFrom'] },
   presence: { look: ['askIdle', 'askAfter', 'askAnswer', 'askChime', 'askBack'], set: [] },
-  window: { look: [], set: ['rememberWindow'] },
+  window: { look: ['lang'], set: ['rememberWindow'] },
   updates: { look: [], set: ['autoUpdate'] },
 } as const satisfies Record<string, { look: readonly (keyof Look)[]; set: readonly (keyof Settings)[] }>;
 export type SectionId = keyof typeof SECTIONS;

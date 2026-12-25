@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { dismissFailed, installUpdate, later, useUpdates } from './updates';
 import { Icon } from './ui';
+import { T } from '../text';
 
 const COUNT_MS = 10000;
 
@@ -25,7 +26,7 @@ export function UpdateToast() {
     return (
       <div className="toast flat ready-toast lib-toast" role="status">
         <Icon n="download" />
-        <div className="toast-body"><p className="toast-title">{u.note || 'Installing…'}</p><p>Fonema opens again right where you are.</p></div>
+        <div className="toast-body"><p className="toast-title">{u.note || T.update.installing}</p><p>{T.update.opensAgain}</p></div>
       </div>
     );
   }
@@ -33,8 +34,8 @@ export function UpdateToast() {
     return (
       <div className="toast flat ready-toast lib-toast" role="alert">
         <Icon n="circle-alert" />
-        <div className="toast-body"><p className="toast-title">The update didn’t install</p><p>Nothing changed and your place is kept. Settings › Updates can try again.</p></div>
-        <div className="toast-side"><button className="toast-close" aria-label="Close" onClick={dismissFailed}><Icon n="x" /></button></div>
+        <div className="toast-body"><p className="toast-title">{T.update.failed}</p><p>{T.update.failedSub}</p></div>
+        <div className="toast-side"><button className="toast-close" aria-label={T.common.close} onClick={dismissFailed}><Icon n="x" /></button></div>
       </div>
     );
   }
@@ -43,12 +44,12 @@ export function UpdateToast() {
     <div className={`toast flat ready-toast lib-toast${counting ? ' timed' : ''}`} role="status" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
       <Icon n="download" />
       <div className="toast-body">
-        <p className="toast-title">{counting ? (held ? `Version ${u.version} waits while the mouse is here` : `Updating to ${u.version} in a moment`) : `Version ${u.version} is ready`}</p>
-        <p>A few seconds; Fonema opens again right where you are.</p>
+        <p className="toast-title">{counting ? (held ? T.update.waits(u.version) : T.update.soon(u.version)) : T.update.ready(u.version)}</p>
+        <p>{T.update.seconds}</p>
       </div>
       <div className="toast-side">
-        <button className="btn btn-sm btn-primary" onClick={installUpdate}>Update now</button>
-        <button className="btn btn-sm btn-ghost" onClick={later}>Later</button>
+        <button className="btn btn-sm btn-primary" onClick={installUpdate}>{T.update.now}</button>
+        <button className="btn btn-sm btn-ghost" onClick={later}>{T.update.later}</button>
       </div>
       {counting && <span className="toast-drain" ref={drain}></span>}
     </div>
@@ -71,8 +72,8 @@ export function UpdatedToast(p: { version: string; where: string; onNews: () => 
   return (
     <div className="toast flat timed ready-toast lib-toast" role="status" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
       <Icon n="circle-check" />
-      <div className="toast-body"><p className="toast-title">Updated to {p.version}</p><p>{p.where}</p></div>
-      <div className="toast-side"><button className="btn btn-sm" onClick={() => { p.onClose(); p.onNews(); }}>What’s new</button><button className="toast-close" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></div>
+      <div className="toast-body"><p className="toast-title">{T.update.updated(p.version)}</p><p>{p.where}</p></div>
+      <div className="toast-side"><button className="btn btn-sm" onClick={() => { p.onClose(); p.onNews(); }}>{T.update.news}</button><button className="toast-close" aria-label={T.common.close} onClick={p.onClose}><Icon n="x" /></button></div>
       <span className="toast-drain" ref={drain}></span>
     </div>
   );

@@ -3,11 +3,11 @@ import { setLook, useLook } from '../../shared/look';
 import { installRoller } from '../../shared/roller';
 import { addSleep, cancelSleep, startSleep, useSleep, type SleepAct } from '../../shared/sleep';
 import { Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 const MAX_MIN = 24 * 60;
-const PRESETS: [string, number | 'chapter'][] = [['15m', 15], ['30m', 30], ['45m', 45], ['1h', 60], ['2h', 120], ['Chapter', 'chapter']];
-const ACTS: [SleepAct, string, string][] = [['pause', 'pause', 'Pause'], ['screen', 'eye-off', 'Screen off'], ['sleep', 'moon', 'Sleep PC'], ['shutdown', 'power', 'Shut down PC']];
-const THEN: Record<SleepAct, string> = { pause: 'pauses', screen: 'pauses and turns the screen off', sleep: 'pauses and puts the PC to sleep', shutdown: 'pauses and shuts the PC down' };
+const PRESETS = (): [string, number | 'chapter'][] => [['15m', 15], ['30m', 30], ['45m', 45], ['1h', 60], ['2h', 120], [T.sleep.chapter, 'chapter']];
+const ACTS: [SleepAct, string][] = [['pause', 'pause'], ['screen', 'eye-off'], ['sleep', 'moon'], ['shutdown', 'power']];
 
 const two = (n: number) => String(n).padStart(2, '0');
 const clockAt = (ms: number) => { const d = new Date(ms); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -76,54 +76,54 @@ export function SleepPanel(p: { chapterEnd: () => number; chapterName: string; o
   };
 
   if (s.running) {
-    const at = s.endsAt ? `, at ${clockAt(s.endsAt)}` : ` at the end of ${p.chapterName}`;
+    const at = s.endsAt ? T.sleep.at(clockAt(s.endsAt)) : T.sleep.atEnd(p.chapterName);
     return (
-      <div className="sleep-pop running s-sleep-pop" role="dialog" aria-label="Sleep timer" onClick={(e) => e.stopPropagation()}>
+      <div className="sleep-pop running s-sleep-pop" role="dialog" aria-label={T.sleep.h} onClick={(e) => e.stopPropagation()}>
         <span className="sleep-pop-arrow" aria-hidden="true"></span>
-        <h3>Sleep timer<button className="btn-tool" type="button" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></h3>
-        <div className="sleep-read"><b>{leftText(s.left)}</b><span className="sleep-dim">{s.fading ? 'Fading out' : `then ${s.fade ? 'fades out, goes back 30 s and ' : ''}${THEN[s.act]}${at}`}</span></div>
-        <div className="sleep-foot"><button className="btn" type="button" onClick={() => addSleep(15)}>Add 15 min</button><button className="btn btn-primary" type="button" onClick={cancelSleep}>Cancel timer</button></div>
+        <h3>{T.sleep.h}<button className="btn-tool" type="button" aria-label={T.common.close} onClick={p.onClose}><Icon n="x" /></button></h3>
+        <div className="sleep-read"><b>{leftText(s.left)}</b><span className="sleep-dim">{s.fading ? T.sleep.fading : T.sleep.thenLine(s.fade, T.sleep.then[s.act], at)}</span></div>
+        <div className="sleep-foot"><button className="btn" type="button" onClick={() => addSleep(15)}>{T.sleep.add}</button><button className="btn btn-primary" type="button" onClick={cancelSleep}>{T.sleep.cancel}</button></div>
       </div>
     );
   }
 
   return (
-    <div className="sleep-pop s-sleep-pop" role="dialog" aria-label="Sleep timer" onClick={(e) => e.stopPropagation()}>
+    <div className="sleep-pop s-sleep-pop" role="dialog" aria-label={T.sleep.h} onClick={(e) => e.stopPropagation()}>
       <span className="sleep-pop-arrow" aria-hidden="true"></span>
-      <h3>Sleep timer<button className="btn-tool" type="button" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button></h3>
+      <h3>{T.sleep.h}<button className="btn-tool" type="button" aria-label={T.common.close} onClick={p.onClose}><Icon n="x" /></button></h3>
       <div className="sleep-fields s-sleep-fields">
         <label className={`sleep-unit${unit === 'h' && !chapter ? ' active' : ''}`} onClick={() => setUnit('h')}>
-          <input type="text" inputMode="numeric" placeholder="0" aria-label="Hours" value={editing === 'h' ? fieldText : chapter ? '' : h || ''}
+          <input type="text" inputMode="numeric" placeholder="0" aria-label={T.sleep.hours} value={editing === 'h' ? fieldText : chapter ? '' : h || ''}
             onFocus={() => { setUnit('h'); setEditing('h'); setFieldText(h ? String(h) : ''); }} onChange={(e) => setFieldText(e.target.value)} onBlur={(e) => { setEditing(''); const v = parseFloat(e.target.value.replace(',', '.')); if (!isNaN(v)) pick(Math.round(v * 60) + mm); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>Hr</span>
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>{T.sleep.hr}</span>
         </label>
         <label className={`sleep-unit${unit === 'm' && !chapter ? ' active' : ''}`} onClick={() => setUnit('m')}>
-          <input type="text" inputMode="numeric" placeholder="0" aria-label="Minutes" value={editing === 'm' ? fieldText : chapter ? '' : mm || (h ? '' : '0')}
+          <input type="text" inputMode="numeric" placeholder="0" aria-label={T.sleep.minutes} value={editing === 'm' ? fieldText : chapter ? '' : mm || (h ? '' : '0')}
             onFocus={() => { setUnit('m'); setEditing('m'); setFieldText(String(mm)); }} onChange={(e) => setFieldText(e.target.value)} onBlur={(e) => { setEditing(''); const v = parseInt(e.target.value, 10); if (!isNaN(v)) pick(h * 60 + v); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>Min</span>
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>{T.sleep.min}</span>
         </label>
-        <span className="sleep-dim sleep-endrow">{chapter ? `ends with ${p.chapterName}` : <>ends at <input className="sleep-endat" type="text" inputMode="numeric" aria-label="Ends at"
+        <span className="sleep-dim sleep-endrow">{chapter ? T.sleep.endsWith(p.chapterName) : <>{T.sleep.endsAt} <input className="sleep-endat" type="text" inputMode="numeric" aria-label={T.sleep.endsAtName}
           value={editing === 'at' ? endText : endsAt} onFocus={() => { setEditing('at'); setEndText(endsAt); }} onChange={(e) => setEndText(e.target.value)}
           onBlur={() => { setEditing(''); const m = minutesUntil(endText); if (m) pick(m); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></>}</span>
       </div>
       <div className="roll-row">
-        <button type="button" className="roll-btn" aria-label="One less" onClick={() => roll.current?.nudge(false)}><Icon n="minus" /></button>
-        <div className="roller" ref={rollEl} tabIndex={0} role="slider" aria-label={unit === 'h' ? 'Roll the hours' : 'Roll the minutes'} aria-valuenow={min} aria-valuetext={`${h ? h + ' h ' : ''}${mm} min`}><canvas></canvas></div>
-        <button type="button" className="roll-btn" aria-label="One more" onClick={() => roll.current?.nudge(true)}><Icon n="plus" /></button>
+        <button type="button" className="roll-btn" aria-label={T.sleep.less} onClick={() => roll.current?.nudge(false)}><Icon n="minus" /></button>
+        <div className="roller" ref={rollEl} tabIndex={0} role="slider" aria-label={unit === 'h' ? T.sleep.rollH : T.sleep.rollM} aria-valuenow={min} aria-valuetext={`${h ? h + ' h ' : ''}${mm} min`}><canvas></canvas></div>
+        <button type="button" className="roll-btn" aria-label={T.sleep.more} onClick={() => roll.current?.nudge(true)}><Icon n="plus" /></button>
       </div>
-      <div className="sleep-presets" role="group" aria-label="Common times">
-        {PRESETS.map(([label, v]) => (
+      <div className="sleep-presets" role="group" aria-label={T.sleep.times}>
+        {PRESETS().map(([label, v]) => (
           <button key={label} type="button" aria-pressed={v === 'chapter' ? chapter : !chapter && min === v} onClick={() => (v === 'chapter' ? setChapter(true) : pick(v))}>{label}</button>
         ))}
       </div>
-      <div className="sleep-acts" role="group" aria-label="When it ends">
-        {ACTS.map(([v, icon, label]) => (
-          <button key={v} type="button" aria-pressed={l.sleepAct === v} onClick={() => setLook('sleepAct', v)}><Icon n={icon} />{label}</button>
+      <div className="sleep-acts" role="group" aria-label={T.sleep.when}>
+        {ACTS.map(([v, icon]) => (
+          <button key={v} type="button" aria-pressed={l.sleepAct === v} onClick={() => setLook('sleepAct', v)}><Icon n={icon} />{T.sleep.acts[v]}</button>
         ))}
       </div>
       <div className="sleep-foot">
-        <label className="toggle"><input type="checkbox" role="switch" checked={l.sleepFade} onChange={(e) => setLook('sleepFade', e.target.checked)} aria-label="Fade out, then go back 30 s" /><span className="track"></span> Fade out, then go back 30 s</label>
-        <button className="btn btn-primary" type="button" onClick={start}><Icon n="moon" c="icon-sm" />Start timer</button>
+        <label className="toggle"><input type="checkbox" role="switch" checked={l.sleepFade} onChange={(e) => setLook('sleepFade', e.target.checked)} aria-label={T.sleep.fade} /><span className="track"></span> {T.sleep.fade}</label>
+        <button className="btn btn-primary" type="button" onClick={start}><Icon n="moon" c="icon-sm" />{T.sleep.start}</button>
       </div>
     </div>
   );

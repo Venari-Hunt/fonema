@@ -1,3 +1,6 @@
+import { LANG, T } from '../text';
+import { fromRust } from '../text/rust';
+
 export const clock = (s: number) => {
   s = Math.max(0, Math.floor(s));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -19,7 +22,8 @@ export const initials = (title: string) => {
   return (w[0] || '?').slice(0, 2).replace(/^./, (c) => c.toUpperCase());
 };
 
-export const voiceName = (name: string, i: number) => name || (i === 0 ? 'Narrator' : `Voice ${i + 1}`);
+/** A voice's name; "Narrator" saved in one language shows in the one picked. */
+export const voiceName = (name: string, i: number) => (/^(Narrator|Narrador)$/.test(name) || (!name && i === 0) ? T.book.narrator : name || T.book.voice(i + 1));
 
 /** Before anything is measured: a conservative 30x real time (an RTX 4060 Ti measured 30x to 200x, model load included). */
 export const SPEED = 30;
@@ -50,11 +54,16 @@ export const gpuShort = (name: string) => name.replace(/\b(NVIDIA|GeForce|AMD|Ra
 /** Where the book text stands, in the reader's side panel and Settings (a reader saw misheard names, 2026-12-22, and could
  *  not tell the book text was missing or still being matched). */
 export const textMatch = (b: { textFile: string; textShare: number; textNote: string; status: string }) =>
-  !b.textFile ? { short: 'As heard', long: 'Words are as heard, so names can be misspelled. An EPUB, PDF or TXT of the book fixes spelling, names and punctuation' }
-  : b.textShare > 0 ? { short: `${Math.round(b.textShare * 100)}%`, long: `Matched · ${Math.round(b.textShare * 100)}% of its words heard` }
-  : b.textNote ? { short: 'Not matched', long: b.textNote }
-  : b.status === 'ready' ? { short: 'Matching…', long: 'Matching… names and spelling are fixed when it is done' }
-  : { short: 'After transcript', long: 'Matched when the transcript is done' };
+  !b.textFile ? { short: T.book.asHeard, long: T.book.asHeardLong }
+  : b.textShare > 0 ? { short: `${Math.round(b.textShare * 100)}%`, long: T.book.matchedLong(Math.round(b.textShare * 100)) }
+  : b.textNote ? { short: T.book.notMatched, long: fromRust(b.textNote) }
+  : b.status === 'ready' ? { short: T.book.matching, long: T.book.matchingLong }
+  : { short: T.book.after, long: T.book.afterLong };
+
+/** "1.2" with the language's own decimal mark */
+export const dec = (n: string) => (LANG === 'pt' ? n.replace('.', ',') : n);
+/** "3,078" or "3.078" */
+export const num = (n: number) => n.toLocaleString(LANG === 'pt' ? 'pt-BR' : 'en');
 
 /** Bytes as "340 MB" or "1.2 GB". */
-export const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
+export const size = (b: number) => (b >= 1e9 ? `${dec((b / 1e9).toFixed(1))} GB` : `${Math.round(b / 1e6)} MB`);

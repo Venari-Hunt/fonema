@@ -5,6 +5,7 @@ import { toneOf } from '../../shared/labels';
 import type { LineMarks } from '../domain/marks';
 import { noteName } from '../domain/page';
 import type { Line, W } from '../domain/shape';
+import { T } from '../../text';
 
 type Props = {
   words: W[]; lines: Line[]; from: number; to: number;
@@ -42,15 +43,14 @@ function grouped(lines: Line[], a: number, b: number): [number, number][] {
   return out;
 }
 
-export const SAID = 'Said in the audio, not in the book';
-export const SaidLabel = () => <><Icon n="volume-2" c="icon-sm" />Audio only</>;
-const SaidIcon = () => <span className="said-i" role="img" aria-label="Audio only:"><Icon n="volume-2" c="icon-sm" /></span>;
+export const SaidLabel = () => <><Icon n="volume-2" c="icon-sm" />{T.read.audioOnly}</>;
+const SaidIcon = () => <span className="said-i" role="img" aria-label={T.read.audioOnlyIs}><Icon n="volume-2" c="icon-sm" /></span>;
 
 export const Lines = memo(function Lines({ words, lines, from, to, many, voice, showNames, drawn, refs }: Props) {
   const word = (i: number) => {
     const w = words[i], el = <span key={i} className={`w${w.nm ? ' nm' : ''}${w.neg ? ' neg' : ''}`} data-i={i}>{w.w}</span>, fn = refs?.get(i);
     // the number never starts a line without its word
-    return fn ? <span key={i} className="fn-at">{el}{fn.map(([n, label], k) => <button key={k} className="fn" data-n={n} data-label={noteName(label)} aria-label={`Note ${noteName(label)}`} aria-expanded={false} aria-haspopup="dialog">{noteName(label)}</button>)}</span> : el;
+    return fn ? <span key={i} className="fn-at">{el}{fn.map(([n, label], k) => <button key={k} className="fn" data-n={n} data-label={noteName(label)} aria-label={T.read.note(noteName(label))} aria-expanded={false} aria-haspopup="dialog">{noteName(label)}</button>)}</span> : el;
   };
   const spaced = (from: number, to: number) => { const out: ReactNode[] = []; for (let i = from; i < to; i++) { if (i > from) out.push(' '); out.push(word(i)); } return out; };
   const blocks = blocksOf(lines, from, to);
@@ -71,25 +71,25 @@ export const Lines = memo(function Lines({ words, lines, from, to, many, voice, 
                 {L.para && li > from && (k > 0 || L.said !== 'own') && <div className="para"></div>}
                 {inLines || inParas ? (
                   <div className={`voice${inLines ? '' : ' paras-only'}${inParas ? '' : ' lines-only'}`} style={{ '--tone': `var(--color-${tone})` } as React.CSSProperties}>
-                    <span></span><button className="vname" data-vi={L.v} title="Rename or recolor this voice"><Icon n="user" c="icon-sm" />{vName}<Icon n="pencil" c="icon-sm ve-pen" /></button>
+                    <span></span><button className="vname" data-vi={L.v} title={T.read.rename}><Icon n="user" c="icon-sm" />{vName}<Icon n="pencil" c="icon-sm ve-pen" /></button>
                   </div>
                 ) : null}
                 <div className={`ln${many ? ' vc' : ''}`} data-l={li} data-t={L.t0} style={{ '--tone': `var(--color-${tone})`, '--ind': L.ind } as React.CSSProperties}>
-                  <button className="gut" tabIndex={-1} aria-label={`Play from ${clock(L.t0)}`}>{clock(L.t0)}</button>
-                  <p className={`txt${L.said === 'in' ? ' said-in' : ''}`} title={L.said && SAID}>
+                  <button className="gut" tabIndex={-1} aria-label={T.read.playFrom(clock(L.t0))}>{clock(L.t0)}</button>
+                  <p className={`txt${L.said === 'in' ? ' said-in' : ''}`} title={L.said && T.read.said}>
                     {L.said === 'in' && L.saidStart && <SaidIcon />}
                     {(mk?.runs.length ? mk.runs : [{ m: null, from: L.from, to: L.to, end: false }]).map((r) => (
                       <Fragment key={r.from}>
                         {r.m ? (
                           <mark className="mk-h" data-m={r.m.id} style={mkTone(r.m.label)}>{spaced(r.from, r.to)}{r.end && (
-                            <span className="mk-end"><button className="mk-pen" data-m={r.m.id} aria-label="Change this highlight" title="Change this highlight"><Icon n="pencil" /></button></span>
+                            <span className="mk-end"><button className="mk-pen" data-m={r.m.id} aria-label={T.marks.highTip} title={T.marks.highTip}><Icon n="pencil" /></button></span>
                           )}</mark>
                         ) : spaced(r.from, r.to)}{' '}
                       </Fragment>
                     ))}
                   </p>
-                  {mk?.folds[0] && <button className="mk-fold" data-m={mk.folds[0].id} style={mkTone(mk.folds[0].label)} aria-label={`Bookmark at ${clock(L.t0)}. Change it`} title="Change this bookmark"></button>}
-                  {mk?.notes.map((m) => <button key={m.id} className="mk-note" data-m={m.id} style={mkTone(m.label)} aria-label={`Note: ${m.note}. Change it`}>{m.note}</button>)}
+                  {mk?.folds[0] && <button className="mk-fold" data-m={mk.folds[0].id} style={mkTone(mk.folds[0].label)} aria-label={T.marks.bookAt(clock(L.t0))} title={T.marks.bookTip}></button>}
+                  {mk?.notes.map((m) => <button key={m.id} className="mk-note" data-m={m.id} style={mkTone(m.label)} aria-label={T.marks.noteIs(m.note)}>{m.note}</button>)}
                 </div>
               </Fragment>
             );

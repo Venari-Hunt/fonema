@@ -28,10 +28,10 @@ export const SAMPLE = shape(raw);
 export const HEARD_LINE = '“Is not that [a rather] large thing to expect us to begin upon?” said [Philby], an argumentative person with red hair.';
 export const BOOK_LINE = '“Is not that [rather a] large thing to expect us to begin upon?” said [Filby], an argumentative person with red hair.';
 
-export type FreeBook = { title: string; author: string; note?: string; seconds: number; tone: string; url: string };
+export type FreeBook = { title: string; author: string; lang?: 'pt'; seconds: number; tone: string; url: string };
 /** For a first run with no audiobook at hand: LibriVox recordings (public domain) as one M4B with chapters, on archive.org. */
 export const FREE: FreeBook[] = [
   { title: 'The Time Machine', author: 'H. G. Wells', seconds: 13186, tone: 'info', url: 'https://archive.org/download/timemachine_sjm_librivox/TimeMachineV1_64kb_librivox.m4b' },
   { title: 'The Adventures of Sherlock Holmes', author: 'Sir Arthur Conan Doyle', seconds: 40486, tone: 'violet', url: 'https://archive.org/download/adventures_sherlockholmes_1007_librivox/AdventuresOfSherlockHolmes_librivox.m4b' },
-  { title: 'O Alienista', author: 'Machado de Assis', note: 'in Portuguese', seconds: 7125, tone: 'teal', url: 'https://archive.org/download/o_alienista_0904_librivox/portugueseoAlienista_librivox.m4b' },
+  { title: 'O Alienista', author: 'Machado de Assis', lang: 'pt', seconds: 7125, tone: 'teal', url: 'https://archive.org/download/o_alienista_0904_librivox/portugueseoAlienista_librivox.m4b' },
 ];

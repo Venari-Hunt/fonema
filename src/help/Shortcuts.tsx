@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../shared/ui';
 import { SHORTCUTS } from './domain/shortcuts';
+import { T } from '../text';
 
 const OPEN = 'fonema-shortcuts';
 export const openShortcuts = () => { window.dispatchEvent(new Event(OPEN)); };
@@ -37,12 +38,12 @@ function Sheet(p: { onClose: () => void }) {
     <div className="stark hp-sheet-host">
       {/* its keys stop here: Space on the sheet must not play the book behind it */}
       <dialog ref={ref} className="dialog hp-sheet" aria-labelledby="keys-h" onClose={p.onClose} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { if (e.target === ref.current) close(); }}>
-        <div className="dialog-head"><h2 id="keys-h">Keyboard shortcuts</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={close}><Icon n="x" /></button></div>
-        <div className="dialog-body thin-scroll" tabIndex={0} role="group" aria-label="Shortcuts">
-          {SHORTCUTS.map(([group, keys]) => (
+        <div className="dialog-head"><h2 id="keys-h">{T.help.keys[0]}</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={close}><Icon n="x" /></button></div>
+        <div className="dialog-body thin-scroll" tabIndex={0} role="group" aria-label={T.help.shortcuts}>
+          {SHORTCUTS().map(([group, keys]) => (
             <section key={group} className="hp-keys"><h3>{group}</h3>
               <dl>{keys.map(([what, ...ways]) => (
-                <div key={what}><dt>{what}</dt><dd>{ways.map((w, i) => <span key={i} style={{ display: 'contents' }}>{i > 0 && <span>or</span>}{w.map((k) => <kbd key={k} className="kbd">{k}</kbd>)}</span>)}</dd></div>
+                <div key={what}><dt>{what}</dt><dd>{ways.map((w, i) => <span key={i} style={{ display: 'contents' }}>{i > 0 && <span>{T.help.or}</span>}{w.map((k) => <kbd key={k} className="kbd">{k}</kbd>)}</span>)}</dd></div>
               ))}</dl>
             </section>
           ))}

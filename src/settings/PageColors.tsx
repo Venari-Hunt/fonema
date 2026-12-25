@@ -2,11 +2,12 @@ import { useMemo } from 'react';
 import { setColor, useLook, type ColorKey } from '../shared/look';
 import { contrast, currentColors } from '../shared/palette';
 import { ColorPick, Row } from '../shared/ui';
+import { T } from '../text';
 
 /** Readable at 4.5:1 (WCAG AA for body text). */
 const ratio = (fg: string, bg: string) => {
   const r = contrast(fg, bg);
-  return `${r.toFixed(1)}:1 on the background${r < 4.5 ? ' · hard to read, aim for 4.5:1 or more' : ''}`;
+  return T.set.ratio(r.toFixed(1), r < 4.5);
 };
 
 /** The Custom page's colors (owner, 2026-12-22: presets as defaults, "fully customize the appearance"). A preset shows
@@ -20,10 +21,10 @@ export function PageColors() {
   );
   return (
     <>
-      {pick('cPage', 'Background', 'The page behind the text, on every screen')}
-      {pick('cPanel', 'Cards and menus', 'Panels, menus, the current chapter, keys')}
-      {pick('cText', 'Text', ratio(shown.cText, shown.cPage))}
-      {pick('cMuted', 'Muted text', `Labels, times, chapter lengths · ${ratio(shown.cMuted, shown.cPage)}`)}
+      {pick('cPage', T.set.cPage[0], T.set.cPage[1])}
+      {pick('cPanel', T.set.cPanel[0], T.set.cPanel[1])}
+      {pick('cText', T.set.cText, ratio(shown.cText, shown.cPage))}
+      {pick('cMuted', T.set.cMuted, T.set.cMutedSub + ratio(shown.cMuted, shown.cPage))}
     </>
   );
 }

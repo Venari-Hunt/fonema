@@ -3,6 +3,7 @@ import { clock } from '../../shared/format';
 import { dismissPaused, here, pauseNow, usePresence } from '../../shared/presence';
 import { getLook } from '../../shared/look';
 import { Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 /** "Still listening?" and what happened after no answer (shared/presence.ts), as the app's toasts. */
 export function StillThere() {
@@ -24,12 +25,12 @@ export function StillThere() {
       <div className="toast flat timed ready-toast lib-toast" role="alert">
         <Icon n="bell" />
         <div className="toast-body">
-          <p className="toast-title">Still listening?</p>
-          <p>{left > 0 ? `Pausing in ${left} s` : 'Fading out'}{back ? `, then back to ${clock(p.quietAt)}, where things went quiet` : ''}. Any key or mouse move counts.</p>
+          <p className="toast-title">{T.sleep.there}</p>
+          <p>{T.sleep.pausing(left, back ? clock(p.quietAt) : '')}</p>
         </div>
         <div className="toast-side">
-          <button className="btn btn-sm btn-primary" onClick={here}>I’m here</button>
-          <button className="btn btn-sm btn-ghost" onClick={pauseNow}>Pause now</button>
+          <button className="btn btn-sm btn-primary" onClick={here}>{T.sleep.here}</button>
+          <button className="btn btn-sm btn-ghost" onClick={pauseNow}>{T.sleep.pauseNow}</button>
         </div>
         <span className="toast-drain" ref={drain}></span>
       </div>
@@ -40,10 +41,10 @@ export function StillThere() {
       <div className="toast flat ready-toast lib-toast" role="status">
         <Icon n="pause" />
         <div className="toast-body">
-          <p className="toast-title">Paused while you were away</p>
-          <p>{back ? `Back at ${clock(p.quietAt)}, where things went quiet.` : 'Play goes on from where it stopped.'}</p>
+          <p className="toast-title">{T.sleep.away}</p>
+          <p>{back ? T.sleep.awayBack(clock(p.quietAt)) : T.sleep.awayOn}</p>
         </div>
-        <div className="toast-side"><button className="toast-close" aria-label="Close" onClick={dismissPaused}><Icon n="x" /></button></div>
+        <div className="toast-side"><button className="toast-close" aria-label={T.common.close} onClick={dismissPaused}><Icon n="x" /></button></div>
       </div>
     );
   }

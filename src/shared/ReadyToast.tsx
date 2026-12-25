@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Book } from './api';
 import { Icon } from './ui';
+import { T } from '../text';
 
 const SHOW_MS = 10000;
 
@@ -21,17 +22,16 @@ export function ReadyToast(p: { book: Book; current: boolean; onOpen: () => void
   }, [held, p.onClose]);
 
   const n = book.chapters.length;
-  const what = n > 1 ? `All ${n} chapters are` : 'The whole book is';
   return (
     <div className="toast flat timed ready-toast lib-toast" role="status" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
       <Icon n="sparkles" />
       <div className="toast-body">
-        <p className="toast-title">{p.current ? 'This book is ready' : 'Book ready'}</p>
-        <p>{p.current ? `${what} transcribed. Read or listen anywhere.` : `${book.title} · ${n > 1 ? `all ${n} chapters` : 'the whole book'} transcribed`}</p>
+        <p className="toast-title">{p.current ? T.ready.here : T.ready.title}</p>
+        <p>{p.current ? T.ready.hereSub(n) : T.ready.sub(book.title, n)}</p>
       </div>
       <div className="toast-side">
-        {!p.current && <button className="btn btn-sm" onClick={p.onOpen}>Open</button>}
-        <button className="toast-close" aria-label="Close" onClick={p.onClose}><Icon n="x" /></button>
+        {!p.current && <button className="btn btn-sm" onClick={p.onOpen}>{T.common.open}</button>}
+        <button className="toast-close" aria-label={T.common.close} onClick={p.onClose}><Icon n="x" /></button>
       </div>
       <span className="toast-drain" ref={drain}></span>
     </div>

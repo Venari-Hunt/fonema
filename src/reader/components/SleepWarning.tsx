@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cancelWarning, goNow, useSleep } from '../../shared/sleep';
 import { Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 /** The 30 s before the sleep timer puts the PC to sleep or shuts it down (Noctívago's warning), as the app's toast. */
 export function SleepWarning() {
@@ -21,12 +22,12 @@ export function SleepWarning() {
     <div className="toast flat timed ready-toast lib-toast" role="alert">
       <Icon n={off ? 'power' : 'moon'} />
       <div className="toast-body">
-        <p className="toast-title">{off ? 'Shutting down' : 'Going to sleep'} in {left} s</p>
-        <p>The sleep timer ended. Your place is saved.</p>
+        <p className="toast-title">{T.sleep.down(off, left)}</p>
+        <p>{T.sleep.over}</p>
       </div>
       <div className="toast-side">
-        <button className="btn btn-sm btn-primary" onClick={cancelWarning}>Cancel</button>
-        <button className="btn btn-sm btn-ghost" onClick={goNow}>{off ? 'Shut down now' : 'Sleep now'}</button>
+        <button className="btn btn-sm btn-primary" onClick={cancelWarning}>{T.common.cancel}</button>
+        <button className="btn btn-sm btn-ghost" onClick={goNow}>{off ? T.sleep.offNow : T.sleep.sleepNow}</button>
       </div>
       <span className="toast-drain" ref={drain}></span>
     </div>

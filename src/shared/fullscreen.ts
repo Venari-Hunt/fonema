@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { T } from '../text';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 /**
@@ -21,9 +22,10 @@ function hint() {
     el = document.createElement('div');
     el.className = 'fs-hint';
     el.setAttribute('role', 'status');
-    el.innerHTML = 'Full screen · <kbd>F11</kbd> or <kbd>Esc</kbd> to leave';
     document.body.append(el);
   }
+  const [a, b, c] = T.window.fullHint;
+  el.innerHTML = `${a}<kbd>F11</kbd>${b}<kbd>Esc</kbd>${c}`;
   el.classList.add('on');
   clearTimeout(hintT);
   hintT = setTimeout(() => el!.classList.remove('on'), 2500);

@@ -2,6 +2,16 @@
 
 Tauri 2: a Rust core (`src-tauri/src/`) and a React UI (`src/`). The approved mock is the design: `src/styles/mock.css` is its CSS, lifted as is; `src/styles/app.css` holds only what the app adds. Since 2026-12-22 the approved look is the Stark mock `proto/mock-techy-3.html`: `src/styles/stark.css` (loaded last, screens carry the `stark` class) restyles everything on top; every Stark part has a switch in Settings › Look (`shared/look.ts`, `html[data-*]`). Page color (`data-page`: black, graphite, sepia, paper) is the page's `--color-void`; Sepia and Paper also set `data-theme="light"` (the design system's light tokens), with sepia's tones and the light-page accent fixes at the end of `stark.css`. Custom (`data-page="custom"`, `data-accent="custom"`) reads five picked colors (`cPage`, `cPanel`, `cText`, `cMuted`, `cAccent` in the look, set as `--c-*`); light or dark theme follows the background's luminance (`shared/palette.ts`). Cover colors are read from the cover image in `shared/cover.tsx`.
 
+## Language
+
+English and Brazilian Portuguese. `src/text/en.ts` holds every word the screens say and gives the shape `pt.ts` must fill (TypeScript refuses a missing one); `src/text/index.ts` holds the one in use, `T`. The pick is `lang` in the look (`auto`, the language Windows gives the page, or `en`, `pt`; Settings › Window): `apply` calls `setLang`, `useLang` in `App` draws everything again, and `<html lang>` follows.
+
+- A new text goes in both tables, never in a component. Read `T` while drawing: a constant outside a function keeps the language it started with, so lists of labels are functions (`LAYOUTS()`, `SHORTCUTS()`).
+- Rust speaks English only, so the log and `shared/errors.ts` have one language to read. Its messages change language in `src/text/rust.ts`, on the way to the screen; a new message for people goes in there too.
+- `src/text/text.test.ts` fails on a text written in a component, a table text left out or empty, and a Rust message without Portuguese.
+- Longer words need room: look at a changed screen with `FONEMA_LANG=pt-BR node scripts/shot.mjs …` (the scripts run in English without it).
+- A narrator saved as "Narrator" or "Narrador" shows in the language in use (`voiceName`). The books, the changelog and names of files and programs are never translated.
+
 ## First-run intro
 
 `first/Intro.tsx` (approved mock: `proto/mock-intro.src.html`, `node proto/build.mjs intro` builds the page). It shows when `introDone` in `settings.json` is false and there are no books; finishing or skipping it sets `introDone`, and so does starting with books. Help › More help › Replay opens it again. The sample's words and times (`first/domain/sample.ts`) are what the engine heard in `first/sample.opus` and are laid out by the reader's `shape()`. The link, file and book text fields are Add book's own (`add/Source.tsx`); a free book is added under its real title because one M4B has none in its tags.
