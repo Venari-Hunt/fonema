@@ -5,6 +5,7 @@ Newest first.
 ## 2026-12-25
 
 - What a word means: select a word (or a short phrase) and pick Meaning of “…”, or right-click it. The meaning opens beside the word and the audio waits. It works without internet: the first time, Fonema offers the dictionary of the book's language, Portuguese (9 MB) or English (39 MB), made from Wiktionary. A form leads to its word (“metesse” to “meter”), and with Fonema in Portuguese, English words also show in Portuguese. Settings › Dictionaries downloads or removes them.
+- Fixed: a highlight's pencil stayed on the page after the mouse had left the text.
 - Collections: keep the books of a series, an author or a subject together. Right-click a book in the library and pick Put in a collection. Collections stand first in the list and fold with a click; their … button renames or ungroups them. In the reader, the arrow by the title goes to another book of the same collection.
 - Linked passages: tie a passage to another one, in the same book or in any other, like a page of a study to the lines of the novel it talks about. Select words (or open a mark), pick Link to another passage, go to the other place, select it and pick Link here. Each side then names the other beside its words; a click there lists the linked passages, and a click on one opens its book at that place. They also show in the Marks panel and in the exported Markdown.
 - Fixed: picking another layout, font or text width while paused could leave the page far from the line you were on.

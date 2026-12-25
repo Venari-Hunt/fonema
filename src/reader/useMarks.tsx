@@ -234,12 +234,13 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     // the pencil shows while the pointer is on any line of its highlight
     let lit = '';
     const over = (e: MouseEvent) => {
-      const id = (e.target as Element).closest<HTMLElement>('.mk-h')?.dataset.m ?? '';
+      const id = e.type === 'mouseleave' ? '' : (e.target as Element).closest<HTMLElement>('.mk-h')?.dataset.m ?? '';
       if (id === lit) return;
       lit = id;
       p?.querySelectorAll<HTMLElement>('.mk-h').forEach((x) => x.classList.toggle('mk-on', x.dataset.m === id));
     };
     p?.addEventListener('mouseover', over);
+    p?.addEventListener('mouseleave', over);
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('pointerup', up);
     // before fullscreen.ts and the reader hear Esc: it closes only the bar
@@ -251,6 +252,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
       window.removeEventListener('keydown', key, true);
       p?.removeEventListener('scroll', scroll);
       p?.removeEventListener('mouseover', over);
+      p?.removeEventListener('mouseleave', over);
     };
   }, [page, eng, shut]);
 
