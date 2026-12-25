@@ -44,7 +44,9 @@ export function useEdition(book: Book, raw: RawWord[], paras: number[] | undefin
   useEffect(() => {
     if (!ed || !a.length) return;
     let live = true;
-    const pa = paras ?? [], key = `${PAIR_V}:${a.length}:${hash(a)}:${ed.words.length}:${hash(ed.words)}`;
+    const pa = paras ?? [];
+    // the pairs count sentences, and a paragraph ends one: the same words in other paragraphs need new pairs
+    const key = [PAIR_V, a.length, hash(a), hash(pa.map(String)), ed.words.length, hash(ed.words), hash(ed.paras.map(String))].join(':');
     (async () => {
       const kept = await api.editionPairs(book.id).catch(() => null);
       const got = kept?.key === key ? kept : await pairing({ a, pa, b: ed.words, pb: ed.paras }, () => live);
