@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 /**
- * Full screen (owner, 2026-12-22): F11 or the caption button goes in and out, Esc leaves. The title bar folds away
+ * Full screen (owner, 2026-12-22): F11 or the button in the top row goes in and out, Esc leaves. The title bar folds away
  * (html[data-fs="on"], components.css) and a short hint says how to leave.
  */
 let full = false;

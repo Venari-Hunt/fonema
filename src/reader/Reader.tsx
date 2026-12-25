@@ -734,7 +734,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
           </div>
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label="Reading look" aria-expanded={pop === 'look'} onClick={() => setPop(pop === 'look' ? '' : 'look')}><Icon n="sliders-horizontal" /></button>
-            {pop === 'look' && <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} />}
+            {pop === 'look' && <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} reading={mode === 'read'} onClose={closePop} />}
           </div>
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label="Marks" title="Marks" aria-expanded={!!mk.panel} onClick={() => { setPop(''); mk.setPanel(mk.panel ? null : { labels: false }); }}><Icon n="bookmark" /></button>

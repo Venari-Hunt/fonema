@@ -1,0 +1,35 @@
+/* Reading look (reader/components/LookPanel.tsx; owner, 2026-12-25: "you can't see where it comes from and usability is
+   confusing"): an edge and a raised face on every page color, an arrow on the button that opened it, the layouts as small
+   pictures, and under them only the settings that change the layout picked. The head and the tabs stay; the rows scroll. */
+.stark .look { border: 1px solid var(--color-border); background: var(--color-raised); }
+.stark .look-panel { display: flex; flex-direction: column; width: 440px; max-width: calc(100vw - 32px); max-height: calc(100vh - var(--title-bar-h) - 64px - 104px - 16px); }
+.look-arrow { position: absolute; top: -9px; right: 15px; width: 16px; height: 16px; rotate: 45deg; border: 1px solid var(--color-border); border-right: 0; border-bottom: 0; border-top-left-radius: 2px; background: var(--color-raised); }
+.look-wrap > .btn[aria-expanded="true"] { border-color: var(--color-selected-edge); background: var(--color-accent-soft); color: var(--color-accent-ink); }
+.look-wrap > .btn[aria-expanded="true"] .icon { color: var(--color-accent-ink); }
+.look-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg); }
+.look-head h3 { padding: 0; }
+
+.look-layouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); padding: 0 var(--space-lg) var(--space-md); }
+.look-layout { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-xs); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: none; color: var(--color-text-muted); font: 600 var(--type-caption-size) / var(--type-caption-line) var(--font-family); cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out); }
+.look-layout svg { width: 48px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.look-layout svg path:not(.on) { opacity: 0.6; }
+.look-layout:hover { background: color-mix(in srgb, var(--color-text) 8%, transparent); color: var(--color-text); }
+.look-layout[aria-pressed="true"] { border-color: var(--color-selected-edge); background: var(--color-accent-soft); color: var(--color-text); }
+.look-layout[aria-pressed="true"] .on { stroke: var(--color-accent-ink); }
+.look-layout:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.look-panel .look-note { padding: 0 var(--space-lg) var(--space-md); }
+.look-panel .tabs { flex: none; padding-inline: var(--space-sm); }
+.look-panel .tab { padding-inline: var(--space-sm); }
+.look-panel .look-pane { gap: var(--space-xs); min-height: 0; padding: var(--space-md) var(--space-lg) var(--space-lg); overflow-y: auto; }
+.look-panel .look-row { grid-template-columns: 136px minmax(0, 1fr); min-height: 40px; color: var(--color-text); }
+.look-panel .look-row:has(> .toggle) { grid-template-columns: minmax(0, 1fr) auto; }
+.look-panel .look-row .select-wrap { justify-self: end; width: 160px; }
+.look-panel .look-row select { min-height: 36px; height: 36px; padding-block: 0; font-size: var(--type-caption-size); }
+.look-panel .look-row > :is(.segmented, .toggle) { justify-self: end; }
+.look-panel .look-row .toggle { min-height: 36px; }
+.look-panel .segmented button { padding-inline: 10px; }
+
+/* in the reader, full screen closes the row of icon buttons instead of standing apart */
+.stark .s-top:has(.look-wrap) > .btn-icon { margin-inline-start: -28px; }
+@media (max-width: 1100px) { .stark .s-top:has(.look-wrap) > .btn-icon { margin-inline-start: -16px; } }
