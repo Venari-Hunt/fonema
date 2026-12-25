@@ -191,7 +191,21 @@ html[data-sidepanel="off"] .s-side { display: none; }
 .s-vc button::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
 .s-vc button:hover { color: var(--color-accent-ink); }
 .s-vc em { margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-muted); }
-html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:has(.look:not([hidden]))) .s-side { opacity: 0; }
+/* the page number is the way to another page: its face reaches 9 px to the left, so the digits stay on the panel's edge and nothing
+   moves when it turns into a field */
+.s-page-row { display: flex; align-items: center; height: 32px; margin-left: -9px; font-family: var(--font-mono); font-size: 18px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.stark .s-page-no { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--btn-r); background: none; white-space: nowrap; cursor: pointer; }
+.s-page-no .icon { opacity: 0; color: var(--color-text-muted); }
+.s-page-no:is(:hover, :focus-visible) .icon { opacity: 1; }
+.stark .s-page-no:hover { background: var(--btn-fill); }
+.s-page-no:focus-visible, .s-page-in:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.s-page-in { box-sizing: border-box; width: 64px; height: 32px; padding: 0 8px; border: 1px solid var(--color-control-border); border-radius: var(--btn-r); background: var(--color-sunken); color: var(--color-text); font: inherit; }
+.s-page-in[aria-invalid="true"] { border-color: var(--color-negative); }
+.s-page-row > .of { margin-left: 8px; white-space: nowrap; }
+.s-page-row > .btn.btn-sm { margin-left: auto; min-width: 0; padding-inline: 8px; }
+.s-page-say { display: flex; gap: 8px; margin: 8px 0 0; font-size: 12px; line-height: 16px; color: var(--color-text); }
+.s-page-say .icon { flex: none; color: var(--color-negative); }
+html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:has(.look:not([hidden]), .s-page-in)) .s-side { opacity: 0; }
 .stark.awake .s-side { transition-duration: var(--motion-fast); transition-timing-function: var(--motion-ease-out); }
 
 /* settings: the same top row, sections as mono labels over hairline rows */
@@ -219,8 +233,8 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
 
 /* "Book ready" moment (ReadyToast): Stark card, accent light instead of a check, so ready never reads as heard. Sits above the player. */
 .toast.flat.ready-toast { position: fixed; overflow: hidden; bottom: 124px; background: var(--color-void); border: 1px solid var(--color-rule); border-radius: 6px; }
-.ready-toast > .icon { color: var(--color-accent); }
-.ready-toast .toast-title { color: var(--color-accent); }
+.ready-toast > .icon { color: var(--color-accent-ink); }
+.ready-toast .toast-title { color: var(--color-accent-ink); }
 .ready-toast .toast-title + p { color: var(--color-text); }
 .ready-toast .toast-drain { height: 2px; }
 

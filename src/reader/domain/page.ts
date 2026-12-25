@@ -179,8 +179,11 @@ function put(out: DrawSection[], from: number, extra: Draw, added: Set<Draw>) {
   else out.push({ id: -1, attrs: {}, sheets: [], kids: [extra] });
 }
 
+/** The printed book's pages: the word each starts at, and its name. */
+export type Pages = [number, string][];
+
 /** Where word `i` is in the printed book: its page's name. */
-export function pageAt(pages: [number, string][] | undefined, i: number): string {
+export function pageAt(pages: Pages | undefined, i: number): string {
   if (!pages?.length) return '';
   let lo = 0, hi = pages.length - 1, k = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (pages[m][0] <= i) { k = m; lo = m + 1; } else hi = m - 1; }
@@ -188,7 +191,27 @@ export function pageAt(pages: [number, string][] | undefined, i: number): string
 }
 
 /** The book's last numbered page, or '' (pages after it can have names of their own: "A1", "xii"). */
-export const lastPage = (pages: [number, string][] | undefined): string => pages?.findLast(([, name]) => /^\d+$/.test(name))?.[1] ?? '';
+export const lastPage = (pages: Pages | undefined): string => pages?.findLast(([, name]) => NUMBER.test(name))?.[1] ?? '';
+const NUMBER = /^\d+$/;
+
+/** The names of the first and last page you can go to: the numbered ones when the book has any. */
+export function pageRange(pages: Pages): [string, string] {
+  const last = lastPage(pages);
+  return last ? [pages.find(([, name]) => NUMBER.test(name))![1], last] : [pages[0]?.[1] ?? '', pages[pages.length - 1]?.[1] ?? ''];
+}
+
+/** Which page a typed name means, or -1. A number between the first and last page that has nothing in the audio (a blank page, a
+ * plate) means the nearest one before it. */
+export function findPage(pages: Pages, typed: string): number {
+  const name = typed.trim().toLowerCase();
+  const same = pages.findIndex((p) => p[1].toLowerCase() === name);
+  if (same >= 0 || !NUMBER.test(name)) return same;
+  const n = +name, [first, last] = pageRange(pages);
+  if (!NUMBER.test(last) || n < +first || n > +last) return -1;
+  let best = -1;
+  pages.forEach(([, p], k) => { if (NUMBER.test(p) && +p <= n && (best < 0 || +p > +pages[best][1])) best = k; });
+  return best;
+}
 
 /** What a note's popup shows of a paragraph: text, an element of a line, a picture, or the number of another note. */
 export type Rich = string | { tag: string; kids: Rich[] } | { src: string; alt: string } | { ref: number; label: string };

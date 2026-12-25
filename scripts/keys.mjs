@@ -196,6 +196,64 @@ const runs = {
     p.ok('Marks: Esc closes it and comes back', await p.until(`!document.querySelector('.mk-panel') && document.activeElement.getAttribute('aria-label') === 'Marks'`, 2000), await p.here());
     await p.walk(160);
   },
+  goPage: async (page) => {
+    // a book whose EPUB has printed pages, in the default folder: Dune
+    let book, pages;
+    for (const b of await (await fetch(BASE + 'mock-books/_list')).json()) {
+      pages = (await (await fetch(`${BASE}mock-books/${enc(b.id)}/words.guessed.json`)).json().catch(() => null))?.pages?.filter((x) => /^\d+$/.test(x[1])) ?? [];
+      if (pages.length > 100) { book = b; break; }
+    }
+    if (!book) { console.log('skip go to page: no book with printed pages in the books folder'); return; }
+    const far = pages[Math.floor(pages.length * 0.7)][1], last = pages[pages.length - 1][1];
+    const gap = pages.find((x, i) => i && +x[1] > +pages[i - 1][1] + 1);
+    // the line at the page's first word (or, in Read, the next one) stands inside the text's view
+    const farAt = pages.find((x) => x[1] === far)[0];
+    const onScreen = (i) => `(() => { const v = document.querySelector('.page-r').getBoundingClientRect(), e = document.querySelector('.w[data-i="${i}"], [data-i="${i}"]'); if (!e) return false; const r = e.getBoundingClientRect(); return r.bottom > v.top && r.top < v.bottom; })()`;
+    const p = await page('go to page', `?fresh&open=${enc(book.id)}`);
+    const number = () => p.run(`document.querySelector('.s-page-no')?.textContent.split(' /')[0] ?? ''`);
+    const shows = (n) => p.until(`document.querySelector('.s-page-no')?.textContent.split(' /')[0] === '${n}'`, 6000);
+    const to = async (typed) => { await p.run(`document.querySelector('.s-page-no').focus()`); await p.key('Enter'); await sleep(60); await p.type(typed); await p.key('Enter'); };
+    for (const mode of ['Listen', 'Read']) {
+      await p.until(`!!document.querySelector('.ln, .bk-page') && !!document.querySelector('.s-page-no')`);
+      if (mode === 'Read') { await p.run(`document.querySelector('.s-nav [title="Read"]').click()`); await sleep(700); }
+      const was = await number();
+      await p.run(`document.querySelector('.s-page-no').focus()`);
+      await p.key('Enter');
+      await sleep(60);
+      p.ok(`${mode}: Enter on the number opens a field with the page picked`, await p.run(`(() => { const e = document.activeElement; return e.className === 's-page-in' && e.value === '${was}' && e.selectionEnd - e.selectionStart === e.value.length; })()`), await p.here());
+      await p.key('Escape');
+      await sleep(60);
+      p.ok(`${mode}: Esc gives the number the focus back`, await p.run(`document.activeElement.className === 's-page-no'`), await p.here());
+      await to(String(+last + 100));
+      p.ok(`${mode}: a page the book doesn’t have says which it has`, await p.until(`document.querySelector('.s-page-say')?.textContent.includes('to ${last}') && document.activeElement.className === 's-page-in'`, 2000));
+      await p.shot(`page-${mode}-none`);
+      await p.type(far);
+      await p.key('Enter');
+      p.ok(`${mode}: goes to page ${far}`, await shows(far), await number());
+      p.ok(`${mode}: the text on screen is that page`, await p.until(onScreen(farAt), 2000));
+      p.ok(`${mode}: says so, and the text has the keys`, await p.run(`document.querySelector('.toast-title')?.textContent === 'At page ${far}' && document.activeElement.classList.contains('page-r')`), await p.here());
+      await p.shot(`page-${mode}-there`);
+      await p.run(`[...document.querySelectorAll('.toast .btn')].find((b) => b.textContent === 'Go back').click()`);
+      p.ok(`${mode}: Go back returns to page ${was}`, await shows(was), await number());
+    }
+    // still in Read mode, far from the audio
+    await p.run(`[...document.querySelectorAll('.chap')].at(-3).click()`);
+    await sleep(500);
+    p.ok('Read: a chapter picked in the list stays open', await p.run(`[...document.querySelectorAll('.chap')].at(-3).classList.contains('cur')`));
+    p.ok('Read: the chapter time is the place on the page, not the audio', await p.run(`(() => { const [a, b] = document.querySelector('.s-side div b').textContent.split(' / ').map((t) => t.split(':').reduce((s, x) => s * 60 + +x, 0)); return a <= b; })()`), await p.run(`document.querySelector('.s-side div b').textContent`));
+    if (gap) {
+      const none = String(+gap[1] - 1), before = pages.findLast((x) => +x[1] < +none)[1];
+      await to(none);
+      p.ok(`page ${none}, not in the audio, goes to ${before} and says why`, (await shows(before)) && (await p.run(`document.querySelector('.toast').textContent.includes('Page ${none} isn’t in the audio')`)), await number());
+      await p.shot('page-gap');
+    }
+    await p.run(`document.querySelector('.toast-close')?.click(); document.querySelector('button[aria-label="Marks"]').click()`);
+    await sleep(300);
+    await p.run(`document.querySelector('.s-page-no').click()`);
+    await sleep(60);
+    await p.key('Escape');
+    p.ok('Esc closes the field, not the Marks panel', await p.run(`!document.querySelector('.s-page-in') && !!document.querySelector('.mk-panel')`));
+  },
   intro: async (page) => {
     const p = await page('intro', '?fresh&empty&intro&adds&link=ok&setup=failed');
     const h1 = () => p.run(`document.querySelector('.in-step h1').textContent`);
