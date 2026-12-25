@@ -1,4 +1,8 @@
 """The worker's own rules, without the engine: `python -m unittest discover src-tauri/worker` (needs numpy)."""
+import json
+import os
+import subprocess
+import sys
 import unittest
 
 import numpy as np
@@ -67,6 +71,23 @@ class Stuck(unittest.TestCase):
         self.assertTrue(stuck(said("if not sure if not sure if not sure", 0)))
         self.assertTrue(stuck(said("one two three four five six", 0, step=0.02)))
         self.assertFalse(stuck(said("no no no it is not sure it is not sure", 0)))
+
+
+class Accents(unittest.TestCase):
+    def test_words_travel_as_utf8_on_any_pc(self):
+        # the engine stands in: it "hears" the words it was sent
+        code = """
+import sys, types, worker
+worker.load_engine = lambda: types.SimpleNamespace(Pipeline=types.SimpleNamespace(from_pretrained=lambda language: None))
+worker.read_wav = lambda path: None
+worker.transcribe = lambda pipe, samples, known=None: ([(w[0] + ("" if w[0] == "a\u00e7\u00e3o" else " wrong"), 0, 1, 0, 1.0) for w in known], [])
+worker.main()
+"""
+        ask = json.dumps({"wav": "x", "speakers": False, "words": [["ação", 0, 1, 0]]}, ensure_ascii=False) + "\n"
+        # what Python picks by itself on most Windows PCs
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+        got = subprocess.run([sys.executable, "-c", code], input=ask.encode(), capture_output=True, env=env, cwd=os.path.dirname(os.path.abspath(__file__)))
+        self.assertEqual(json.loads(got.stdout.decode("utf-8").splitlines()[1])["words"][0][0], "ação", got.stderr)
 
 
 class Sized(unittest.TestCase):

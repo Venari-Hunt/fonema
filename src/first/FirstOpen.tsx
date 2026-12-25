@@ -48,7 +48,7 @@ export function FirstOpen({ book, onDone }: { book: Book; onDone: () => void }) 
   const save = async (skip: boolean) => {
     await api.updateBook(book.id, skip ? { firstOpened: true } : {
       firstOpened: true, voices, showNames: names, layout,
-      startAt: from === 'ch' && ch1 ? ch1.start : 0, ...(book.position < 1 && from === 'ch' && ch1 ? { position: ch1.start } : {}),
+      startAt: from === 'ch' && ch1 ? ch1.start : 0, ...(from === 'ch' && ch1 && book.position < ch1.start ? { position: ch1.start } : {}),
     });
     if (!skip) setLook('layout', layout);
     onDone();

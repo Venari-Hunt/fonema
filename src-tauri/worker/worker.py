@@ -188,6 +188,10 @@ def transcribe(pipe, samples, known=None):
 
 
 def main():
+    # Python writes to a pipe in Windows' old encoding (cp1252 on most PCs), and Fonema reads UTF-8: "ação" ended the piece.
+    # Not seen on a PC with Windows' own "use UTF-8" switch on (2026-12-25).
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     out = sys.stdout
     sys.stdout = sys.stderr  # library prints must never corrupt the protocol
 

@@ -364,12 +364,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   }, [shaped, many, part, mode, book.showNames, guessed, mk.drawn, bookPart, wantsPage && doc === null]);
 
   // start where the reader left off
-  const started = useRef('');
+  const started = useRef(''), bookNow = useRef(book);
+  bookNow.current = book;
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !src || started.current === book.id) return;
-    const was = book.position || book.startAt;
     const go = () => {
+      const was = bookNow.current.position || bookNow.current.startAt;
       audio.currentTime = at ?? was; placed.current = book.id; eng.current?.paint(true);
       if (autoplay && !(book.waitAll && book.status !== 'ready')) audio.play().catch(() => {});
       // going to a mark moves the place: the way back is one click
@@ -378,6 +379,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     started.current = book.id;
     if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
   }, [src, book.id, book.position, book.startAt]);
+  // "Start from" is picked over the open reader (FirstOpen), whose audio already stands at the beginning, or plays from there
+  const startWas = useRef(book.startAt);
+  useEffect(() => {
+    if (startWas.current === book.startAt) return;
+    startWas.current = book.startAt;
+    if (placed.current === book.id && (audioRef.current?.currentTime ?? 0) < book.startAt) eng.current?.seek(book.startAt);
+  }, [book.id, book.startAt]);
 
   // the default too: an audio that loads another file goes back to it
   useEffect(() => { const a = audioRef.current; if (a) a.defaultPlaybackRate = a.playbackRate = speed; }, [speed]);

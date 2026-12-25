@@ -7,6 +7,8 @@ Newest first.
 - Fixed: while a long book opened, the page said “Getting the first minutes ready” although it was finished. An audio with no words in it says so now.
 - Fixed: a book's folder copied by hand counted as the first book, so removing or changing the copy did it to the original. The copy is a book of its own now.
 - Settings that can't be read at start are waited for, and kept beside the new ones (`settings.unread.json`) instead of being saved over.
+- Fixed: books with accents can be transcribed on any Windows PC. Where Windows keeps its old text encoding, as most do, the first word with an accent stopped the piece.
+- Fixed: “Start from” the first chapter, in the window of a new book, takes effect at once; it began at 0:00 all the same.
 - Fixed: old Windows text files keep their curly quotes, dashes and “…”, and text files saved as Unicode (UTF-16) can be read.
 - Fixed: “Still listening?” also takes an answer in its last seconds, while the voice fades; it paused and went back all the same.
 - Fixed: the speed stays when a book's audio file is replaced by a smaller one (it showed 1.25× and played at 1×).
