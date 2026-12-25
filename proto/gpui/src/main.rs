@@ -337,7 +337,7 @@ fn main() -> anyhow::Result<()> {
             inactive_frame_interval: None,
             ..Default::default()
         };
-        let opened = cx.open_window(options, |window, cx| {
+        let opened = cx.open_window(options, move |window, cx| {
             let view = cx.new(|cx| Reader {
                 book: Rc::new(RefCell::new(Book { f, rows: vec![], row_of: vec![], columns: 0, top: 0., follow: true })),
                 at,
