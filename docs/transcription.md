@@ -70,4 +70,6 @@ The engine is only given five lengths of audio (`LENGTHS`), padded with silence:
 
 Books transcribed before this get it once, when nothing else is queued, four minutes at a time (`hear_gaps` in `jobs.rs`; `gapsTo` in `book.json` is how far). Only missing words are put in; the others keep their text, time and voice, and a book with a book text is matched again at the end. The library's engine readout says Checking meanwhile. A failure there never marks the book failed; it is tried again at the next start.
 
+The engine can also loop on a few words and make up a phrase ("a little bit of a little bit of…"): six words within 0.6 s, which nobody can say. New books never get them (`rushed` in `worker.py`). In books transcribed before 2026-12-25 they are taken out at start (`take_loops_out` in `jobs.rs` and `transcribe.rs`; the test is `made_up` in `align.rs`), and `gapsTo` goes back to just before the first one, so the speech they stood on is searched. Seen: 7 places in Dune, 2 in Holmes, 1 in the Hitchhiker's Guide.
+
 Tests: `python -m unittest discover src-tauri/worker` (rules only, no engine).

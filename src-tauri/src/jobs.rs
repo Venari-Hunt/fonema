@@ -299,6 +299,55 @@ fn hear_gaps(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) -> Resu
     Ok(())
 }
 
+/// Books transcribed before 2026-12-25 still have the phrases the engine made up (align.rs, `made_up`): they go at start, and
+/// the speech they stood on is searched from there. Found by looking, so a book without any costs nothing.
+fn take_loops_out(app: &AppHandle, s: &Shared) {
+    let books = s.books_dir();
+    for b in library::list_books(&books).into_iter().filter(|b| b.status == "ready") {
+        let dir = library::book_dir(&books, &b.id);
+        let heard_file = dir.join("words.heard.json");
+        // with a book text the words shown were matched without them already; the heard ones hide the speech under them
+        let matched = heard_file.exists();
+        let out = (|| -> Result<Option<(f64, Vec<library::Word>)>, String> {
+            let _g = s.book_lock.lock().unwrap();
+            let mut words = if matched {
+                std::fs::read_to_string(&heard_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+            } else {
+                library::load_words(&books, &b.id)
+            };
+            let mut fixes = if matched { vec![] } else { crate::sync::load(&dir) };
+            let Some(from) = transcribe::take_loops_out(&mut words, &mut fixes) else { return Ok(None) };
+            if matched {
+                library::write_atomic(&heard_file, &serde_json::to_string(&words).map_err(|e| e.to_string())?)?;
+            } else {
+                library::save_words(&books, &b.id, &words)?;
+                if !fixes.is_empty() {
+                    crate::sync::save(&dir, &fixes)?;
+                }
+            }
+            Ok(Some((from, words)))
+        })();
+        let (from, words) = match out {
+            Ok(Some(x)) => x,
+            Ok(None) => continue,
+            Err(e) => {
+                crate::log::book(&b, &format!("made-up phrases not taken out: {e}"));
+                continue;
+            }
+        };
+        let _ = update_book(app, s, &b.id, |x| {
+            x.gaps_to = x.gaps_to.min(from);
+            if !matched {
+                recount(x, &words);
+            }
+        });
+        crate::log::book(&b, "made-up phrases taken out");
+        if !matched {
+            let _ = app.emit("words-reset", b.id.clone());
+        }
+    }
+}
+
 /// Books matched by an older Fonema, whose match lacks something newer: matched again once, at start.
 fn match_old_books(app: &AppHandle, s: &Shared) {
     let books = s.books_dir();
@@ -415,6 +464,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     let mut idle_since = Instant::now();
     let mut fails = 0;
     let mut skip_gaps: Vec<String> = vec![];
+    take_loops_out(&app, &s);
     match_old_books(&app, &s);
     loop {
         let settings = s.settings.lock().unwrap().clone();

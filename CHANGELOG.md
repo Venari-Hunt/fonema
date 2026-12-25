@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-25
 
+- Fixed: phrases nobody said. In a few places the transcription got stuck and made up words ("a little bit of a little bit of…"), all lit within half a second. New books were already free of them; now they leave the books you have too, at the next start, and Fonema listens to those places again for what was really said.
 - Reading look, tidier: the panel now has an edge and an arrow from its button, the four layouts are small pictures, and under them stand only the settings that change the layout you picked, in short groups. Settings that need another one on show up with it. Read from bed and line spacing are there too, and the × closes it.
 - Full screen button: at the end of the top row on every screen, also while in full screen. It was a small arrow by the window's buttons. F11 still works, and Esc leaves.
 - Colored letters: in a book with more than one voice, the words of each voice now show in the color picked for it, in every layout and in Read mode. In One word the key letter turns white on them. Click a voice's name to pick its color, the narrator's too; the new color Plain keeps a voice like normal text. The switch is in the reader's look panel and Settings › Glow; a book with one voice stays as it was.

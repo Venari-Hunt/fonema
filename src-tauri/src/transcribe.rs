@@ -239,6 +239,25 @@ pub fn put_in(words: &mut Vec<Word>, found: Vec<Word>, fixes: &mut [Fix]) -> usi
     words.len() - before
 }
 
+/// Takes the made-up phrases (`align::made_up`) out of a book's words, and returns when the search for skipped speech should
+/// start again: they stood where something else was said. None when there are none. A stretch the owner fixed (sync.rs) stays
+/// as they left it.
+pub fn take_loops_out(words: &mut Vec<Word>, fixes: &mut [Fix]) -> Option<f64> {
+    let mut out = crate::align::made_up(words);
+    for f in fixes.iter() {
+        out.iter_mut().skip(f.at).take(f.len).for_each(|x| *x = false);
+    }
+    let first = out.iter().position(|&x| x)?;
+    // a few words before it: the search tells the words it finds from the ones next to them
+    let from = words[first.saturating_sub(5)].1;
+    for f in fixes.iter_mut() {
+        f.at -= out[..f.at.min(out.len())].iter().filter(|&&x| x).count();
+    }
+    let mut gone = out.into_iter();
+    words.retain(|_| !gone.next().unwrap_or(false));
+    Some(from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,6 +277,27 @@ mod tests {
         assert_eq!(n, 3);
         assert_eq!(words.iter().map(|w| w.0.as_str()).collect::<String>(), "abcdezf");
         assert_eq!((fixes[0].at, fixes[1].at), (0, 3));
+    }
+
+    #[test]
+    fn made_up_phrases_go_and_the_search_starts_before_them() {
+        // ten real words a second apart, then a loop of eight in 0.4 s, then two more real ones
+        let mut words: Vec<Word> = (0..10).map(|i| w("real", i as f64, i as f64 + 0.5)).collect();
+        words.extend((0..8).map(|i| w("loop", 10.0 + i as f64 * 0.05, 10.05 + i as f64 * 0.05)));
+        words.extend([w("end", 20.0, 20.5), w("end", 21.0, 21.5)]);
+        let fix = |at, len| Fix { t0: 0.0, t1: 0.0, kind: Kind::Nudge { d: 0.0 }, at, len, before: vec![] };
+
+        let (mut a, mut fixes) = (words.clone(), vec![fix(2, 3), fix(18, 2)]);
+        assert_eq!(take_loops_out(&mut a, &mut fixes), Some(5.0));
+        assert_eq!(a.len(), 12);
+        assert!(a.iter().all(|w| w.0 != "loop"));
+        assert_eq!((fixes[0].at, fixes[1].at), (2, 10));
+        assert_eq!(take_loops_out(&mut a, &mut fixes), None);
+
+        // the owner fixed that very stretch: nothing moves, and the search does not start over at every start
+        let mut b = words.clone();
+        assert_eq!(take_loops_out(&mut b, &mut [fix(10, 8)]), None);
+        assert_eq!(b.len(), 20);
     }
 
     #[test]
