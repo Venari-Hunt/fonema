@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const APP = 'com.venari.fonema', BOOK = 'long-test-book', DIR = `/sdcard/Fonema/${BOOK}`;
 const WORDS = 100_000, EACH = 0.25;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6 }).trim();
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, timeout: 60_000 }).trim();
 const sh = (cmd) => adb('shell', cmd);
 if (sh('getprop ro.kernel.qemu') !== '1' && sh('getprop ro.boot.qemu') !== '1') throw new Error('This only runs in an emulator.');
 
@@ -33,7 +33,10 @@ const make = () => {
     chapters: Array.from({ length: 20 }, (_, i) => ({ title: `Chapter ${i + 1}`, start: (i * duration) / 20 })), voices: [{ name: '', color: 'info', secs: duration, sample: 1, mergedInto: null }], showNames: 'change', firstOpened: true, createdAt: 1, marks: [],
   }));
   const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', ...a]);
-  ff('-i', 'anullsrc=r=8000:cl=mono', '-t', String(duration), '-c:a', 'libopus', '-b:a', '6k', '-application', 'voip', join(dir, 'audio.opus'));
+  // ten minutes encoded, then the same ones again and again: encoding seven hours takes two minutes
+  const part = join(dir, '..', 'part.opus');
+  ff('-i', 'anullsrc=r=8000:cl=mono', '-t', '600', '-c:a', 'libopus', '-b:a', '6k', '-application', 'voip', part);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-stream_loop', '-1', '-i', part, '-t', String(duration), '-c', 'copy', join(dir, 'audio.opus')]);
   ff('-i', 'color=c=orange:s=300x450', '-frames:v', '1', join(dir, 'cover.png'));
   return dir;
 };
@@ -51,7 +54,7 @@ const run = async (js) => { const r = await send('Runtime.evaluate', { expressio
 const until = async (what, js, ms = 15_000) => {
   const t = Date.now();
   for (;;) {
-    const v = await run(js).catch(() => null);
+    const v = await run(`!!(${js})`).catch(() => false);
     if (v) return Date.now() - t;
     if (Date.now() - t > ms) { ok(what, false, `not within ${ms} ms`); return -1; }
     await sleep(100);
@@ -136,9 +139,16 @@ ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
 picture('4-playing');
+// the page's own work while the glow moves: the emulator paints with the processor, so its frames say nothing about a phone's
+await send('Performance.enable');
+const work = async () => Object.fromEntries((await send('Performance.getMetrics')).result.metrics.map((m) => [m.name, m.value]));
+const w0 = await work(), f0 = await run('new Promise((r) => { window.drawn = 0; const f = () => { window.drawn++; requestAnimationFrame(f); }; requestAnimationFrame(f); r(0); })');
+await sleep(5000);
+const w1 = await work(), drawn = (await run('window.drawn')) - f0;
+const each = Object.fromEntries(['ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration'].map((k) => [k.replace('Duration', ''), +(((w1[k] - w0[k]) / drawn) * 1000).toFixed(2)]));
+ok('the page has little to do for each frame', Object.values(each).reduce((a, b) => a + b) < 8, { ms: each, frames: drawn });
 const frames = await run(`new Promise((done) => { const all = []; let was = performance.now(); const f = (t) => { all.push(t - was); was = t; if (all.length < 240) requestAnimationFrame(f); else { all.sort((a, b) => a - b); done({ median: Math.round(all[120]), p95: Math.round(all[228]), worst: Math.round(all[239]) }); } }; requestAnimationFrame(f); })`);
-// the emulator draws with the processor: this catches a page that hangs, not one that is less than smooth
-ok('it keeps drawing', frames.p95 < 120, { ms: frames });
+ok('it keeps drawing', frames.worst < 1000, { ms: frames });
 
 // ---- a jump by the progress line, 60% into the book
 await run(`(() => { const e = document.querySelector('.s-scrub'), r = e.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.x + r.width * 0.6, clientY: r.y + 2, pointerId: 1, isPrimary: true, button: 0 })); return 1; })()`);
@@ -202,6 +212,7 @@ if (seen) {
   sh(`input swipe ${x} ${y} ${x} ${y} 900`);
   await sleep(700);
   ok('a long press opens the menu', await run('!!document.querySelector(".menu.floating")'));
+  ok('without Android\'s own selection', await run('getSelection().isCollapsed'));
   picture('6-long-press');
   await back();
   ok('Back closes it', await run('!document.querySelector(".menu.floating") && !!document.querySelector(".s-reader")'));

@@ -40,6 +40,34 @@ jobs:
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
+  # the package for a real phone: small and fast, but signed with a key made here each time, so a newer one asks to remove the
+  # older first. A key of our own comes with the first release.
+  trial:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-linux-android }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri, key: arm64 }
+      - run: npm ci
+      - run: |
+          export NDK_HOME=$ANDROID_NDK_LATEST_HOME
+          npx tauri android build --ci --apk --target aarch64
+          keytool -genkeypair -keystore trial.jks -storepass trial-only -alias trial -keyalg RSA -validity 3650 -dname "CN=Fonema trial"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/zipalign" -f -P 16 4 "$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)" aligned.apk
+          "$tools/apksigner" sign --ks trial.jks --ks-pass pass:trial-only --out fonema-trial.apk aligned.apk
+          ls -la fonema-trial.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: fonema-trial, path: fonema-trial.apk, if-no-files-found: error }
+
   # the app itself, on an Android without a phone (scripts/phone.mjs)
   emulator:
     needs: apk

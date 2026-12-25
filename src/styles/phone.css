@@ -10,6 +10,9 @@ html[data-phone] .btn.btn-icon { width: 48px; min-width: 48px; height: 48px; min
 html[data-phone] :is(.s-k, .stark .ch-label, .stark .voice) { font-size: 11px; }
 /* a finger leaves :hover behind on what it touched last */
 html[data-phone] .w:hover { background: none; }
+html[data-phone] .s-key.go:hover:not(:disabled, :active) { background: var(--color-accent); border-color: var(--color-accent); }
+/* a long press opens our menu: Android's own selection, with its handles, would stand over it */
+html[data-phone] .page-r { user-select: none; -webkit-user-select: none; }
 
 /* rows: a top bar, the screen, and in the reader the player */
 html[data-phone] .stark.s-lib-app, html[data-phone] .stark.s-set-app, html[data-phone] .stark:not([data-screen]) { grid-template-rows: var(--ph-bar) minmax(0, 1fr); }
