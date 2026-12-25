@@ -55,7 +55,7 @@ type Props = {
   /** the whole library: marks can be linked across books */
   books: Book[];
   onOpen: (id: string, at?: number) => void;
-  onLibrary: () => void; onSettings: () => void; onFirstOpen: () => void;
+  onLibrary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -329,7 +329,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     e.onPlaying = setPlaying;
     e.onPage = setHeardPage;
     // never before the audio has jumped to the saved place: an audio that has not loaded reads 0 and would wipe it
-    e.onSave = (t) => { if (placed.current !== book.id) return; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
+    e.onSave = (t) => { if (placed.current !== book.id || !audio.readyState) return; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
     eng.current = e;
     return () => { e.onSave(audio.currentTime); e.destroy(); eng.current = null; };
   }, [book.id]);
@@ -371,7 +371,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     const was = book.position || book.startAt;
     const go = () => {
       audio.currentTime = at ?? was; placed.current = book.id; eng.current?.paint(true);
-      if (autoplay) audio.play().catch(() => {});
+      if (autoplay && !(book.waitAll && book.status !== 'ready')) audio.play().catch(() => {});
       // going to a mark moves the place: the way back is one click
       if (at !== undefined && Math.abs(was - at) > AHEAD) marksNow.current.say({ title: T.read.atMark(clock(at)), sub: T.read.wereAt(clock(was)), back: () => eng.current?.seek(was) });
     };
@@ -379,7 +379,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
   }, [src, book.id, book.position, book.startAt]);
 
-  useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = speed; }, [speed]);
+  // the default too: an audio that loads another file goes back to it
+  useEffect(() => { const a = audioRef.current; if (a) a.defaultPlaybackRate = a.playbackRate = speed; }, [speed]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = vol / 100; }, [vol]);
 
   // a note of the book: a click or a key on its number opens it, and the audio waits until it closes (owner, 2026-12-24)
@@ -623,7 +624,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     el.setPointerCapture(e.pointerId);
     const move = (m: PointerEvent) => go(m.clientX);
     el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', () => el.removeEventListener('pointermove', move), { once: true });
+    // also comes when the drag is cut off (a touch the system takes over)
+    el.addEventListener('lostpointercapture', () => el.removeEventListener('pointermove', move), { once: true });
   };
 
   const scrubKey = (e: React.KeyboardEvent) => {
@@ -641,16 +643,18 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     requestAnimationFrame(() => { eng.current?.seek(t); audioRef.current?.play(); });
   };
 
+  /** Read mode at the top of a new part: the place goes along, also when the page was at its top and nothing scrolls. */
+  const toTop = () => requestAnimationFrame(() => { pageRef.current?.scrollTo({ top: 0 }); onScroll(); });
   const goPart = (k: number) => {
     setPart(k);
     if (mode === 'listen') eng.current?.seek(parts[k].start);
-    else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
+    else toTop();
   };
 
   const goChapter = (i: number) => {
     setPart(Math.max(0, parts.findIndex((x) => x.ci === i)));
     if (mode === 'listen') eng.current?.seek(chaps[i].start);
-    else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
+    else toTop();
   };
 
   const lineText = (li: number) => { const L = shaped.lines[li]; return L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : ''; };
@@ -772,7 +776,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const waitingAll = book.waitAll && book.status !== 'ready';
   const empty = !raw.length || waitingAll;
   const chapterDone = book.status === 'ready' || book.transcribedTo >= pt.end - 0.5;
-  const toPart = (k: number) => { setPart(k); requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 })); };
+  const toPart = (k: number) => { setPart(k); toTop(); };
   const placeLine = shaped.lines[place];
   const placeText = placeLine ? shaped.words.slice(placeLine.from, Math.min(placeLine.to, placeLine.from + 5)).map((w) => w.w).join(' ') : '';
   // the side panel tells where you are: in Listen the engine keeps it on the audio
@@ -830,7 +834,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.marks.h} title={T.marks.h} aria-expanded={!!mk.panel} onClick={() => { setPop(''); mk.setPanel(mk.panel ? null : { labels: false }); }}><Icon n="bookmark" /></button>
           </div>
-          <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.settings} onClick={onSettings}><Icon n="settings" /></button>
+          <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.settings} onClick={() => onSettings(playing)}><Icon n="settings" /></button>
         </div>
       </Top>
 
