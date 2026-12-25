@@ -121,6 +121,7 @@ impl Default for Book {
             text_share: 0.0,
             text_note: String::new(),
             speed: 0.0,
+            collection: String::new(),
             cover: String::new(),
             compressed: false,
             audio_saved: 0,
