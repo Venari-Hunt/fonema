@@ -9,11 +9,11 @@ export function FirstBook({ s, free, onAddAgain }: { s: Source; free?: FreeBook;
     <>
       <div>
         <h1 tabIndex={-1}>Add your first book</h1>
-        <p className="in-lead">Paste a link from YouTube or most video and podcast sites, or pick an audio file. The book stays on this PC.</p>
+        <p className="in-lead">Paste a link from YouTube or most video and podcast sites, type a podcast’s name, or pick an audio file. The book stays on this PC.</p>
       </div>
       <div className="in-stage in-form">
         <SourceFields s={s} named={free} onAddAgain={onAddAgain} />
-        {s.kind === 'link' && (
+        {s.kind === 'link' && !s.show && !s.hits && (
           <div>
             <div className="s-hd s-k"><span>No audiobook at hand? These are free</span><span>LibriVox</span></div>
             {FREE.map((f) => (

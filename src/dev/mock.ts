@@ -7,11 +7,12 @@
  * ?idle=<seconds> is what Windows says about the last input (to see Still listening?),
  * ?fail=<text> makes the first two books failed with that error (the first without audio), ?link=<text> is the error a link
  * look-up gives (?link=ok finds one),
+ * ?show finds a podcast show behind every link (?show=long a very long one, =book a LibriVox book, =slow answers after 2 s), and every name finds shows but "nothing",
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import type { Book, Mark, Settings } from '../shared/api';
+import type { Book, Mark, Settings, Show } from '../shared/api';
 
 const q = new URLSearchParams(location.search);
 if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
@@ -41,6 +42,16 @@ if (open && books.some((b) => b.id === open)) restore = { at: Date.now(), from: 
 const screen = q.get('screen');
 if (screen === 'settings' || screen === 'help') restore = { at: Date.now(), from: 'mock', screen: { s: screen, back: { s: 'library' } }, reader: null };
 if (q.has('updated')) restore = { ...(restore ?? { at: Date.now(), screen: { s: 'library' }, reader: null }), from: '0.0.0' };
+
+const showMock = (): Show => {
+  const v = q.get('show');
+  const n = v === 'long' ? 3078 : v === 'book' ? 57 : 40;
+  const names = ['The Santa suit', 'Beware: the skincare sales trap', 'The rise of gift guides and the shop slop industrial complex', 'Beach houses are falling into the ocean. And you’re paying for it', 'São Paulo’s most expensive coffee'];
+  const episodes = Array.from({ length: n }, (_, i) => ({ title: v === 'book' ? `Letter ${i + 1}` : i < 5 ? names[i] : `${names[i % 5]} (${i})`, url: `https://a.example/${i}.mp3`, ext: 'mp3', date: v === 'book' ? '' : new Date(Date.UTC(2026, 11, 23 - i * 3)).toUTCString(), duration: 900 + ((i * 347) % 1500), art: '' }));
+  // the second is in the library already
+  if (books[0]) episodes[1].url = books[0].source;
+  return v === 'book' ? { title: 'Letters of Two Brides', author: 'LibriVox', art: '', serial: true, find: '', episodes } : { title: 'Planet Money', author: 'NPR', art: '', serial: false, find: '', episodes };
+};
 
 const setupMock = () => {
   const v = q.get('setup');
@@ -74,9 +85,13 @@ mockIPC(async (cmd, args) => {
       w.mockProbes = (w.mockProbes ?? 0) + 1;
       const err = q.get('link');
       if (cmd === 'probe_link' && err && err !== 'ok') throw err;
-      return { title: 'A mock book', author: 'Someone', site: cmd === 'probe_link' ? 'YouTube' : '', duration: 3600, chapters: [] };
+      if (q.get('show') === 'slow') await new Promise((r) => setTimeout(r, 2000));
+      if (cmd === 'probe_link' && q.has('show')) return { title: '', author: '', site: '', duration: 0, chapters: [], show: showMock() };
+      return { title: 'A mock book', author: 'Someone', site: cmd === 'probe_link' ? 'YouTube' : '', duration: 3600, chapters: [], show: null };
     }
-    case 'add_book': if (q.has('adds')) { (window as unknown as { mockAdded: unknown }).mockAdded = a.book; return null; } throw 'Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)';
+    case 'find_shows': return /nothing/i.test(a.name as string) ? [] : ['Planet Money', 'The Indicator from Planet Money', 'Planet Money Summer School'].map((title, i) => ({ title, author: 'NPR', count: [355, 1179, 1][i], art: '', url: `https://a.example/feed${i}` }));
+    case 'show_picture': return '';
+    case 'add_book': if (q.has('adds')) { const w = window as unknown as { mockAdded: unknown; mockAll?: unknown[] }; w.mockAdded = a.book; (w.mockAll ??= []).push(a.book); if (w.mockAll.length !== +(q.get('adds') || 0)) return null; } throw 'Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)';
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
     case 'get_guessed': return fetch(`/mock-books/${encodeURIComponent(a.id as string)}/words.guessed.json`).then((r) => r.json()).catch(() => null);
     case 'get_book_page': return fetch(`/mock-books/${encodeURIComponent(a.id as string)}/page/doc.json`).then((r) => (r.ok ? r.json() : null));

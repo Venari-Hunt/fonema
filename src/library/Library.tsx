@@ -176,7 +176,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
             <div className="empty-lib">
               <span className="s-k">Library empty</span>
               <h2>No books yet</h2>
-              <p className="muted">Paste a link to an audiobook (YouTube and most video or podcast sites) or pick an audio file. Add the book’s text too if you have it.</p>
+              <p className="muted">Paste a link to an audiobook (YouTube and most video or podcast sites), type a podcast’s name, or pick an audio file. Add the book’s text too if you have it.</p>
               <button className="s-resume" onClick={() => p.onAdd()}><span className="dot"><Icon n="plus" /></span><span>Add your first book</span></button>
             </div>
           )}

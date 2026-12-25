@@ -31,7 +31,7 @@ const HOW: { title: string; picture: ReactNode; live?: boolean; say: ReactNode }
       <div className="s-find"><Icon n="link" c="icon-sm" /><span style={{ flex: 1 }}>https://youtu.be/…</span><span className="hp-kbd">Enter</span></div>
       <div className="found"><span className="cover" style={tone('violet')}>TM</span><span className="fd-main"><span className="list-title">The Time Machine</span><span className="list-sub">H. G. Wells · 3:39:46 · 12 chapters found</span></span></div>
     </>,
-    say: <><b>Paste a link in the library’s search box and press Enter.</b> For an audio file, press Add book and drop it there. You can start listening after about a minute, while the rest is transcribed.</>,
+    say: <><b>Paste a link in the library’s search box and press Enter.</b> For a podcast, press Add book and type its name; for an audio file, drop it there. You can start listening after about a minute, while the rest is transcribed.</>,
   },
   {
     title: 'Read while you listen',

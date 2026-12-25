@@ -1,7 +1,7 @@
 use crate::library::{self, Book, Voice};
 use crate::settings::Settings;
 use crate::transcribe::{self, VoicePrint, Worker};
-use crate::{links, media, voices, Shared};
+use crate::{feed, links, media, voices, Shared};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -102,7 +102,7 @@ fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<(), String> {
         let mut last = Instant::now();
         let id = b.id.clone();
         let cookies = s.settings.lock().unwrap().cookies_from.clone();
-        links::download(&b.source, &dir, &links::Opts { cookies }, &mut |p| {
+        links::download(&b.source, &dir, &links::Opts { cookies, ext: b.ext.clone() }, &mut |p| {
             if last.elapsed() > Duration::from_millis(700) {
                 last = Instant::now();
                 let _ = update_book(app, s, &id, |x| x.progress = p);
@@ -116,9 +116,15 @@ fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<(), String> {
         name
     };
     let found = media::probe_file(&dir.join(&audio))?;
+    // only a nicety: without it the book draws its own cover
+    let cover = if b.cover.is_empty() && !b.art.is_empty() { feed::save_cover(&b.art, &dir) } else { None };
     update_book(app, s, &b.id, |x| {
         x.audio = audio;
         x.progress = 1.0;
+        // a book text added meanwhile brought a better one
+        if let Some(c) = cover.filter(|_| x.cover.is_empty()) {
+            x.cover = c;
+        }
         if found.duration > 0.0 {
             x.duration = found.duration;
         }

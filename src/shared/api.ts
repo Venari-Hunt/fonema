@@ -34,7 +34,14 @@ export type RawWord = [string, number, number, number];
 export type Guessed = { n: number; ranges: [number, number][]; paras?: number[]; runs?: Runs; pages?: [number, string][]; pagesEst?: boolean; look?: number; notes?: [number, number, string][] };
 export type SetupStatus = { gpu: string; ytdlp: boolean; ffmpeg: boolean; engine: boolean; models: boolean; running: boolean };
 export type Tool = { version: string; own: boolean };
-export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[] };
+/** show: the link is to a podcast show, whose episodes are to be picked from */
+export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[]; show: Show | null };
+/** A podcast show and one episode of it (src-tauri/src/feed.rs). date: as the feed writes it, or ''; duration 0 = not told; ext: the audio's type. */
+export type Episode = { title: string; url: string; ext: string; date: string; duration: number; art: string };
+/** serial: told from the first episode on; find: the link was to this episode */
+export type Show = { title: string; author: string; art: string; serial: boolean; find: string; episodes: Episode[] };
+/** A show in Apple's podcast list; url is its feed. */
+export type ShowHit = { title: string; author: string; count: number; art: string; url: string };
 /** In phase 'game', note is the game's name. */
 export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game' | 'setup'; note: string };
 export type Settings = {
@@ -49,6 +56,8 @@ export type DataInfo = { books: number; bookBytes: number; booksDir: string; set
 export type NewBook = {
   source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];
   textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
+  /** a podcast episode's audio type and picture */
+  ext?: string; art?: string;
 };
 export type BookPatch = Partial<{
   voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number;
@@ -104,6 +113,10 @@ export const api = {
   compressStatus: () => invoke<CompressStatus>('compress_status'),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
   probeLink: (url: string) => invoke<Found>('probe_link', { url }),
+  /** podcast shows by name, from Apple's list */
+  findShows: (name: string) => invoke<ShowHit[]>('find_shows', { name }),
+  /** a show's picture as a data: address, '' = none */
+  showPicture: (url: string) => invoke<string>('show_picture', { url }),
   probeFile: (path: string) => invoke<Found>('probe_file', { path }),
   gpu: () => invoke<string>('gpu_name'),
   /** yt-dlp on this PC: version ('' = missing), own = Fonema's copy */

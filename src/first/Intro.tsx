@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { pickLine } from '../add/domain/shows';
 import { useSource } from '../add/Source';
 import { api, type Settings } from '../shared/api';
 import { plain } from '../shared/errors';
@@ -37,8 +38,10 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
     // the reason and Try again are with the link or file
     if (ok) onDone(); else setStep(2);
   };
-  const next = () => { if (step < last) setStep(step + 1); else if (title && !noCard) add(); else onDone(); };
-  const primary = step === 1 ? tried.length > 0 : step === last || !!title;
+  // a show's episodes are ticked on the second screen; Next takes them first
+  const picking = step === 2 && src.picking && src.picks.length > 0;
+  const next = () => { if (picking) src.takePicks(); else if (step < last) setStep(step + 1); else if (title && !noCard) add(); else onDone(); };
+  const primary = step === 1 ? tried.length > 0 : step === last || !!title || picking;
   const arrow = <Icon n="arrow-right" c="icon-sm" />;
 
   return (
@@ -58,7 +61,7 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
           {step > 1 && <button className="btn" onClick={() => setStep(step - 1)}><Icon n="arrow-left" c="icon-sm" /> Back</button>}
           <button className={`btn${primary ? ' btn-primary' : ''}${step < last ? ' icon-after' : ''}`} disabled={adding} onClick={next}>
             {step === last ? (title && !noCard ? <><Icon n="sparkles" c="icon-sm" /> Add and transcribe</> : 'Open the library')
-              : step === 2 ? <>{title ? 'Add its text' : 'Not now'} {arrow}</>
+              : step === 2 ? <>{picking ? `Use ${pickLine(src.show!, src.picks).split(' · ')[0]}` : title ? 'Add its text' : 'Not now'} {arrow}</>
                 : <>{noCard ? 'Next' : 'Add your first book'} {arrow}</>}
           </button>
         </div>

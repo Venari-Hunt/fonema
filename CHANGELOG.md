@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-25
+
+- Podcasts: Add book takes a podcast's name. Type it, press Enter, pick the show, and tick one or more episodes; each becomes a book with the show's picture as its cover. A show's feed address and an Apple Podcasts link work too, and a link to one episode finds it in the list. LibriVox feeds list a book's parts in order. The list has a find box and marks the episodes you already have. None of this needs yt-dlp.
+- Fixed: a link pasted without its "https://" was ignored.
+- Fixed: the bottoms of letters like g and p were cut off in a long title on the library's front.
+
 ## 2026-12-24
 
 - Go to a page: click the page number beside the text, type a page of the printed book and press Enter. The text and the audio go there, and in Read mode only the text does. A message offers the way back.

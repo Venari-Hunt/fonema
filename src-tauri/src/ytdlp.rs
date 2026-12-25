@@ -37,6 +37,7 @@ impl Source for YtDlp {
             site: s("extractor_key").replace("Youtube", "YouTube"),
             duration: v["duration"].as_f64().unwrap_or(0.0),
             chapters: chapters_from(&v["chapters"], "start_time", "title"),
+            show: None,
         };
         // plain file links (archive.org, podcasts): yt-dlp knows only the file name, the file's own tags know more
         if f.duration <= 0.0 || f.site == "Generic" {

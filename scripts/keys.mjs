@@ -124,6 +124,50 @@ const runs = {
     await p.key('Escape');
     p.ok('Esc closes it and Add book has the focus again', await p.run(`!document.querySelector('.overlay') && document.activeElement.classList.contains('s-add')`), await p.here());
   },
+  podcast: async (page) => {
+    const p = await page('podcast', '?fresh&show&adds=2');
+    await p.run(`document.querySelector('.s-add').focus()`);
+    await p.key('Enter');
+    await p.type('planet money');
+    p.ok('a name offers to look for podcasts, and hides the options', await p.until(`document.querySelector('.eps-ask')?.textContent.includes('planet money') && !document.querySelector('#lang')`));
+    await p.walk();
+    await p.run(`document.querySelector('#lnk').focus()`);
+    await p.key('Enter');
+    p.ok('Enter finds them, on the first one', await p.until(`document.activeElement.classList.contains('show')`), await p.here());
+    await p.key('Enter');
+    p.ok('it opens on the find box', await p.until(`!!document.activeElement.closest('.eps-find')`), await p.here());
+    await p.shot('podcast-episodes');
+    await p.type('gift');
+    p.ok('the find box narrows the list', await p.until(`document.querySelector('.eps-n').textContent === '8 of 40'`), await p.run(`document.querySelector('.eps-n').textContent`));
+    await p.key('Tab');
+    await p.key(' ');
+    await p.key('Tab');
+    await p.key(' ');
+    p.ok('Space ticks', await p.run(`document.querySelector('.foot-say').textContent.startsWith('2 episodes · ')`), await p.run(`document.querySelector('.foot-say').textContent`));
+    await p.run(`document.querySelector('.dialog-foot .btn-primary').focus()`);
+    await p.key('Enter');
+    p.ok('Next folds the list, on Change episodes', await p.until(`document.activeElement.textContent.includes('Change episodes')`), await p.here());
+    p.ok('several take no book text', await p.run(`!document.querySelector('.drop') && document.querySelector('.dialog-foot .btn-primary').textContent.includes('Add 2')`));
+    await p.walk();
+    await p.run(`document.querySelector('.dialog-foot .btn-primary').focus()`);
+    await p.key('Enter');
+    // the mock's second add fails: the first stays added, the other can go again
+    p.ok('the one that failed is left', await p.until(`document.querySelector('.alert-body')?.textContent.includes('The disk is full') && document.querySelector('.dialog-foot .btn-primary').textContent.includes('Add and')`));
+    await p.shot('podcast-half-added');
+    await p.run(`document.querySelector('.alert-actions .btn').focus()`);
+    await p.key('Enter');
+    p.ok('Try again adds only that one', await p.until(`!document.querySelector('.overlay')`) && await p.run(`window.mockAll.length === 3 && window.mockAll[1].source === window.mockAll[2].source && window.mockAll.every((b) => b.ext === 'mp3' && b.author === 'Planet Money')`), await p.run('JSON.stringify(window.mockAll?.map((b) => b.source))'));
+    const n = await page('podcast, narrow', '?fresh&show=book', [960, 700]);
+    await n.run(`document.querySelector('.s-add').click()`);
+    await sleep(100);
+    await n.type('librivox.org/rss/52');
+    p.ok('a book’s parts, in a low window', await n.until(`document.querySelector('.found .list-sub')?.textContent.includes('57 parts, in book order')`));
+    p.ok('the list stays above the buttons', await n.run(`(() => { const l = document.querySelector('.eps-list').getBoundingClientRect(), f = document.querySelector('.dialog-foot').getBoundingClientRect(); return l.height > 90 && l.bottom <= f.top + 1; })()`));
+    await n.shot('podcast-book-960');
+    await n.run(`document.querySelector('.ep input').focus()`);
+    await n.key('Escape');
+    p.ok('Esc closes it', await n.run(`!document.querySelector('.overlay')`));
+  },
   addFails: async (page) => {
     const p = await page('add book fails', '?fresh&link=ok');
     await p.run(`document.querySelector('.s-add').click()`);

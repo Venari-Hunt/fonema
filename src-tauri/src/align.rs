@@ -81,7 +81,7 @@ pub fn book_text(path: &Path) -> Result<BookText, String> {
 }
 
 /// UTF-8 (with or without BOM), else Windows-1252 as most old TXT books are.
-fn decode_text(bytes: &[u8]) -> String {
+pub fn decode_text(bytes: &[u8]) -> String {
     let b = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     match std::str::from_utf8(b) {
         Ok(s) => s.to_string(),

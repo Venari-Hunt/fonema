@@ -29,6 +29,9 @@ pub struct Book {
     pub author: String,
     pub site: String,
     pub source: String,
+    /// A podcast episode's audio type and picture, from its feed (feed.rs); empty for anything else.
+    pub ext: String,
+    pub art: String,
     pub audio: String,
     pub text_file: String,
     pub duration: f64,
@@ -78,6 +81,8 @@ impl Default for Book {
             author: String::new(),
             site: String::new(),
             source: String::new(),
+            ext: String::new(),
+            art: String::new(),
             audio: String::new(),
             text_file: String::new(),
             duration: 0.0,
