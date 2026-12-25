@@ -27,6 +27,10 @@ export const LOOK_DEFAULTS = {
   nextn: 2,
   side: 40,
   wvoice: true,
+  // read from bed (owner, 2026-12-25): the BED key swaps in these two sizes
+  bed: false,
+  bedSize: 96,
+  bedWsize: 144,
   marks: true,
   hoverpause: true,
   resume: 3,
@@ -105,6 +109,27 @@ const subs = new Set<() => void>();
 let onSave: ((l: Look) => unknown) | null = null;
 let saveT: ReturnType<typeof setTimeout> | undefined;
 
+/** Text size in px, for every layout but One word, and for One word. */
+export const TEXT = [16, 160] as const, WORD = [32, 160] as const;
+/** From here on the text needs the whole window: the side panels and the times step aside, and lines stand closer. */
+const BIG = 48;
+/** The sizes on screen, and which value holds each: reading from bed has its own two. */
+export const sizeKey = (l: Look) => (l.bed ? 'bedSize' : 'size');
+export const wordKey = (l: Look) => (l.bed ? 'bedWsize' : 'wsize');
+export const isBig = (l: Look) => l.bed || l.size > BIG;
+/** Line height in px: the spacing you picked. Large lines need less air, so past 48 px it stands still down to 1.3. */
+export function lineHeight(l: Look): number {
+  const size = l[sizeKey(l)];
+  return Math.ceil((size <= BIG ? size * l.lh : Math.max(BIG * l.lh, size * Math.min(l.lh, 130))) / 100 / 4) * 4;
+}
+/** Ctrl + and Ctrl −: one step for the layout on screen. */
+export function stepSize(l: Look, word: boolean, up: boolean): Partial<Look> {
+  const k = word ? wordKey(l) : sizeKey(l), [min, max] = word ? WORD : TEXT, by = word || l[k] > BIG || (up && l[k] === BIG) ? 8 : 2;
+  return { [k]: Math.min(max, Math.max(min, l[k] + (up ? by : -by))) };
+}
+/** Bed on or off. Text in bed is never smaller than at the desk. */
+export const bedPatch = (l: Look): Partial<Look> => (l.bed ? { bed: false } : { bed: true, bedSize: Math.max(l.bedSize, l.size), bedWsize: Math.max(l.bedWsize, l.wsize) });
+
 /** Puts the look on <html>, the same attributes and variables the mock's CSS reads. */
 export function apply(l: Look) {
   const r = document.documentElement;
@@ -113,19 +138,19 @@ export function apply(l: Look) {
     layout: l.layout === 'page' ? 'book' : l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
     chrome: on(l.chrome), glide: on(l.glide), band: on(l.band), past: on(l.past), next: on(l.next), wvoice: on(l.wvoice),
     marks: on(l.marks), hoverpause: on(l.hoverpause), covers: on(l.covers), leds: on(l.leds), dots: on(l.dots),
-    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel), guessed: on(l.guessed), mk: l.mkStyle, notes: on(l.mkNotes), ticks: on(l.mkTicks), accent: l.accent, rail: on(l.rail), density: l.density, page: l.page, theme: (l.page === 'custom' ? isLight(l.cPage) : LIGHT_PAGES.includes(l.page)) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
+    keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel && !isBig(l)), big: on(isBig(l)), guessed: on(l.guessed), mk: l.mkStyle, notes: on(l.mkNotes), ticks: on(l.mkTicks), accent: l.accent, rail: on(l.rail && !isBig(l)), density: l.density, page: l.page, theme: (l.page === 'custom' ? isLight(l.cPage) : LIGHT_PAGES.includes(l.page)) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),
   });
   r.style.setProperty('--band', l.bandH + 'px');
   r.style.setProperty('--dim', String(l.dim / 100));
   r.style.setProperty('--glow', String(l.glow / 100));
   r.style.setProperty('--trail', l.trail / 10 + 's');
-  r.style.setProperty('--word-size', Math.round(l.wsize / 4) * 4 + 'px');
+  r.style.setProperty('--word-size', Math.round(l[wordKey(l)] / 4) * 4 + 'px');
   r.style.setProperty('--side', String(l.side / 100));
-  r.style.setProperty('--read-size', l.size + 'px');
+  r.style.setProperty('--read-size', l[sizeKey(l)] + 'px');
   r.style.setProperty('--wash', l.wash + '%');
   r.style.setProperty('--col-w', String(l.colw / 100));
   r.style.setProperty('--hero', l.hero + 'px');
-  r.style.setProperty('--read-lh', Math.ceil((l.size * l.lh) / 100 / 4) * 4 + 'px');
+  r.style.setProperty('--read-lh', lineHeight(l) + 'px');
   // read only under data-page="custom" / data-accent="custom" (stark.css)
   r.style.setProperty('--c-page', l.cPage);
   r.style.setProperty('--c-panel', l.cPanel);
@@ -188,8 +213,8 @@ const pct = (v: number) => v + '%';
 const px = (v: number) => v + ' px';
 const words = (v: number) => v + (v === 1 ? ' word' : ' words');
 export const SHOW: Partial<Record<keyof Look, (v: number) => string>> = {
-  dim: pct, glow: pct, side: pct, size: px, bandH: px, wash: pct, hero: px,
-  wsize: (v) => Math.round(v / 4) * 4 + ' px',
+  dim: pct, glow: pct, side: pct, size: px, bedSize: px, bandH: px, wash: pct, hero: px,
+  wsize: (v) => Math.round(v / 4) * 4 + ' px', bedWsize: (v) => Math.round(v / 4) * 4 + ' px',
   trail: (v) => (v / 10).toFixed(1) + ' s',
   resume: (v) => v + ' s',
   askAfter: (v) => v + ' min',

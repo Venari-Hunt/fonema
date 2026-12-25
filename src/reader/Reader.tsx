@@ -4,7 +4,7 @@ import { api, fileUrl, on, type Book, type Now, type RawWord } from '../shared/a
 import { clock, hms, span, speedOf, textMatch, voiceName } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
-import { getLook, setLook, useLook } from '../shared/look';
+import { bedPatch, getLook, patchLook, setLook, sizeKey, stepSize, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
 import { audioOnly, shape, type Shaped } from './domain/shape';
@@ -433,9 +433,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
       if (e.ctrlKey && ['+', '=', '-', '_'].includes(e.key)) {
         e.preventDefault();
         const l = getLook(), up = e.key === '+' || e.key === '=';
-        if (l.layout === 'word' && mode === 'listen') setLook('wsize', Math.min(160, Math.max(32, l.wsize + (up ? 8 : -8))));
-        else setLook('size', Math.min(48, Math.max(16, l.size + (up ? 2 : -2))));
+        patchLook(stepSize(l, l.layout === 'word' && mode === 'listen', up));
       }
+      if (e.key.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !(e.target as HTMLElement).closest('input, textarea, select, .menu')) patchLook(bedPatch(getLook()));
       if (e.key === ' ' && mode === 'listen' && !(e.target as HTMLElement).closest('input, button, textarea, select, .fn-pop, [role="button"]')) { e.preventDefault(); eng.current?.togglePlay(); }
     };
     document.addEventListener('click', close);
@@ -471,6 +471,14 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     setPlace(li);
     if (shaped.lines[li]) keepRead(shaped.lines[li].t0);
   };
+  // another text size (Bed, Ctrl +, the slider) moves every line: keep the one you are on in view
+  const px = look[sizeKey(look)], shownPx = useRef(px);
+  useLayoutEffect(() => {
+    if (shownPx.current === px) return;
+    shownPx.current = px;
+    if (mode === 'listen') eng.current?.paint(true);
+    else if (shaped.lines[place]) placeAt(shaped.lines[place].t0);
+  }, [px]); // eslint-disable-line react-hooks/exhaustive-deps
   // entering Read: the page opens where you were, the place you read to if it is ahead of the audio, else what was heard
   useEffect(() => {
     if (mode !== 'read' || readPlaced.current || !shaped.lines.length || (wantsPage && doc === undefined)) return;
@@ -500,6 +508,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const L = shaped.lines[Math.max(0, shaped.lines.findLastIndex((l) => l.t0 <= readAt + 0.01))];
     return L ? shaped.words.slice(L.from, Math.min(L.to, L.from + 6)).map((w) => w.w).join(' ') : '';
   }, [shaped, readAt]);
+
+  const bedKey = { 'aria-label': 'Read from bed', 'aria-pressed': look.bed, title: 'Read from bed: big text, on and off (B)', onClick: () => patchLook(bedPatch(look)) };
 
   const editVoiceAt = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -821,7 +831,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
       {mode === 'read' ? (
         <footer className="player read-foot">
           <div className="pl-side"><small><Icon n="bookmark" c="icon-sm" /><span>Your place: {page && `${guessed?.pagesEst ? 'about page' : 'page'} ${page} · `}line {place + 1}{placeText ? ` · “${placeText}”` : ''}</span></small></div>
-          <div className="pl-mid"><button className="btn btn-sm" disabled={!placeLine} onClick={() => placeLine && listenFrom(placeLine.t0)}><Icon n="play" c="icon-sm" /> Listen from here</button></div>
+          <div className="pl-mid"><button className="btn btn-sm" disabled={!placeLine} onClick={() => placeLine && listenFrom(placeLine.t0)}><Icon n="play" c="icon-sm" /> Listen from here</button><button className="btn btn-sm" {...bedKey}><Icon n="bed" c="icon-sm" /> Bed</button></div>
           <div className="pl-side end"><Saved ago={savedAgo} /></div>
         </footer>
       ) : (
@@ -840,6 +850,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
               </button>
               {pop === 'sleep' && <SleepPanel chapterEnd={chapterEnd} chapterName={chapterNow()} onClose={closePop} />}
             </span>            <button className={`s-key led${look.screenon ? ' on' : ''}`} aria-label="Keep screen on while playing" aria-pressed={look.screenon} title="Keep screen on while playing" onClick={() => setLook('screenon', !look.screenon)}><Icon n="sun" /><small>SCREEN</small></button>
+            <button className={`s-key led${look.bed ? ' on' : ''}`} {...bedKey}><Icon n="bed" /><small>BED</small></button>
           </div>
           <div className="s-r">
             <button className="s-read-btn" aria-label="Speed" title="Click for the next speed" onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}><span className="s-k">Speed</span><b>{speed.toFixed(speed % 0.5 ? 2 : 1)}×</b></button>

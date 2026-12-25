@@ -255,6 +255,7 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
   .stark .s-side { display: none; }
   .stark .s-r { gap: 20px; }
   .stark .s-player .s-r .sync { display: none; }
+  .stark .s-keys { gap: 8px; }
   .stark .s-top { gap: 24px; }
   .stark .s-find-book { width: 200px; }
   .stark .s-lib { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; }

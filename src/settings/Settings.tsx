@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
-import { getLook, setColor, setLook, useLook, SHOW, PAGES, LAYOUTS, PAGE_FONTS } from '../shared/look';
+import { getLook, setColor, setLook, useLook, SHOW, PAGES, LAYOUTS, PAGE_FONTS, TEXT, WORD } from '../shared/look';
 import { PageColors } from './PageColors';
 import { textMatch, voiceName } from '../shared/format';
 import { ColorPick, Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
@@ -56,7 +56,8 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         {head('reading', 'Reading')}
         <div className="list">
           <Row title="Text layout" sub="Lines: one idea per line, stepped like code. Paragraphs: plain text. Book page: the EPUB’s own look. One word: a word at a time, in the same spot."><Segmented label="Text layout" value={l.layout} options={LAYOUTS} onChange={(v) => setLook('layout', v)} /></Row>
-          <Row title="Text size" sub="Every layout but One word; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title="Text size" sub="Every layout but One word; Ctrl + and Ctrl − change it while reading"><Range label="Text size" min={TEXT[0]} max={TEXT[1]} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title="Text size in bed" sub="The BED key on the player, or B, switches to it: big text with the whole window to itself. Press again for your usual size."><Range label="Text size in bed" min={TEXT[0]} max={TEXT[1]} value={l.bedSize} show={SHOW.bedSize} onChange={(v) => setLook('bedSize', v)} /></Row>
           <Row title="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></Row>
           <Row title="Line spacing" sub="Room between lines of text"><Range label="Line spacing" min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></Row>
           <Row title="Book page font" sub="Book’s: the one the EPUB asks for"><Segmented label="Book page font" value={l.pageFont} options={PAGE_FONTS} onChange={(v) => setLook('pageFont', v)} /></Row>
@@ -113,7 +114,8 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         </div>
         {head('word', 'One word', 'when Text layout is One word')}
         <div className="list">
-          <Row title="Word size" sub="Ctrl + and Ctrl − change it while One word shows"><Range label="Word size" min={32} max={160} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></Row>
+          <Row title="Word size" sub="Ctrl + and Ctrl − change it while One word shows"><Range label="Word size" min={WORD[0]} max={WORD[1]} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></Row>
+          <Row title="Word size in bed" sub="While the BED key is on"><Range label="Word size in bed" min={WORD[0]} max={WORD[1]} value={l.bedWsize} show={SHOW.bedWsize} onChange={(v) => setLook('bedWsize', v)} /></Row>
           <Row title="Words before" sub="Already said, dimmed, left of the word"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></Row>
           <Row title="How many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
           <Row title="Words after" sub="Coming next, dimmed, right of the word"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></Row>
