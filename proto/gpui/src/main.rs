@@ -6,7 +6,7 @@
 mod usage;
 
 use gpui::{
-    App, BoxShadow, Context, FocusHandle, Font, FontWeight, Hsla, KeyDownEvent, Pixels, Render, ScrollWheelEvent, SharedString,
+    App, BoxShadow, Context, FocusHandle, Font, FontWeight, Hsla, KeyDownEvent, Pixels, Render, ScrollEvent, SharedString,
     TextAlign, TextRun, UnderlineStyle, Window, WindowBounds, WindowOptions, canvas, div, fill, font, point, prelude::*, px, rgb,
     size,
 };
@@ -155,7 +155,7 @@ impl Reader {
         cx.notify();
     }
 
-    fn wheel(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let mut b = self.book.borrow_mut();
         b.follow = false;
         b.top -= f32::from(e.delta.pixel_delta(px(ROW * 3.)).y);
@@ -180,7 +180,7 @@ impl Render for Reader {
             .bg(rgb(0x000000))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
-            .on_scroll_wheel(cx.listener(Self::wheel))
+            .on_scroll(cx.listener(Self::wheel))
             .child(
                 canvas(
                     |_, _, _| (),
@@ -349,10 +349,13 @@ fn main() -> anyhow::Result<()> {
             window.focus(&focus, cx);
             view
         });
-        if let Err(e) = opened {
-            eprintln!("no window: {e:#}");
-            cx.quit();
-        }
+        cx.spawn(async move |cx| {
+            if let Err(e) = opened.await {
+                eprintln!("no window: {e:#}");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { cx.quit() }).detach();
         cx.activate(true);
     });

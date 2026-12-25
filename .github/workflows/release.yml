@@ -5,7 +5,7 @@ name: Release
 on:
   push:
     branches: [master]
-    paths-ignore: ["docs/**", "**.md", "proto/**"]
+    paths-ignore: ["docs/**", "**.md", "proto/**", ".github/workflows/gpui.yml"]
   workflow_dispatch:
 
 permissions:
