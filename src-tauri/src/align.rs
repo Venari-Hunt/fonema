@@ -417,16 +417,21 @@ fn differs(heard: &[Word], book: &[&str]) -> bool {
     alike(&a, &b) < 0.35
 }
 
-/// Without the phrases the engine makes up when it loops on a few words: six words within 0.6 s, which nobody can say
+/// Which words are phrases the engine made up when it looped on a few words: six words within 0.6 s, which nobody can say
 /// (`rushed` in worker.py keeps them out of new books).
-pub fn without_loops(heard: &[Word]) -> Vec<Word> {
+pub fn made_up(heard: &[Word]) -> Vec<bool> {
     let mut made_up = vec![false; heard.len()];
     for (i, w) in heard.windows(6).enumerate() {
         if w[5].2 - w[0].1 < 0.6 {
             made_up[i..i + 6].fill(true);
         }
     }
-    heard.iter().zip(made_up).filter(|(_, m)| !m).map(|(w, _)| w.clone()).collect()
+    made_up
+}
+
+/// The words without the made-up phrases.
+pub fn without_loops(heard: &[Word]) -> Vec<Word> {
+    heard.iter().zip(made_up(heard)).filter(|(_, m)| !m).map(|(w, _)| w.clone()).collect()
 }
 
 /// The matched words as they are put together, in the order heard.
