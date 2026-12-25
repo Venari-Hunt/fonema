@@ -169,7 +169,12 @@ export function useSource(first = '') {
       return false;
     }
   };
-  const pick = (v: 'link' | 'file') => { setKind(v); clear(); };
+  const pick = (v: 'link' | 'file') => {
+    if (v === kind) return;
+    setKind(v);
+    // the link is looked up again by its effect, the file here
+    if (v === 'file' && file) takeFile(file); else clear();
+  };
   const pickInstead = () => { pick('file'); pickAudio(); };
   const again = () => { if (kind === 'file') takeFile(file); else if (lookAgain.current) lookAgain.current(); else setRetry(retry + 1); };
   /** episodes are being ticked: nothing else to decide yet */

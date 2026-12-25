@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-keys-'));
 mkdirSync(out, { recursive: true });
-const BASE = 'http://localhost:1430/';
+const BASE = process.env.FONEMA_URL ?? 'http://localhost:1430/';
 const { edge, port } = openEdge('keys', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ContextMenu: 93, F10: 121, F11: 122 };

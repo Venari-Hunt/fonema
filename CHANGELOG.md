@@ -7,6 +7,11 @@ Newest first.
 - Fixed: while a long book opened, the page said “Getting the first minutes ready” although it was finished. An audio with no words in it says so now.
 - Fixed: a book's folder copied by hand counted as the first book, so removing or changing the copy did it to the original. The copy is a book of its own now.
 - Settings that can't be read at start are waited for, and kept beside the new ones (`settings.unread.json`) instead of being saved over.
+- Fixed: the speed stays when a book's audio file is replaced by a smaller one (it showed 1.25× and played at 1×).
+- Fixed: in Read mode, picking one chapter after another moves your place along.
+- Fixed: back from Settings, a book plays on only if it was playing; and one that waits for its whole text no longer starts by itself.
+- Fixed: Add book keeps the audio it found when you click Link or File again.
+- Fixed: leaving a book cancels what was still counting down in it: the voice that starts again after a pause by the mouse (One word), and the sleep timer's shutdown, whose warning was gone by then.
 - Safer saves: when Syncthing, a backup or the antivirus holds a book's file for a moment, Fonema waits for it and never takes the file as empty (a book being transcribed could lose its earlier text). A power cut right after a save no longer leaves an empty file, and a piece heard again after a crash no longer stands in the text twice.
 - Fixed: a book opened at the very moment a new piece of its text arrived could show that text twice.
 - Fixed: with two editions side by side, a book text that was matched again could light the wrong passage in the other edition.
