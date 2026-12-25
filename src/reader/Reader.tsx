@@ -127,10 +127,12 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     setGuessed(null);
     setArrived(false);
     const pull = async () => {
-      const first = count.current === 0;
-      const [more, g] = await Promise.all([api.words(book.id, count.current), first ? api.guessed(book.id).catch(() => null) : null]);
+      const from = count.current, first = from === 0;
+      const [got, g] = await Promise.all([api.words(book.id, from), first ? api.guessed(book.id).catch(() => null) : null]);
       if (!live) return;
       setArrived(true);
+      // another piece can arrive while the first ones are read: both answers start at the same word
+      const more = count.current < from ? [] : got.slice(count.current - from);
       if (!more.length) return;
       if (first) setGuessed(g);
       count.current += more.length;
