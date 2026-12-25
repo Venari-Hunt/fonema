@@ -11,7 +11,8 @@ Stack: Tauri 2 (Rust core + Vite/React web UI). Needs Rust (stable, MSVC), Node,
 - Build: `npm run tauri build`
 - Rust tests: `cargo test --manifest-path src-tauri/Cargo.toml`
 - Web tests: `npm test`
-- Both test runs also run on every pull request (`.github/workflows/check.yml`).
+- Engine worker tests: `python -m unittest discover src-tauri/worker` (needs only numpy)
+- All three also run on every pull request (`.github/workflows/check.yml`).
 - Driving the app for checks (Claude): always muted, never audible (owner, 2026-12-21). Start it with
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333 --mute-audio" npm run tauri dev`,
   the same `--mute-audio` switch Noctívago's e2e uses; playback still runs and `currentTime` advances, so glow,

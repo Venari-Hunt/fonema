@@ -47,7 +47,7 @@ export type Show = { url: string; title: string; author: string; art: string; se
 /** A show in Apple's podcast list; url is its feed. */
 export type ShowHit = { title: string; author: string; count: number; art: string; url: string };
 /** In phase 'game', note is the game's name. */
-export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'paused' | 'game' | 'setup'; note: string };
+export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'gaps' | 'paused' | 'game' | 'setup'; note: string };
 export type Settings = {
   booksDir: string; python: string; modelsDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
   wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; introDone: boolean; look: Record<string, unknown>;

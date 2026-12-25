@@ -1,5 +1,6 @@
 use crate::library::Word;
 use crate::media::cmd;
+use crate::sync::Fix;
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
@@ -70,14 +71,24 @@ impl Worker {
     }
 
     pub fn run(&mut self, wav: &Path, lang: Option<&str>, speakers: bool) -> Result<Piece, String> {
-        let req = serde_json::json!({ "wav": wav, "lang": lang, "speakers": speakers });
+        let r = self.ask(serde_json::json!({ "wav": wav, "lang": lang, "speakers": speakers }))?;
+        Ok(Piece { words: r.words, speakers: r.speakers })
+    }
+
+    /// The words `known` lacks where somebody speaks, with the voices of the words around them.
+    pub fn missing(&mut self, wav: &Path, lang: Option<&str>, known: &[Word]) -> Result<Vec<Word>, String> {
+        let r = self.ask(serde_json::json!({ "wav": wav, "lang": lang, "words": known }))?;
+        Ok(r.words.into_iter().map(|(t, a, e, v)| (t, a, e, v.parse().unwrap_or(0))).collect())
+    }
+
+    fn ask(&mut self, req: serde_json::Value) -> Result<Reply, String> {
         writeln!(self.stdin, "{req}").map_err(|e| e.to_string())?;
         self.stdin.flush().map_err(|e| e.to_string())?;
         let r = self.read()?;
-        if let Some(e) = r.error {
-            return Err(e);
+        match r.error {
+            Some(e) => Err(e),
+            None => Ok(r),
         }
-        Ok(Piece { words: r.words, speakers: r.speakers })
     }
 }
 
@@ -199,9 +210,65 @@ pub fn keep_piece(
     (kept, next)
 }
 
+/// Where a stretch that starts at `from` ends when a finished book is searched for missed speech: between two words close
+/// together, so no gap is cut in two.
+pub fn gap_stretch(words: &[Word], from: f64, duration: f64) -> f64 {
+    let far = from + 1200.0;
+    if far >= duration - 60.0 {
+        return duration;
+    }
+    let i = words.partition_point(|w| w.1 <= far);
+    (1..i).rev().take_while(|&i| words[i].1 > from + 600.0).find(|&i| words[i].1 - words[i - 1].2 < 0.5).map_or(far, |i| words[i].1)
+}
+
+/// Puts found words between the ones a book has; how many went in. A word that would stand on another, or inside a stretch
+/// the owner fixed (sync.rs), is left out; the fixes know their place by word number, so it moves along.
+pub fn put_in(words: &mut Vec<Word>, found: Vec<Word>, fixes: &mut [Fix]) -> usize {
+    let before = words.len();
+    for w in found {
+        let mid = (w.1 + w.2) / 2.0;
+        let at = words.partition_point(|x| x.1 < w.1);
+        let on_another = at > 0 && words[at - 1].2 > mid || words.get(at).is_some_and(|x| x.1 < mid);
+        if on_another || fixes.iter().any(|f| f.at < at && at < f.at + f.len) {
+            continue;
+        }
+        fixes.iter_mut().filter(|f| f.at >= at).for_each(|f| f.at += 1);
+        words.insert(at, w);
+    }
+    words.len() - before
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::Kind;
+
+    fn w(t: &str, a: f64, b: f64) -> Word {
+        (t.into(), a, b, 0)
+    }
+
+    #[test]
+    fn found_words_go_between_and_fixes_move_along() {
+        let mut words = vec![w("a", 0.0, 0.5), w("d", 10.0, 10.5), w("e", 14.0, 14.5), w("f", 20.0, 20.5)];
+        let fix = |at, len| Fix { t0: 0.0, t1: 0.0, kind: Kind::Nudge { d: 0.0 }, at, len, before: vec![] };
+        let mut fixes = vec![fix(0, 1), fix(1, 2)];
+        // "x" stands on "d"; "y" is inside the second fix
+        let n = put_in(&mut words, vec![w("b", 3.0, 3.4), w("c", 4.0, 4.4), w("x", 10.1, 10.4), w("y", 12.0, 12.4), w("z", 17.0, 17.4)], &mut fixes);
+        assert_eq!(n, 3);
+        assert_eq!(words.iter().map(|w| w.0.as_str()).collect::<String>(), "abcdezf");
+        assert_eq!((fixes[0].at, fixes[1].at), (0, 3));
+    }
+
+    #[test]
+    fn a_gap_is_never_cut_in_two() {
+        // words every second up to 1100 s, then a 200 s hole
+        let mut words: Vec<Word> = (0..1100).map(|i| w("x", i as f64, i as f64 + 0.8)).collect();
+        words.extend((1300..3000).map(|i| w("x", i as f64, i as f64 + 0.8)));
+        assert_eq!(gap_stretch(&words, 0.0, 3000.0), 1099.0);
+        assert_eq!(gap_stretch(&words, 1099.0, 3000.0), 2299.0);
+        assert_eq!(gap_stretch(&words, 2299.0, 3000.0), 3000.0);
+        assert_eq!(gap_stretch(&[], 0.0, 3000.0), 1200.0);
+    }
 
     fn sp(label: &str, emb: &[f32], secs: f64) -> LocalSpeaker {
         LocalSpeaker { label: label.into(), emb: emb.to_vec(), secs }
