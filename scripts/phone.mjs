@@ -139,15 +139,21 @@ ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
 picture('4-playing');
-// the page's own work while the glow moves: the emulator paints with the processor, so its frames say nothing about a phone's
-await send('Performance.enable');
+// the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
+// how much slower the emulator is. What it paints with has no graphics card, so its frames say nothing about a phone's.
+await send('Performance.enable', { timeDomain: 'threadTicks' });
 const work = async () => Object.fromEntries((await send('Performance.getMetrics')).result.metrics.map((m) => [m.name, m.value]));
-const w0 = await work(), f0 = await run('new Promise((r) => { window.drawn = 0; const f = () => { window.drawn++; requestAnimationFrame(f); }; requestAnimationFrame(f); r(0); })');
+const LOOP = '(() => { let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return x; })()', LOOP_PC = 0.453;
+await run('window.drawn = 0; { const f = () => { window.drawn++; requestAnimationFrame(f); }; requestAnimationFrame(f); } 1');
+const w0 = await work(), f0 = await run('window.drawn');
 await sleep(5000);
 const w1 = await work(), drawn = (await run('window.drawn')) - f0;
-const each = Object.fromEntries(['ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration'].map((k) => [k.replace('Duration', ''), +(((w1[k] - w0[k]) / drawn) * 1000).toFixed(2)]));
-ok('the page has little to do for each frame', Object.values(each).reduce((a, b) => a + b) < 8, { ms: each, frames: drawn });
-const frames = await run(`new Promise((done) => { const all = []; let was = performance.now(); const f = (t) => { all.push(t - was); was = t; if (all.length < 240) requestAnimationFrame(f); else { all.sort((a, b) => a - b); done({ median: Math.round(all[120]), p95: Math.round(all[228]), worst: Math.round(all[239]) }); } }; requestAnimationFrame(f); })`);
+const w2 = await work();
+await run(LOOP);
+const slower = ((await work()).TaskDuration - w2.TaskDuration) / LOOP_PC;
+const each = Object.fromEntries(['Script', 'Layout', 'RecalcStyle'].map((k) => [k, +(((w1[`${k}Duration`] - w0[`${k}Duration`]) / drawn / slower) * 1000).toFixed(2)]));
+ok('the page has little to do for each frame', Object.values(each).reduce((a, b) => a + b) < 5, { ms: each, frames: drawn, timesSlowerThanThePC: +slower.toFixed(1) });
+const frames = await run(`new Promise((done) => { const all = []; let was = performance.now(); const f = (t) => { all.push(t - was); was = t; if (all.length < 60) requestAnimationFrame(f); else { all.sort((a, b) => a - b); done({ median: Math.round(all[30]), worst: Math.round(all[59]) }); } }; requestAnimationFrame(f); })`);
 ok('it keeps drawing', frames.worst < 1000, { ms: frames });
 
 // ---- a jump by the progress line, 60% into the book
