@@ -1,5 +1,6 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { DictLang, Entry } from '../reader/domain/meaning';
 import type { Doc, Runs } from '../reader/domain/page';
 
 export type Chapter = { title: string; start: number };
@@ -60,6 +61,8 @@ export type Settings = {
 export type CompressStatus = { now: { book: string; title: string; progress: number } | null; saved: number };
 /** where the owner's data is (Settings › Privacy) */
 export type DataInfo = { books: number; bookBytes: number; booksDir: string; settingsDir: string; engineDir: string };
+/** An offline dictionary (docs/dictionary.md); bytes 0 = not on this PC. */
+export type Dictionary = { lang: DictLang; bytes: number };
 export type NewBook = {
   source: string; title: string; author: string; site: string; duration: number; chapters: Chapter[];
   textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
@@ -100,6 +103,11 @@ export const api = {
   windowsVersion: () => invoke<string>('windows_version'),
   /** opens a web page (https only) in the browser */
   openLink: (url: string) => invoke<void>('open_link', { url }),
+  dictionaries: () => invoke<Dictionary[]>('dictionaries'),
+  getDictionary: (lang: DictLang) => invoke<Dictionary[]>('get_dictionary', { lang }),
+  dropDictionary: (lang: DictLang) => invoke<Dictionary[]>('drop_dictionary', { lang }),
+  /** what a dictionary says of each of these words (in lowercase) that it has */
+  lookUp: (lang: DictLang, words: string[]) => invoke<[string, Entry[]][]>('look_up', { lang, words }),
   books: () => invoke<Book[]>('list_books'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),

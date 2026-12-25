@@ -18,7 +18,9 @@ type Props = {
   /** a new label for these words, named in the Marks panel */
   onNew: () => void;
   onNote: (note: string) => void;
-  onAct: (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove' | 'link' | 'unhold') => void;
+  onAct: (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove' | 'link' | 'unhold' | 'meaning') => void;
+  /** the words, when the dictionary can be asked about them */
+  meaning?: string;
   /** the passages it is linked to */
   links?: End[];
   onOpen?: (to: End) => void;
@@ -28,7 +30,7 @@ type Props = {
 };
 
 /** The bar over selected words, and over a mark being changed (approved mock: proto/mock-marks.src.html). */
-export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct, links = [], onOpen, onUnlink, held }: Props) {
+export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct, meaning, links = [], onOpen, onUnlink, held }: Props) {
   const { list, last } = useLabels();
   const ref = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -98,6 +100,7 @@ export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct, li
         )}
       </div>
       <div className="mk-links">
+        {meaning && <button className="btn btn-ghost btn-sm" onClick={() => act('meaning')}><Icon n="book-open-text" c="icon-sm" /> <span>{T.meaning.of(short(meaning, 28))}</span></button>}
         {links.length > 0 && (
           <ul className="thin-scroll" aria-label={T.links.list}>
             {links.map((l) => (

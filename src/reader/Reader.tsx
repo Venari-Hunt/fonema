@@ -19,6 +19,8 @@ import { MarksPanel } from './components/MarksPanel';
 import type { End } from './domain/links';
 import { PageNo } from './components/PageNo';
 import { NotePop, type OpenNote } from './components/NotePop';
+import { MeaningPop, type OpenMeaning } from './components/MeaningPop';
+import { bare, dictOf, MOST_WORDS } from './domain/meaning';
 import { LookPanel } from './components/LookPanel';
 import { Rail, type Chap, type Part } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
@@ -237,7 +239,15 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const lineFrom = useMemo(() => shaped.lines.findIndex((l) => l.t0 >= pt.start - 0.01), [shaped, pt]);
   const lineTo = useMemo(() => { const k = shaped.lines.findIndex((l) => l.t0 >= pt.end - 0.01); return k < 0 ? shaped.lines.length : k; }, [shaped, pt]);
 
-  const mk = useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page: pageRef, eng, play: (t) => listenFrom(t), books, openEnd: (to) => openEnd(to) });
+  const dict = useMemo(() => dictOf(book.language, shaped.words), [book.language, shaped]);
+  /** What the dictionary can be asked about these words; null when it has nothing to say of them. */
+  const meaningAt = (from: number, to: number) => {
+    const text = shaped.words.slice(from, to).map((w) => w.w).join(' ');
+    if (!dict || to - from > MOST_WORDS || !/\p{L}/u.test(bare(text))) return null;
+    return { text: text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), open: () => openMeaning(text, from, to) };
+  };
+
+  const mk = useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page: pageRef, eng, play: (t) => listenFrom(t), books, openEnd: (to) => openEnd(to), meaning: (from, to) => meaningAt(from, to) });
 
   // the printed book's pages; none without an EPUB, or when the words changed since the match
   const prints = guessed?.pages?.length && guessed.n === raw.length ? guessed.pages : undefined;
@@ -358,7 +368,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   useEffect(() => { if (audioRef.current) audioRef.current.volume = vol / 100; }, [vol]);
 
   // a note of the book: a click or a key on its number opens it, and the audio waits until it closes (owner, 2026-12-24)
-  const [fn, setFn] = useState<OpenNote | null>(null);
+  // the meaning of a word opens in the same way, beside the word
+  const [fn, setFn] = useState<OpenNote | OpenMeaning | null>(null);
   const fnNow = useRef(fn), waiting = useRef(false);
   fnNow.current = fn;
   /** `play`: go on with the audio if it was waiting; `focus`: the keyboard goes back to the number */
@@ -370,7 +381,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     if (eng.current) eng.current.still = false;
     if (waiting.current && play) eng.current?.goOn();
     waiting.current = false;
-    if (focus) { if (o.byKey && o.el.isConnected) o.el.focus({ preventScroll: true }); else focusPage(); }
+    if (focus) { if (o.byKey && 'n' in o && o.el.isConnected) o.el.focus({ preventScroll: true }); else focusPage(); }
   }, []);
   const openNote = (el: HTMLElement, byKey: boolean) => {
     if (fnNow.current?.el === el) { closeNote(true, true); return; }
@@ -381,12 +392,30 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     setWantsNotes(true);
     setFn({ n: +el.dataset.n!, label: el.dataset.label ?? '', el, byKey });
   };
-  const fnEl = fn?.el;
+  const openMeaning = (text: string, from: number, to: number) => {
+    const app = appRef.current!, el = app.querySelector<HTMLElement>(look.layout === 'word' && mode === 'listen' ? '.rsvp-word' : `.lines .w[data-i="${from}"]`);
+    if (!el) return;
+    // the click on the bar's or the menu's row: one made with Enter counts no presses
+    const byKey = (window.event as UIEvent | null)?.detail === 0;
+    mk.close();
+    getSelection()?.removeAllRanges();
+    setPop('');
+    waiting.current = !!eng.current?.wait() || waiting.current;
+    if (eng.current) eng.current.still = true;
+    setFn({ look: text, from, to, el, byKey });
+  };
+  const fnEl = fn?.el, asked = fn && 'look' in fn ? fn : null;
   useLayoutEffect(() => {
+    if (asked) {
+      // by hand, as the outline of an open mark: drawing the part again would touch every word
+      const els = Array.from({ length: asked.to - asked.from }, (_, k) => pageRef.current?.querySelector(`.lines .w[data-i="${asked.from + k}"]`));
+      els.forEach((x) => x?.classList.add('asked'));
+      return () => els.forEach((x) => x?.classList.remove('asked'));
+    }
     if (!fnEl) return;
     fnEl.setAttribute('aria-expanded', 'true');
     return () => fnEl.setAttribute('aria-expanded', 'false');
-  }, [fnEl]);
+  }, [fnEl, asked]);
   useEffect(() => {
     if (!fnEl) return;
     const page = pageRef.current, top = page?.scrollTop ?? 0;
@@ -646,7 +675,12 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       const [a, b] = s0 >= 0 && s1 >= 0 ? [Math.min(s0, s1), Math.max(s0, s1) + 1] : [L.from, L.to];
       if (b > a) items.push({ icon: 'clock', label: sel ? T.read.fixWords : T.read.fixSync, onClick: () => setSyncAt({ a, b, x, y }) });
     }
-    if (wi >= 0 || sel) {      const q = sel || shaped.words[wi].w.replace(/[^\p{L}\p{N}'’-]/gu, '');
+    // One word shows no lines: the word it stands on; with the keys, the word being heard
+    const word = wi >= 0 ? wi : (byKey || t.closest('.rsvp')) && mode === 'listen' ? eng.current?.cur ?? -1 : -1;
+    const means = over ? meaningAt(...over) : word >= 0 ? meaningAt(word, word + 1) : null;
+    if (means) items.push({ icon: 'book-open-text', label: T.meaning.of(means.text.length > 24 ? means.text.slice(0, 24) + '…' : means.text), onClick: means.open });
+    if (wi >= 0 || sel) {
+      const q = sel || shaped.words[wi].w.replace(/[^\p{L}\p{N}'’-]/gu, '');
       items.push({ icon: 'search', label: T.read.findIt(q.length > 24 ? q.slice(0, 24) + '…' : q), onClick: () => { setQuery(q); setPop('find'); } });
     }
     if (v >= 0 && book.voices[v]) {
@@ -836,7 +870,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label={T.read.reader} />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
       {mk.layer}
-      {fn && doc !== undefined && <NotePop {...fn} doc={doc} picture={picture} onOpen={(n, label, byKey) => setFn({ ...fn, n, label, byKey: fn.byKey || byKey })} onClose={() => closeNote(true, true)} />}
+      {asked && dict && <MeaningPop key={`${asked.from}-${asked.to}`} {...asked} lang={dict} onClose={() => closeNote(true, true)} />}
+      {fn && 'n' in fn && doc !== undefined && <NotePop {...fn} doc={doc} picture={picture} onOpen={(n, label, byKey) => setFn({ ...fn, n, label, byKey: fn.byKey || byKey })} onClose={() => closeNote(true, true)} />}
       {readAhead && !note && !mk.busy && (
         <div className="toast flat ready-toast lib-toast" role="status">
           <Icon n="bookmark" />

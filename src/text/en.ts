@@ -146,7 +146,7 @@ export const en = {
     words: (n: number) => `${n} word${s(n)}`,
   },
   set: {
-    h: { reading: 'Reading', look: 'Look', glow: 'Glow', focus: 'Focus mode', word: 'One word', transcribing: 'Transcribing', storage: 'Storage', setup: 'Setup', sources: 'Sources', sync: 'Sync', presence: 'Are you still there', window: 'Window', updates: 'Updates' },
+    h: { reading: 'Reading', look: 'Look', glow: 'Glow', focus: 'Focus mode', word: 'One word', transcribing: 'Transcribing', storage: 'Storage', setup: 'Setup', words: 'Dictionaries', sources: 'Sources', sync: 'Sync', presence: 'Are you still there', window: 'Window', updates: 'Updates' },
     wordNote: 'when Text layout is One word',
     layout: ['Text layout', 'Lines: one idea per line, stepped like code. Paragraphs: plain text. Book page: the EPUB’s own look. One word: a word at a time, in the same spot.'],
     size: ['Text size', 'Every layout but One word; Ctrl + and Ctrl − change it while reading'],
@@ -228,7 +228,7 @@ export const en = {
       saved: (f: string) => `Saved to ${f}`, imported: 'Imported. Every setting in the file is on now', undone: 'Your settings are back as they were',
       /** folder paths go between the parts */
       here: ['On this PC.', ' Your books, their words, voices, marks, notes and places are in ', '. Your settings are in ', '. The transcription engine and voice models Fonema downloaded are in ', ', with a small log of what Fonema did, for bug reports (no book titles or links in it). Transcribing happens here, on your graphics card.'],
-      online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. It goes online only to download: the links you add (audio files and podcasts directly, other links through yt-dlp), new versions of Fonema (GitHub), and the parts it sets up (GitHub, gyan.dev, PyPI and Hugging Face). When you look for a podcast by its name, or paste an Apple Podcasts link, that name or link’s number goes to Apple’s podcast list, and nothing else does. With YouTube login on, yt-dlp reads your browser’s login on this PC and uses it only with the site that asks for it. Help › Tell us sends nothing: you copy the message, or open it on GitHub in your browser.'],
+      online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. It goes online only to download: the links you add (audio files and podcasts directly, other links through yt-dlp), new versions of Fonema (GitHub), the dictionaries, when you ask for one (GitHub), and the parts it sets up (GitHub, gyan.dev, PyPI and Hugging Face). Words you look up stay on this PC. When you look for a podcast by its name, or paste an Apple Podcasts link, that name or link’s number goes to Apple’s podcast list, and nothing else does. With YouTube login on, yt-dlp reads your browser’s login on this PC and uses it only with the site that asks for it. Help › Tell us sends nothing: you copy the message, or open it on GitHub in your browser.'],
       settings: ['Settings file', 'Your look, choices and labels for marks, for a backup or another PC. Folders and the YouTube login stay out'], undoImport: 'Undo import', import: 'Import…', export: 'Export…',
       all: 'Delete all my data', allSub: 'Every book and setting, to the Recycle Bin', allSize: (books: string, sz: string) => `${books} (${sz}) and every setting, to the Recycle Bin`, delete: 'Delete…',
       q: 'Delete all your data?', go: 'These go to the Recycle Bin:', everyBook: 'Every book', bookParts: ': audio, book text, transcript, voice names, sync fixes, bookmarks, highlights, notes and your place',
@@ -245,7 +245,7 @@ export const en = {
     source: 'Source on GitHub', modelsCap: 'The models that hear the words and the voices', model: 'Model', does: 'What it does here', credit: 'Credit and license', rest: 'Everything else Fonema is built on', tools: 'Libraries and tools', part: 'Part',
     uses: {
       words: 'Words and their timing', apart: 'Telling voices apart', run: 'Running the models', links: 'Getting audio from links', scripts: 'Runs the scripts yt-dlp needs for YouTube', cut: 'Reading and cutting audio', engine: 'Setting up the engine', gpu: 'Using the graphics card',
-      window: 'App window, dialogs, updates', ui: 'Interface', saving: 'Saving books and settings', game: 'Seeing when a game runs', epub: 'Reading EPUB files', pdf: 'Reading PDF book text', sample: 'The intro’s sample',
+      window: 'App window, dialogs, updates', ui: 'Interface', saving: 'Saving books and settings', game: 'Seeing when a game runs', epub: 'Reading EPUB files', pdf: 'Reading PDF book text', meaning: 'What words mean', sample: 'The intro’s sample',
     },
     hint: 'Nothing is sent by itself. The log has no book titles or Windows user name. What you post on GitHub is public.', emptyLog: 'The log is empty so far, so the message goes without it.', noLog: 'Couldn’t read the log, so the message goes without it. Open logs shows the folder.',
     write: 'Write a line first, so we know what to look at.', copied: (who: string) => `Copied. Paste it in a Discord message to ${who}, or anywhere else.`, noCopy: 'Couldn’t copy it. Open “See the whole message”, select the text and press Ctrl C.',
@@ -353,6 +353,14 @@ export const en = {
     link: 'Link to another passage', here: (q: string) => `Link here to “${q}”`, stop: 'Cancel linking', list: 'Linked passages', to: (where: string) => `Linked to ${where}`,
     hand: (q: string, book: string) => `Linking “${q}”, from ${book}`, handSub: 'Select the other passage, in this book or any other, and pick Link here.',
     made: 'Linked', madeSub: (a: string, b: string) => `“${a}” and “${b}”`, gone: 'Link removed', go: (book: string, at: string) => `Open it: ${book}, ${at}`, drop: 'Remove this link',
+  },
+  meaning: {
+    h: 'Meaning', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q: string) => `Meaning of “${q}”`, names: { pt: 'Portuguese dictionary', en: 'English dictionary' },
+    getSub: (mb: number) => `Fonema can look words up without internet. The dictionary is downloaded once: ${mb} MB.`, get: 'Download', getting: 'Downloading…',
+    none: (q: string) => `“${q}” isn’t in the dictionary`, noneSub: 'Some names, made-up words and old spellings are missing.',
+    setSub: (mb: number) => `Tells what a word means as you read, without internet · ${mb} MB download`, here: (mb: number) => `On this PC, ${mb} MB`,
+    kinds: { noun: 'noun', verb: 'verb', adj: 'adjective', adv: 'adverb', name: 'name', phrase: 'phrase', proverb: 'proverb', intj: 'interjection', conj: 'conjunction', det: 'determiner', article: 'article', pron: 'pronoun', prep: 'preposition', prep_phrase: 'prepositional phrase', postp: 'postposition', num: 'number', contraction: 'contraction', particle: 'particle', abbrev: 'abbreviation', symbol: 'symbol', punct: 'punctuation', character: 'letter', prefix: 'prefix', suffix: 'suffix', infix: 'infix', interfix: 'interfix', circumfix: 'circumfix', root: 'root' } as Record<string, string>,
+    tags: { archaic: 'archaic', obsolete: 'obsolete', dated: 'dated', historical: 'historical', slang: 'slang', informal: 'informal', colloquial: 'colloquial', formal: 'formal', literary: 'literary', poetic: 'poetic', figuratively: 'figurative', vulgar: 'vulgar', derogatory: 'derogatory', offensive: 'offensive', rare: 'rare', regional: 'regional', Brazil: 'Brazil', Portugal: 'Portugal', UK: 'UK', US: 'US', Scotland: 'Scotland', Ireland: 'Ireland', Australia: 'Australia' } as Record<string, string>,
   },
   ink: {
     draw: 'Draw on the page', drawLong: 'Draw on the page with the mouse or a pen (D)', noWord: 'One word has no page to draw on', bar: 'Drawing', tool: 'Tool', pen: 'Pen', eraser: 'Eraser', done: 'Done', undoKey: 'Ctrl Z', doneKey: 'Esc',

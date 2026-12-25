@@ -133,6 +133,8 @@ try {
     }
     for (const [ww, hh] of [[960, 1032], [1280, 800], [1440, 900], [1920, 1080]]) {
       await size(ww, hh); await sleep(300); await seekTo(n1);
+      // scrolled away above: the page stays there until told to go back
+      if (listen) await run(`document.querySelector('.back-now')?.click(); 1`).then(() => sleep(400));
       if (!listen) await run(`document.querySelector('.lines [data-n="${n1[1]}"]').scrollIntoView({ block: 'center' }); 1`).then(() => sleep(300));
       await click(...mid(await num(n1))); await sleep(200);
       p = await pop();

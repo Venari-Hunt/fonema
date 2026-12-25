@@ -16,6 +16,7 @@ html[data-big="on"]:not([data-layout="book"]) .lines .said-k { padding-inline-st
 /* short texts over the page stay readable from the same place without filling it */
 html[data-big="on"] .fn-pop { width: 900px; }
 html[data-big="on"] .fn-body { font-size: 40px; }
+html[data-big="on"] .stark .mean-foot :is(.btn, small) { font-size: 24px; line-height: 1.35; }
 html[data-big="on"] .recap-lines { font-size: 40px; line-height: 52px; }
 html[data-big="on"] .said-i .icon { width: 0.7em; height: 0.7em; }
 .read-foot .pl-mid { flex-direction: row; }

@@ -26,6 +26,8 @@ html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:h
 /* only a long label (a book title) gives way when the bar is tight; Library, Listen, Read never clip */
 .s-nav button { flex-shrink: 0; }
 .s-nav button.long { flex-shrink: 1; }
+/* Listen and Read keep their words: the book's title before them gives way */
+.s-top > .s-nav ~ .s-nav { flex: none; }
 .s-nav-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .s-nav button::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
 .s-nav button:hover { color: var(--color-text); }
@@ -274,7 +276,7 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
   .stark .s-r { gap: 20px; }
   .stark .s-player .s-r .sync { display: none; }
   .stark .s-keys { gap: 8px; }
-  .stark .s-top { gap: 24px; }
+  .stark .s-top { gap: 24px; } .stark .s-top .bar-tools { gap: 0; }
   /* gives way before the words beside it, which would slide under it; its shortcut goes too, so its own words still fit */
   .stark .s-find-book { width: clamp(144px, 100vw - 880px, 200px); }
   .stark .s-lib { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; }
