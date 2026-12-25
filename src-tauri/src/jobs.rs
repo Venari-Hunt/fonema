@@ -82,7 +82,7 @@ pub fn learned_joins(app: &AppHandle, s: &Shared, id: &str) -> Result<Book, Stri
     let books = s.books_dir();
     let dir = library::book_dir(&books, id);
     let mut b = library::load_book(&books, id)?;
-    for (from, into, _) in voices::auto_joins(&load_prints(&dir), &b.voices, &voices::load(&dir)) {
+    for (from, into, _) in voices::auto_joins(&load_prints(&dir), &b.voices, &voices::load(&dir)?) {
         b = merge(app, s, id, from, into, true)?;
     }
     Ok(b)
@@ -177,7 +177,7 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     let _ = std::fs::remove_file(&wav);
     let piece = piece?;
 
-    let mut prints = load_prints(&dir);
+    let mut prints: Vec<VoicePrint> = library::read_kept(&dir.join("voices.prints.json"))?;
     let map = if b.find_speakers {
         transcribe::match_voices(&mut prints, &piece.speakers)
     } else {
@@ -189,8 +189,8 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     let words = {
         let _g = s.book_lock.lock().unwrap();
         // merges read now, not at the piece start: the owner may have merged while the piece ran
-        let merged = library::load_book(&books, &b.id).map(|x| x.voices).unwrap_or_default();
-        let mut h = voices::load(&dir);
+        let merged = library::load_book(&books, &b.id)?.voices;
+        let mut h = voices::load(&dir)?;
         if !h.merges.is_empty() {
             let raw: Vec<(f64, f64, usize)> = kept.iter().map(|w| (w.1, w.2, w.3)).collect();
             voices::note_piece(&mut h, &merged, &raw);
@@ -199,7 +199,8 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
         for w in kept.iter_mut() {
             w.3 = voices::root(&merged, w.3);
         }
-        let mut words = library::load_words(&books, &b.id);
+        let mut words = library::load_words(&books, &b.id)?;
+        transcribe::drop_unfinished(&mut words, start, &crate::sync::load(&dir)?);
         words.extend(kept);
         library::save_words(&books, &b.id, &words)?;
         words
@@ -244,14 +245,14 @@ fn hear_gaps(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) -> Resu
     // with a book text the words shown are made from the heard ones, so those get the new words and are matched again
     let heard_file = dir.join("words.heard.json");
     let matched = heard_file.exists();
-    let load = || -> Vec<library::Word> {
+    let load = || -> Result<Vec<library::Word>, String> {
         if matched {
-            std::fs::read_to_string(&heard_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+            library::read_kept(&heard_file)
         } else {
             library::load_words(&books, &b.id)
         }
     };
-    let words = load();
+    let words = load()?;
     let from = b.gaps_to;
     let to = transcribe::gap_stretch(&words, from, b.duration);
     let known: Vec<library::Word> = words.iter().filter(|w| w.1 >= from && w.1 < to).map(|w| (w.0.clone(), w.1 - from, w.2 - from, w.3)).collect();
@@ -266,8 +267,8 @@ fn hear_gaps(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) -> Resu
         // read again: the owner may have merged voices or fixed the sync while the engine ran
         let merged = library::load_book(&books, &b.id)?.voices;
         found.iter_mut().for_each(|w| w.3 = voices::root(&merged, w.3));
-        let mut words = load();
-        let mut fixes = if matched { vec![] } else { crate::sync::load(&dir) };
+        let mut words = load()?;
+        let mut fixes = if matched { vec![] } else { crate::sync::load(&dir)? };
         let n = transcribe::put_in(&mut words, found, &mut fixes);
         if n > 0 && matched {
             library::write_atomic(&heard_file, &serde_json::to_string(&words).map_err(|e| e.to_string())?)?;
@@ -310,12 +311,8 @@ fn take_loops_out(app: &AppHandle, s: &Shared) {
         let matched = heard_file.exists();
         let out = (|| -> Result<Option<(f64, Vec<library::Word>)>, String> {
             let _g = s.book_lock.lock().unwrap();
-            let mut words = if matched {
-                std::fs::read_to_string(&heard_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
-            } else {
-                library::load_words(&books, &b.id)
-            };
-            let mut fixes = if matched { vec![] } else { crate::sync::load(&dir) };
+            let mut words: Vec<library::Word> = if matched { library::read_kept(&heard_file)? } else { library::load_words(&books, &b.id)? };
+            let mut fixes = if matched { vec![] } else { crate::sync::load(&dir)? };
             let Some(from) = transcribe::take_loops_out(&mut words, &mut fixes) else { return Ok(None) };
             if matched {
                 library::write_atomic(&heard_file, &serde_json::to_string(&words).map_err(|e| e.to_string())?)?;
@@ -369,9 +366,11 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
     let dir = library::book_dir(&books, id);
     let Ok(b) = library::load_book(&books, id) else { return };
     let heard_file = dir.join("words.heard.json");
-    let heard: Vec<library::Word> = match std::fs::read_to_string(&heard_file) {
-        Ok(t) => serde_json::from_str(&t).unwrap_or_default(),
-        Err(_) => library::load_words(&books, id),
+    let heard = if heard_file.exists() { library::read_kept::<Vec<library::Word>>(&heard_file) } else { library::load_words(&books, id) };
+    let heard = match heard {
+        Ok(h) => h,
+        // nothing is known about the text then, so what an earlier match left stays
+        Err(e) => return crate::log::book(&b, &format!("book text not matched, the transcript can't be read: {e}")),
     };
     let real = crate::align::without_loops(&heard);
     let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
@@ -391,7 +390,7 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
                 }
                 // the owner's sync fixes (sync.rs) go back on the new words; they stay across every re-match
                 let mut words = m.words.clone();
-                let mut fixes = crate::sync::load(&dir);
+                let mut fixes = crate::sync::load(&dir)?;
                 if !fixes.is_empty() {
                     crate::sync::reapply(&mut words, &real, &mut fixes);
                     crate::sync::save(&dir, &fixes)?;

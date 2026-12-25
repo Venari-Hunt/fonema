@@ -5,6 +5,7 @@ Newest first.
 ## 2026-12-25
 
 - Fixed: while a long book opened, the page said “Getting the first minutes ready” although it was finished. An audio with no words in it says so now.
+- Safer saves: when Syncthing, a backup or the antivirus holds a book's file for a moment, Fonema waits for it and never takes the file as empty (a book being transcribed could lose its earlier text). A power cut right after a save no longer leaves an empty file, and a piece heard again after a crash no longer stands in the text twice.
 - Fixed: a book opened at the very moment a new piece of its text arrived could show that text twice.
 - Fixed: with two editions side by side, a book text that was matched again could light the wrong passage in the other edition.
 - Lighter while it plays: Paragraphs and Read from bed now take about half the work for each frame, which is easier on the battery and on slow PCs.

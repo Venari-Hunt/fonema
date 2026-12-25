@@ -132,7 +132,7 @@ fn place_elsewhere(s: S, id: String) -> Option<place::Elsewhere> {
 
 #[tauri::command]
 fn get_words(s: S, id: String, from: usize) -> Vec<Word> {
-    let w = library::load_words(&s.books_dir(), &id);
+    let w = library::load_words(&s.books_dir(), &id).unwrap_or_default();
     w.into_iter().skip(from).collect()
 }
 
@@ -190,11 +190,11 @@ fn sync_fix(app: AppHandle, s: S, id: String, fix: sync::Fix) -> Result<usize, S
     let dir = library::book_dir(&books, &id);
     let n = {
         let _g = s.book_lock.lock().unwrap();
-        let mut words = library::load_words(&books, &id);
+        let mut words = library::load_words(&books, &id)?;
         let heard: Vec<Word> = std::fs::read_to_string(dir.join("words.heard.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let mut fix = fix;
         sync::apply(&mut words, &heard, &mut fix).ok_or("Nothing to fix there: no words in that stretch, or nothing was heard in it.")?;
-        let mut fixes = sync::load(&dir);
+        let mut fixes = sync::load(&dir)?;
         fixes.push(fix);
         sync::save(&dir, &fixes)?;
         library::save_words(&books, &id, &words)?;
@@ -228,7 +228,7 @@ async fn sync_retime(app: AppHandle, s: State<'_, Arc<Shared>>, id: String, t0: 
     let dir = library::book_dir(&books, &id);
     let n = {
         let _g = s.book_lock.lock().unwrap();
-        let mut words = library::load_words(&books, &id);
+        let mut words = library::load_words(&books, &id)?;
         let a = words.iter().position(|w| w.1 >= t0 - 0.005).ok_or("No words there.")?;
         let b = words.iter().rposition(|w| w.1 <= t1 + 0.005).ok_or("No words there.")?;
         if a > b {
@@ -237,7 +237,7 @@ async fn sync_retime(app: AppHandle, s: State<'_, Arc<Shared>>, id: String, t0: 
         let times = sync::retime(&words[a..=b], &heard).ok_or("What the engine heard there doesn't match the book's words, so the timing was left as it was. Try Tap to sync.")?;
         let mut fix = sync::Fix { t0, t1, kind: sync::Kind::Retime { times }, at: 0, len: 0, before: vec![] };
         sync::apply(&mut words, &[], &mut fix).ok_or("Nothing to fix there.")?;
-        let mut fixes = sync::load(&dir);
+        let mut fixes = sync::load(&dir)?;
         fixes.push(fix);
         sync::save(&dir, &fixes)?;
         library::save_words(&books, &id, &words)?;
@@ -254,9 +254,9 @@ fn sync_undo(app: AppHandle, s: S, id: String) -> Result<usize, String> {
     let dir = library::book_dir(&books, &id);
     let n = {
         let _g = s.book_lock.lock().unwrap();
-        let mut fixes = sync::load(&dir);
+        let mut fixes = sync::load(&dir)?;
         let Some(last) = fixes.pop() else { return Ok(0) };
-        let mut words = library::load_words(&books, &id);
+        let mut words = library::load_words(&books, &id)?;
         if !sync::undo(&mut words, &last) {
             return Err("The words changed since that fix, so it can't be taken back.".into());
         }
@@ -272,7 +272,7 @@ fn sync_undo(app: AppHandle, s: S, id: String) -> Result<usize, String> {
 #[tauri::command]
 fn sync_info(s: S, id: String) -> (usize, bool) {
     let dir = library::book_dir(&s.books_dir(), &id);
-    (sync::load(&dir).len(), dir.join("words.heard.json").exists())
+    (sync::load(&dir).unwrap_or_default().len(), dir.join("words.heard.json").exists())
 }
 
 /// Keep screen on while the reader plays (the SCREEN key).
@@ -587,7 +587,7 @@ fn alike_voices(s: S, id: String) -> Result<Vec<(usize, usize, f32)>, String> {
     let b = library::load_book(&books, &id)?;
     let dir = library::book_dir(&books, &id);
     let prints = jobs::load_prints(&dir);
-    Ok(voices::alike(&prints, &b.voices, &voices::load(&dir), transcribe::ALIKE))
+    Ok(voices::alike(&prints, &b.voices, &voices::load(&dir)?, transcribe::ALIKE))
 }
 
 /// Moves every word of voice `from` to voice `into` (a narrator split in two by mistake), then joins the voices the merge
@@ -634,7 +634,7 @@ fn not_alike(s: S, id: String, a: usize, b: usize) -> Result<(), String> {
     let _g = s.book_lock.lock().unwrap();
     let book = library::load_book(&books, &id)?;
     let like = voices::likeness(&jobs::load_prints(&dir), &book.voices, a, b);
-    let mut h = voices::load(&dir);
+    let mut h = voices::load(&dir)?;
     h.different.push(voices::Different { a, b, like });
     voices::save(&dir, &h)
 }

@@ -39,8 +39,8 @@ pub struct Fix {
     pub before: Vec<Word>,
 }
 
-pub fn load(dir: &Path) -> Vec<Fix> {
-    std::fs::read_to_string(dir.join(FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+pub fn load(dir: &Path) -> Result<Vec<Fix>, String> {
+    library::read_kept(&dir.join(FILE))
 }
 
 pub fn save(dir: &Path, fixes: &[Fix]) -> Result<(), String> {

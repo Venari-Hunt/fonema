@@ -30,6 +30,7 @@ const SAY: Record<string, string> = {
   'Couldn’t write to the books folder, so nothing was deleted.': 'Não deu para gravar na pasta dos livros, então nada foi apagado.',
   'Windows couldn’t move your settings to the Recycle Bin, so nothing was deleted. Try again.': 'O Windows não conseguiu mover suas configurações para a Lixeira, então nada foi apagado. Tente de novo.',
   'Couldn’t copy the file: {e}': 'Não deu para copiar o arquivo: {e}',
+  'Couldn’t read one of this book’s files: {file} {e}': 'Não deu para ler um dos arquivos deste livro: {file} {e}',
   'Couldn’t use that folder: {e}': 'Não deu para usar essa pasta: {e}',
   'A file is busy.': 'Um arquivo está em uso.',
   'This book was removed.': 'Este livro foi removido.',

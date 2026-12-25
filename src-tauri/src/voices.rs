@@ -38,8 +38,8 @@ pub struct Hints {
 
 const FILE: &str = "voices.hints.json";
 
-pub fn load(dir: &Path) -> Hints {
-    std::fs::read_to_string(dir.join(FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+pub fn load(dir: &Path) -> Result<Hints, String> {
+    library::read_kept(&dir.join(FILE))
 }
 
 pub fn save(dir: &Path, h: &Hints) -> Result<(), String> {
@@ -163,16 +163,19 @@ pub fn give_back(words: &mut [Word], runs: &[(f64, f64)], shown: usize, to: usiz
 /// Moves `from`'s words to `into` in the words file and the heard transcript, and records the merge. Caller holds the book lock.
 pub fn merge_files(books: &Path, id: &str, from: usize, into: usize, like: f32, auto: bool) -> Result<Vec<Word>, String> {
     let dir = library::book_dir(books, id);
-    let mut words = library::load_words(books, id);
+    // everything is read before anything is written: a file that can't be read leaves the voices as they were
+    let mut words = library::load_words(books, id)?;
+    let heard_file = dir.join("words.heard.json");
+    let heard: Vec<Word> = library::read_kept(&heard_file)?;
+    let mut h = load(&dir)?;
     let mut runs = runs_of(&words, from);
     for w in words.iter_mut().filter(|w| w.3 == from) {
         w.3 = into;
     }
     library::save_words(books, id, &words)?;
     // the transcript kept beside matched book text follows the merge too
-    let heard_file = dir.join("words.heard.json");
-    if let Ok(t) = std::fs::read_to_string(&heard_file) {
-        let mut heard: Vec<Word> = serde_json::from_str(&t).unwrap_or_default();
+    if !heard.is_empty() {
+        let mut heard = heard;
         runs.extend(runs_of(&heard, from));
         for w in heard.iter_mut().filter(|w| w.3 == from) {
             w.3 = into;
@@ -180,7 +183,6 @@ pub fn merge_files(books: &Path, id: &str, from: usize, into: usize, like: f32, 
         let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
         library::write_atomic(&heard_file, &json)?;
     }
-    let mut h = load(&dir);
     h.merges.retain(|m| m.from != from);
     h.merges.push(Merge { from, into, like, auto, runs });
     save(&dir, &h)?;
@@ -191,19 +193,19 @@ pub fn merge_files(books: &Path, id: &str, from: usize, into: usize, like: f32, 
 /// Voices merged into `from` before stay with it.
 pub fn split_files(books: &Path, id: &str, voices: &[Voice], prints: &[VoicePrint], from: usize) -> Result<Vec<Word>, String> {
     let dir = library::book_dir(books, id);
-    let mut h = load(&dir);
+    let mut h = load(&dir)?;
     let Some(m) = h.merges.iter().position(|m| m.from == from) else {
         return Err("This merge was made before Fonema kept merged words apart, so it can’t be split.".into());
     };
     let m = h.merges.remove(m);
     let shown = root(voices, from);
     let runs = m.runs;
-    let mut words = library::load_words(books, id);
+    let mut words = library::load_words(books, id)?;
+    let heard_file = dir.join("words.heard.json");
+    let mut heard: Vec<Word> = library::read_kept(&heard_file)?;
     give_back(&mut words, &runs, shown, from);
     library::save_words(books, id, &words)?;
-    let heard_file = dir.join("words.heard.json");
-    if let Ok(t) = std::fs::read_to_string(&heard_file) {
-        let mut heard: Vec<Word> = serde_json::from_str(&t).unwrap_or_default();
+    if !heard.is_empty() {
         give_back(&mut heard, &runs, shown, from);
         let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
         library::write_atomic(&heard_file, &json)?;

@@ -1,5 +1,6 @@
 use crate::marks::{self, Mark, OldBookmark};
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -146,8 +147,31 @@ pub fn now() -> u64 {
 
 pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    // on the disk before it takes the old file's place: after a power cut the new name could stand for an empty file
+    std::fs::File::create(&tmp).and_then(|mut f| f.write_all(text.as_bytes()).and_then(|_| f.sync_all())).map_err(|e| e.to_string())?;
+    while_held(|| std::fs::rename(&tmp, path)).map_err(|e| e.to_string())
+}
+
+/// A sync, backup or antivirus program holds a file for a moment: try again for up to half a second.
+fn while_held<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 0..10 {
+        match f() {
+            // Windows: access denied, sharing violation, lock violation
+            Err(e) if cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            r => return r,
+        }
+    }
+    f()
+}
+
+/// Reads a file that is about to be changed and written again. Only a missing one counts as empty: one that can't be read, or
+/// isn't whole, is an error, because writing it again from nothing would lose what it holds.
+pub fn read_kept<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+    match while_held(|| std::fs::read_to_string(path)) {
+        Ok(t) => serde_json::from_str(&t).map_err(|e| format!("Couldn’t read one of this book’s files: {} {e}", path.file_name().unwrap_or_default().to_string_lossy())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 pub fn book_dir(books: &Path, id: &str) -> PathBuf {
@@ -155,7 +179,7 @@ pub fn book_dir(books: &Path, id: &str) -> PathBuf {
 }
 
 pub fn load_book(books: &Path, id: &str) -> Result<Book, String> {
-    let s = std::fs::read_to_string(book_dir(books, id).join("book.json")).map_err(|e| e.to_string())?;
+    let s = while_held(|| std::fs::read_to_string(book_dir(books, id).join("book.json"))).map_err(|e| e.to_string())?;
     let mut b: Book = serde_json::from_str(&s).map_err(|e| e.to_string())?;
     let old = std::mem::take(&mut b.bookmarks);
     marks::adopt(&mut b.marks, old);
@@ -242,11 +266,9 @@ pub fn recycle(path: &Path) -> Result<(), String> {
     }
 }
 
-pub fn load_words(books: &Path, id: &str) -> Vec<Word> {
-    std::fs::read_to_string(book_dir(books, id).join("words.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+/// A book's words, to change them and save them again.
+pub fn load_words(books: &Path, id: &str) -> Result<Vec<Word>, String> {
+    read_kept(&book_dir(books, id).join("words.json"))
 }
 
 pub fn save_words(books: &Path, id: &str, words: &[Word]) -> Result<(), String> {
@@ -296,6 +318,49 @@ mod tests {
         assert_eq!(new_id(&dir, "The Time Machine"), "the-time-machine-2");
         assert_eq!(new_id(&dir, "Dom Casmurro: Parte 1"), "dom-casmurro-parte-1");
         assert_eq!(new_id(&dir, "???"), "book");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn only_a_missing_file_counts_as_empty() {
+        let dir = std::env::temp_dir().join(format!("fonema-kept-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("dune")).unwrap();
+        assert_eq!(load_words(&dir, "dune"), Ok(vec![]));
+        let file = dir.join("dune").join("words.json");
+        for broken in ["", "\0\0\0\0", "[[\"half\",1"] {
+            std::fs::write(&file, broken).unwrap();
+            assert!(load_words(&dir, "dune").unwrap_err().starts_with("Couldn’t read one of this book’s files: words.json "), "{broken:?}");
+        }
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// As a sync or antivirus program does: nobody else gets at the file until it is let go.
+    #[cfg(windows)]
+    #[test]
+    fn a_held_file_is_waited_for_and_never_taken_as_empty() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("fonema-held-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("dune")).unwrap();
+        let words = vec![("Arrakis".to_string(), 0.0, 0.5, 0)];
+        save_words(&dir, "dune", &words).unwrap();
+        let hold = || std::fs::OpenOptions::new().read(true).share_mode(0).open(dir.join("dune").join("words.json")).unwrap();
+        let held = hold();
+        assert!(load_words(&dir, "dune").unwrap_err().contains("os error 32"));
+        assert!(save_words(&dir, "dune", &[]).is_err());
+        drop(held);
+        assert_eq!(load_words(&dir, "dune"), Ok(words.clone()));
+        let for_a_moment = |then: &dyn Fn()| {
+            let held = hold();
+            let letting_go = std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(120));
+                drop(held);
+            });
+            then();
+            letting_go.join().unwrap();
+        };
+        for_a_moment(&|| assert_eq!(load_words(&dir, "dune"), Ok(words.clone())));
+        for_a_moment(&|| save_words(&dir, "dune", &[]).unwrap());
+        assert_eq!(load_words(&dir, "dune"), Ok(vec![]));
         std::fs::remove_dir_all(dir).ok();
     }
 
