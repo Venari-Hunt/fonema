@@ -39,12 +39,16 @@ const find = async (what, ms = 30_000) => {
   }
   return null;
 };
-const tap = async (name, what) => { const at = await find(what); ok(name, !!at); if (at) sh(`input tap ${at[0]} ${at[1]}`); return !!at; };
+const tap = async (name, what) => { const at = await find(what); ok(name, !!at, at ? '' : sh(`appops get ${APP} MANAGE_EXTERNAL_STORAGE`)); if (!at) picture(`missing-${name.replaceAll(' ', '-')}`); if (at) sh(`input tap ${at[0]} ${at[1]}`); return !!at; };
 
 adb('install', '-r', '-g', apk);
+sh(`am start -n ${APP}/.MainActivity`);
+ok('asks for the books folder first', !!(await find(/Open the switch/)));
 sh('mkdir -p /sdcard/Fonema');
 adb('push', dir, '/sdcard/Fonema/');
+// only now: set right after an install, Android puts it back to "ask"
 sh(`appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`);
+sh(`am force-stop ${APP}`);
 sh(`am start -n ${APP}/.MainActivity`);
 await tap('the book is in the library', /A short book/);
 await sleep(2500);

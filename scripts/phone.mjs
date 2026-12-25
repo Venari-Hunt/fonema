@@ -18,7 +18,8 @@ if (sh('getprop ro.kernel.qemu') !== '1' && sh('getprop ro.boot.qemu') !== '1') 
 
 let failed = 0;
 const ok = (what, good, more = '') => { if (!good) failed++; console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${more === '' ? '' : ` · ${typeof more === 'string' ? more : JSON.stringify(more)}`}`); };
-const picture = (name) => writeFileSync(join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
+/** a picture of the screen, once the slow emulator has painted what the page already shows */
+const picture = async (name) => { await sleep(1500); writeFileSync(join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 })); };
 
 // ---- a book with a known word every quarter of a second
 const make = () => {
@@ -109,7 +110,7 @@ await connect();
 // ---- before the folder is open to it
 await until('first screen', 'document.querySelector(".ph-start .btn-primary")');
 await sleep(500);
-picture('1-first');
+await picture('1-first');
 ok('asks for the books folder first', await run('!!document.querySelector(".ph-start")'));
 sh('mkdir -p /sdcard/Fonema');
 adb('push', dir, '/sdcard/Fonema/');
@@ -121,7 +122,7 @@ await connect();
 // ---- library
 await until('the library', 'document.querySelector(".s-bk")');
 await sleep(1200);
-picture('2-library');
+await picture('2-library');
 ok('the book is there', await run('document.querySelector(".s-bk b").textContent') === 'A long test book');
 ok('its cover loads from the folder', await run('[...document.querySelectorAll("img.cover")].some((i) => i.naturalWidth > 0)'));
 ok('nothing is wider than the screen', await run('document.documentElement.scrollWidth <= innerWidth'), await run('[innerWidth, innerHeight, devicePixelRatio, navigator.userAgent.match(/Chrome.\\d+/)[0]]'));
@@ -131,14 +132,14 @@ await tap('.s-bk');
 const opened = await until('the words', 'document.querySelector(".page-r .w") && !document.querySelector(".s-key.go").disabled');
 ok('100,000 words open', opened >= 0 && opened < 6000, `${opened} ms`);
 await sleep(800);
-picture('3-reader');
+await picture('3-reader');
 await tap('.s-key.go');
 await sleep(3000);
 let s = await player();
 ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
-picture('4-playing');
+await picture('4-playing');
 // the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
 // how much slower the emulator is. For a second of playing, not for a frame: with few frames each one carries more (about 55 ms on
 // this PC). What it paints with has no graphics card, so its frames say nothing about a phone's.
@@ -196,7 +197,7 @@ start();
 await sleep(2500);
 s = await player();
 ok('the place from the PC is taken', Math.abs(s.position - 1000) < 2, s.position);
-picture('5-from-pc');
+await picture('5-from-pc');
 
 // ---- sleep timer in the service
 await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|play")');
@@ -220,7 +221,7 @@ if (seen) {
   await sleep(700);
   ok('a long press opens the menu', await run('!!document.querySelector(".menu.floating")'));
   ok('without Android\'s own selection', await run('getSelection().isCollapsed'));
-  picture('6-long-press');
+  await picture('6-long-press');
   await back();
   ok('Back closes it', await run('!document.querySelector(".menu.floating") && !!document.querySelector(".s-reader")'));
 }
@@ -229,7 +230,7 @@ if (seen) {
 await run('document.querySelector("[aria-label=\'Reading look\']").click()');
 await sleep(500);
 ok('the look opens', await run('!!document.querySelector(".look-panel")'));
-picture('7-look');
+await picture('7-look');
 await back();
 ok('Back closes the look', await run('!document.querySelector(".look-panel") && !!document.querySelector(".s-reader")'));
 await back();
@@ -240,7 +241,7 @@ start();
 await sleep(2000);
 await connect();
 ok('it comes back whole', await run('document.querySelector(".s-lib-app")?.innerText.length > 40'));
-picture('8-back');
+await picture('8-back');
 
 // ---- swiped away from the recent apps while it plays: the place is kept, and it starts whole again
 const openBook = async (title) => {
@@ -280,7 +281,7 @@ await back();
 // ---- a book before its audio
 await openBook('A late book');
 await until('it says that the audio is not here', 'document.querySelector(".lib-toast")?.textContent.includes("on the phone yet")');
-picture('9-no-audio');
+await picture('9-no-audio');
 sh(`cp ${DIR}/audio.opus ${LATE}/audio.opus`);
 await tap('.s-key.go');
 await sleep(2500);
