@@ -47,6 +47,10 @@ pub struct Book {
     pub error: String,
     pub progress: f64,
     pub transcribed_to: f64,
+    /// How far the speech the engine skips was heard again (worker.py). A book transcribed before 2026-12-25 starts at 0
+    /// and gets it once, when nothing else is queued; `gap_words` counts what that added.
+    pub gaps_to: f64,
+    pub gap_words: usize,
     pub voices: Vec<Voice>,
     pub show_names: String,
     pub layout: String,
@@ -98,6 +102,8 @@ impl Default for Book {
             error: String::new(),
             progress: 0.0,
             transcribed_to: 0.0,
+            gaps_to: 0.0,
+            gap_words: 0,
             voices: vec![],
             show_names: "change".into(),
             layout: "lines".into(),

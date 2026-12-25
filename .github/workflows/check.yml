@@ -1,6 +1,6 @@
 name: Check
 
-# Web and Rust tests on every pull request; release.yml only builds what is already on master.
+# Web, worker and Rust tests on every pull request; release.yml only builds what is already on master.
 on:
   pull_request:
     paths-ignore: ["docs/**", "**.md", "proto/**"]
@@ -24,6 +24,16 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy==2.5.5
+      - run: python -m unittest discover src-tauri/worker
 
   rust:
     # Windows: the Recycle Bin, power and window code only exist there

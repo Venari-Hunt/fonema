@@ -7,6 +7,7 @@ dist/
 .claude/settings.local.json
 src-tauri/target/
 src-tauri/gen/
+__pycache__/
 models/
 *.onnx
 *.bin

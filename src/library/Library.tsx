@@ -48,6 +48,7 @@ export function engineState(now: Now, books: Book[]): { text: string; tone: 'ok'
     case 'downloading': return { text: `Download ${pct}%`, tone: 'run', title: b ? `Getting the audio of ${b.title}` : '' };
     case 'loading': return { text: 'Starting', tone: 'run', title: 'Loading the transcription engine' };
     case 'transcribing': return { text: `${pct}%`, tone: 'run', title: b ? `Transcribing ${b.title}` : '' };
+    case 'gaps': return { text: 'Checking', tone: 'run', title: b ? `Looking for words the engine missed in ${b.title}` : '' };
     case 'paused': return { text: 'Paused', tone: 'warn', title: 'Transcribing is paused' };
     case 'game': return { text: 'Game', tone: 'warn', title: `Paused: ${now.note} is running` };
     case 'setup': return { text: 'Setup', tone: 'warn', title: 'Waiting for Fonema to finish setting up' };

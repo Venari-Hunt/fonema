@@ -95,6 +95,11 @@ fn next_job(books: &Path, can_transcribe: bool) -> Option<Book> {
     all.into_iter().find(|b| b.status == "downloading" || (can_transcribe && matches!(b.status.as_str(), "waiting" | "transcribing")))
 }
 
+/// The oldest finished book that was never searched for speech the engine skipped. `skip`: the ones it failed on since start.
+fn next_gaps(books: &Path, skip: &[String]) -> Option<Book> {
+    library::list_books(books).into_iter().rev().find(|b| b.status == "ready" && !b.audio.is_empty() && b.gaps_to < b.duration - 0.5 && !skip.contains(&b.id))
+}
+
 /// Gets the book's audio. A book in parts gets one part per call, so a pause, a game or an update can come in between.
 /// True once the audio is whole.
 fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<bool, String> {
@@ -214,6 +219,9 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
         }
         recount(x, &words);
         x.transcribed_to = next.min(x.duration);
+        if x.gaps_to >= start - 0.5 {
+            x.gaps_to = x.transcribed_to;
+        }
         x.status = if done { "ready".into() } else { "transcribing".into() };
     })?;
     if done {
@@ -225,6 +233,68 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     }
     if done && !b.text_file.is_empty() {
         match_book_text(app, s, &b.id);
+    }
+    Ok(())
+}
+
+/// One stretch of a finished book: puts in the words the engine skipped when it was transcribed, and touches no other.
+fn hear_gaps(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) -> Result<(), String> {
+    let books = s.books_dir();
+    let dir = library::book_dir(&books, &b.id);
+    // with a book text the words shown are made from the heard ones, so those get the new words and are matched again
+    let heard_file = dir.join("words.heard.json");
+    let matched = heard_file.exists();
+    let load = || -> Vec<library::Word> {
+        if matched {
+            std::fs::read_to_string(&heard_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        } else {
+            library::load_words(&books, &b.id)
+        }
+    };
+    let words = load();
+    let from = b.gaps_to;
+    let to = transcribe::gap_stretch(&words, from, b.duration);
+    let known: Vec<library::Word> = words.iter().filter(|w| w.1 >= from && w.1 < to).map(|w| (w.0.clone(), w.1 - from, w.2 - from, w.3)).collect();
+    let wav = std::env::temp_dir().join(format!("fonema-gaps-{}.wav", b.id));
+    media::cut_wav(&dir.join(&b.audio), from, to - from, &wav)?;
+    let found = worker.missing(&wav, lang_code(&b.language), &known);
+    let _ = std::fs::remove_file(&wav);
+    let mut found: Vec<library::Word> = found?.into_iter().map(|(t, a, e, v)| (t, from + a, from + e, v)).collect();
+
+    let (n, words) = {
+        let _g = s.book_lock.lock().unwrap();
+        // read again: the owner may have merged voices or fixed the sync while the engine ran
+        let merged = library::load_book(&books, &b.id)?.voices;
+        found.iter_mut().for_each(|w| w.3 = voices::root(&merged, w.3));
+        let mut words = load();
+        let mut fixes = if matched { vec![] } else { crate::sync::load(&dir) };
+        let n = transcribe::put_in(&mut words, found, &mut fixes);
+        if n > 0 && matched {
+            library::write_atomic(&heard_file, &serde_json::to_string(&words).map_err(|e| e.to_string())?)?;
+        } else if n > 0 {
+            library::save_words(&books, &b.id, &words)?;
+            if !fixes.is_empty() {
+                crate::sync::save(&dir, &fixes)?;
+            }
+        }
+        (n, words)
+    };
+    let done = to >= b.duration - 0.5;
+    let now = update_book(app, s, &b.id, |x| {
+        x.gaps_to = to;
+        x.gap_words += n;
+        if n > 0 && !matched {
+            recount(x, &words);
+        }
+    })?;
+    if n > 0 && !matched {
+        let _ = app.emit("words-reset", b.id.clone());
+    }
+    if done {
+        crate::log::book(b, &format!("searched for skipped speech, {} words added", now.gap_words));
+        if now.gap_words > 0 && !b.text_file.is_empty() {
+            match_book_text(app, s, &b.id);
+        }
     }
     Ok(())
 }
@@ -343,12 +413,13 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     let mut worker: Option<Worker> = None;
     let mut idle_since = Instant::now();
     let mut fails = 0;
+    let mut skip_gaps: Vec<String> = vec![];
     match_old_books(&app, &s);
     loop {
         let settings = s.settings.lock().unwrap().clone();
         let books = s.books_dir();
         let engine_ok = !crate::setup::running() && crate::setup::engine_ready(&settings.python);
-        let job = next_job(&books, engine_ok);
+        let job = next_job(&books, engine_ok).or_else(|| next_gaps(&books, &skip_gaps).filter(|_| engine_ok));
         // a book that waits for setup (docs/setup.md); never failed for it
         let held = if engine_ok || job.is_some() { None } else { next_job(&books, true) };
         let updating = UPDATING.load(Ordering::SeqCst);
@@ -411,6 +482,10 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
                     Ok(w) => Some(w),
                     Err(e) => {
                         crate::log::book(&b, &format!("the engine didn't start: {e}"));
+                        if b.status == "ready" {
+                            skip_gaps.push(b.id.clone());
+                            continue;
+                        }
                         let _ = update_book(&app, &s, &b.id, |x| {
                             x.status = "failed".into();
                             x.error = e.clone();
@@ -419,8 +494,9 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
                     }
                 };
             }
-            set_now(&app, &s, Now { book: b.id.clone(), phase: "transcribing".into(), note: String::new() });
-            let r = transcribe_piece(&app, &s, &b, worker.as_mut().unwrap());
+            let gaps = b.status == "ready";
+            set_now(&app, &s, Now { book: b.id.clone(), phase: if gaps { "gaps" } else { "transcribing" }.into(), note: String::new() });
+            let r = if gaps { hear_gaps(&app, &s, &b, worker.as_mut().unwrap()) } else { transcribe_piece(&app, &s, &b, worker.as_mut().unwrap()) };
             if r.is_err() {
                 worker = None;
             }
@@ -431,7 +507,13 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             Err(e) => {
                 fails += 1;
                 crate::log::book(&b, &format!("{} failed (try {fails}): {e}", b.status));
-                if fails >= 2 || b.status == "downloading" {
+                if b.status == "ready" {
+                    // the book itself is fine: leave it alone until the next start
+                    if fails >= 2 {
+                        fails = 0;
+                        skip_gaps.push(b.id.clone());
+                    }
+                } else if fails >= 2 || b.status == "downloading" {
                     fails = 0;
                     let _ = update_book(&app, &s, &b.id, |x| {
                         x.status = "failed".into();

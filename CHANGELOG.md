@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-25
 
+- Fixed: sentences missing from the text. The transcription could skip up to 25 seconds of clear speech, a few percent of a long book, while the audio went on. Fonema now notices speech that has no words and hears it again. Books you already have are checked by themselves, one at a time, when nothing else is transcribing; only the missing words are added, and your place, marks and voices stay as they are. New books also no longer get the odd phrase nobody said, repeated many times in a blink.
 - LibriVox books come as one book: paste a LibriVox feed, or find the book by name, and all its parts become one book with a chapter each, its own title, author and cover. A book text (EPUB, PDF or TXT) can be added with it. Pick parts still lists them, to add only some. The parts download one at a time, and closing Fonema in the middle keeps the ones already here.
 - Podcasts: Add book takes a podcast's name. Type it, press Enter, pick the show, and tick one or more episodes; each becomes a book with the show's picture as its cover. A show's feed address and an Apple Podcasts link work too, and a link to one episode finds it in the list. LibriVox feeds list a book's parts in order. The list has a find box and marks the episodes you already have. None of this needs yt-dlp.
 - Fixed: a link pasted without its "https://" was ignored.
