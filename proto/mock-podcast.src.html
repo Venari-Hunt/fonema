@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- Podcast shows in Add book, mock (Board). Built by `node proto/build.mjs podcast` into mock-podcast.html, on the app's own CSS and
+     Add book's real markup. Episodes are Planet Money's newest 40 (its public feed, 2026-12-24); the show's picture loads from its site.
+     URL: ?state=start|typed|looking|shows|noshow|list|find|nofind|picked|book|error|spotify  &way=A|B  &names=on|off  &page=black|graphite|sepia|paper -->
+<html lang="en" data-iconset="solid" data-density="comfortable" data-v="A" data-focus="off" data-layout="lines" data-fs="off" data-font="mono" data-chrome="on" data-covers="on" data-leds="on" data-dots="on" data-keylabels="on" data-accent="yellow" data-rail="on" data-page="black" data-theme="dark" data-way="A" style="--dim: 0.6; --hero: 112px;">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema podcast shows (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+/* everything from here to "mock only" goes to the app (styles/app.css) */
+.found.pick { grid-template-columns: 40px minmax(0, 1fr) auto; }
+.cover.pic { overflow: hidden; background: none; } .cover.pic img { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: inherit; }
+.eps { display: flex; flex: none; flex-direction: column; margin-top: calc(-1 * var(--space-md)); }
+.eps-find { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--color-control-border); border-radius: 8px; color: var(--color-text-muted); cursor: text; }
+.eps-find:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.eps-find input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--color-text); font: inherit; outline: none; }
+.eps-find input::placeholder { color: var(--color-text-muted); }
+.eps-n { flex: none; font: 12px/16px var(--font-mono); font-variant-numeric: tabular-nums; }
+.eps-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.eps-list li { border-bottom: 1px solid var(--color-rule); }
+.ep { display: grid; grid-template-columns: minmax(0, 1fr) 96px 64px; align-items: baseline; gap: 12px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 12px; border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.ep:hover { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+.ep:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.ep > .d { color: var(--color-text-muted); font: 12px/24px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ep-t { overflow-wrap: anywhere; line-height: 24px; }
+.ep-in { display: flex; align-items: center; gap: 4px; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.ep-in .icon { width: 14px; height: 14px; color: var(--color-positive); }
+.ep[aria-pressed="true"] { background: color-mix(in srgb, var(--color-accent) 12%, transparent); } .ep[aria-pressed="true"] .ep-t { color: var(--color-accent-ink); }
+.show { display: grid; grid-template-columns: 40px minmax(0, 1fr) 24px; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 64px; padding: 12px; border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.show:hover { background: color-mix(in srgb, var(--color-text) 6%, transparent); } .show:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.show > .icon { color: var(--color-text-muted); }
+.eps-say { margin: 12px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.eps-none { margin: 0; padding: 24px 12px; color: var(--color-text-muted); }
+.dialog-foot > .foot-say { margin: auto auto auto 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+/* while picking, only the episodes scroll, and the window keeps its size as the find box narrows them */
+.overlay .dlg.picking { height: calc(100vh - 2 * clamp(24px, 10vh, 96px)); }
+.overlay .dlg.picking .dlg-body { flex: 1; min-height: 0; overflow: hidden; }
+.dlg.picking .dlg-body > :not(.eps) { flex: none; }
+.dlg.picking .eps { flex: 1; min-height: 0; } .dlg.picking .eps-find { flex: none; } .dlg.picking .eps-list { flex: 1; min-height: 0; overflow: auto; }
+/* way B: a short list of its own above the options */
+[data-way="B"] .eps-list.short { max-height: 248px; overflow: auto; }
+/* mock only */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; } body > svg { position: absolute; width: 0; height: 0; }
+.fn-mock { position: fixed; z-index: 60; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 12px; height: 32px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); white-space: nowrap; pointer-events: none; }
+.fn-mock label { pointer-events: auto; } .fn-mock select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; height: 24px; }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div class="app stark s-lib-app" style="--book: var(--color-accent);" inert><div class="title-bar"><div class="title-bar-start"><svg class="icon title-bar-icon" aria-hidden="true"><use href="#i-file-text"></use></svg><span class="title-bar-name">Fonema</span></div></div><header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span><nav class="s-nav" aria-label="Screens"><button class="on"><span class="s-nav-t">Library</span></button><button><span class="s-nav-t">Settings</span></button><button><span class="s-nav-t">Help</span></button></nav><span class="grow"></span><button class="s-add"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg> Add book</button></header><div class="s-lib"><div class="s-main"></div><aside class="s-books"></aside></div></div>
+<div class="fn-mock">MOCK
+  <label>layout <select name="way"><option value="A">A: list, then options<option value="B">B: all on one page</select></label>
+  <label>find by name <select name="names"><option value="on">on<option value="off">off</select></label>
+  <label>state <select name="state"><option value="start">start<option value="typed">name typed<option value="looking">looking<option value="shows">shows found<option value="noshow">no show<option value="list">episodes<option value="find">find<option value="nofind">find: none<option value="picked">picked<option value="book">LibriVox book<option value="error">broken list<option value="spotify">Spotify link</select></label>
+  <label>page <select name="page"><option>black<option>graphite<option>sepia<option>paper</select></label>
+</div>
+<div class="overlay"><div class="scrim"></div><div class="dlg" tabindex="-1" role="dialog" aria-label="Add book" aria-modal="true"></div></div>
+<script>
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], q = new URLSearchParams(location.search), html = document.documentElement;
+const ic = (n, c = 'icon-sm') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const EPS = [["The Santa Suit (update)","23 Dec 2026",1151],["Beware: the skincare sales trap","19 Dec 2026",2149],["The rise of gift guides and the shop slop industrial complex","16 Dec 2026",1822],["Beach houses are falling into the ocean. And you’re paying for it","12 Dec 2026",1584],["The most important number in the economy is acting weird right now","9 Dec 2026",1297],["How Warren Buffett actually got rich","4 Dec 2026",1218],["Remembering Warren Buffett’s big bet","2 Dec 2026",1268],["The economics of podcasting and NPR+","27 Nov 2026",1451],["How to steal a truckload of bourbon and not get caught","25 Nov 2026",1590],["You Can Seize Everything (The U.S. is reviving pirate law)","20 Nov 2026",1475],["Two ways big bets on data centers might affect you (Two Indicators)","18 Nov 2026",1108],["Are wildfires making the future uninsurable?","13 Nov 2026",2470],["How bodegas led to the Yemeni coffeehouse explosion","11 Nov 2026",1441],["Inside the insurance industry’s destruction lab","6 Nov 2026",1943],["The history of light (classic)","4 Nov 2026",1266],["Is this how the great international borrowing spree ends?","31 Oct 2026",1551],["Politicians are afraid to fix taxes. So 100 citizens tried.","28 Oct 2026",1831],["How surveillance crept up on us","23 Oct 2026",2076],["We try to fix election polling (update)","21 Oct 2026",1799],["Anatomy of a movie market","16 Oct 2026",1929],["Wanna slow down AI? These biologists can help.","14 Oct 2026",1750],["Should we all be getting tariff refunds right now?","9 Oct 2026",1803],["Charles Ponzi's scheme (plus a new scam)","7 Oct 2026",1530],["Where all those weird new drinks are coming from","2 Oct 2026",1780],["Who’s gonna pay for your Social Security?","30 Sep 2026",1753],["Middlegarchs are the new Oligarchs","25 Sep 2026",1843],["Is our national debt finally too much? (update)","23 Sep 2026",1789],["The Domino’s Pizza Tracker Theory of Everything","18 Sep 2026",1942],["How investing is getting riskier (Two Indicators)","16 Sep 2026",1085],["The loan at the heart of a new foreclosure crisis","11 Sep 2026",1749],["Cost-cutting, quiet guilt and the inflation generation","9 Sep 2026",1446],["Love in the time of Palantir","2 Sep 2026",1547],["Dolly Parton’s “9 to 5,” the true story behind the anthem (bonus)","30 Aug 2026",1374],["Branded fruit: How produce got “Honeycrisp-ified”","28 Aug 2026",2023],["The continent nobody owns & everyone benefits from (Summer School)","26 Aug 2026",2444],["Who decides what big box sells? Our GAME got us answers","21 Aug 2026",2278],["Getting entrepreneurial in Korea (Summer School)","19 Aug 2026",2408],["You bet your life insurance","14 Aug 2026",2323],["Currency Chaos in Argentina (Summer School)","12 Aug 2026",2364]];
+const LETTERS = Array.from({ length: 57 }, (_, i) => [`Letter ${i + 1}`, '', 420 + (i * 347) % 1100]);
+const PM = { title: 'Planet Money', by: 'NPR', n: 355, pic: 'https://media.npr.org/assets/img/2022/10/24/pm_new_tile_2022_sq-e543deddd0a46a98be481b46e6a72efa6b52236f.jpg?s=200', init: 'PM', tone: 'teal', eps: EPS };
+const LV = { title: 'Letters of Two Brides by Honoré de Balzac', by: 'LibriVox', n: 57, init: 'LT', tone: 'violet', eps: LETTERS };
+const SHOWS = [PM, { title: 'The Indicator from Planet Money', by: 'NPR', n: 1179, init: 'TI', tone: 'info' }, { title: 'Planet Money Summer School', by: 'NPR', n: 59, init: 'PM', tone: 'violet' }, { title: 'Planet Money: We Set Up a Shell Company', by: 'NPR', n: 5, init: 'PM', tone: 'neutral' }];
+const HAVE = 'How Warren Buffett actually got rich';
+let S = {};
+const names = () => $('[name="names"]').value === 'on', way = () => html.dataset.way;
+const min = (s) => `${Math.round(s / 60)} min`;
+const cover = (s) => s.pic ? `<span class="cover pic"><img src="${s.pic}" alt="" onerror="this.parentNode.outerHTML='<span class=cover style=--tone:var(--color-${s.tone})>${s.init}</span>'"></span>` : `<span class="cover" style="--tone:var(--color-${s.tone})">${s.init}</span>`;
+const row = (e, i) => `<li><button class="ep" data-i="${i}" ${S.way === 'B' ? `aria-pressed="${S.ep === e}"` : ''}><span><span class="ep-t">${esc(e[0])}</span>${e[0] === HAVE ? `<span class="ep-in">${ic('check')} In your library</span>` : ''}</span><span class="d">${e[1]}</span><span class="d">${min(e[2])}</span></button></li>`;
+const rest = () => `<div class="field"><label>Book text <span class="muted opt">optional</span></label><button class="drop">${ic('upload', '')}<span class="fd-main"><span class="list-title">Drop an EPUB, PDF or TXT, or pick a file</span><span class="list-sub">Without it, words are as heard and names can come out misspelled. With it, they match the book</span></span></button></div>
+<div class="two"><div class="field"><label for="lang">Language</label><span class="select-wrap"><select id="lang" class="input"><option>Find it<option>English<option>Português (Brasil)</select>${ic('chevron-down')}</span></div><div class="field"><label>Voices</label><div class="segmented"><button aria-pressed="true">${ic('user')} Find speakers</button><button aria-pressed="false">One narrator</button></div></div></div>
+<div class="field"><label>When to start</label><div class="radio-list" role="radiogroup"><button class="list-row radio-row interactive no-lead" role="radio" aria-checked="true"><span class="list-main"><span class="list-title">Play while it transcribes</span><span class="list-sub">Ready in about 1 min; the rest keeps going in the background</span></span><span class="radio-dot"></span></button><button class="list-row radio-row interactive no-lead" role="radio" aria-checked="false"><span class="list-main"><span class="list-title">Wait for the whole book</span><span class="list-sub">About 1 min on your NVIDIA GeForce RTX 3060</span></span><span class="radio-dot"></span></button></div></div>`;
+const alert = (t, b, act) => `<div class="alert" role="alert" style="--tone:var(--color-negative);--tone-soft:var(--color-negative-soft)">${ic('circle-x', '')}<div class="alert-content"><p class="alert-title">${t}</p><p class="alert-body">${b}</p><div class="alert-actions">${act}</div></div></div>`;
+const hits = () => { const f = S.find.trim().toLowerCase(); return S.show.eps.filter((e) => e[0].toLowerCase().includes(f)); };
+const listHtml = () => hits().map((e) => row(e, S.show.eps.indexOf(e))).join('') || `<li style="border:0"><p class="eps-none">No episode of ${esc(S.show.title)} has “${esc(S.find.trim())}” in its title.</p></li>`;
+const count = () => S.find.trim() ? `${hits().length} of ${S.show.n}` : '';
+const draw = (focus) => {
+  S.way = way();
+  const listing = S.show && (!S.ep || S.way === 'B');
+  const ask = names() && S.link && !/^https?:/.test(S.link) && !S.shows && !S.show && !S.busy;
+  $('.dlg').classList.toggle('picking', !!listing && S.way === 'A');
+  const [part, aPart] = S.show === LV ? ['part', 'a part'] : ['episode', 'an episode'];
+  $('.dlg').innerHTML = `<div class="dialog-head"><h2>Add book</h2><button class="btn btn-ghost btn-sm btn-icon" aria-label="Close">${ic('x', '')}</button></div>
+<div class="dlg-body thin-scroll"><div class="segmented"><button aria-pressed="true">${ic('link')} Link</button><button aria-pressed="false">${ic('upload')} Audio file</button></div>
+<div class="field"><label for="lnk">${names() ? 'Link, or a podcast’s name' : 'Link'}</label><input id="lnk" class="input" placeholder="${names() ? 'https://youtu.be/… or Planet Money' : 'https://youtu.be/…'}" value="${esc(S.link)}"></div>
+${ask ? `<div class="eps"><button class="btn" id="ask" style="align-self:flex-start">${ic('search')} Find podcasts named “${esc(S.link)}”</button><p class="eps-say">Fonema sends the name to Apple’s free podcast list. Enter works too.</p></div>` : ''}
+${S.busy ? `<div class="found"><span class="cover look-up"><span class="arc"></span></span><span class="fd-main"><span class="list-title">Looking it up…</span><span class="list-sub">Title, length and chapters, or a show’s episodes</span></span></div>` : ''}
+${S.err ?? ''}
+${S.shows ? `<div class="eps"><ul class="eps-list" style="margin-top:0">${S.shows.map((s, i) => `<li><button class="show" data-s="${i}">${cover(s)}<span class="fd-main"><span class="list-title">${esc(s.title)}</span><span class="list-sub">${s.by} · ${s.n.toLocaleString('en')} episodes</span></span>${ic('chevron-right')}</button></li>`).join('') || `<li style="border:0"><p class="eps-none">No podcast named “${esc(S.link)}”. Check the name, or paste the show’s link.</p></li>`}</ul></div>` : ''}
+${S.show && !(S.ep && S.way === 'A') ? `<div class="found">${cover(S.show)}<span class="fd-main"><span class="list-title">${esc(S.show.title)}</span><span class="list-sub">${S.show.by} · ${S.show.n} ${S.show === LV ? 'parts, in book order' : 'episodes, newest first'}</span></span></div>` : ''}
+${listing ? `<div class="eps"><label class="eps-find">${ic('search')}<input id="ef" placeholder="Find ${aPart}" aria-label="Find ${aPart}" value="${esc(S.find)}"><span class="eps-n" role="status">${count()}</span></label><ul class="eps-list thin-scroll ${S.way === 'B' ? 'short' : ''}">${listHtml()}</ul></div>` : ''}
+${S.ep && S.way === 'A' ? `<div class="found pick">${cover(S.show)}<span class="fd-main"><span class="list-title">${esc(S.ep[0])}</span><span class="list-sub">${[S.show.title, S.ep[1], min(S.ep[2])].filter(Boolean).map(esc).join(' · ')}</span></span><button class="btn btn-sm" id="other">${ic('list')} Other ${part}</button></div>` : ''}
+${(S.way === 'B' || S.ep || !S.show) && !S.shows && !ask ? rest() : ''}</div>
+<div class="dialog-foot">${listing && S.way === 'A' ? `<span class="foot-say">Pick the ${part} to add</span>` : ''}<button class="btn">Cancel</button>${S.show && !S.ep && S.way === 'A' || S.shows || ask ? '' : `<button class="btn btn-primary" ${S.ep ? '' : 'disabled'}>${ic('sparkles', '')} Add and transcribe</button>`}</div>`;
+  wire();
+  if (focus) $(focus)?.focus();
+};
+const wire = () => {
+  $('#lnk').oninput = (e) => { const at = e.target.selectionStart; S = { link: e.target.value, find: '' }; draw('#lnk'); $('#lnk').setSelectionRange(at, at); };
+  $('#lnk').onkeydown = (e) => { if (e.key === 'Enter' && $('#ask')) $('#ask').click(); };
+  if ($('#ask')) $('#ask').onclick = () => { S = { link: S.link, find: '', busy: true }; draw(); setTimeout(() => { S = { link: S.link, find: '', shows: /planet|money/i.test(S.link) ? SHOWS : [] }; draw('.show'); }, 600); };
+  $$('.show').forEach((b) => b.onclick = () => { S = { link: S.link, find: '', show: { eps: EPS, ...S.shows[+b.dataset.s] } }; draw('#ef'); });
+  const eps = () => $$('.ep').forEach((b) => b.onclick = () => { S.ep = S.show.eps[+b.dataset.i]; const at = $('.eps-list')?.scrollTop ?? 0; draw(S.way === 'A' ? '#other' : `.ep[data-i="${b.dataset.i}"]`); if (S.way === 'B') $('.eps-list').scrollTop = at; });
+  eps();
+  if ($('#ef')) $('#ef').oninput = (e) => { S.find = e.target.value; $('.eps-list').innerHTML = listHtml(); $('.eps-n').textContent = count(); eps(); };
+  if ($('#other')) $('#other').onclick = () => { S.ep = null; draw('#ef'); };
+};
+const FEED = 'https://feeds.npr.org/510289/podcast.xml';
+const state = (v) => {
+  const again = `<button class="btn btn-sm">${ic('refresh-cw')} Try again</button><button class="btn btn-sm">${ic('upload')} Pick an audio file</button>`;
+  S = { start: { link: '' }, typed: { link: 'planet money' }, looking: { link: FEED, busy: true }, shows: { link: 'planet money', shows: SHOWS }, noshow: { link: 'planet mony', shows: [] },
+    list: { link: FEED, show: PM }, find: { link: FEED, show: PM, find: 'summer' }, nofind: { link: FEED, show: PM, find: 'dune' }, picked: { link: FEED, show: PM, ep: EPS[2] }, book: { link: 'https://librivox.org/rss/52', show: LV },
+    error: { link: FEED, err: alert('Couldn’t read the show’s episodes', 'The list this show publishes is broken or empty. Try again later, or download the episode yourself and pick it as a file.', again) },
+    spotify: { link: 'https://open.spotify.com/show/3IM0lmZxpFAY7CwMuv9H4g', err: alert('Spotify doesn’t let other apps get its audio', names() ? 'Most shows are also outside Spotify: type the show’s name here instead.' : 'Most shows are also outside Spotify: paste the show’s feed or its Apple Podcasts link.', '') } }[v];
+  S.find ??= '';
+  draw();
+};
+const set = (n, v) => { if (n === 'page') { html.dataset.page = v; html.dataset.theme = v === 'sepia' || v === 'paper' ? 'light' : 'dark'; } else if (n === 'way') html.dataset.way = v; };
+$$('.fn-mock select').forEach((el) => { const v = q.get(el.name) ?? (el.name === 'state' ? 'typed' : el.value); el.value = v; set(el.name, v); el.onchange = () => { set(el.name, el.value); state($('[name="state"]').value); }; });
+state($('[name="state"]').value);
+</script>
+</body></html>
