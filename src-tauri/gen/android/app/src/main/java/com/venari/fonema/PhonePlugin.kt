@@ -1,0 +1,195 @@
+package com.venari.fonema
+
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.WindowManager
+import android.webkit.WebView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+
+@InvokeArg class LoadArgs { lateinit var path: String; var title = ""; var author = ""; var cover = ""; var position = 0.0; var speed = 1f; var volume = 1f; var placeFile = "" }
+@InvokeArg class SeekArgs { var to = 0.0 }
+@InvokeArg class RateArgs { var rate = 1f }
+@InvokeArg class VolumeArgs { var volume = 1f }
+@InvokeArg class OnArgs { var on = false }
+/** Times in seconds; -1 = not that way. */
+@InvokeArg class SleepArgs { var after = -1.0; var place = -1.0; var fade = true }
+
+/** What the page asks of the phone (src/shared/phone.ts): the player, the folder's permission, the screen. */
+@TauriPlugin
+class PhonePlugin(private val activity: Activity) : Plugin(activity) {
+  private var player: MediaController? = null
+  private val waiting = mutableListOf<(MediaController) -> Unit>()
+
+  /** Runs with the player, on the main thread, once it is there. */
+  private fun withPlayer(f: (MediaController) -> Unit) = activity.runOnUiThread {
+    player?.let { f(it); return@runOnUiThread }
+    waiting.add(f)
+    if (waiting.size > 1) return@runOnUiThread
+    val made = MediaController.Builder(activity, SessionToken(activity, ComponentName(activity, PlaybackService::class.java))).buildAsync()
+    made.addListener({
+      val p = made.get()
+      player = p
+      p.addListener(listener)
+      waiting.toList().forEach { it(p) }
+      waiting.clear()
+    }, ContextCompat.getMainExecutor(activity))
+  }
+
+  private val listener = object : Player.Listener {
+    override fun onEvents(p: Player, e: Player.Events) {
+      if (e.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) tell(p, e.contains(Player.EVENT_POSITION_DISCONTINUITY))
+    }
+    override fun onPlayerError(e: PlaybackException) { trigger("state", state(player ?: return).put("error", e.errorCodeName)) }
+  }
+
+  private fun state(p: Player) = JSObject()
+    .put("position", p.currentPosition / 1000.0)
+    .put("duration", if (p.duration > 0) p.duration / 1000.0 else 0.0)
+    .put("playing", p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE)
+    .put("moving", p.isPlaying)
+    .put("ready", p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_ENDED)
+    .put("ended", p.playbackState == Player.STATE_ENDED)
+    .put("speed", p.playbackParameters.speed.toDouble())
+    .put("sleeping", PlaybackService.sleepAt > 0 || PlaybackService.sleepAtPlace >= 0)
+
+  private fun tell(p: Player, jumped: Boolean) = trigger("state", state(p).put("jumped", jumped) as JSObject)
+
+  @Command
+  fun load(invoke: Invoke) {
+    val a = invoke.parseArgs(LoadArgs::class.java)
+    withPlayer { p ->
+      PlaybackService.placeFile = ""
+      p.stop()
+      val about = MediaMetadata.Builder().setTitle(a.title).setArtist(a.author)
+      if (a.cover.isNotEmpty()) about.setArtworkUri(Uri.fromFile(File(a.cover)))
+      val uri = Uri.fromFile(File(a.path))
+      p.setMediaItem(
+        MediaItem.Builder().setMediaId(a.path).setUri(uri).setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build()).setMediaMetadata(about.build()).build(),
+        (a.position * 1000).toLong(),
+      )
+      p.setPlaybackSpeed(a.speed)
+      PlaybackService.volume = a.volume
+      p.volume = a.volume
+      p.playWhenReady = false
+      p.prepare()
+      PlaybackService.placeFile = a.placeFile
+      invoke.resolve(state(p))
+    }
+  }
+
+  @Command fun play(invoke: Invoke) = withPlayer { p -> if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play(); invoke.resolve(state(p)) }
+  @Command fun pause(invoke: Invoke) = withPlayer { p -> p.pause(); invoke.resolve(state(p)) }
+  @Command fun state(invoke: Invoke) = withPlayer { p -> invoke.resolve(state(p)) }
+
+  @Command
+  fun seek(invoke: Invoke) {
+    val a = invoke.parseArgs(SeekArgs::class.java)
+    withPlayer { p -> p.seekTo((a.to * 1000).toLong()); invoke.resolve(state(p)) }
+  }
+
+  @Command
+  fun speed(invoke: Invoke) {
+    val a = invoke.parseArgs(RateArgs::class.java)
+    withPlayer { p -> p.setPlaybackSpeed(a.rate); invoke.resolve(state(p)) }
+  }
+
+  @Command
+  fun volume(invoke: Invoke) {
+    val a = invoke.parseArgs(VolumeArgs::class.java)
+    withPlayer { p -> PlaybackService.volume = a.volume; p.volume = a.volume; invoke.resolve() }
+  }
+
+  /** Closes the book: the notification goes, and nothing writes its place any more. */
+  @Command
+  fun close(invoke: Invoke) = withPlayer { p ->
+    if (p.currentMediaItem != null) PlaybackService.writePlace(p.currentPosition)
+    PlaybackService.placeFile = ""
+    PlaybackService.sleepAt = 0; PlaybackService.sleepAtPlace = -1
+    p.stop(); p.clearMediaItems()
+    invoke.resolve()
+  }
+
+  @Command
+  fun sleep(invoke: Invoke) {
+    val a = invoke.parseArgs(SleepArgs::class.java)
+    PlaybackService.sleepFades = a.fade
+    PlaybackService.sleepAt = if (a.after >= 0) SystemClock.elapsedRealtime() + (a.after * 1000).toLong() else 0
+    PlaybackService.sleepAtPlace = if (a.place >= 0) (a.place * 1000).toLong() else -1
+    withPlayer { p -> if (a.after < 0 && a.place < 0) p.volume = PlaybackService.volume; invoke.resolve() }
+  }
+
+  @Command
+  fun keepScreen(invoke: Invoke) {
+    val a = invoke.parseArgs(OnArgs::class.java)
+    activity.runOnUiThread {
+      if (a.on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      invoke.resolve()
+    }
+  }
+
+  /** Dark signs on the bars at the top and bottom, for a light page. */
+  @Command
+  fun lightBars(invoke: Invoke) {
+    val a = invoke.parseArgs(OnArgs::class.java)
+    activity.runOnUiThread {
+      WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = a.on; isAppearanceLightNavigationBars = a.on }
+      invoke.resolve()
+    }
+  }
+
+  private fun mayRead() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+    else ContextCompat.checkSelfPermission(activity, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+  @Command fun files(invoke: Invoke) = invoke.resolve(JSObject().put("ok", mayRead()))
+
+  /** Android shows a switch of its own for this; the page looks again when it comes back (the "back" event). */
+  @Command
+  fun askFiles(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val own = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}"))
+      try { activity.startActivity(own) } catch (_: Exception) { activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+    } else {
+      ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
+    }
+    invoke.resolve()
+  }
+
+  override fun load(webView: WebView) {
+    // the page follows its own text size (Reading look), not the phone's twice over
+    webView.settings.textZoom = 100
+    webView.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+  }
+
+  override fun onResume(activity: AppCompatActivity) {
+    trigger("back", JSObject().put("files", mayRead()))
+    player?.let { tell(it, true) }
+  }
+
+  override fun onDestroy(activity: AppCompatActivity) {
+    player?.release()
+    player = null
+  }
+}
