@@ -17,8 +17,8 @@ const stats = (v) => { v.sort((a, b) => a - b); return { n: v.length, median: q(
 async function web() {
   const profile = mkdtempSync(join(tmpdir(), 'fonema-edge-compare-')), port = 9300 + Math.floor(Math.random() * 500);
   const edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', [`--app=http://localhost:1430/?open=${encodeURIComponent(basename(dir))}&fresh`, `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--window-size=${W},${H}`, '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--disable-extensions', '--disable-sync', '--disable-background-networking'], { stdio: 'ignore' });
-  /** CPU seconds and private MB of the browser and all its processes. */
-  const used = () => JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', `$p = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*${basename(profile)}*' } | ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }; @{ cpu = ($p | Measure-Object CPU -Sum).Sum; mb = ($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB } | ConvertTo-Json -Compress`], { encoding: 'utf8' }));
+  /** CPU seconds and private MB of the browser and every process under it: the page and the drawing run in ones of their own. */
+  const used = () => JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', `$all = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'"; $ids = @(${edge.pid}); do { $n = $ids.Count; $ids += @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId }) } while ($ids.Count -gt $n); $p = $all | Where-Object { $ids -contains $_.ProcessId }; @{ n = @($p).Count; cpu = ($p | ForEach-Object { ($_.KernelModeTime + $_.UserModeTime) / 1e7 } | Measure-Object -Sum).Sum; mb = ($p | ForEach-Object { $_.PrivatePageCount } | Measure-Object -Sum).Sum / 1MB } | ConvertTo-Json -Compress`], { encoding: 'utf8' }));
   try {
     let page;
     for (let i = 0; i < 60 && !page; i++) { await sleep(300); page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page' && x.url.includes('localhost')), () => null); }
@@ -37,8 +37,11 @@ async function web() {
     await sleep(3000);
     await run(`window.gaps = []; { let l = 0; const f = (t) => { if (l) gaps.push(t - l); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); } 1`);
     const a = used(), t0 = Date.now();
+    await run('gaps.length = 0');
     await sleep(secs * 1000);
+    // the frames first: asking Windows takes a while, and they would go on being counted
     const gaps = await run('gaps'), b = used(), s = (Date.now() - t0) / 1000;
+    console.log(`the browser is ${b.n} processes`);
     writeFileSync(join(out, 'web.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
     return { app: 'web', seconds: +secs, over33ms: gaps.filter((g) => g > 1000 / 30).length, frameMs: stats(gaps), cpuPercentOfOneCore: ((b.cpu - a.cpu) / s) * 100, privateMB: b.mb };
   } finally {
