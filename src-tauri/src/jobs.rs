@@ -1,7 +1,7 @@
-use crate::library::{self, Book, Voice};
+use crate::library::{self, Book, Chapter, Voice};
 use crate::settings::Settings;
 use crate::transcribe::{self, VoicePrint, Worker};
-use crate::{feed, links, media, voices, Shared};
+use crate::{feed, links, media, parts, voices, Shared};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -95,19 +95,30 @@ fn next_job(books: &Path, can_transcribe: bool) -> Option<Book> {
     all.into_iter().find(|b| b.status == "downloading" || (can_transcribe && matches!(b.status.as_str(), "waiting" | "transcribing")))
 }
 
-fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<(), String> {
+/// Gets the book's audio. A book in parts gets one part per call, so a pause, a game or an update can come in between.
+/// True once the audio is whole.
+fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<bool, String> {
     let dir = library::book_dir(&s.books_dir(), &b.id);
     set_now(app, s, Now { book: b.id.clone(), phase: "downloading".into(), note: String::new() });
-    let audio = if b.source.starts_with("http://") || b.source.starts_with("https://") {
-        let mut last = Instant::now();
-        let id = b.id.clone();
+    let mut last = Instant::now();
+    let mut on_progress = |p| {
+        if last.elapsed() > Duration::from_millis(700) {
+            last = Instant::now();
+            let _ = update_book(app, s, &b.id, |x| x.progress = p);
+        }
+    };
+    let mut starts = vec![];
+    let audio = if !b.parts.is_empty() {
+        if let Some(i) = parts::missing(&dir, b.parts.len()) {
+            parts::get(&dir, &b.parts, i, &mut on_progress)?;
+            return Ok(false);
+        }
+        let (name, at) = parts::join(&dir, b.parts.len())?;
+        starts = at;
+        name
+    } else if b.source.starts_with("http://") || b.source.starts_with("https://") {
         let cookies = s.settings.lock().unwrap().cookies_from.clone();
-        links::download(&b.source, &dir, &links::Opts { cookies, ext: b.ext.clone() }, &mut |p| {
-            if last.elapsed() > Duration::from_millis(700) {
-                last = Instant::now();
-                let _ = update_book(app, s, &id, |x| x.progress = p);
-            }
-        })?
+        links::download(&b.source, &dir, &links::Opts { cookies, ext: b.ext.clone() }, &mut on_progress)?
     } else {
         let src = PathBuf::from(&b.source);
         let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "m4a".into());
@@ -128,12 +139,17 @@ fn fetch(app: &AppHandle, s: &Shared, b: &Book) -> Result<(), String> {
         if found.duration > 0.0 {
             x.duration = found.duration;
         }
-        if x.chapters.len() < 2 && found.chapters.len() > 1 {
+        if !starts.is_empty() {
+            x.chapters = b.parts.iter().zip(starts).map(|(p, start)| Chapter { title: p.title.clone(), start }).collect();
+        } else if x.chapters.len() < 2 && found.chapters.len() > 1 {
             x.chapters = found.chapters;
         }
         x.status = "transcribing".into();
     })?;
-    Ok(())
+    if !b.parts.is_empty() {
+        parts::clean(&dir);
+    }
+    Ok(true)
 }
 
 fn lang_code(l: &str) -> Option<&'static str> {
@@ -383,7 +399,11 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         idle_since = Instant::now();
 
         let r = if b.status == "downloading" {
-            fetch(&app, &s, &b).inspect(|_| crate::log::book(&b, "audio is here"))
+            fetch(&app, &s, &b).map(|whole| {
+                if whole {
+                    crate::log::book(&b, "audio is here");
+                }
+            })
         } else {
             if worker.is_none() {
                 set_now(&app, &s, Now { book: b.id.clone(), phase: "loading".into(), note: String::new() });

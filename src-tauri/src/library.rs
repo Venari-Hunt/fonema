@@ -32,6 +32,9 @@ pub struct Book {
     /// A podcast episode's audio type and picture, from its feed (feed.rs); empty for anything else.
     pub ext: String,
     pub art: String,
+    /// The files a book is put together from (parts.rs), in book order; none for a book that is one file.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<crate::parts::Part>,
     pub audio: String,
     pub text_file: String,
     pub duration: f64,
@@ -83,6 +86,7 @@ impl Default for Book {
             source: String::new(),
             ext: String::new(),
             art: String::new(),
+            parts: vec![],
             audio: String::new(),
             text_file: String::new(),
             duration: 0.0,

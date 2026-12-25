@@ -50,7 +50,7 @@ const showMock = (): Show => {
   const episodes = Array.from({ length: n }, (_, i) => ({ title: v === 'book' ? `Letter ${i + 1}` : i < 5 ? names[i] : `${names[i % 5]} (${i})`, url: `https://a.example/${i}.mp3`, ext: 'mp3', date: v === 'book' ? '' : new Date(Date.UTC(2026, 11, 23 - i * 3)).toUTCString(), duration: 900 + ((i * 347) % 1500), art: '' }));
   // the second is in the library already
   if (books[0]) episodes[1].url = books[0].source;
-  return v === 'book' ? { title: 'Letters of Two Brides', author: 'LibriVox', art: '', serial: true, find: '', episodes } : { title: 'Planet Money', author: 'NPR', art: '', serial: false, find: '', episodes };
+  return v === 'book' ? { url: 'https://a.example/rss/52', title: 'Letters of Two Brides by Honoré de Balzac (1799 - 1850)', author: 'LibriVox', art: '', serial: true, find: '', episodes } : { url: 'https://a.example/feed', title: 'Planet Money', author: 'NPR', art: '', serial: false, find: '', episodes };
 };
 
 const setupMock = () => {

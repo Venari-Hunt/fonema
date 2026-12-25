@@ -13,6 +13,7 @@ mod links;
 mod log;
 mod marks;
 mod notes;
+mod parts;
 mod scrambled;
 mod media;
 mod settings;
@@ -360,6 +361,9 @@ struct NewBook {
     ext: String,
     #[serde(default)]
     art: String,
+    /// a book in many files: `source` is then its feed
+    #[serde(default)]
+    parts: Vec<parts::Part>,
 }
 
 /// Title, author and cover from a book file (an EPUB has them), read as soon as it is added; its chapters come once it
@@ -423,6 +427,7 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         source: book.source,
         ext: book.ext,
         art: book.art,
+        parts: book.parts,
         text_file,
         duration: book.duration,
         chapters: book.chapters,

@@ -47,7 +47,7 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onCl
           </div>
           <div className="field"><label>When to start</label>
             <Radios label="When to start" value={wait ? 'all' : 'stream'} onChange={(v) => setWait(v === 'all')} options={[
-              ['stream', 'Play while it transcribes', 'Ready in about 1 min; the rest keeps going in the background'],
+              ['stream', 'Play while it transcribes', src.whole && src.show!.episodes.length > 1 ? `Ready about 1 min after all ${src.show!.episodes.length} parts are downloaded; the rest keeps going in the background` : 'Ready in about 1 min; the rest keeps going in the background'],
               ['all', many ? 'Wait for each one to be whole' : 'Wait for the whole book', whole ? `About ${whole}${gpu ? ` on your ${gpu}` : ''}` : 'Opens when every chapter is transcribed'],
             ]} />
           </div>

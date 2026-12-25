@@ -43,3 +43,15 @@ LibriVox "Histórias Sem Data" story 4 (Machado de Assis), read in Brazil by Ale
 The owner teaches per book (`src-tauri/src/voices.rs`): a merge is a must-link, "Different" or a split is a cannot-link. The learned bar is the least alike pair merged by hand, at least 0.5 (different readers reach 0.44 in Dune) and 0.05 above every cannot-link; unnamed voices that pass it join the longer-heard voice after each piece and after each merge. Likeness between two shown voices is the best pair among all prints merged into each, so a merged group covers more of the reader's range. Dune today offers: narrator twins at 0.94, then 0.61-0.68.
 
 Next ideas, not built: constrained re-clustering of all prints with the owner's links (COP-k-means style) instead of greedy joins; turn patterns (a voice heard only for a few seconds between two stretches of one voice is usually that voice); matched book text (words inside quotes go to a character, the rest to the narrator). `said X` already suggests names in the reader (`src/reader/domain/names.ts`).
+
+## Speech the engine leaves out (open, found 2026-12-25)
+
+In a 20-minute piece the engine can skip short stretches that are clearly spoken, mostly a new reader's first words after a pause. Measured on LibriVox's Short Poetry Collection 168 (a reader per poem), the same 20 minutes cut at 239.0, 239.6 and 240.3 s, counting poem openings not heard, of 10:
+
+| Audio | 239.0 | 239.6 | 240.3 |
+|---|---|---|---|
+| LibriVox's own MP3s | 2 | 1 | 2 |
+| Joined by `parts.rs` (AAC 64 kbps) | 6 | 1 | 2 |
+| Same, slower coder, or 96 kbps | 6 | 1 | 2 |
+
+A cut 0.6 s later changes more than the audio's quality does, and the same openings are heard in pieces of about 5 minutes. Books with one narrator were not measured.

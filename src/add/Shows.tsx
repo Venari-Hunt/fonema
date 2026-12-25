@@ -3,7 +3,7 @@ import { api, type Episode, type ShowHit } from '../shared/api';
 import { initials, span } from '../shared/format';
 import { Lit } from '../shared/Lit';
 import { Icon } from '../shared/ui';
-import { epDate, findEpisodes, partWord, pickedLine, showLine, sources } from './domain/shows';
+import { bookName, epDate, findEpisodes, isBook, partWord, pickedLine, showLine, sources, wholeLine } from './domain/shows';
 import type { Source } from './Source';
 
 const seen = new Map<string, string>();
@@ -55,7 +55,7 @@ const ShowRow = ({ h, onPick }: { h: ShowHit; onPick: () => void }) => (
   </button>
 );
 
-/** A show's episodes to tick, or what was ticked, folded into one row. */
+/** A show's episodes to tick, or what was ticked, folded into one row; a book in parts starts folded, as one book. */
 export function Episodes({ s }: { s: Source }) {
   const show = s.show!;
   const [have, setHave] = useState<Set<string>>(new Set());
@@ -78,18 +78,23 @@ export function Episodes({ s }: { s: Source }) {
 
   if (s.found) return (
     <div className="found pick">
-      <Pic url={s.picks.length === 1 ? s.picks[0].art : show.art} title={show.title} />
-      <span className="fd-main"><span className="list-title" title={s.found.title}>{s.found.title}</span><span className="list-sub">{pickedLine(show, s.picks)}</span></span>
-      <button className="btn btn-sm" ref={change} onClick={s.unfold}><Icon n="list" c="icon-sm" /> Change {partWord(show, 2)}</button>
+      <Pic url={s.picks.length === 1 ? s.picks[0].art : show.art} title={bookName(show).title} />
+      <span className="fd-main"><span className="list-title" title={s.found.title}>{s.found.title}</span><span className="list-sub">{s.whole ? wholeLine(show) : pickedLine(show, s.picks)}</span>
+        {s.whole && have.has(show.url) && <span className="ep-in"><Icon n="check" /> In your library</span>}</span>
+      {(!s.whole || show.episodes.length > 1) && <button className="btn btn-sm" ref={change} onClick={s.unfold}><Icon n="list" c="icon-sm" /> {s.whole ? 'Pick' : 'Change'} {partWord(show, 2)}</button>}
     </div>
   );
+  const { title } = bookName(show);
   const what = `Find ${partWord(show, 1) === 'part' ? 'a part' : 'an episode'}`;
   return (
     <>
-      <div className={`found${s.hits ? ' pick' : ''}`}>
-        <Pic url={show.art} title={show.title} />
-        <span className="fd-main"><span className="list-title" title={show.title}>{show.title}</span><span className="list-sub">{showLine(show)}</span></span>
-        {s.hits && <button className="btn btn-sm" onClick={s.closeShow}><Icon n="arrow-left" c="icon-sm" /> Other podcasts</button>}
+      <div className={`found${s.hits || isBook(show) ? ' pick' : ''}`}>
+        <Pic url={show.art} title={title} />
+        <span className="fd-main"><span className="list-title" title={title}>{title}</span><span className="list-sub">{showLine(show)}</span></span>
+        {(s.hits || isBook(show)) && <span className="fd-acts">
+          {s.hits && <button className="btn btn-sm" onClick={s.closeShow}><Icon n="arrow-left" c="icon-sm" /> Other podcasts</button>}
+          {isBook(show) && <button className="btn btn-sm" onClick={() => s.takeWhole(show)}><Icon n="arrow-left" c="icon-sm" /> Whole book</button>}
+        </span>}
       </div>
       <div className="eps">
         <label className="eps-find"><Icon n="search" c="icon-sm" /><input ref={box} placeholder={what} aria-label={what} autoComplete="off" spellCheck={false} value={s.find} onChange={(e) => s.setFind(e.target.value)} />
@@ -98,7 +103,7 @@ export function Episodes({ s }: { s: Source }) {
           <ul className="eps-list scrolls thin-scroll" aria-label={partWord(show, 2)}>
             {listed.map((e) => <Row key={show.episodes.indexOf(e)} e={e} on={ticked.has(e)} have={have.has(e.url)} find={find} tick={tick} />)}
           </ul>
-        ) : <p className="eps-none">No {partWord(show, 1)} of {show.title} has “{find.trim()}” in its title.</p>}
+        ) : <p className="eps-none">No {partWord(show, 1)} of {title} has “{find.trim()}” in its title.</p>}
       </div>
     </>
   );

@@ -5,10 +5,14 @@ import type { Doc, Runs } from '../reader/domain/page';
 export type Chapter = { title: string; start: number };
 /** A bookmark or a highlight (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none. */
 export type Mark = { id: string; kind: 'bookmark' | 'highlight'; t0: number; t1: number; label: string; note: string; text: string; made: number };
+/** One file of a book that comes as one per chapter. */
+export type Part = { title: string; url: string; ext: string; duration: number };
 export type Voice = { name: string; color: string; secs: number; sample: number; mergedInto: number | null };
 export type Status = 'downloading' | 'waiting' | 'transcribing' | 'ready' | 'failed';
 export type Book = {
   id: string; title: string; author: string; site: string; source: string; audio: string; textFile: string;
+  /** the files it was put together from (src-tauri/src/parts.rs); a book that is one file has none */
+  parts?: Part[];
   duration: number; chapters: Chapter[]; language: string; findSpeakers: boolean; waitAll: boolean;
   status: Status; error: string; progress: number; transcribedTo: number; voices: Voice[];
   showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
@@ -38,8 +42,8 @@ export type Tool = { version: string; own: boolean };
 export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[]; show: Show | null };
 /** A podcast show and one episode of it (src-tauri/src/feed.rs). date: as the feed writes it, or ''; duration 0 = not told; ext: the audio's type. */
 export type Episode = { title: string; url: string; ext: string; date: string; duration: number; art: string };
-/** serial: told from the first episode on; find: the link was to this episode */
-export type Show = { title: string; author: string; art: string; serial: boolean; find: string; episodes: Episode[] };
+/** url: its feed; serial: told from the first episode on; find: the link was to this episode */
+export type Show = { url: string; title: string; author: string; art: string; serial: boolean; find: string; episodes: Episode[] };
 /** A show in Apple's podcast list; url is its feed. */
 export type ShowHit = { title: string; author: string; count: number; art: string; url: string };
 /** In phase 'game', note is the game's name. */
@@ -58,6 +62,8 @@ export type NewBook = {
   textFile: string; language: string; findSpeakers: boolean; waitAll: boolean;
   /** a podcast episode's audio type and picture */
   ext?: string; art?: string;
+  /** a book in many files, put together into one; source is then its feed */
+  parts?: Part[];
 };
 export type BookPatch = Partial<{
   voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number;
