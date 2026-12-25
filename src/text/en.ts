@@ -421,6 +421,7 @@ export const en = {
     here: ['On this phone.', ' Your books and your place in each are in ', ', which your PC and this phone share. Your look and choices stay in the app.'],
     online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. On the phone it goes online only for a dictionary, when you ask for one (GitHub). Words you look up stay on this phone.'],
     dict: (mb: number) => `On this phone, ${mb} MB`,
+    noAudio: 'This book’s audio isn’t on the phone yet. Once the folder is in step with your PC, press Play.',
   },
   // next
 };

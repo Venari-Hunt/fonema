@@ -416,6 +416,7 @@ export const pt: Text = {
     here: ['Neste celular.', ' Seus livros e o seu lugar em cada um ficam em ', ', que o PC e este celular dividem. Sua aparência e suas escolhas ficam no app.'],
     online: ['Na internet.', ' O Fonema não tem conta nem rastreamento, e nunca envia seus livros. No celular, ele só usa a internet para baixar um dicionário, quando você pede (GitHub). As palavras que você procura ficam neste celular.'],
     dict: (mb) => `Neste celular, ${mb} MB`,
+    noAudio: 'O áudio deste livro ainda não está no celular. Quando a pasta estiver igual à do PC, aperte Tocar.',
   },
   // next
 };

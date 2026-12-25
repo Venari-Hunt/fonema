@@ -23,6 +23,7 @@ The app ends when it is swiped away from the recent apps, and Back on the librar
 ## How it is checked
 
 - `npm run mock` with `?phone` and a phone's window (`docs/mock.md`): every screen, with a page's `<audio>` for the service.
-- The workflow "Phone" (`.github/workflows/phone.yml`) builds the app on every push to the branch and runs `scripts/phone.mjs` in an emulator: a book of 100,000 words, the glow against the player's own time, a jump, the screen off, the place files both ways, the sleep timer, Back, a real long press. Its pictures are an artifact of the run.
+- The workflow "Phone" (`.github/workflows/phone.yml`) builds the app on every push to the branch and runs `scripts/phone.mjs` in an emulator: a book of 100,000 words, the glow against the player's own time, a jump, the screen off, the place files both ways, the sleep timer, Back, a real long press, swiped away, a book before its audio. Its pictures are an artifact of the run.
+- The same workflow leaves the package for a real phone (artifact `fonema-trial`, signed with a key made for that run: a newer one asks to remove the older first). It is shrunk, which can break what a debug build does well, so its twin for the emulator is tried as a hand would (`scripts/phone-release.mjs`).
 - This PC has no Android tools. `src-tauri/gen/android` was made on GitHub and is kept in the repo with our changes: never run `tauri android init` over it.
 - An emulator says nothing about smoothness, Bluetooth delay, battery or how it feels in a hand: that is the owner's phone, and only after asking.

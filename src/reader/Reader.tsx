@@ -398,6 +398,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   useEffect(() => {
     if (!far) return;
     far.onSleeping = phoneSleeping;
+    // the text of a book can come through the shared folder long before its audio
+    far.addEventListener('error', () => setNote(T.phone.noAudio));
+    far.addEventListener('play', () => setNote(''));
     return () => far.close();
   }, [far]);
 

@@ -87,7 +87,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   fun load(invoke: Invoke) {
     val a = invoke.parseArgs(LoadArgs::class.java)
     withPlayer { p ->
-      PlaybackService.placeFile = ""
+      PlaybackService.placeFile = ""; PlaybackService.book = ""
       p.stop()
       val about = MediaMetadata.Builder().setTitle(a.title).setArtist(a.author)
       if (a.cover.isNotEmpty()) about.setArtworkUri(Uri.fromFile(File(a.cover)))
@@ -102,6 +102,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       p.playWhenReady = false
       p.prepare()
       PlaybackService.after = a.after
+      PlaybackService.book = a.path
       PlaybackService.placeFile = a.placeFile
       invoke.resolve(state(p))
     }
@@ -132,8 +133,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   /** Closes the book: the notification goes, and nothing writes its place any more. */
   @Command
   fun close(invoke: Invoke) = withPlayer { p ->
-    if (p.currentMediaItem != null) PlaybackService.writePlace(p.currentPosition)
-    PlaybackService.placeFile = ""
+    if (p.currentMediaItem?.mediaId == PlaybackService.book) PlaybackService.writePlace(p.currentPosition)
+    PlaybackService.placeFile = ""; PlaybackService.book = ""
     PlaybackService.sleepAt = 0; PlaybackService.sleepAtPlace = -1
     p.stop(); p.clearMediaItems()
     invoke.resolve()

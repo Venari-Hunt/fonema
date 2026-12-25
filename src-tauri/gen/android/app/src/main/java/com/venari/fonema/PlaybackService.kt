@@ -24,6 +24,8 @@ class PlaybackService : MediaSessionService() {
   companion object {
     /** Where the place in the open book is written; empty = no book. */
     @Volatile var placeFile = ""
+    /** Its mediaId: the player may still be on the book before it when that one's last pause is told. */
+    @Volatile var book = ""
     /** SystemClock.elapsedRealtime() the sleep timer ends at, 0 = none; and the place in the book it ends at, or -1. */
     @Volatile var sleepAt = 0L
     @Volatile var sleepAtPlace = -1L
@@ -60,11 +62,13 @@ class PlaybackService : MediaSessionService() {
     override fun run() {
       val p = session?.player ?: return
       val now = SystemClock.elapsedRealtime()
-      if (p.isPlaying && now - written > WRITE) { written = now; writePlace(p.currentPosition) }
+      if (p.isPlaying && now - written > WRITE) { written = now; note(p) }
       sleep(p, now)
       main.postDelayed(this, 250)
     }
   }
+
+  private fun note(p: Player) { if (p.currentMediaItem?.mediaId == book) writePlace(p.currentPosition) }
 
   private fun sleep(p: Player, now: Long) {
     val left = when {
@@ -80,11 +84,11 @@ class PlaybackService : MediaSessionService() {
     sleepAt = 0; sleepAtPlace = -1
     // it ran out during a pause: there is nothing to stop, and the place stays
     if (!p.playWhenReady) { p.volume = volume; return }
+    // the pause and the way back each write the place (the listener below)
     p.pause()
     // what was heard while falling asleep is heard again; the end of a chapter stays the end of it
     if (sleepFades && byTime) p.seekTo(maxOf(0, p.currentPosition - BACK))
     p.volume = volume
-    writePlace(p.currentPosition)
   }
 
   override fun onCreate() {
@@ -97,7 +101,11 @@ class PlaybackService : MediaSessionService() {
       .setSeekForwardIncrementMs(15_000)
       .build()
     player.addListener(object : Player.Listener {
-      override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying && player.currentMediaItem != null) writePlace(player.currentPosition) }
+      override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) note(player) }
+      // moved from the lock screen during a pause: the page sleeps and can't write it
+      override fun onPositionDiscontinuity(from: Player.PositionInfo, to: Player.PositionInfo, reason: Int) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK && !player.isPlaying) note(player)
+      }
     })
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
@@ -115,9 +123,10 @@ class PlaybackService : MediaSessionService() {
    * (tauri#15671), so nothing may keep it alive.
    */
   override fun onTaskRemoved(rootIntent: Intent?) {
-    session?.player?.let { if (it.currentMediaItem != null) writePlace(it.currentPosition); it.pause() }
+    session?.player?.let { note(it); it.pause() }
     stopSelf()
-    main.postDelayed({ exitProcess(0) }, 300)
+    // not `main`: onDestroy empties it, and that comes first
+    Handler(Looper.getMainLooper()).postDelayed({ exitProcess(0) }, 300)
   }
 
   override fun onDestroy() {

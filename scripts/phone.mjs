@@ -3,7 +3,7 @@
 // goes on with an emulator.
 // node scripts/phone.mjs <app.apk> [folder for screenshots]   (about 3 min, adb and FFmpeg on the PATH)
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -234,6 +234,53 @@ await sleep(2000);
 await connect();
 ok('it comes back whole', await run('document.querySelector(".s-lib-app")?.innerText.length > 40'));
 picture('8-back');
+
+// ---- swiped away from the recent apps while it plays: the place is kept, and it starts whole again
+const openBook = async (title) => {
+  await run(`[...document.querySelectorAll('.s-bk')].find((e) => e.querySelector('b').textContent === ${JSON.stringify(title)}).click()`);
+  return until(`${title} opens`, 'document.querySelector(".page-r .w") && !document.querySelector(".s-key.go").disabled');
+};
+await openBook('A long test book');
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|seek", { to: 7000 })');
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|play")');
+await sleep(3000);
+const old = sh(`pidof ${APP}`);
+sh('input keyevent 3');
+await sleep(500);
+const task = sh('am stack list').match(/taskId=(\d+): com\.venari\.fonema/)?.[1];
+ok('its card is among the recent apps', !!task);
+sh(`am stack remove ${task}`);
+await sleep(2500);
+let still = '';
+try { still = sh(`pidof ${APP}`); } catch { /* none: pidof says so with an error */ }
+ok('swiped away, it ends', still !== old, still || 'gone');
+const kept = placeOf();
+ok('with its place', !!kept && kept.position > 7001 && kept.position < 7015, kept ?? 'no file');
+// a second book whose audio the shared folder has not brought yet
+const LATE = '/sdcard/Fonema/late-book';
+sh(`mkdir -p ${LATE}`);
+{ const b = JSON.parse(readFileSync(join(dir, 'book.json'), 'utf8')), f = join(out, 'late.json'); writeFileSync(f, JSON.stringify({ ...b, id: 'late-book', title: 'A late book', createdAt: 0 })); adb('push', f, `${LATE}/book.json`); }
+sh(`cp ${DIR}/words.json ${LATE}/words.json`);
+start();
+await connect();
+await until('the library after that', 'document.querySelector(".s-bk")');
+await openBook('A long test book');
+await sleep(800);
+s = await player();
+ok('and opens there again', !!kept && Math.abs(s.position - kept.position) < 1, s.position);
+await back();
+
+// ---- a book before its audio
+await openBook('A late book');
+await until('it says that the audio is not here', 'document.querySelector(".lib-toast")?.textContent.includes("on the phone yet")');
+picture('9-no-audio');
+sh(`cp ${DIR}/audio.opus ${LATE}/audio.opus`);
+await tap('.s-key.go');
+await sleep(2500);
+s = await player();
+ok('and plays once it is', s.playing && s.position > 0.5 && !(await run('!!document.querySelector(".lib-toast")')), s);
+ok('each book has its own place', Math.abs((placeOf()?.position ?? 0) - kept.position) < 1, placeOf() ?? 'no file');
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|pause")');
 
 const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
 ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');
