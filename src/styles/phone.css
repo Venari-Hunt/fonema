@@ -63,6 +63,7 @@ html[data-phone] .lines { --step: 14px; }
 html[data-phone] .lines :is(.ln, .voice) { grid-template-columns: minmax(0, 1fr); }
 html[data-phone] .lines .gut, html[data-phone] .lines .voice > span:first-child { display: none; }
 html[data-phone] .stark .mk-note { grid-column: 1; }
+html[data-phone]:not([data-layout="book"]) .lines .said-k { padding-inline-start: var(--space-md); }
 html[data-phone] .stark .ch-title { font-size: 30px; line-height: 34px; }
 html[data-phone] .rsvp-top { width: calc(100% - 32px); }
 
@@ -103,7 +104,9 @@ html[data-phone] .ed-body { padding-inline: 16px; }
 /* menus and messages */
 html[data-phone] .menu.floating { min-width: 220px; }
 html[data-phone] .menu.floating :is(.menu-item, [role="menuitem"]) { min-height: 48px; font-size: 15px; }
-html[data-phone] .toast.lib-toast { left: 16px; right: 16px; width: auto; max-width: none; }
+html[data-phone] .toast.lib-toast { left: 16px; right: 16px; bottom: 164px; translate: none; width: auto; max-width: none; padding-left: 16px; }
+html[data-phone] :is(.s-lib-app, .s-set-app) .toast.lib-toast, html[data-phone] [data-screen="read"] .toast.lib-toast { bottom: 80px; }
+html[data-phone] .toast-close { width: 48px; height: 48px; }
 
 /* player: where you are, speed and what is left in one row, the keys under it, big enough for a half-asleep thumb */
 html[data-phone] .stark .s-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 16px 28px; }

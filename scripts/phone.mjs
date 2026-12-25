@@ -1,0 +1,231 @@
+// The Android app in an emulator (docs/phone.md, .github/workflows/phone.yml): a book of 100,000 words, the glow against the
+// phone's own player, the screen off, the place files, the Back button and a real long press. Never the owner's phone: it only
+// goes on with an emulator.
+// node scripts/phone.mjs <app.apk> [folder for screenshots]   (about 3 min, adb and FFmpeg on the PATH)
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const [apk, out = mkdtempSync(join(tmpdir(), 'fonema-phone-'))] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const APP = 'com.venari.fonema', BOOK = 'long-test-book', DIR = `/sdcard/Fonema/${BOOK}`;
+const WORDS = 100_000, EACH = 0.25;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6 }).trim();
+const sh = (cmd) => adb('shell', cmd);
+if (sh('getprop ro.kernel.qemu') !== '1' && sh('getprop ro.boot.qemu') !== '1') throw new Error('This only runs in an emulator.');
+
+let failed = 0;
+const ok = (what, good, more = '') => { if (!good) failed++; console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${more === '' ? '' : ` · ${typeof more === 'string' ? more : JSON.stringify(more)}`}`); };
+const picture = (name) => writeFileSync(join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
+
+// ---- a book with a known word every quarter of a second
+const make = () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'fonema-book-')), BOOK);
+  mkdirSync(dir);
+  const some = 'the river kept its slow way past houses and small boats while people talked about weather bread letters music'.split(' ');
+  const words = Array.from({ length: WORDS }, (_, i) => [some[(i * 7 + (i >> 4)) % some.length] + (i % 12 === 11 ? '.' : i % 12 === 5 ? ',' : ''), +(i * EACH).toFixed(2), +(i * EACH + 0.2).toFixed(2), 0]);
+  const duration = WORDS * EACH;
+  writeFileSync(join(dir, 'words.json'), JSON.stringify(words));
+  writeFileSync(join(dir, 'book.json'), JSON.stringify({
+    id: BOOK, title: 'A long test book', author: 'Fonema', audio: 'audio.opus', cover: 'cover.png', duration, language: 'en', status: 'ready', progress: 1, transcribedTo: duration, gapsTo: duration,
+    chapters: Array.from({ length: 20 }, (_, i) => ({ title: `Chapter ${i + 1}`, start: (i * duration) / 20 })), voices: [{ name: '', color: 'info', secs: duration, sample: 1, mergedInto: null }], showNames: 'change', firstOpened: true, createdAt: 1, marks: [],
+  }));
+  const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', ...a]);
+  ff('-i', 'anullsrc=r=8000:cl=mono', '-t', String(duration), '-c:a', 'libopus', '-b:a', '6k', '-application', 'voip', join(dir, 'audio.opus'));
+  ff('-i', 'color=c=orange:s=300x450', '-frames:v', '1', join(dir, 'cover.png'));
+  return dir;
+};
+
+// ---- the page, over DevTools
+let ws, id = 0;
+const pending = new Map();
+const send = (method, params = {}) => new Promise((done, fail) => {
+  const n = ++id;
+  const late = setTimeout(() => { pending.delete(n); fail(new Error(`${method}: no answer`)); }, 20_000);
+  pending.set(n, (d) => { clearTimeout(late); done(d); });
+  ws.send(JSON.stringify({ id: n, method, params }));
+});
+const run = async (js) => { const r = await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'error in the page'); return r.result?.result?.value; };
+const until = async (what, js, ms = 15_000) => {
+  const t = Date.now();
+  for (;;) {
+    const v = await run(js).catch(() => null);
+    if (v) return Date.now() - t;
+    if (Date.now() - t > ms) { ok(what, false, `not within ${ms} ms`); return -1; }
+    await sleep(100);
+  }
+};
+const connect = async () => {
+  ws?.close();
+  for (let i = 0; i < 100; i++) {
+    try {
+      const pid = sh(`pidof ${APP}`);
+      adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+      const page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page');
+      if (page) {
+        ws = new WebSocket(page.webSocketDebuggerUrl);
+        await new Promise((r, no) => { ws.addEventListener('open', r, { once: true }); ws.addEventListener('error', no, { once: true }); });
+        ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); pending.get(d.id)?.(d); pending.delete(d.id); });
+        return;
+      }
+    } catch { /* starting */ }
+    await sleep(300);
+  }
+  throw new Error('The page did not start.');
+};
+const start = () => sh(`am start -n ${APP}/.MainActivity`);
+const back = async () => { sh('input keyevent 4'); await sleep(700); };
+const tap = async (css) => {
+  const at = await run(`(() => { const e = document.querySelector(${JSON.stringify(css)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  if (!at) { ok(`tap ${css}`, false, 'not on screen'); return; }
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at[0], y: at[1] }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(300);
+};
+const player = () => run('window.__TAURI_INTERNALS__.invoke("plugin:phone|state")');
+const placeOf = () => { try { return JSON.parse(sh(`cat ${DIR}/place.phone-*.player.json`)); } catch { return null; } };
+/** the lit word against the player, a few times: how many seconds apart */
+const glow = async () => {
+  const off = [];
+  for (let i = 0; i < 12; i++) {
+    const [word, at] = await run(`(async () => { const s = await window.__TAURI_INTERNALS__.invoke('plugin:phone|state'); const e = document.querySelector('.page-r .w.cw'); return [e ? +e.dataset.i : -1, s.position]; })()`);
+    off.push(word < 0 ? 99 : word * EACH + EACH / 2 - at);
+    await sleep(170);
+  }
+  return off.sort((a, b) => a - b)[6];
+};
+
+console.time('book'); const dir = make(); console.timeEnd('book');
+adb('install', '-r', '-g', apk);
+sh('settings put system screen_off_timeout 600000');
+start();
+await connect();
+
+// ---- before the folder is open to it
+await until('first screen', 'document.querySelector(".ph-start .btn-primary")');
+await sleep(500);
+picture('1-first');
+ok('asks for the books folder first', await run('!!document.querySelector(".ph-start")'));
+sh('mkdir -p /sdcard/Fonema');
+adb('push', dir, '/sdcard/Fonema/');
+sh(`appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`);
+sh(`am force-stop ${APP}`);
+start();
+await connect();
+
+// ---- library
+await until('the library', 'document.querySelector(".s-bk")');
+await sleep(1200);
+picture('2-library');
+ok('the book is there', await run('document.querySelector(".s-bk b").textContent') === 'A long test book');
+ok('its cover loads from the folder', await run('[...document.querySelectorAll("img.cover")].some((i) => i.naturalWidth > 0)'));
+ok('nothing is wider than the screen', await run('document.documentElement.scrollWidth <= innerWidth'), await run('[innerWidth, innerHeight, devicePixelRatio, navigator.userAgent.match(/Chrome.\\d+/)[0]]'));
+
+// ---- reader
+await tap('.s-bk');
+const opened = await until('the words', 'document.querySelector(".page-r .w") && !document.querySelector(".s-key.go").disabled');
+ok('100,000 words open', opened >= 0 && opened < 6000, `${opened} ms`);
+await sleep(800);
+picture('3-reader');
+await tap('.s-key.go');
+await sleep(3000);
+let s = await player();
+ok('it plays', s.playing && s.position > 0.5, s);
+let off = await glow();
+ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
+picture('4-playing');
+const frames = await run(`new Promise((done) => { const all = []; let was = performance.now(); const f = (t) => { all.push(t - was); was = t; if (all.length < 240) requestAnimationFrame(f); else { all.sort((a, b) => a - b); done({ median: Math.round(all[120]), p95: Math.round(all[228]), worst: Math.round(all[239]) }); } }; requestAnimationFrame(f); })`);
+// the emulator draws with the processor: this catches a page that hangs, not one that is less than smooth
+ok('it keeps drawing', frames.p95 < 120, { ms: frames });
+
+// ---- a jump by the progress line, 60% into the book
+await run(`(() => { const e = document.querySelector('.s-scrub'), r = e.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.x + r.width * 0.6, clientY: r.y + 2, pointerId: 1, isPrimary: true, button: 0 })); return 1; })()`);
+await sleep(2500);
+s = await player();
+ok('the progress line jumps', Math.abs(s.position / (WORDS * EACH) - 0.6) < 0.02, `${s.position.toFixed(0)} s`);
+off = await glow();
+ok('and the glow is there with it', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
+
+// ---- screen off: the voice and the place go on
+const before = (await player()).position;
+sh('input keyevent 223');
+await sleep(9000);
+const session = sh('dumpsys media_session');
+ok('it plays with the screen off', new RegExp(`${APP}[\\s\\S]*?state=(PLAYING|3|PlaybackState \\{state=(PLAYING|3))`).test(session));
+ok('the lock screen knows the book', /A long test book/.test(session));
+sh('input keyevent 224');
+sh('wm dismiss-keyguard');
+await sleep(2500);
+s = await player();
+ok('the voice went on', s.position - before > 9, `${(s.position - before).toFixed(1)} s in about 11`);
+off = await glow();
+ok('the glow caught up', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
+
+// ---- pause writes the place; the PC's newer one is taken
+await run('document.querySelector(".app").classList.contains("awake") ? 1 : 0');
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|pause")');
+await sleep(800);
+s = await player();
+const place = placeOf();
+ok('a pause writes the place', !!place && Math.abs(place.position - s.position) < 1, place ?? 'no file');
+const pc = join(out, 'place.pc-abc123.json');
+writeFileSync(pc, JSON.stringify({ position: 1000, at: Date.now() + 5000, openedAt: 1 }));
+sh('input keyevent 3');
+adb('push', pc, `${DIR}/place.pc-abc123.json`);
+await sleep(1000);
+start();
+await sleep(2500);
+s = await player();
+ok('the place from the PC is taken', Math.abs(s.position - 1000) < 2, s.position);
+picture('5-from-pc');
+
+// ---- sleep timer in the service
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|play")');
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|sleep", { after: 3, fade: false })');
+await sleep(4500);
+ok('the sleep timer stops it', !(await player()).playing);
+
+// ---- a real long press: the word's menu, without Android's own selection over it
+const [w, h] = sh('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number);
+await run(`(() => { window.at = null; addEventListener('pointerdown', (e) => { window.at = [e.clientX, e.clientY]; }, { once: true, capture: true }); for (const t of ['click', 'touchstart']) addEventListener(t, (e) => { e.stopPropagation(); }, { once: true, capture: true }); return 1; })()`);
+sh(`input tap ${w >> 1} ${h >> 1}`);
+await sleep(600);
+const seen = await run('window.at'), dpr = await run('devicePixelRatio');
+ok('a touch reaches the page', !!seen);
+if (seen) {
+  const dx = (w >> 1) - seen[0] * dpr, dy = (h >> 1) - seen[1] * dpr;
+  ok('the page starts under the status bar', dy > 10, `${Math.round(dy)} px`);
+  const word = await run(`(() => { const r = [...document.querySelectorAll('.page-r .w')].map((e) => e.getBoundingClientRect()).find((r) => r.top > innerHeight * 0.3 && r.bottom < innerHeight * 0.7 && r.width > 20); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  const [x, y] = [Math.round(word[0] * dpr + dx), Math.round(word[1] * dpr + dy)];
+  sh(`input swipe ${x} ${y} ${x} ${y} 900`);
+  await sleep(700);
+  ok('a long press opens the menu', await run('!!document.querySelector(".menu.floating")'));
+  picture('6-long-press');
+  await back();
+  ok('Back closes it', await run('!document.querySelector(".menu.floating") && !!document.querySelector(".s-reader")'));
+}
+
+// ---- Back: a sheet, the reader, the app
+await run('document.querySelector("[aria-label=\'Reading look\']").click()');
+await sleep(500);
+ok('the look opens', await run('!!document.querySelector(".look-panel")'));
+picture('7-look');
+await back();
+ok('Back closes the look', await run('!document.querySelector(".look-panel") && !!document.querySelector(".s-reader")'));
+await back();
+ok('Back leaves the book', await run('!!document.querySelector(".s-lib-app")'));
+await back();
+ok('Back leaves the app', !/topResumedActivity[^\n]*com\.venari\.fonema/.test(sh('dumpsys activity activities')));
+start();
+await sleep(2000);
+await connect();
+ok('it comes back whole', await run('document.querySelector(".s-lib-app")?.innerText.length > 40'));
+picture('8-back');
+
+const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
+ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');
+ws.close();
+console.log(failed ? `${failed} failed · pictures in ${out}` : `all ok · pictures in ${out}`);
+process.exit(failed ? 1 : 0);
