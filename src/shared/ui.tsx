@@ -72,7 +72,6 @@ export const Arc = ({ sm }: { sm?: boolean }) => <span className={`arc${sm ? ' s
 /** The window's own title bar (the app draws it: decorations are off). The three caps are minimize, maximize, close. */
 export function TitleBar() {
   const w = getCurrentWindow();
-  const full = useFullscreen();
   const [max, setMax] = useState(false);
   useEffect(() => {
     const sync = () => { w.isMaximized().then(setMax); };
@@ -86,7 +85,6 @@ export function TitleBar() {
       <span data-tauri-drag-region></span>
       <div className="title-bar-end">
         <span className="caps">
-          <button className="cap" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen (F11)' : 'Full screen (F11)'} onClick={toggleFullscreen}>{full ? '\uE73F' : '\uE740'}</button>
           <button className="cap" aria-label="Minimize" onClick={() => w.minimize()}>{'\uE921'}</button>
           <button className="cap" aria-label={max ? 'Restore' : 'Maximize'} onClick={() => w.toggleMaximize()}>{max ? '\uE923' : '\uE922'}</button>
           <button className="cap close" aria-label="Close" onClick={() => w.close()}>{'\uE8BB'}</button>
@@ -107,13 +105,21 @@ export const Nav = ({ items, label }: { items: NavItem[]; label: string }) => (
   </nav>
 );
 
-/** The Stark top row: logo, nav, then whatever the screen puts on the right. */
+/** Full screen, in and out: at the end of every screen's top row, so it is also there once the title bar is gone. */
+function FullButton() {
+  const full = useFullscreen();
+  const name = full ? 'Leave full screen' : 'Full screen';
+  return <button className="btn btn-ghost btn-sm btn-icon" aria-label={name} title={`${name} (F11)`} onClick={toggleFullscreen}><Icon n={full ? 'corners-in' : 'corners-out'} /></button>;
+}
+
+/** The Stark top row: logo, nav, whatever the screen puts on the right, and full screen. */
 export const Top = ({ nav, children }: { nav: NavItem[]; children?: ReactNode }) => (
   <header className="s-top bar">
     <span className="s-logo" aria-hidden="true"><i></i>FONEMA</span>
     <Nav items={nav} label="Screens" />
     <span className="grow"></span>
     {children}
+    <FullButton />
   </header>
 );
 

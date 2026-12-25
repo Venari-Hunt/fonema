@@ -362,5 +362,3 @@ html[data-rail="off"][data-sidepanel="off"] .stark .work { grid-template-columns
 /* Back to now floats over the text, so it gets a solid face: a see-through one let the words show through and it got lost on
    Sepia and Paper (Dudu, 2026-12-22) */
 .btn.back-now { --btn-bg: color-mix(in srgb, var(--color-text) 11%, var(--color-void)); }
-/* the Reading look panel ends above the player and scrolls (it ran under the player, and off a 1280×800 window) */
-.stark .look:not(.find) { max-height: calc(100vh - var(--title-bar-h) - 64px - 104px - 16px); overflow-y: auto; }

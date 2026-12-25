@@ -977,9 +977,9 @@ input[type="range"].range:disabled { opacity: var(--state-disabled-content); cur
 }
 
 /* Window title bar, for desktop apps that draw their own (Electron titleBarOverlay, a PWA's window-controls-overlay). The whole strip drags the window;
-   the OS draws minimize / maximize / close over the right end, so the third column stays free for them (--title-bar-caption-w: 184 px, Fonema's four buttons: full screen, minimize, maximize, close).
+   the OS draws minimize / maximize / close over the right end, so the third column stays free for them (--title-bar-caption-w: 138 px, Fonema's three buttons: minimize, maximize, close).
    Name left, one centered slot (Noctívago: the preset pill). Controls inside opt out of dragging. Sits above dialogs so the window still moves. */
-:root { --title-bar-h: 48px; --title-bar-caption-w: 184px; }
+:root { --title-bar-h: 48px; --title-bar-caption-w: 138px; }
 /* full screen (shared/fullscreen.ts): the title bar folds to nothing; its grid row goes with it */
 html[data-fs="on"] { --title-bar-h: 0px; }
 html[data-fs="on"] .title-bar { height: 0; overflow: hidden; visibility: hidden; }

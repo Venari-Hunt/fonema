@@ -10,6 +10,7 @@ import './styles/marks.css';
 import './styles/bookpage.css';
 import './styles/said.css';
 import './styles/voices.css';
+import './styles/look.css';
 import './styles/big.css';
 import './styles/notes.css';
 import sprite from './styles/sprite.svg?raw';

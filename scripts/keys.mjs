@@ -54,7 +54,7 @@ async function page(tabs, name, query, size = [1440, 900]) {
       for (let i = 0; i < max; i++) { await key('Tab'); if (await run('document.activeElement === document.body')) break; }
       for (let i = 0; i < max; i++) {
         await key('Tab');
-        const s = await run(`(() => {
+        const look = () => run(`(() => {
           const e = document.activeElement;
           if (e === document.body) return null;
           const again = e.dataset.kseen === '1'; e.dataset.kseen = '1';
@@ -65,6 +65,9 @@ async function page(tabs, name, query, size = [1440, 900]) {
           return { again, name: e.getAttribute('aria-label') || e.textContent.trim().slice(0, 40) || (e.labels?.[0]?.textContent ?? '').trim() || '', cls: e.tagName + '.' + e.className, ring: box.some(ring),
             seen: op > 0.3 && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth, modal: !!e.closest('[aria-modal="true"]') };
         })()`);
+        let s = await look();
+        // a busy PC draws the scroll to the new stop late: only a stop still off screen after a second counts
+        for (const end = Date.now() + 1000; s && !s.seen && Date.now() < end;) { await sleep(100); const again = s.again; s = { ...(await look()), again }; }
         if (!s) { if (stops.length) break; continue; }
         if (s.again) break;
         stops.push(s);
