@@ -4,7 +4,13 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
+  companion object {
+    /** This process has had a window. */
+    @Volatile var opened = false
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    opened = true
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
   }

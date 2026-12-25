@@ -157,7 +157,10 @@ await run(LOOP);
 const slower = ((await work()).TaskDuration - w2.TaskDuration) / LOOP_PC;
 const each = Object.fromEntries(['Script', 'Layout', 'RecalcStyle'].map((k) => [k, +(((w1[`${k}Duration`] - w0[`${k}Duration`]) / 5 / slower) * 1000).toFixed(1)]));
 ok('the page has little to do while it plays', Object.values(each).reduce((a, b) => a + b) < 200, { msASecond: each, frames: drawn, timesSlowerThanThePC: +slower.toFixed(1) });
-const frames = await run(`new Promise((done) => { const all = []; let was = performance.now(); const f = (t) => { all.push(t - was); was = t; if (all.length < 60) requestAnimationFrame(f); else { all.sort((a, b) => a - b); done({ median: Math.round(all[30]), worst: Math.round(all[59]) }); } }; requestAnimationFrame(f); })`);
+const draws = () => run(`new Promise((done) => { const all = []; let was = performance.now(); const f = (t) => { all.push(t - was); was = t; if (all.length < 60) requestAnimationFrame(f); else { all.sort((a, b) => a - b); done({ median: Math.round(all[30]), worst: Math.round(all[59]) }); } }; requestAnimationFrame(f); })`);
+// GitHub's machine stops for a second now and then: a page that stalls by itself does it twice
+let frames = await draws();
+if (frames.worst >= 1000) frames = await draws();
 ok('it keeps drawing', frames.worst < 1000, { ms: frames });
 
 // ---- a jump by the progress line, 60% into the book
@@ -290,7 +293,24 @@ await sleep(2500);
 s = await player();
 ok('and plays once it is', s.playing && s.position > 0.5 && !(await run('!!document.querySelector(".lib-toast")')), s);
 ok('each book has its own place', Math.abs((placeOf()?.position ?? 0) - kept.position) < 1, placeOf() ?? 'no file');
-await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|pause")');
+
+// ---- swiped away while it plays and opened again at once: Android may start the player by itself in between
+for (const wait of [1200, 2200]) {
+  await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|play")');
+  await sleep(500);
+  sh('input keyevent 3');
+  await sleep(500);
+  sh(`am stack remove ${sh('am stack list').match(/taskId=(\d+): com\.venari\.fonema/)?.[1]}`);
+  await sleep(wait);
+  start();
+  await sleep(5000);
+  try { await connect(); } catch { /* it closed: said below */ }
+  const whole = await run('document.querySelector(".s-lib-app")?.innerText.length > 40').catch(() => false);
+  ok(`opened again ${wait} ms after, it stays`, whole);
+  if (!whole) { start(); await connect(); }
+  await until('the library again', 'document.querySelector(".s-bk")');
+  await openBook('A long test book');
+}
 
 const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
 ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');

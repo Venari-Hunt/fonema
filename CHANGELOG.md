@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-25
 
+- Fonema for Android, first trial: plays and reads the books your PC made, also with the screen off, with the lock-screen controls and the sleep timer. The books come through a folder that Syncthing keeps the same on both (docs/phone.md). It is not in a store yet.
+- Your place follows you between the PC and the phone: each writes its own beside the book, and the newest wins. Coming back to a paused book that went on elsewhere goes there, and says so with a way back.
 - Fixed: while a long book opened, the page said “Getting the first minutes ready” although it was finished. An audio with no words in it says so now.
 - Fixed: a book's folder copied by hand counted as the first book, so removing or changing the copy did it to the original. The copy is a book of its own now.
 - Settings that can't be read at start are waited for, and kept beside the new ones (`settings.unread.json`) instead of being saved over.

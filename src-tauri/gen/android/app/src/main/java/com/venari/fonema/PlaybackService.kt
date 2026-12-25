@@ -1,5 +1,6 @@
 package com.venari.fonema
 
+import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
@@ -127,10 +128,16 @@ class PlaybackService : MediaSessionService() {
   /**
    * Swiped away from the recent apps: it ends. A process that outlives its window comes back with an empty page
    * (tauri#15671), so nothing may keep it alive.
+   *
+   * Often the process is gone before this is heard. Android then starts the player again by itself, a second or two later, only
+   * to tell it: by then the app may be open again, and that window must stay.
    */
   override fun onTaskRemoved(rootIntent: Intent?) {
+    if (getSystemService(ActivityManager::class.java).appTasks.isNotEmpty()) return
     session?.player?.let { note(it); it.pause() }
     stopSelf()
+    // started for this alone: no window was ever here to leave an empty page, and one may be about to open
+    if (!MainActivity.opened) return
     // not `main`: onDestroy empties it, and that comes first
     Handler(Looper.getMainLooper()).postDelayed({ exitProcess(0) }, 300)
   }

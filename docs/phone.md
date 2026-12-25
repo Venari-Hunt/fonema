@@ -1,6 +1,6 @@
 # The Android app
 
-The same app as the PC's, in Tauri's Android shell: it plays and reads books the PC made, and never transcribes. State 2026-12-25: on the branch `feat/android`, tried in an emulator only; not released, no store.
+The same app as the PC's, in Tauri's Android shell: it plays and reads books the PC made, and never transcribes. State 2026-12-25: tried in an emulator and, as a trial, on one real phone; no store.
 
 ## Books come through a shared folder
 
@@ -14,7 +14,7 @@ The same app as the PC's, in Tauri's Android shell: it plays and reads books the
 
 A web page sleeps when the screen goes off, so the sound is not an `<audio>` there. `PlaybackService.kt` (Media3) plays the file, holds the lock-screen controls, writes the place every 30 s and at each pause, and runs the sleep timer. `PhonePlugin.kt` is the bridge, and `PhoneSound` (`src/shared/phone.ts`) stands where the reader has an `<audio>`: between the service's answers it counts the time itself, frame by frame, and a small difference is drawn closer instead of jumped.
 
-The app ends when it is swiped away from the recent apps, and Back on the library puts it behind the others instead of closing the window: a process that outlives its window comes back with an empty page (tauri#15671). Tauri ends the process with its window, so the place is written as the window starts to go (`MainActivity.onDestroy`).
+The app ends when it is swiped away from the recent apps, and Back on the library puts it behind the others instead of closing the window: a process that outlives its window comes back with an empty page (tauri#15671). Tauri ends the process with its window, so the place is written as the window starts to go (`MainActivity.onDestroy`). Android then may start the player again by itself, only to tell it about the swipe: by that time the app can be open again, and that window has to stay (`onTaskRemoved`).
 
 ## Screens
 
