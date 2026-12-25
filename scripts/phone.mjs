@@ -196,8 +196,8 @@ sh('input keyevent 3');
 adb('push', pc, `${DIR}/place.pc-abc123.json`);
 await sleep(1000);
 start();
-await sleep(2500);
-s = await player();
+// a slow emulator needs up to 4 s to bring the window back, and the place is taken once it is there
+for (let i = 0; i < 40; i++) { await sleep(250); s = await player(); if (Math.abs(s.position - 1000) < 2) break; }
 ok('the place from the PC is taken', Math.abs(s.position - 1000) < 2, s.position);
 await picture('5-from-pc');
 
