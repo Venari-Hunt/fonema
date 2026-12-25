@@ -1,6 +1,7 @@
 import { toggleFullscreen, useFullscreen } from './fullscreen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { isPhone } from './phone';
 import { T } from '../text';
 
 export const Icon = ({ n, c = '' }: { n: string; c?: string }) => (
@@ -71,7 +72,9 @@ export const Row = (p: { title: ReactNode; sub?: ReactNode; children?: ReactNode
 export const Arc = ({ sm }: { sm?: boolean }) => <span className={`arc${sm ? ' sm' : ''}`}></span>;
 
 /** The window's own title bar (the app draws it: decorations are off). The three caps are minimize, maximize, close. */
-export function TitleBar() {
+export const TitleBar = () => (isPhone ? null : <WindowBar />);
+
+function WindowBar() {
   const w = getCurrentWindow();
   const [max, setMax] = useState(false);
   useEffect(() => {
@@ -121,7 +124,7 @@ export const Top = ({ nav, after, children }: { nav: NavItem[]; /** right after 
     <Nav items={nav} label={T.common.screens} after={after} />
     <span className="grow"></span>
     {children}
-    <FullButton />
+    {!isPhone && <FullButton />}
   </header>
 );
 

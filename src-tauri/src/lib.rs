@@ -1,3 +1,6 @@
+// transcribing, setup and the rest of the PC's work are never called on the phone
+#![cfg_attr(mobile, allow(dead_code))]
+
 mod align;
 mod awake;
 mod sync;
@@ -16,6 +19,9 @@ mod log;
 mod marks;
 mod notes;
 mod parts;
+#[cfg(target_os = "android")]
+mod phone;
+mod place;
 mod scrambled;
 mod media;
 mod settings;
@@ -58,12 +64,17 @@ type S<'a> = State<'a, Arc<Shared>>;
 
 #[tauri::command]
 fn get_settings(s: S) -> Settings {
-    s.settings.lock().unwrap().clone()
+    let own = s.settings.lock().unwrap().clone();
+    if place::PHONE { settings::with_shared_labels(own) } else { own }
 }
 
 #[tauri::command]
 fn set_settings(s: S, mut settings: Settings) -> Result<(), String> {
-    std::fs::create_dir_all(&settings.books_dir).map_err(|e| format!("Couldn’t use that folder: {e}"))?;
+    let folder = std::fs::create_dir_all(&settings.books_dir);
+    // the phone may not have been let into the folder yet, and its look is saved all the same
+    if !place::PHONE {
+        folder.map_err(|e| format!("Couldn’t use that folder: {e}"))?;
+    }
     let mut cur = s.settings.lock().unwrap();
     // a screen may still hold the labels from when Fonema started: only set_labels changes them
     settings.labels = cur.labels.clone();
@@ -78,6 +89,7 @@ fn set_labels(s: S, labels: serde_json::Value) -> Result<(), String> {
     let mut cur = s.settings.lock().unwrap();
     let next = Settings { labels, ..cur.clone() };
     settings::save(&s.config_dir, &next)?;
+    settings::share_labels(&next);
     *cur = next;
     Ok(())
 }
@@ -103,6 +115,19 @@ fn compress_status(s: S) -> serde_json::Value {
 fn audio_path(s: S, id: String) -> Result<String, String> {
     let b = library::load_book(&s.books_dir(), &id)?;
     Ok(library::book_dir(&s.books_dir(), &id).join(b.audio).to_string_lossy().into_owned())
+}
+
+/// Where the phone's player writes the place it is at, and the time the first one has to be later than (place.rs).
+#[tauri::command]
+fn player_file(s: S, id: String) -> (String, u64) {
+    let (file, after) = place::player_file(&library::book_dir(&s.books_dir(), &id));
+    (file.to_string_lossy().into_owned(), after)
+}
+
+/// The newest place in a book when another device wrote it, or null.
+#[tauri::command]
+fn place_elsewhere(s: S, id: String) -> Option<place::Elsewhere> {
+    place::elsewhere(&library::book_dir(&s.books_dir(), &id))
 }
 
 #[tauri::command]
@@ -469,9 +494,40 @@ struct BookPatch {
     retry: Option<bool>,
 }
 
+impl BookPatch {
+    /// Only where the reader is, which every device may say.
+    fn only_place(&self) -> bool {
+        self.voices.is_none()
+            && self.show_names.is_none()
+            && self.layout.is_none()
+            && self.first_opened.is_none()
+            && self.start_at.is_none()
+            && self.mark.is_none()
+            && self.unmark.is_none()
+            && self.collection.is_none()
+            && self.retry.is_none()
+    }
+}
+
 #[tauri::command]
 fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Book, String> {
     let (opened, retry) = (patch.opened == Some(true), patch.retry == Some(true));
+    {
+        let _g = s.book_lock.lock().unwrap();
+        let books = s.books_dir();
+        let dir = library::book_dir(&books, &id);
+        if place::PHONE && !patch.only_place() {
+            return Err("This can be changed on the PC only.".into());
+        }
+        if dir.join("book.json").exists() {
+            place::note(&dir, patch.position, patch.read_at, opened)?;
+        }
+        if place::PHONE {
+            let b = library::load_book(&books, &id)?;
+            let _ = tauri::Emitter::emit(&app, "book", b.clone());
+            return Ok(b);
+        }
+    }
     let mut unsaved = Ok(());
     let b = jobs::update_book(&app, &s, &id, |b| {
         // names and colors only: merges and times are the app’s, and a stale page must not undo a join made meanwhile
@@ -640,15 +696,94 @@ fn start_despite_game(s: S) {
     s.game_ok.store(true, Ordering::SeqCst);
 }
 
+#[cfg(desktop)]
 /// What the window remembers: never full screen (a start in full screen would surprise), never its visibility.
 fn window_flags() -> tauri_plugin_window_state::StateFlags {
     use tauri_plugin_window_state::StateFlags;
     StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
 }
 
+/// What changes a book or its files. The phone reads the same folder through Syncthing, so doing any of it there would undo or
+/// delete things on the PC; its screens don't offer them, and this makes sure.
+const PC_ONLY: &[&str] = &[
+    "add_book", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
+    "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action",
+];
+
+fn commands(invoke: tauri::ipc::Invoke) -> bool {
+    let all: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+        get_settings,
+        set_settings,
+        set_labels,
+        data::default_settings,
+        data::data_info,
+        data::open_books_folder,
+        data::save_text,
+        data::import_settings,
+        data::delete_all_data,
+        log::recent_log,
+        log::open_logs_folder,
+        log::log_screen_error,
+        log::windows_version,
+        log::open_link,
+        dictionary::dictionaries,
+        dictionary::get_dictionary,
+        dictionary::drop_dictionary,
+        dictionary::look_up,
+        editions::set_edition,
+        editions::drop_edition,
+        editions::get_edition,
+        editions::get_edition_pairs,
+        editions::save_edition_pairs,
+        list_books,
+        get_book,
+        audio_path,
+        player_file,
+        place_elsewhere,
+        compress_status,
+        get_words,
+        get_guessed,
+        get_book_page,
+        keep_awake,
+        idle_seconds,
+        power_action,
+        sync_fix, sync_retime,
+        sync_undo,
+        sync_info,
+        prepare_update,
+        save_restore,
+        take_restore,
+        probe_link,
+        find_shows,
+        show_picture,
+        probe_file,
+        ytdlp_status,
+        get_ytdlp,
+        setup_status,
+        run_setup,
+        gpu_name,
+        add_book,
+        update_book,
+        merge_voices,
+        split_voice,
+        not_alike,
+        alike_voices,
+        remove_book,
+        set_book_text,
+        now,
+        set_paused,
+        start_despite_game
+    ];
+    all(invoke)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(phone::init());
+    #[cfg(desktop)]
+    let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -658,12 +793,14 @@ pub fn run() {
                 .with_state_flags(window_flags())
                 .skip_initial_state("main")
                 .build(),
-        )
+        );
+    builder
         .setup(|app| {
             // FONEMA_HOME: one empty folder for everything, to check Fonema as on a new PC (docs/setup.md)
             let home = std::env::var_os("FONEMA_HOME").map(PathBuf::from);
             let config_dir = match &home { Some(h) => h.join("config"), None => app.path().app_config_dir()? };
             setup::init(match &home { Some(h) => h.clone(), None => app.path().app_local_data_dir()? });
+            place::init(&config_dir);
             log::catch_panics();
             log::line(&format!("start {}", app.package_info().version));
             let dev_script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("worker").join("worker.py");
@@ -674,6 +811,11 @@ pub fn run() {
                 .filter(|p| p.exists())
                 .unwrap_or(dev_script);
             let settings = settings::load(&config_dir);
+            // none here says nothing: they may have been made on another PC with this folder
+            if !place::PHONE && !settings.labels.is_null() {
+                settings::share_labels(&settings);
+            }
+            #[cfg(desktop)]
             if settings.remember_window {
                 if let Some(w) = app.get_webview_window("main") {
                     use tauri_plugin_window_state::WindowExt;
@@ -693,6 +835,10 @@ pub fn run() {
                 retime: Mutex::new(None),
             });
             app.manage(shared.clone());
+            // the phone only plays and reads: the PC does all the work on a book
+            if place::PHONE {
+                return Ok(());
+            }
             let books = shared.books_dir();
             std::thread::spawn(move || {
                 for id in library::removed_books(&books) {
@@ -706,67 +852,13 @@ pub fn run() {
             std::thread::spawn(move || jobs::run(handle, shared));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            get_settings,
-            set_settings,
-            set_labels,
-            data::default_settings,
-            data::data_info,
-            data::open_books_folder,
-            data::save_text,
-            data::import_settings,
-            data::delete_all_data,
-            log::recent_log,
-            log::open_logs_folder,
-            log::log_screen_error,
-            log::windows_version,
-            log::open_link,
-            dictionary::dictionaries,
-            dictionary::get_dictionary,
-            dictionary::drop_dictionary,
-            dictionary::look_up,
-            editions::set_edition,
-            editions::drop_edition,
-            editions::get_edition,
-            editions::get_edition_pairs,
-            editions::save_edition_pairs,
-            list_books,
-            get_book,
-            audio_path,
-            compress_status,
-            get_words,
-            get_guessed,
-            get_book_page,
-            keep_awake,
-            idle_seconds,
-            power_action,
-            sync_fix, sync_retime,
-            sync_undo,
-            sync_info,
-            prepare_update,
-            save_restore,
-            take_restore,
-            probe_link,
-            find_shows,
-            show_picture,
-            probe_file,
-            ytdlp_status,
-            get_ytdlp,
-            setup_status,
-            run_setup,
-            gpu_name,
-            add_book,
-            update_book,
-            merge_voices,
-            split_voice,
-            not_alike,
-            alike_voices,
-            remove_book,
-            set_book_text,
-            now,
-            set_paused,
-            start_despite_game
-        ])
+        .invoke_handler(move |invoke| {
+            if place::PHONE && PC_ONLY.contains(&invoke.message.command()) {
+                invoke.resolver.reject("This can be changed on the PC only.");
+                return true;
+            }
+            commands(invoke)
+        })
         .run(tauri::generate_context!())
         .expect("error while running Fonema");
 }

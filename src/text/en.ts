@@ -287,7 +287,7 @@ export const en = {
   read: {
     thisChapter: 'this chapter', theBook: 'the book', chapter: (n: number) => `Chapter ${n}`, partOf: (k: number, n: number) => `part ${k} of ${n}`, wholeBook: 'The book',
     listen: 'Listen', read: 'Read', mode: 'Mode',
-    atMark: (at: string) => `At your mark, ${at}`, wereAt: (at: string) => `You were at ${at}.`, wereAtPage: (p: string) => `You were at page ${p}.`,
+    atMark: (at: string) => `At your mark, ${at}`, wereAt: (at: string) => `You were at ${at}.`, from: { pc: (at: string) => `Where you were on the PC, ${at}`, phone: (at: string) => `Where you were on the phone, ${at}` }, wereAtPage: (p: string) => `You were at page ${p}.`,
     atPage: (p: string) => `At page ${p}`, noPage: (p: string) => `Page ${p} isn’t in the audio. `,
     bed: 'Read from bed', bedLong: 'Read from bed: big text, on and off (B)', bedShort: 'Bed',
     fromText: (name: string) => `${name} comes from the book text (“said ${name}”). Turn characters off in Settings › Glow.`,
@@ -404,6 +404,26 @@ export const en = {
     page: 'Page color', bed: 'Read from bed', bookLh: 'Book’s', mySpacing: 'My spacing', myLh: 'My line spacing', spoken: 'Spoken', current: 'Current word',
     timing: 'Timing', timingLong: 'Timing of the spoken word', coloredLong: 'Colored letters: each voice’s words in its color', fades: 'Fades over', fadesLong: 'Glow fades over',
     names: 'Voice names', flag: 'Flag words', under: 'Voice under the word', fixation: 'Fixation marks', none: 'None', bright: 'Their brightness', focus: 'Focus mode', mouse: 'Pause on mouse move',
+  },
+  /** the Android app (docs/phone.md): what it says in other words than the PC */
+  phone: {
+    files: 'Let Fonema see your books', filesSub: 'Your books live in a folder the PC and the phone share, and Android keeps that folder closed until you open it to an app.',
+    filesHow: 'The next screen is Android’s own. Turn on “Allow access to manage all files”, then come back here.', allow: 'Open the switch',
+    find: 'Find a book', more: 'More', noEpub: 'This book has no EPUB, so it shows as Paragraphs. Add one on the PC.', noMarks: 'Highlights, notes and bookmarks you make on the PC show up here.',
+    none: 'Books come from Fonema on your PC, through a folder both keep in step.',
+    steps: ['Syncthing keeps the folder in step. It has to be on the PC and on this phone; if you have it already, go to step 2.', 'In Syncthing on this phone, add a folder: pick “Fonema” in the main storage, and share it with your PC.', 'On the PC, accept it and pick your books folder (Settings › Sync shows where it is). Your books appear here as they arrive.'], getSync: 'I don’t have Syncthing yet',
+    set: {
+      size: 'Every layout but One word', bedSize: 'The BED key on the player switches to it: big text with the whole screen to itself. Tap it again for your usual size.',
+      screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, SLEEP under the player keys',
+      vtext: 'In books with more than one voice, each voice’s words take its color; the colors are picked on the PC',
+      chrome: 'What stands above and below the text fades out; a tap brings it back', language: 'The phone’s own, or the one you pick; it changes at once', langAuto: 'Like the phone',
+    },
+    /** the books folder goes between the parts */
+    here: ['On this phone.', ' Your books and your place in each are in ', ', which your PC and this phone share. Your look and choices stay in the app.'],
+    online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. On the phone it goes online only for a dictionary, when you ask for one (GitHub). Words you look up stay on this phone.'],
+    dict: (mb: number) => `On this phone, ${mb} MB`,
+    noAudio: 'This book’s audio isn’t on the phone yet. Once the folder is in step with your PC, press Play.',
+    noText: ['The text isn’t on the phone yet', 'It comes through the folder you share with your PC. Come back here once that is in step.'],
   },
   // next
 };

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { bedPatch, patchLook, setLook, sizeKey, useLook, wordKey, SHOW, PAGES, LAYOUTS, PAGE_FONTS, TEXT, WORD, type Look } from '../../shared/look';
+import { isPhone } from '../../shared/phone';
 import { Icon, Range, Segmented, Toggle } from '../../shared/ui';
 import { T } from '../../text';
 
@@ -70,7 +71,7 @@ export function LookPanel({ noPage, many, reading, onClose }: { noPage: '' | 'ep
       <div className="look-layouts" role="group" aria-label={T.panel.layout}>
         {LAYOUTS().map(([k, n]) => <button key={k} className="look-layout" aria-pressed={l.layout === k} onClick={() => setLook('layout', k)}><Picture k={k} />{n}</button>)}
       </div>
-      {l.layout === 'page' && noPage && <p className="look-note">{noPage === 'epub' ? T.panel.noEpub : T.panel.noMatch}</p>}
+      {l.layout === 'page' && noPage && <p className="look-note">{noPage === 'epub' ? (isPhone ? T.phone.noEpub : T.panel.noEpub) : T.panel.noMatch}</p>}
       {l.layout === 'word' && reading && <p className="look-note">{T.panel.noVoice}</p>}
       <div className="tabs" role="tablist" aria-label={T.panel.settings} onKeyDown={arrows}>
         {tabs.map(([k, n]) => <button key={k} id={`look-tab-${k}`} className="tab" role="tab" aria-selected={k === tab} aria-controls="look-pane" tabIndex={k === tab ? 0 : -1} onClick={() => setPicked(k)}>{n}</button>)}
@@ -125,8 +126,8 @@ export function LookPanel({ noPage, many, reading, onClose }: { noPage: '' | 'ep
             <R label={T.set.band[0]}><Toggle label={T.set.band[0]} on={l.band} onChange={(v) => setLook('band', v)} /></R>
             {l.band && <R label={T.set.bandH[0]}><Range label={T.set.bandH[1]} min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></R>}
           </>}
-          {word && <R label={T.panel.mouse}><Toggle label={T.set.hover[2]} on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></R>}
-          {word && l.hoverpause && <R label={T.set.resume[0]}><Range label={T.set.resume[2]} min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></R>}
+          {word && !isPhone && <R label={T.panel.mouse}><Toggle label={T.set.hover[2]} on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></R>}
+          {word && !isPhone && l.hoverpause && <R label={T.set.resume[0]}><Range label={T.set.resume[2]} min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></R>}
         </>}
       </div>
     </div>

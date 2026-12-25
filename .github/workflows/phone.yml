@@ -1,0 +1,135 @@
+name: Phone
+
+# Builds the Android app and tries it in an emulator (docs/phone.md). The PC app has its own check (check.yml).
+on:
+  push:
+    branches: [feat/android]
+    paths-ignore: ["docs/**", "**.md", "proto/**"]
+  workflow_dispatch:
+  pull_request:
+    paths: ["src/**", "src-tauri/**", "scripts/phone*", "package-lock.json", ".github/workflows/phone.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-linux-android }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      # x86_64 is what the emulator runs; a debug build lets DevTools in
+      - run: |
+          export NDK_HOME=$ANDROID_NDK_LATEST_HOME
+          npx tauri android build --ci --debug --apk --target x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-x86_64
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+  # the package for a real phone: small and fast, but signed with a key made here each time, so a newer one asks to remove the
+  # older first. A key of our own comes with the first release.
+  trial:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,x86_64-linux-android" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri, key: arm64 }
+      - run: npm ci
+      - run: |
+          export NDK_HOME=$ANDROID_NDK_LATEST_HOME
+          npx tauri android build --ci --apk --split-per-abi --target aarch64 x86_64
+          keytool -genkeypair -keystore trial.jks -storepass trial-only -alias trial -keyalg RSA -validity 3650 -dname "CN=Fonema trial"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for abi in arm64 x86_64; do
+            "$tools/zipalign" -f -P 16 4 "$(find src-tauri/gen/android/app/build/outputs/apk -name "*$abi*.apk" | head -1)" aligned.apk
+            "$tools/apksigner" sign --ks trial.jks --ks-pass pass:trial-only --out "fonema-trial-$abi.apk" aligned.apk
+          done
+          ls -la fonema-trial-*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: fonema-trial, path: fonema-trial-arm64.apk, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: release-x86_64, path: fonema-trial-x86_64.apk, if-no-files-found: error }
+
+  # the same package, for the emulator: it is shrunk, which can break what a debug build does well
+  release:
+    needs: trial
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: release-x86_64, path: apk }
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            node scripts/phone-release.mjs "$(find apk -name '*.apk' | head -1)" pictures || (adb logcat -d > pictures/log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-release, path: pictures }
+
+  # the app itself, on an Android without a phone (scripts/phone.mjs)
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: apk-x86_64, path: apk }
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      # lets the emulator use the machine's own virtualization: without it, it is some ten times slower
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            node scripts/phone.mjs "$(find apk -name '*.apk' | head -1)" pictures || (adb logcat -d > pictures/log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: pictures }

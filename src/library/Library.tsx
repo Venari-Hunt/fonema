@@ -5,6 +5,7 @@ import { Cover, useBookColor } from '../shared/cover';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { Arc, Icon, TitleBar, Top } from '../shared/ui';
 import { plain } from '../shared/errors';
+import { isPhone, phone } from '../shared/phone';
 import { FailNote, retryBook } from '../shared/FailNote';
 import { SetupList, setupDone, useSetup } from '../shared/setup';
 import { labelVars, nameOf, toneOf, useLabels } from '../shared/labels';
@@ -102,7 +103,7 @@ function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]
         <b>{b.textShare > 0 ? <>{Math.round(b.textShare * 100)}<small>%</small></> : '—'}</b>
       </div>
       <Ruler b={b} />
-      {s.kind === 'fail' && <FailNote b={b} />}
+      {s.kind === 'fail' && !isPhone && <FailNote b={b} />}
       <div className="s-go">
         <button className="s-resume" onClick={() => onOpen(b.id, true)}>
           <span className="dot"><Icon n="play" /></span>
@@ -132,13 +133,13 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const [find, setFind] = useState('');
   const findRef = useRef<HTMLInputElement>(null);
   const [gpu, setGpu] = useState('');
-  useEffect(() => { api.gpu().then((g) => setGpu(gpuShort(g))).catch(() => {}); }, []);
+  useEffect(() => { if (!isPhone) api.gpu().then((g) => setGpu(gpuShort(g))).catch(() => {}); }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); findRef.current?.focus(); } };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
-  const isLink = /^https?:\/\/\S+\.\S+/.test(find.trim());
+  const isLink = !isPhone && /^https?:\/\/\S+\.\S+/.test(find.trim());
   const q = isLink ? '' : find.trim().toLowerCase();
   const shown = q ? books.filter((b) => [b.title, b.author, b.site, b.collection ?? ''].some((x) => x.toLowerCase().includes(q))) : books;
   const { list: labels } = useLabels();
@@ -176,7 +177,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
     return (
       <Fragment key={b.id}>
         <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : s.kind === 'fail' ? `${s.text}: ${plain(b.error).text}` : s.text}
-          onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
+          onContextMenu={(e) => { e.preventDefault(); if (!isPhone) setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
           <Cover b={b} dir={p.booksDir} />
           <b>{b.title}</b>
           <span className="m">{b.duration ? hms(b.duration) : '—'}</span>
@@ -187,25 +188,28 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                 : fresh ? <span className="m y" title={T.library.newLong}>{T.library.new}</span>
                   : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
         </button>
-        {s.kind === 'fail' && b !== hero && <FailNote b={b} row />}
+        {s.kind === 'fail' && b !== hero && !isPhone && <FailNote b={b} row />}
       </Fragment>
     );
   };
+  const finder = (
+    <label className="s-find">
+      <Icon n="search" c="icon-sm" />
+      <input ref={findRef} placeholder={isPhone ? T.phone.find : T.library.find} aria-label={isPhone ? T.phone.find : T.library.findLong} value={find}
+        onChange={(e) => setFind(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') { setFind(''); e.currentTarget.blur(); }
+          if (e.key === 'Enter' && isLink) { p.onAdd(find.trim()); setFind(''); }
+        }} />
+      {!isPhone && <kbd>{isLink ? T.library.enterToAdd : 'CTRL K'}</kbd>}
+    </label>
+  );
   return (
     <div className="app stark s-lib-app" style={{ '--book': color } as React.CSSProperties}>
       <TitleBar />
       <Top nav={[{ label: T.common.library, on: true }, { label: T.common.settings, onClick: p.onSettings }, { label: T.common.help, onClick: p.onHelp }]}>
-        <label className="s-find">
-          <Icon n="search" c="icon-sm" />
-          <input ref={findRef} placeholder={T.library.find} aria-label={T.library.findLong} value={find}
-            onChange={(e) => setFind(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') { setFind(''); e.currentTarget.blur(); }
-              if (e.key === 'Enter' && isLink) { p.onAdd(find.trim()); setFind(''); }
-            }} />
-          <kbd>{isLink ? T.library.enterToAdd : 'CTRL K'}</kbd>
-        </label>
-        <button className="s-add" onClick={() => p.onAdd()}><Icon n="plus" c="icon-sm" /> {T.library.add}</button>
+        {!isPhone && finder}
+        {!isPhone && <button className="s-add" onClick={() => p.onAdd()}><Icon n="plus" c="icon-sm" /> {T.library.add}</button>}
       </Top>
       <div className="s-lib">
         <div className="s-main thin-scroll">
@@ -216,8 +220,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
               <button className="btn btn-sm" onClick={() => api.startDespiteGame()}><Icon n="play" c="icon-sm" /> {T.library.gameGo}</button>
             </div>
           )}
-          {hero && <SetupNote />}
-          {hero ? <Hero b={hero} now={now} books={books} dir={p.booksDir} onOpen={p.onOpen} /> : (
+          {hero && !isPhone && <SetupNote />}
+          {hero ? <Hero b={hero} now={now} books={books} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : (
             <div className="empty-lib">
               <span className="s-k">{T.library.empty}</span>
               <h2>{T.library.none}</h2>
@@ -226,9 +230,10 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
             </div>
           )}
           {/* empty library: its one action comes first, setup under it (at 1440×900 the note pushed the button under the player) */}
-          {!hero && <SetupNote />}
+          {!hero && !isPhone && <SetupNote />}
         </div>
         <aside className="s-books">
+          {isPhone && books.length > 0 && finder}
           <div className="s-hd s-k"><span>{q ? T.library.found : T.library.all}</span><span>{pad(shown.length)}</span></div>
           <div className="s-list thin-scroll">
             {q && !shown.length && <p className="muted s-none">{(found.length ? T.library.noBook : T.library.noMatch)(find.trim())}</p>}
@@ -236,9 +241,9 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
               const shut = folded.includes(g.name);
               return (
                 <section key={g.name} className="s-col" aria-label={g.name}>
-                  <div className="s-col-h" onContextMenu={(e) => { e.preventDefault(); setGroupMenu({ group: g, x: e.clientX, y: e.clientY, right: false }); }}>
+                  <div className="s-col-h" onContextMenu={(e) => { e.preventDefault(); if (!isPhone) setGroupMenu({ group: g, x: e.clientX, y: e.clientY, right: false }); }}>
                     <button className="s-col-t" aria-expanded={!shut} onClick={() => fold(g.name)}><Icon n={shut ? 'chevron-right' : 'chevron-down'} c="icon-sm" /><b>{g.name}</b><span className="m">{pad(g.books.length)}</span></button>
-                    <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.collections.more(g.name)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroupMenu({ group: g, x: r.right, y: r.bottom + 4, right: true }); }}><Icon n="ellipsis" /></button>
+                    {!isPhone && <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.collections.more(g.name)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroupMenu({ group: g, x: r.right, y: r.bottom + 4, right: true }); }}><Icon n="ellipsis" /></button>}
                   </div>
                   {!shut && <div className="s-col-b">{g.books.map(row)}</div>}
                 </section>
@@ -270,7 +275,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
           )}
         </aside>
       </div>
-      <footer className="s-player player">
+      {/* the phone resumes from the book itself, and has no engine to tell about */}
+      {!isPhone && <footer className="s-player player">
         <div className="who">
           {hero ? <><b>{hero.title}</b><span className="s-k">{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hms(hero.position)}</span></> : <span className="s-k">{T.library.nothing}</span>}
         </div>
@@ -282,12 +288,27 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
           {queued > 0 && <span><span className="s-k">{T.library.queue}</span><b>{queued}</b></span>}
           {gpu && <span><span className="s-k">{T.library.gpu}</span><b>{gpu}</b></span>}
         </div>
-      </footer>
+      </footer>}
       {menu && <Menu x={menu.x} y={menu.y} alignRight={menu.right} label={menu.book.title} onClose={closeMenu} items={bookItems(menu.book)} />}
       {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {groupMenu && <Menu x={groupMenu.x} y={groupMenu.y} alignRight={groupMenu.right} label={groupMenu.group.name} onClose={closeGroupMenu} items={groupItems(groupMenu.group)} />}
       {placing && <CollectionDialog books={books} {...placing} onClose={() => setPlacing(null)} />}
       {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
+    </div>
+  );
+}
+
+/** The phone has no books yet: they come from the PC through a folder kept in step (docs/phone.md). */
+function PhoneEmpty() {
+  const [err, setErr] = useState('');
+  return (
+    <div className="empty-lib">
+      <span className="s-k">{T.library.empty}</span>
+      <h2>{T.library.none}</h2>
+      <p className="muted">{T.phone.none}</p>
+      <ol className="ph-steps">{T.phone.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+      <button className="btn" onClick={() => phone.browse('https://syncthing.net/downloads/').catch((e) => setErr(plain(e).text))}><Icon n="external-link" c="icon-sm" /> {T.phone.getSync}</button>
+      {err && <p className="set-err" role="alert">{err}</p>}
     </div>
   );
 }

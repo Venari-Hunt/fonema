@@ -1,0 +1,148 @@
+import { addPluginListener, invoke } from '@tauri-apps/api/core';
+
+/**
+ * The Android app (docs/phone.md). The sound is played by a service of the phone (PlaybackService.kt), so it goes on with the
+ * screen off, when a web page is put to sleep. PhoneSound stands where the reader has an <audio> on the PC.
+ */
+export const isPhone = /Android/.test(navigator.userAgent) || (import.meta.env.MODE === 'mock' && new URLSearchParams(location.search).has('phone'));
+
+/** What the reader needs of an <audio>. */
+export type Sound = {
+  currentTime: number; playbackRate: number; volume: number;
+  readonly paused: boolean; readonly readyState: number;
+  play(): Promise<void>; pause(): void;
+} & EventTarget;
+
+export type PhoneState = { position: number; duration: number; playing: boolean; moving: boolean; ready: boolean; ended: boolean; speed: number; sleeping: boolean; jumped?: boolean; error?: string };
+export type PhoneLoad = { path: string; title: string; author: string; cover: string; position: number; speed: number; volume: number; placeFile: string; after: number };
+
+const call = <R = void>(command: string, args: Record<string, unknown> = {}) => invoke<R>(`plugin:phone|${command}`, args);
+
+export const phone = {
+  keepScreen: (on: boolean) => call('keep_screen', { on }),
+  /** the bars at the top and bottom of the screen, in the page's color */
+  bars: (light: boolean, color: string) => call('bars', { light, color }),
+  /** goes behind the other apps */
+  leave: () => call('leave'),
+  /** whether the books folder can be read */
+  files: () => call<{ ok: boolean }>('files').then((x) => x.ok),
+  /** opens Android's own switch for it */
+  askFiles: () => call('ask_files'),
+  browse: (url: string) => call('browse', { url }),
+  /** seconds from now, or a place in the book; neither = off */
+  sleep: (at: { after?: number; place?: number; fade: boolean } | null) => call('sleep', at ?? {}),
+  /** the app is on screen again */
+  onBack: (f: (files: boolean) => void) => addPluginListener<{ files: boolean }>('phone', 'back', (x) => f(x.files)),
+};
+
+/** The place shown leads or trails the service's by less than this many seconds: it is drawn closer, not set. */
+const NEAR = 0.25;
+const ASK_MS = 2000;
+
+export class PhoneSound extends EventTarget implements Sound {
+  private pos = 0;
+  private at = performance.now();
+  private rate = 1;
+  private vol = 1;
+  private on = false;
+  private moving = false;
+  private ready = false;
+  private duration = 0;
+  /** calls not answered yet: what the service says meanwhile is from before them */
+  private open = 0;
+  private asking: ReturnType<typeof setInterval>;
+  private listener = addPluginListener<PhoneState>('phone', 'state', (s) => this.hear(s));
+  /** tells what the sleep timer does, which goes on in the service */
+  onSleeping: (on: boolean) => void = () => {};
+
+  constructor() {
+    super();
+    this.listener.catch(() => {});
+    // between its answers the place is counted here, frame by frame
+    this.asking = setInterval(() => { if (this.on && !document.hidden) this.ask('state'); }, ASK_MS);
+  }
+
+  private get now() { return this.moving ? this.pos + ((performance.now() - this.at) / 1000) * this.rate : this.pos; }
+  private set(t: number) { this.pos = t; this.at = performance.now(); }
+
+  private ask(command: string, args?: Record<string, unknown>) {
+    this.open++;
+    return call<PhoneState>(command, args).then(
+      (s) => { this.open--; if (s) this.hear(s); },
+      (e) => { this.open--; throw e; },
+    );
+  }
+
+  private hear(s: PhoneState) {
+    if (s.error) this.dispatchEvent(new CustomEvent('error', { detail: s.error }));
+    if (this.open || !this.ready) return;
+    const was = this.now, off = s.position - was;
+    this.set(this.moving && s.moving && !s.jumped && Math.abs(off) < NEAR ? was + off * 0.3 : s.position);
+    this.moving = s.moving;
+    this.rate = s.speed;
+    this.duration = s.duration || this.duration;
+    this.onSleeping(s.sleeping);
+    this.turn(s.playing);
+    if (s.jumped) this.dispatchEvent(new Event('seeked'));
+    if (s.ended) this.dispatchEvent(new Event('ended'));
+  }
+
+  private turn(on: boolean) {
+    if (on === this.on) return;
+    this.on = on;
+    this.dispatchEvent(new Event(on ? 'play' : 'pause'));
+  }
+
+  /** Opens a book's audio at its place, paused. */
+  async load(a: PhoneLoad) {
+    this.ready = false;
+    this.moving = false;
+    this.on = false;
+    this.rate = a.speed;
+    this.vol = a.volume;
+    await call('load', a);
+    this.set(a.position);
+    this.ready = true;
+    this.dispatchEvent(new Event('loadedmetadata'));
+  }
+
+  get readyState() { return this.ready ? 4 : 0; }
+  get paused() { return !this.on; }
+  get currentTime() { return this.duration ? Math.min(this.duration, this.now) : this.now; }
+  set currentTime(t: number) {
+    this.set(t);
+    this.ask('seek', { to: t }).then(() => this.dispatchEvent(new Event('seeked')), () => {});
+  }
+  get playbackRate() { return this.rate; }
+  set playbackRate(rate: number) {
+    if (rate === this.rate) return;
+    this.set(this.now);
+    this.rate = rate;
+    this.ask('speed', { rate }).catch(() => {});
+  }
+  get volume() { return this.vol; }
+  set volume(volume: number) {
+    if (volume === this.vol) return;
+    this.vol = volume;
+    call('volume', { volume }).catch(() => {});
+  }
+
+  play() {
+    this.turn(true);
+    return this.ask('play');
+  }
+
+  pause() {
+    this.set(this.now);
+    this.moving = false;
+    this.turn(false);
+    this.ask('pause').catch(() => {});
+  }
+
+  /** The reader closed: the service forgets the book. */
+  close() {
+    clearInterval(this.asking);
+    this.listener.then((l) => l.unregister()).catch(() => {});
+    call('close').catch(() => {});
+  }
+}

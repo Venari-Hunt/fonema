@@ -193,6 +193,7 @@ pub fn load_book(books: &Path, id: &str) -> Result<Book, String> {
     b.id = id.to_string();
     let old = std::mem::take(&mut b.bookmarks);
     marks::adopt(&mut b.marks, old);
+    crate::place::apply(&book_dir(books, id), &mut b);
     Ok(b)
 }
 

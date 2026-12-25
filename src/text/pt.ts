@@ -286,7 +286,7 @@ export const pt: Text = {
   read: {
     thisChapter: 'este capítulo', theBook: 'o livro', chapter: (n) => `Capítulo ${n}`, partOf: (k, n) => `parte ${k} de ${n}`, wholeBook: 'O livro',
     listen: 'Ouvir', read: 'Ler', mode: 'Modo',
-    atMark: (at) => `Na sua marca, ${at}`, wereAt: (at) => `Você estava em ${at}.`, wereAtPage: (p) => `Você estava na página ${p}.`,
+    atMark: (at) => `Na sua marca, ${at}`, wereAt: (at) => `Você estava em ${at}.`, from: { pc: (at) => `Onde você estava no PC, ${at}`, phone: (at) => `Onde você estava no celular, ${at}` }, wereAtPage: (p) => `Você estava na página ${p}.`,
     atPage: (p) => `Na página ${p}`, noPage: (p) => `A página ${p} não está no áudio. `,
     bed: 'Ler na cama', bedLong: 'Ler na cama: texto grande, liga e desliga (B)', bedShort: 'Cama',
     fromText: (name) => `${name} vem do texto do livro (“disse ${name}”). Desligue os personagens em Configurações › Brilho.`,
@@ -401,6 +401,24 @@ export const pt: Text = {
     page: 'Cor da página', bed: 'Ler na cama', bookLh: 'Do livro', mySpacing: 'Meu espaço', myLh: 'Meu espaço entre linhas', spoken: 'Faladas', current: 'Só a atual',
     timing: 'Tempo', timingLong: 'Tempo da palavra falada', coloredLong: 'Letras coloridas: as palavras de cada voz na cor dela', fades: 'Apaga em', fadesLong: 'O brilho apaga em',
     names: 'Nomes das vozes', flag: 'Palavras de negação', under: 'Voz embaixo da palavra', fixation: 'Marcas de fixação', none: 'Zero', bright: 'Brilho delas', focus: 'Modo foco', mouse: 'Pausar ao mexer o mouse',
+  },
+  phone: {
+    files: 'Deixe o Fonema ver seus livros', filesSub: 'Seus livros ficam em uma pasta que o PC e o celular dividem, e o Android mantém essa pasta fechada até você abri-la para um app.',
+    filesHow: 'A próxima tela é do próprio Android. Ligue “Permitir acesso para gerenciar todos os arquivos” e volte para cá.', allow: 'Abrir a permissão',
+    find: 'Buscar um livro', more: 'Mais', noEpub: 'Este livro não tem EPUB, então aparece em Parágrafos. Adicione um pelo PC.', noMarks: 'Os destaques, notas e marcadores que você faz no PC aparecem aqui.',
+    none: 'Os livros vêm do Fonema no seu PC, por uma pasta que os dois mantêm igual.',
+    steps: ['O Syncthing mantém a pasta igual nos dois. Ele precisa estar no PC e neste celular; se você já tem, vá para o passo 2.', 'No Syncthing deste celular, adicione uma pasta: escolha “Fonema” no armazenamento principal e compartilhe com o seu PC.', 'No PC, aceite e escolha sua pasta de livros (Configurações › Sincronização mostra onde fica). Seus livros aparecem aqui conforme chegam.'], getSync: 'Ainda não tenho o Syncthing',
+    set: {
+      size: 'Em todo formato menos Uma palavra', bedSize: 'A tecla CAMA do player muda para ele: texto grande com a tela inteira só para ele. Toque de novo para voltar ao seu tamanho.',
+      screenon: 'A voz continua mesmo com a tela apagada', covers: 'Na biblioteca; livros sem capa ganham uma gerada', keylabels: 'TOCAR, -15S, DORMIR embaixo das teclas do player',
+      vtext: 'Em livros com mais de uma voz, as palavras de cada voz ganham a cor dela; as cores são escolhidas no PC',
+      chrome: 'O que fica acima e abaixo do texto some; um toque traz de volta', language: 'O do celular, ou o que você escolher; muda na hora', langAuto: 'Igual ao celular',
+    },
+    here: ['Neste celular.', ' Seus livros e o seu lugar em cada um ficam em ', ', que o PC e este celular dividem. Sua aparência e suas escolhas ficam no app.'],
+    online: ['Na internet.', ' O Fonema não tem conta nem rastreamento, e nunca envia seus livros. No celular, ele só usa a internet para baixar um dicionário, quando você pede (GitHub). As palavras que você procura ficam neste celular.'],
+    dict: (mb) => `Neste celular, ${mb} MB`,
+    noAudio: 'O áudio deste livro ainda não está no celular. Quando a pasta estiver igual à do PC, aperte Tocar.',
+    noText: ['O texto ainda não está no celular', 'Ele vem pela pasta que você divide com o PC. Volte aqui quando ela estiver igual à do PC.'],
   },
   // next
 };

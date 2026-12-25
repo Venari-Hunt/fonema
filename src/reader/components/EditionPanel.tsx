@@ -3,6 +3,7 @@ import { api, type Book, type RawWord } from '../../shared/api';
 import { plain } from '../../shared/errors';
 import { useReturnFocus } from '../../shared/focus';
 import { Menu, pickBookText } from '../../shared/Menu';
+import { isPhone } from '../../shared/phone';
 import { Arc, Icon } from '../../shared/ui';
 import { T } from '../../text';
 import { besideOf, sentenceOf } from '../domain/editions';
@@ -130,7 +131,7 @@ export function EditionPanel({ book, raw, paras, part, page, follow, at, onGo, o
     <aside className="ed-panel" aria-label={T.editions.h} ref={ref}>
       <div className="mk-head">
         <h2 title={has ? [ed?.title ?? book.edition, ed?.author].filter(Boolean).join(' · ') : undefined}>{has ? ed?.title ?? book.edition : T.editions.h}</h2>
-        {has && <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.editions.more} title={T.editions.more} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right, y: r.bottom + 4 }); }}><Icon n="ellipsis" /></button>}
+        {has && !isPhone && <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.editions.more} title={T.editions.more} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right, y: r.bottom + 4 }); }}><Icon n="ellipsis" /></button>}
         <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} title={T.common.close} onClick={onClose}><Icon n="x" /></button>
       </div>
       {(bad || err) && <p className="ed-say bad" role="alert"><Icon n="circle-alert" c="icon-sm" /> {bad || err}</p>}

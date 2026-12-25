@@ -4,6 +4,7 @@
 
 - `?open=<book id>` opens the reader on that book; `?screen=settings` or `help` opens that screen (`&log=empty|failed` is Help's log); `?updated` shows the "Updated to" toast; `?fresh` drops the saved look; `?empty` shows an empty library; `?empty&intro` shows the first-run intro (`&adds` lets it add a book); `?setup=running|failed|nogpu` shows a new PC's setup; `?badfile` makes Settings › Import… read a file that isn't Fonema's.
 - Headless screenshot (Edge): `msedge --headless=new --mute-audio --window-size=1440,900 --virtual-time-budget=8000 --screenshot=out.png "http://localhost:1430/?open=<id>"`.
+- The phone's app: `?phone` with a phone's window (`size=390x844`); `&nofiles` is its first screen, before Android opens the books folder to it; `&from=<seconds>` has a newer place from the PC. A page's `<audio>` stands where the phone has its service; `mockBack()` presses Back.
 - Podcasts: `?show` finds a show behind every link (`=long` 3,078 episodes, `=book` a LibriVox book (it comes as one book; Pick parts lists them), `=slow`), and any name but "nothing" finds shows. `&adds=2` makes the second add fail.
 - Not mocked: transcription, downloads, updates, voice merging (they return nothing). Real checks of those still run in the app.
 - Clicks and screenshots: `node scripts/shot.mjs <url> <out.png> [click=<css>] [wait=<ms>] [key=<Key>] [eval=<js>] [size=<w>x<h>]` (headless Edge over DevTools, muted, autoplay allowed).

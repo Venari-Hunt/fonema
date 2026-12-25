@@ -15,11 +15,13 @@ import './styles/look.css';
 import './styles/big.css';
 import './styles/notes.css';
 import './styles/edition.css';
+import './styles/phone.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';
 import { startUpdates } from './shared/updates';
 import { initFullscreen } from './shared/fullscreen';
 import { api } from './shared/api';
+import { isPhone } from './shared/phone';
 
 // mock mode only (npm run mock); the line is dropped from real builds
 if (import.meta.env.MODE === 'mock') await import('./dev/mock');
@@ -32,6 +34,7 @@ window.addEventListener('unhandledrejection', (e) => crash(e.reason));
 
 // the security policy (tauri.conf.json) refuses styles written in HTML: app.css takes the sheet out of the page instead
 document.body.insertAdjacentHTML('afterbegin', sprite.replace(/ style="[^"]*"/, ''));
+if (isPhone) document.documentElement.dataset.phone = 'on';
 createRoot(document.getElementById('root')!).render(<App />);
-startUpdates();
-initFullscreen();
+// the phone has one window, always full, and gets new versions from a file
+if (!isPhone) { startUpdates(); initFullscreen(); }

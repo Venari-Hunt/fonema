@@ -1,0 +1,29 @@
+# The Android app
+
+The same app as the PC's, in Tauri's Android shell: it plays and reads books the PC made, and never transcribes. State 2026-12-25: tried in an emulator and, as a trial, on one real phone; no store.
+
+## Books come through a shared folder
+
+- The books folder is `/storage/emulated/0/Fonema`, an ordinary folder that Syncthing (or anything like it) keeps the same as the PC's. Android opens such a folder to an app only with "Allow access to manage all files" (`MANAGE_EXTERNAL_STORAGE`), so the first screen asks for it (`src/first/PhoneFiles.tsx`). Google Play allows that permission to few kinds of app: a store release would need another way (picking the folder through Android's own picker).
+- **One writer per file.** Two devices writing one file leave conflict copies in the folder. So the phone never writes `book.json`: each device writes `place.<device>.json` beside the book (`src-tauri/src/place.rs`), the phone's player writes `place.<device>.player.json`, everyone reads them all, and the newest wins. A device's name is "pc" or "phone" and six characters, kept in its settings folder.
+- Coming back to a paused book goes to a newer place from the other device, and says so with a way back (`elsewhere` in `Reader.tsx`).
+- Marks, voice names, book text and the other edition are the PC's to change; the phone shows them. The labels of marks are settings of the PC, so it leaves a copy in the books folder (`labels.json`).
+- What only the PC may do is refused in Rust as well (`PC_ONLY` in `lib.rs`): a book deleted on the phone would be deleted on the PC by the sync.
+
+## Sound
+
+A web page sleeps when the screen goes off, so the sound is not an `<audio>` there. `PlaybackService.kt` (Media3) plays the file, holds the lock-screen controls, writes the place every 30 s and at each pause, and runs the sleep timer. `PhonePlugin.kt` is the bridge, and `PhoneSound` (`src/shared/phone.ts`) stands where the reader has an `<audio>`: between the service's answers it counts the time itself, frame by frame, and a small difference is drawn closer instead of jumped.
+
+The app ends when it is swiped away from the recent apps, and Back on the library puts it behind the others instead of closing the window: a process that outlives its window comes back with an empty page (tauri#15671). Tauri ends the process with its window, so the place is written as the window starts to go (`MainActivity.onDestroy`). Android then may start the player again by itself, only to tell it about the swipe: by that time the app can be open again, and that window has to stay (`onTaskRemoved`).
+
+## Screens
+
+`isPhone` (`src/shared/phone.ts`) is the one switch; it puts `data-phone` on `<html>`, and `src/styles/phone.css` (last of the stylesheets) holds everything that looks different. The app itself keeps clear of the system bars and colors them as the page (`frame()` in `PhonePlugin.kt`), so the page needs no safe areas. Back closes what is on top, as Esc does (`src/shared/back.ts`). After 4 s without a touch the edges fade while a book plays; the first tap only brings them back.
+
+## How it is checked
+
+- `npm run mock` with `?phone` and a phone's window (`docs/mock.md`): every screen, with a page's `<audio>` for the service.
+- The workflow "Phone" (`.github/workflows/phone.yml`) builds the app on every push to the branch and runs `scripts/phone.mjs` in an emulator: a book of 100,000 words, the glow against the player's own time, a jump, the screen off, the place files both ways, the sleep timer, Back, a real long press, swiped away, a book before its audio. Its pictures are an artifact of the run.
+- The same workflow leaves the package for a real phone (artifact `fonema-trial`, signed with a key made for that run: a newer one asks to remove the older first). It is shrunk, which can break what a debug build does well, so its twin for the emulator is tried as a hand would (`scripts/phone-release.mjs`).
+- This PC has no Android tools. `src-tauri/gen/android` was made on GitHub and is kept in the repo with our changes: never run `tauri android init` over it.
+- An emulator says nothing about smoothness, Bluetooth delay, battery or how it feels in a hand: that is the owner's phone, and only after asking.

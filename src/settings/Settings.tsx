@@ -16,6 +16,7 @@ import { toggleFullscreen, useFullscreen } from '../shared/fullscreen';
 import { refreshSetup, SetupList } from '../shared/setup';
 import { Dictionaries } from './Dictionaries';
 import { plain } from '../shared/errors';
+import { isPhone } from '../shared/phone';
 import { T } from '../text';
 
 /** Settings: one page, four groups. Taste is never asked anywhere else; it lives here and in the reader's Reading look. */
@@ -28,7 +29,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   const [gpu, setGpu] = useState('');
   const [err, setErr] = useState('');
   const [defaults, setDefaults] = useState<S | null>(null);
-  useEffect(() => { api.gpu().then(setGpu); api.defaultSettings().then(setDefaults); }, []);
+  useEffect(() => { if (!isPhone) api.gpu().then(setGpu); api.defaultSettings().then(setDefaults); }, []);
   const set = (patch: Partial<S>) => {
     // the look lives in its own store: p.settings still has the one from the app's start, and saving it would undo look changes
     const s = { ...p.settings, look: getLook(), ...patch };
@@ -58,13 +59,13 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         {head('reading', T.set.h.reading)}
         <div className="list">
           <Row title={T.set.layout[0]} sub={T.set.layout[1]}><Segmented label={T.set.layout[0]} value={l.layout} options={LAYOUTS()} onChange={(v) => setLook('layout', v)} /></Row>
-          <Row title={T.set.size[0]} sub={T.set.size[1]}><Range label={T.set.size[0]} min={TEXT[0]} max={TEXT[1]} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
-          <Row title={T.set.bedSize[0]} sub={T.set.bedSize[1]}><Range label={T.set.bedSize[0]} min={TEXT[0]} max={TEXT[1]} value={l.bedSize} show={SHOW.bedSize} onChange={(v) => setLook('bedSize', v)} /></Row>
+          <Row title={T.set.size[0]} sub={isPhone ? T.phone.set.size : T.set.size[1]}><Range label={T.set.size[0]} min={TEXT[0]} max={TEXT[1]} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
+          <Row title={T.set.bedSize[0]} sub={isPhone ? T.phone.set.bedSize : T.set.bedSize[1]}><Range label={T.set.bedSize[0]} min={TEXT[0]} max={TEXT[1]} value={l.bedSize} show={SHOW.bedSize} onChange={(v) => setLook('bedSize', v)} /></Row>
           <Row title={T.set.font}><Segmented label={T.set.font} value={l.font} options={[['sans', T.look.fonts.sans], ['serif', T.look.fonts.serif], ['mono', T.look.fonts.mono]]} onChange={(v) => setLook('font', v)} /></Row>
           <Row title={T.set.lh[0]} sub={T.set.lh[1]}><Range label={T.set.lh[0]} min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></Row>
           <Row title={T.set.pageFont[0]} sub={T.set.pageFont[1]}><Segmented label={T.set.pageFont[0]} value={l.pageFont} options={PAGE_FONTS()} onChange={(v) => setLook('pageFont', v)} /></Row>
           <Row title={T.set.pageLh[0]} sub={T.set.pageLh[1]}><Segmented label={T.set.pageLh[0]} value={l.pageLh} options={[['book', T.look.fonts.book], ['own', T.set.mine]]} onChange={(v) => setLook('pageLh', v)} /></Row>
-          <Row title={T.set.screenon[0]} sub={T.set.screenon[1]}><Toggle label={T.set.screenon[0]} on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
+          <Row title={T.set.screenon[0]} sub={isPhone ? T.phone.set.screenon : T.set.screenon[1]}><Toggle label={T.set.screenon[0]} on={l.screenon} onChange={(v) => setLook('screenon', v)} /></Row>
           <Row title={T.set.marks[0]} sub={T.set.marks[1]}><Segmented label={T.set.marks[0]} value={l.mkStyle} options={[['tint', T.set.tint], ['line', T.set.underline]]} onChange={(v) => setLook('mkStyle', v)} /></Row>
           <Row title={T.set.notes[0]} sub={T.set.notes[1]}><Toggle label={T.set.notes[0]} on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></Row>
           <Row title={T.set.ink[0]} sub={T.set.ink[1]}><Toggle label={T.set.ink[0]} on={l.mkInk} onChange={(v) => setLook('mkInk', v)} /></Row>
@@ -81,19 +82,19 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
               <ColorPick label={T.set.accentWell} value={l.cAccent} onChange={(v) => setColor('cAccent', v)} />
             </span>
           </Row>
-          <Row title={T.set.density[0]} sub={T.set.density[1]}><Segmented label={T.set.density[0]} value={l.density} options={[['comfortable', T.set.comfortable], ['compact', T.set.compact]]} onChange={(v) => setLook('density', v)} /></Row>
-          <Row title={T.set.covers[0]} sub={T.set.covers[1]}><Toggle label={T.set.covers[0]} on={l.covers} onChange={(v) => setLook('covers', v)} /></Row>
+          {!isPhone && <Row title={T.set.density[0]} sub={T.set.density[1]}><Segmented label={T.set.density[0]} value={l.density} options={[['comfortable', T.set.comfortable], ['compact', T.set.compact]]} onChange={(v) => setLook('density', v)} /></Row>}
+          <Row title={T.set.covers[0]} sub={isPhone ? T.phone.set.covers : T.set.covers[1]}><Toggle label={T.set.covers[0]} on={l.covers} onChange={(v) => setLook('covers', v)} /></Row>
           <Row title={T.set.wash[0]} sub={T.set.wash[1]}><Range label={T.set.wash[0]} min={0} max={30} value={l.wash} show={SHOW.wash} onChange={(v) => setLook('wash', v)} /></Row>
-          <Row title={T.set.hero[0]} sub={T.set.hero[1]}><Range label={T.set.hero[0]} min={48} max={160} value={l.hero} show={SHOW.hero} onChange={(v) => setLook('hero', v)} /></Row>
+          {!isPhone && <Row title={T.set.hero[0]} sub={T.set.hero[1]}><Range label={T.set.hero[0]} min={48} max={160} value={l.hero} show={SHOW.hero} onChange={(v) => setLook('hero', v)} /></Row>}
           <Row title={T.set.ruler[0]} sub={T.set.ruler[1]}><Toggle label={T.set.ruler[0]} on={l.ruler} onChange={(v) => setLook('ruler', v)} /></Row>
           <Row title={T.set.dots[0]} sub={T.set.dots[1]}><Toggle label={T.set.dots[0]} on={l.dots} onChange={(v) => setLook('dots', v)} /></Row>
           <Row title={T.set.leds[0]} sub={T.set.leds[1]}><Toggle label={T.set.leds[0]} on={l.leds} onChange={(v) => setLook('leds', v)} /></Row>
-          <Row title={T.set.keylabels[0]} sub={T.set.keylabels[1]}><Toggle label={T.set.keylabels[0]} on={l.keylabels} onChange={(v) => setLook('keylabels', v)} /></Row>
-          <Row title={T.set.readout[0]} sub={T.set.readout[1]}><Toggle label={T.set.readout[0]} on={l.readout} onChange={(v) => setLook('readout', v)} /></Row>
-          <Row title={T.set.sidepanel[0]} sub={T.set.sidepanel[1]}><Toggle label={T.set.sidepanel[0]} on={l.sidepanel} onChange={(v) => setLook('sidepanel', v)} /></Row>
-          <Row title={T.set.rail[0]} sub={T.set.rail[1]}><Toggle label={T.set.rail[0]} on={l.rail} onChange={(v) => setLook('rail', v)} /></Row>
-          <Row title={T.set.colw[0]} sub={T.set.colw[1]}><Range label={T.set.colw[0]} min={60} max={140} step={5} value={l.colw} show={SHOW.colw} onChange={(v) => setLook('colw', v)} /></Row>
-          <Row title={T.set.stats[0]} sub={T.set.stats[1]}><span className="stat-picks">{STATS.map((k) => <label key={k} className="check"><input type="checkbox" checked={l[k]} disabled={!l.sidepanel} onChange={(e) => setLook(k, e.target.checked)} /> {T.set.stat[k]}</label>)}</span></Row>
+          <Row title={T.set.keylabels[0]} sub={isPhone ? T.phone.set.keylabels : T.set.keylabels[1]}><Toggle label={T.set.keylabels[0]} on={l.keylabels} onChange={(v) => setLook('keylabels', v)} /></Row>
+          {!isPhone && <Row title={T.set.readout[0]} sub={T.set.readout[1]}><Toggle label={T.set.readout[0]} on={l.readout} onChange={(v) => setLook('readout', v)} /></Row>}
+          {!isPhone && <Row title={T.set.sidepanel[0]} sub={T.set.sidepanel[1]}><Toggle label={T.set.sidepanel[0]} on={l.sidepanel} onChange={(v) => setLook('sidepanel', v)} /></Row>}
+          {!isPhone && <Row title={T.set.rail[0]} sub={T.set.rail[1]}><Toggle label={T.set.rail[0]} on={l.rail} onChange={(v) => setLook('rail', v)} /></Row>}
+          {!isPhone && <Row title={T.set.colw[0]} sub={T.set.colw[1]}><Range label={T.set.colw[0]} min={60} max={140} step={5} value={l.colw} show={SHOW.colw} onChange={(v) => setLook('colw', v)} /></Row>}
+          {!isPhone && <Row title={T.set.stats[0]} sub={T.set.stats[1]}><span className="stat-picks">{STATS.map((k) => <label key={k} className="check"><input type="checkbox" checked={l[k]} disabled={!l.sidepanel} onChange={(e) => setLook(k, e.target.checked)} /> {T.set.stat[k]}</label>)}</span></Row>}
         </div>
         {head('glow', T.set.h.glow)}
         <div className="list">
@@ -104,13 +105,13 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title={T.set.trail[0]} sub={T.set.trail[1]}><Range label={T.set.trail[0]} min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></Row>
           <Row title={T.set.timing[0]} sub={T.set.timing[1]}><Range label={T.set.timing[0]} min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></Row>
           <Row title={T.set.guessed[0]} sub={T.set.guessed[1]}><Toggle label={T.set.guessed[0]} on={l.guessed} onChange={(v) => setLook('guessed', v)} /></Row>
-          <Row title={T.set.vtext[0]} sub={T.set.vtext[1]}><Toggle label={T.set.vtext[0]} on={l.vtext} onChange={(v) => setLook('vtext', v)} /></Row>
+          <Row title={T.set.vtext[0]} sub={isPhone ? T.phone.set.vtext : T.set.vtext[1]}><Toggle label={T.set.vtext[0]} on={l.vtext} onChange={(v) => setLook('vtext', v)} /></Row>
           <Row title={T.set.characters[0]} sub={T.set.characters[1]}><Toggle label={T.set.characters[0]} on={l.characters} onChange={(v) => setLook('characters', v)} /></Row>
         </div>
         {head('focus', T.set.h.focus)}
         <div className="list">
           <Row title={T.set.focus[0]} sub={T.set.focus[1]}><Toggle label={T.set.h.focus} on={l.focus} onChange={(v) => setLook('focus', v)} /></Row>
-          <Row title={T.set.chrome[0]} sub={T.set.chrome[1]}><Toggle label={T.set.chrome[0]} on={l.chrome} onChange={(v) => setLook('chrome', v)} /></Row>
+          <Row title={T.set.chrome[0]} sub={isPhone ? T.phone.set.chrome : T.set.chrome[1]}><Toggle label={T.set.chrome[0]} on={l.chrome} onChange={(v) => setLook('chrome', v)} /></Row>
           <Row title={T.set.glide[0]} sub={T.set.glide[1]}><Toggle label={T.set.glide[0]} on={l.glide} onChange={(v) => setLook('glide', v)} /></Row>
           <Row title={T.set.band[0]} sub={T.set.band[1]}><Toggle label={T.set.band[0]} on={l.band} onChange={(v) => setLook('band', v)} /></Row>
           <Row title={T.set.bandH[0]}><Range label={T.set.bandH[1]} min={64} max={480} value={l.bandH} show={SHOW.bandH} onChange={(v) => setLook('bandH', v)} /></Row>
@@ -118,16 +119,17 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         </div>
         {head('word', T.set.h.word, T.set.wordNote)}
         <div className="list">
-          <Row title={T.set.wsize[0]} sub={T.set.wsize[1]}><Range label={T.set.wsize[0]} min={WORD[0]} max={WORD[1]} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></Row>
+          <Row title={T.set.wsize[0]} sub={isPhone ? '' : T.set.wsize[1]}><Range label={T.set.wsize[0]} min={WORD[0]} max={WORD[1]} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></Row>
           <Row title={T.set.bedWsize[0]} sub={T.set.bedWsize[1]}><Range label={T.set.bedWsize[0]} min={WORD[0]} max={WORD[1]} value={l.bedWsize} show={SHOW.bedWsize} onChange={(v) => setLook('bedWsize', v)} /></Row>
           <Row title={T.set.past[0]} sub={T.set.past[1]}><Toggle label={T.set.past[2]} on={l.past} onChange={(v) => setLook('past', v)} /></Row>
           <Row title={T.set.pastn[0]}><Range label={T.set.pastn[1]} min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></Row>
           <Row title={T.set.next[0]} sub={T.set.next[1]}><Toggle label={T.set.next[2]} on={l.next} onChange={(v) => setLook('next', v)} /></Row>
           <Row title={T.set.nextn[0]}><Range label={T.set.nextn[1]} min={1} max={5} value={l.nextn} show={SHOW.nextn} onChange={(v) => setLook('nextn', v)} /></Row>
           <Row title={T.set.side[0]}><Range label={T.set.side[1]} min={10} max={100} value={l.side} show={SHOW.side} onChange={(v) => setLook('side', v)} /></Row>
-          <Row title={T.set.hover[0]} sub={T.set.hover[1]}><Toggle label={T.set.hover[2]} on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></Row>
-          <Row title={T.set.resume[0]} sub={T.set.resume[1]}><Range label={T.set.resume[2]} min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>
+          {!isPhone && <Row title={T.set.hover[0]} sub={T.set.hover[1]}><Toggle label={T.set.hover[2]} on={l.hoverpause} onChange={(v) => setLook('hoverpause', v)} /></Row>}
+          {!isPhone && <Row title={T.set.resume[0]} sub={T.set.resume[1]}><Range label={T.set.resume[2]} min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>}
         </div>
+        {!isPhone && <>
         {p.book && <Speakers book={p.book} />}
         {head('transcribing', T.set.h.transcribing)}
         <div className="list">
@@ -151,10 +153,12 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         <div className="list">
           <SetupList repair />
         </div>
+        </>}
         <h3 className="sec-h">{T.set.h.words}</h3>
         <div className="list">
           <Dictionaries />
         </div>
+        {!isPhone && <>
         {head('sources', T.set.h.sources)}
         <div className="list">
           <Row title={T.set.login[0]} sub={T.set.login[1]}>
@@ -174,14 +178,24 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title={T.set.chime}><Toggle label={T.set.chime} on={l.askChime} onChange={(v) => setLook('askChime', v)} /></Row>
           <Row title={T.set.back[0]} sub={T.set.back[1]}><Toggle label={T.set.back[0]} on={l.askBack} onChange={(v) => setLook('askBack', v)} /></Row>
         </div>
-        {head('window', T.set.h.window)}
+        </>}
+        {head('window', isPhone ? T.set.language[0] : T.set.h.window)}
         <div className="list">
-          <Row title={T.set.language[0]} sub={T.set.language[1]}><Segmented label={T.set.language[0]} value={l.lang} options={[['auto', T.set.langAuto], ['en', 'English'], ['pt', 'Português']]} onChange={(v) => setLook('lang', v)} /></Row>
-          <Row title={T.set.remember[0]} sub={T.set.remember[1]}><Toggle label={T.set.remember[0]} on={p.settings.rememberWindow} onChange={(v) => set({ rememberWindow: v })} /></Row>
-          <Row title={T.window.fullIn} sub={<>{T.set.full[0]}<kbd>F11</kbd>{T.set.full[1]}<kbd>Esc</kbd>{T.set.full[2]}</>}><button className="btn btn-sm" onClick={toggleFullscreen}>{full ? T.window.fullOut : T.window.fullIn}</button></Row>
+          <Row title={T.set.language[0]} sub={isPhone ? T.phone.set.language : T.set.language[1]}><Segmented label={T.set.language[0]} value={l.lang} options={[['auto', isPhone ? T.phone.set.langAuto : T.set.langAuto], ['en', 'English'], ['pt', 'Português']]} onChange={(v) => setLook('lang', v)} /></Row>
+          {!isPhone && <Row title={T.set.remember[0]} sub={T.set.remember[1]}><Toggle label={T.set.remember[0]} on={p.settings.rememberWindow} onChange={(v) => set({ rememberWindow: v })} /></Row>}
+          {!isPhone && <Row title={T.window.fullIn} sub={<>{T.set.full[0]}<kbd>F11</kbd>{T.set.full[1]}<kbd>Esc</kbd>{T.set.full[2]}</>}><button className="btn btn-sm" onClick={toggleFullscreen}>{full ? T.window.fullOut : T.window.fullIn}</button></Row>}
         </div>
+        {!isPhone && <>
         <Updates head={head('updates', T.set.h.updates)} auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
         <Privacy settings={p.settings} set={set} onDeleted={p.onDeleted} />
+        </>}
+        {isPhone && <>
+          <h3 className="sec-h">{T.set.data.h}</h3>
+          <div className="list"><div className="set-prose">
+            <p><b>{T.phone.here[0]}</b>{T.phone.here[1]}<span className="path">{p.settings.booksDir}</span>{T.phone.here[2]}</p>
+            <p><b>{T.phone.online[0]}</b>{T.phone.online[1]}</p>
+          </div></div>
+        </>}
         {err && <p className="set-err" role="alert">{err}</p>}
       </div></div>
     </div>

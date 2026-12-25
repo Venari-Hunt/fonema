@@ -80,6 +80,7 @@ const SAY: Record<string, string> = {
   'The download didn’t finish. Check the internet and try again.': 'O download não terminou. Confira a internet e tente de novo.',
   'FFmpeg is missing. Settings › Setup gets it.': 'Falta o FFmpeg. Baixe em Configurações › Instalação.',
   'This file has no audio Fonema can read.': 'Este arquivo não tem áudio que o Fonema consiga ler.',
+  'This can be changed on the PC only.': 'Isso só pode ser mudado no PC.',
   'FFmpeg could not read this audio.': 'O FFmpeg não conseguiu ler este áudio.',
   'the audio can’t be read. Try again to get it anew.': 'Não dá para ler o áudio. Tente de novo para baixar outra vez.',
   'Part {} of {n} is damaged. Try again to get it anew.': 'A parte {} de {n} está danificada. Tente de novo para baixar outra vez.',

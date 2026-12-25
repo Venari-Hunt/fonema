@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getVersion } from '@tauri-apps/api/app';
+import { getVersion, onBackButtonPress } from '@tauri-apps/api/app';
 import { ReadyToast } from './shared/ReadyToast';
 import { UpdateToast, UpdatedToast } from './shared/UpdateToast';
 import { setScreenSource, type ReaderPlace, type Restore } from './shared/updates';
@@ -18,6 +18,9 @@ import { Settings } from './settings/Settings';
 import { Help } from './help/Help';
 import { Shortcuts } from './help/Shortcuts';
 import { refreshSetup, runSetup, setupDone } from './shared/setup';
+import { closeTop } from './shared/back';
+import { isPhone, phone } from './shared/phone';
+import { PhoneFiles } from './first/PhoneFiles';
 import { T } from './text';
 
 type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string; at?: number } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
@@ -48,6 +51,31 @@ function Screens() {
   screenRef.current = screen;
   useEffect(() => setScreenSource(() => screenRef.current), []);
 
+  // the phone (docs/phone.md): whether it lets Fonema into the books folder, and its Back button
+  const [files, setFiles] = useState<boolean | null>(isPhone ? null : true);
+  useEffect(() => {
+    if (!isPhone) return;
+    phone.files().then(setFiles, () => setFiles(false));
+    const listening = [
+      // on screen again: the switch may have been turned on, and books may have come from the PC
+      phone.onBack((ok) => { setFiles(ok); if (ok) api.books().then(setBooks).catch(() => {}); }),
+      onBackButtonPress(() => {
+        if (closeTop()) return;
+        const s = screenRef.current;
+        if (s.s === 'library' || s.s === 'intro') phone.leave(); else setScreen('back' in s ? s.back : { s: 'library' });
+      }),
+    ];
+    return () => { listening.forEach((l) => l.then((x) => x.unregister()).catch(() => {})); };
+  }, []);
+
+  // the first books on their way from the PC show up by themselves
+  const none = isPhone && !!files && !books.length;
+  useEffect(() => {
+    if (!none) return;
+    const look = setInterval(() => { if (!document.hidden) api.books().then((all) => { if (all.length) setBooks(all); }).catch(() => {}); }, 5000);
+    return () => clearInterval(look);
+  }, [none]);
+
   useEffect(() => {
     const loaded = api.settings();
     loaded.then((s) => {
@@ -56,7 +84,7 @@ function Screens() {
       initLook(s.look, (look) => api.settings().then((cur) => api.saveSettings({ ...cur, look })));
     });
     // a new PC gets what it lacks by itself (docs/setup.md)
-    refreshSetup().then((st) => { if (!setupDone(st)) runSetup(); }).catch(() => {});
+    if (!isPhone) refreshSetup().then((st) => { if (!setupDone(st)) runSetup(); }).catch(() => {});
     // After an update (shared/updates.ts): the place first, saved on the book again in case the last save was lost, then
     // the books, then the screen it was on. A normal start has no restore.json and opens the library as always.
     (async () => {
@@ -69,7 +97,7 @@ function Screens() {
       const s = await loaded;
       if (!s.introDone) {
         // someone who already has books knows Fonema: never show it later, when their library happens to be empty
-        if (all.length) introDone(); else if (!r) setScreen({ s: 'intro' });
+        if (all.length || isPhone) introDone(); else if (!r) setScreen({ s: 'intro' });
       }
       setBooksIn(true);
       if (!r) return;
@@ -108,15 +136,18 @@ function Screens() {
   /** `at` = a mark's time, from the library's find box; else the book's own place */
   const open = (id: string, play = false, at?: number) => {
     setAutoplay(play);
-    api.updateBook(id, { opened: true });
-    setScreen({ s: 'reader', id, at });
+    // the reader starts from what this gives back: the place may be newer than the list, from the other device
+    api.updateBook(id, { opened: true }).then((b) => setBooks((all) => all.map((x) => (x.id === id ? b : x))), () => {}).then(() => setScreen({ s: 'reader', id, at }));
   };
-  const onFirstOpen = useCallback(() => setFirst(true), []);
+  // what it asks (names, where to start) is kept in the book, which only the PC changes
+  const onFirstOpen = useCallback(() => { if (!isPhone) setFirst(true); }, []);
   // the library row carries it from here, so a toast never comes back stale
   useEffect(() => { if (screen.s === 'library') { setReadyId(''); setResume(null); } }, [screen.s]);
 
   // before the first intro the books decide the first screen; anyone else gets the library at once
   if (!settings || (!settings.introDone && !booksIn)) return null;
+  if (files === null) return null;
+  if (!files) return <PhoneFiles />;
   const current = screen.s === 'reader' ? books.find((b) => b.id === screen.id) : undefined;
   const lastOpened = [...books].sort((a, b) => b.openedAt - a.openedAt)[0];
 

@@ -2,6 +2,7 @@ import { api, type Book, type Now } from '../../shared/api';
 import { clock, mins, span, speedOf } from '../../shared/format';
 import { plain } from '../../shared/errors';
 import { Retry } from '../../shared/FailNote';
+import { isPhone } from '../../shared/phone';
 import { Arc, Icon } from '../../shared/ui';
 import { T } from '../../text';
 
@@ -30,7 +31,8 @@ export function txLine(book: Book, now: Now, chaps: Chap[], ahead: Book | undefi
   return { title: T.rail.ahead, sub: T.rail.sub(chaps.length > 1 ? ci + 1 : 0, pct, span(left)), run: true };
 }
 
-export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; parts: Part[]; part: number; ahead?: Book; onChapter: (i: number) => void; onPart: (k: number) => void }) {
+/** `onClose`: on the phone it is a sheet over the text, with a button of its own. */
+export function Rail(p: { onClose?: () => void; book: Book; now: Now; chaps: Chap[]; cur: number; parts: Part[]; part: number; ahead?: Book; onChapter: (i: number) => void; onPart: (k: number) => void }) {
   const { book, chaps, parts } = p;
   // A book without chapters lists its timed parts instead, and a long chapter shows its parts under it (Dudu, 2026-12-22:
   // in long or chapterless books he lost his way and stopped listening)
@@ -41,14 +43,14 @@ export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; part
   const pct = book.duration ? (book.transcribedTo / book.duration) * 100 : 0;
   const state = (c: { start: number; end: number }) => (book.transcribedTo >= c.end - 0.5 ? 'done' : book.transcribedTo > c.start ? 'run' : book.status === 'ready' ? 'done' : 'wait');
   return (
-    <aside className="rail">
-      <div className="rail-head s-k"><span>{timed ? T.rail.parts : T.rail.chapters}</span><span>{String(timed ? parts.length : chaps.length).padStart(2, '0')}</span></div>
+    <aside className="rail" aria-label={p.onClose && (timed ? T.rail.parts : T.rail.chapters)}>
+      <div className="rail-head s-k"><span>{timed ? T.rail.parts : T.rail.chapters}</span><span>{String(timed ? parts.length : chaps.length).padStart(2, '0')}</span>{p.onClose && <button className="btn btn-ghost btn-icon" aria-label={T.common.close} onClick={p.onClose}><Icon n="x" /></button>}</div>
       {tx && (
         <div className="tx-card">
           <div className="tx-row">
             {tx.run && !paused ? <span className="mark run"><Arc /></span> : <span className="mark wait"><span className="dot"></span></span>}
             <span className="tx-main"><b>{tx.title}</b><small>{tx.sub}</small></span>
-            {p.now.phase === 'game' ? (
+            {isPhone ? null : p.now.phase === 'game' ? (
               <button className="btn btn-sm tx-anyway" onClick={() => api.startDespiteGame()}>{T.rail.anyway}</button>
             ) : book.status !== 'failed' && (
               <button className="btn btn-ghost btn-sm btn-icon tx-pause" aria-label={paused ? T.rail.resume : T.rail.pause}
@@ -57,7 +59,7 @@ export function Rail(p: { book: Book; now: Now; chaps: Chap[]; cur: number; part
               </button>
             )}
           </div>
-          {book.status === 'failed' && <Retry id={book.id} />}
+          {!isPhone && book.status === 'failed' && <Retry id={book.id} />}
           <div className="tx-bar" role="progressbar" aria-label={T.rail.bar} aria-valuenow={Math.floor(pct)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: pct + '%' }}></span></div>
         </div>
       )}

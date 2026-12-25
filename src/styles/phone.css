@@ -1,0 +1,164 @@
+/* The phone (docs/phone.md): the same look on a narrow, tall screen under a thumb. Last, so it stands over every rule the PC's
+   window has; nothing here applies without html[data-phone]. The room for the system's bars is made by the app itself
+   (PhonePlugin.kt), so the page starts under the clock and ends above the gesture line. */
+html[data-phone] { --pad-x: 16px; --ph-bar: 56px; --ph-key: 56px; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+html[data-phone] :is(button, a, label, input, select, summary, [role="button"], .w) { touch-action: manipulation; }
+html[data-phone] .stark { --pad-x: 16px; }
+html[data-phone] .app.app { width: 100%; height: 100dvh; }
+html[data-phone] .btn:not(.btn-icon) { min-height: 44px; }
+html[data-phone] .btn.btn-icon { width: 48px; min-width: 48px; height: 48px; min-height: 48px; }
+html[data-phone] :is(.s-k, .stark .ch-label, .stark .voice) { font-size: 11px; }
+/* a finger leaves :hover behind on what it touched last */
+html[data-phone] .w:hover { background: none; }
+html[data-phone] .s-key.go:hover:not(:disabled, :active) { background: var(--color-accent); border-color: var(--color-accent); }
+/* a long press opens our menu: Android's own selection, with its handles, would stand over it */
+html[data-phone] .page-r { user-select: none; -webkit-user-select: none; }
+
+/* rows: a top bar, the screen, and in the reader the player */
+html[data-phone] .stark.s-lib-app, html[data-phone] .stark.s-set-app, html[data-phone] .stark:not([data-screen]) { grid-template-rows: var(--ph-bar) minmax(0, 1fr); }
+html[data-phone] .stark.s-reader { grid-template-rows: var(--ph-bar) minmax(0, 1fr) auto; }
+html[data-phone] .stark .s-top { gap: 4px; padding: 0 16px; }
+html[data-phone] .s-top .s-logo { margin-right: 12px; font-size: 0; gap: 0; }
+html[data-phone] .s-top .s-logo i { width: 12px; height: 12px; }
+html[data-phone] .s-nav { gap: 0; font-size: 15px; }
+html[data-phone] .s-nav button { min-height: 48px; padding: 0 12px; }
+
+/* library: one column that scrolls, the book you are in first */
+html[data-phone] .stark .s-lib { display: block; overflow: auto; overscroll-behavior: contain; padding: 16px 16px 32px; }
+html[data-phone] .s-main { overflow: visible; padding-bottom: 0; }
+html[data-phone] .s-hero { min-height: 0; }
+html[data-phone] .s-meta { gap: 16px; flex-wrap: wrap; }
+html[data-phone] .stark .s-title { margin-top: 12px; font-size: clamp(36px, 13cqw, 64px); }
+html[data-phone] .stark .s-read { grid-template-columns: repeat(2, auto); gap: 2px 40px; margin-top: 24px; }
+html[data-phone] .stark .s-read b { font-size: 26px; line-height: 32px; }
+/* four labels, then four numbers: two of each to a row */
+html[data-phone] .s-read > :nth-child(5), html[data-phone] .s-read > :nth-child(6) { order: 1; }
+html[data-phone] .s-read > :nth-child(3), html[data-phone] .s-read > :nth-child(4) { order: 2; margin-top: 12px; }
+html[data-phone] .s-read > :nth-child(7), html[data-phone] .s-read > :nth-child(8) { order: 3; }
+html[data-phone] .s-ruler-wrap { margin-top: 28px; }
+html[data-phone] .s-go { justify-content: space-between; margin-top: 24px; }
+html[data-phone] .s-resume { text-align: left; }
+html[data-phone] .s-resume .dot { flex: none; width: 56px; height: 56px; }
+html[data-phone] .s-alt { min-height: 48px; padding: 0 12px; margin-right: -12px; font-size: 14px; text-align: right; }
+html[data-phone] .s-books { padding: 40px 0 0; border-left: 0; }
+html[data-phone] .s-books > .s-find { width: auto; min-height: 48px; box-sizing: border-box; margin-bottom: 24px; font-size: 16px; }
+html[data-phone] .s-list { flex: none; overflow: visible; }
+html[data-phone] .s-bk { align-items: center; min-height: 72px; padding: 12px 0; }
+html[data-phone] .s-bk b { font-size: 16px; line-height: 22px; }
+html[data-phone] .s-bk :is(small, .m) { font-size: 13px; }
+html[data-phone] .stark .empty-lib { margin: 24px 0 0; }
+html[data-phone] .stark .empty-lib h2 { font-size: 40px; line-height: 44px; }
+.ph-steps { display: grid; gap: 12px; margin: 8px 0 16px; padding-left: 24px; max-width: 48ch; line-height: 1.5; }
+.ph-steps li::marker { color: var(--color-text-muted); font-family: var(--font-mono); font-size: 13px; }
+html[data-phone] .stark.ph-start { display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; }
+html[data-phone] .ph-start .empty-lib { margin-top: auto; margin-bottom: 24px; }
+
+/* reader: back, Listen or Read, find, look, more */
+html[data-phone] .stark .ph-top { padding: 0 4px; }
+html[data-phone] .ph-top .s-nav button { padding: 0 10px; }
+html[data-phone] .ph-top .bar-tools { gap: 0; }
+html[data-phone] .stark .ph-find { gap: 4px; padding-left: 16px; position: relative; z-index: 45; }
+html[data-phone] .ph-find .s-find { flex: 1; width: auto; min-height: 44px; box-sizing: border-box; font-size: 16px; }
+html[data-phone] .stark .work.work { grid-template-columns: minmax(0, 1fr); --rail-w: -8px; }
+html[data-phone] .s-side { display: none; }
+html[data-phone] .col { padding-inline: 16px; }
+html[data-phone] .lines { --step: 14px; }
+html[data-phone] .lines :is(.ln, .voice) { grid-template-columns: minmax(0, 1fr); }
+/* never display: none for the times (app.css) */
+html[data-phone] .lines .gut { position: absolute; visibility: hidden; }
+html[data-phone] .lines .voice > span:first-child { display: none; }
+html[data-phone] .catch.start { margin-left: 0; }
+html[data-phone] .stark .mk-note { grid-column: 1; }
+html[data-phone]:not([data-layout="book"]) .lines .said-k { padding-inline-start: var(--space-md); }
+html[data-phone] .stark .ch-title { font-size: 30px; line-height: 34px; }
+html[data-phone] .rsvp-top { width: calc(100% - 32px); }
+
+/* what opens over the text comes from the bottom, where the thumb is; the text above it stays in sight */
+html[data-phone] .stark :is(.look-panel, .s-sleep-pop) { position: fixed; inset: auto 0 0; z-index: 60; translate: none; width: auto; max-width: none; border: 0; border-top: 1px solid var(--color-border); border-radius: 16px 16px 0 0; background: var(--color-raised); }
+html[data-phone] .stark .look-panel { max-height: 58dvh; }
+html[data-phone] .stark .s-sleep-pop { max-height: 86dvh; overflow: auto; overscroll-behavior: contain; }
+html[data-phone] :is(.look-arrow, .sleep-pop-arrow) { display: none; }
+html[data-phone] .s-sleep-pop > :last-child { border-radius: 0; }
+/* the text moves up into the room the sheet leaves, so a change of the look is seen at once; 144px = the player under it */
+html[data-phone] .stark:has(.look-panel) .reader-cell { margin-bottom: calc(58dvh - 144px); }
+html[data-phone] .look-pane { overscroll-behavior: contain; }
+html[data-phone] .look-panel .tab { min-height: 48px; }
+html[data-phone] .look-layouts { gap: 6px; }
+html[data-phone] .look-layout { padding-inline: 2px; font-size: 12px; line-height: 16px; }
+html[data-phone] .look-panel .look-row { min-height: 52px; font-size: 14px; }
+html[data-phone] .look-panel .look-row select { min-height: 44px; height: 44px; font-size: 14px; }
+html[data-phone] :is(.look-row, .set-col) input.range { height: 44px; }
+html[data-phone] .segmented button { min-height: 40px; }
+html[data-phone] .ph-find .look.find { position: absolute; inset: 100% 0 auto; width: auto; max-height: 60dvh; overflow: auto; overscroll-behavior: contain; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: var(--color-raised); }
+html[data-phone] .hits { max-height: none; }
+html[data-phone] .hit { min-height: 52px; align-items: center; font-size: 15px; }
+html[data-phone] .stark :is(.rail, .mk-panel) { position: fixed; inset: 0; z-index: 60; width: auto; max-width: none; border: 0; border-radius: 0; background: var(--color-void); }
+html[data-phone] .stark .rail { padding: 0 16px; gap: 0; }
+html[data-phone] .stark .rail-head { align-items: center; gap: 12px; min-height: var(--ph-bar); padding: 0; }
+html[data-phone] .rail-head > :nth-child(2) { margin-left: auto; }
+html[data-phone] .rail-head .btn { margin-right: -12px; }
+html[data-phone] .chapters { overscroll-behavior: contain; padding-bottom: 24px; }
+html[data-phone] .stark .chap { grid-template-columns: 36px minmax(0, 1fr) auto; min-height: 52px; font-size: 15px; }
+html[data-phone] .stark .chap .chap-name { font-size: 15px; line-height: 20px; }
+html[data-phone] .stark .chap :is(.num, .chap-len) { font-size: 12px; }
+html[data-phone] .stark .chap.part { min-height: 48px; }
+/* the other edition: the lower half */
+html[data-phone] .stark .work.work:has(.ed-panel) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+html[data-phone] .ed-panel { border-left: 0; border-top: 1px solid var(--color-rule); }
+html[data-phone] .ed-body { padding-inline: 16px; }
+
+/* menus and messages */
+html[data-phone] .menu.floating { min-width: 220px; }
+html[data-phone] .menu.floating :is(.menu-item, [role="menuitem"]) { min-height: 48px; font-size: 15px; }
+html[data-phone] .toast.lib-toast { left: 16px; right: 16px; bottom: 164px; translate: none; width: auto; max-width: none; padding-left: 16px; }
+html[data-phone] :is(.s-lib-app, .s-set-app) .toast.lib-toast, html[data-phone] [data-screen="read"] .toast.lib-toast { bottom: 80px; }
+html[data-phone] .toast-close { width: 48px; height: 48px; }
+
+/* player: where you are, speed and what is left in one row, the keys under it, big enough for a half-asleep thumb */
+html[data-phone] .stark .s-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 16px 28px; }
+html[data-phone][data-keylabels="off"] .stark .s-player { padding-bottom: 12px; }
+.ph-where { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: var(--color-text); text-align: left; cursor: pointer; }
+.stark .ph-where { font-size: 14px; }
+.ph-where .icon { flex: none; color: var(--color-text-muted); }
+.ph-where span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-where b { flex: none; color: var(--color-text-muted); font: 400 13px/20px var(--font-mono); }
+.ph-where:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+html[data-phone] .stark .s-player .s-r { gap: 16px; }
+html[data-phone] .s-player .s-r :is(.vol, .sync) { display: none; }
+html[data-phone] .s-read-btn { min-height: 48px; padding: 0 4px; }
+html[data-phone] .stark .s-keys { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 8px; }
+html[data-phone] .s-key { width: var(--ph-key); height: var(--ph-key); border-radius: 12px; }
+html[data-phone] .s-key.go { width: 72px; }
+html[data-phone] .s-key small { top: calc(100% + 4px); font-size: 10px; letter-spacing: 0.08em; }
+/* the progress line is thicker, and a finger has 24 px to hold it by */
+html[data-phone] .s-scrub.scrub { height: 4px; top: -2px; touch-action: none; }
+html[data-phone] .s-scrub.scrub::after { content: ""; position: absolute; inset: -12px 0 -8px; }
+html[data-phone] .s-scrub.scrub .head { width: 14px; height: 14px; opacity: 1; }
+html[data-phone] .stark .read-foot { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--color-rule); }
+html[data-phone] .read-foot .pl-side.end { display: none; }
+
+/* settings and help: what a wide control needs goes under its text */
+html[data-phone] .lib { padding: 0 16px 48px; overscroll-behavior: contain; }
+html[data-phone] .stark .list-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; min-height: 56px; }
+html[data-phone] .list-row .list-main { grid-column: 1; }
+html[data-phone] .list-row .list-trail { grid-column: 2; }
+html[data-phone] .list-row:has(.list-trail > :is(.segmented, .range-row, .color-row, .stat-picks, .select-wrap)) .list-main { grid-column: 1 / -1; }
+html[data-phone] .list-row .list-trail:has(> :is(.segmented, .range-row, .color-row, .stat-picks, .select-wrap)) { grid-column: 1 / -1; justify-content: stretch; }
+html[data-phone] .set-col .list-title { font-size: 15px; }
+html[data-phone] .list-sub { display: block; overflow: visible; }
+html[data-phone] .set-col .range-row { flex: 1; }
+html[data-phone] .set-col input.range { width: 100%; }
+html[data-phone] .list-trail > .segmented { flex: 1; }
+html[data-phone] .list-trail > .segmented button { flex: 1; padding-inline: 4px; font-size: 13px; line-height: 16px; }
+
+/* on its side: one row of keys beside where you are, and the text keeps the rest */
+@media (max-height: 480px) {
+  html[data-phone] { --ph-bar: 48px; --ph-key: 48px; }
+  html[data-phone] .stark .s-player { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; padding: 6px 16px; }
+  html[data-phone] .stark .s-keys { grid-column: 2; grid-row: 1; }
+  html[data-phone] .s-key small { display: none; }
+  html[data-phone] .stark:has(.look-panel) .reader-cell { margin: 0 min(440px, 50vw) 0 0; }
+  html[data-phone] .stark .look-panel { left: auto; width: min(440px, 50vw); max-height: calc(100dvh - var(--ph-bar)); border-left: 1px solid var(--color-border); border-radius: 16px 0 0 0; }
+  html[data-phone] .stark .work.work:has(.ed-panel) { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+  html[data-phone] .ed-panel { border-top: 0; border-left: 1px solid var(--color-rule); }
+}

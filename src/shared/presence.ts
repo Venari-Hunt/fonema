@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { getLook } from './look';
+import { isPhone, type Sound } from './phone';
 import { getSleep } from './sleep';
 
 /**
@@ -16,7 +17,7 @@ let st: Presence = { asking: false, until: 0, paused: false, quietAt: 0 };
 const subs = new Set<() => void>();
 const put = (p: Partial<Presence>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 
-type Player = { audio: HTMLAudioElement; volume: () => number; seek: (t: number) => void };
+type Player = { audio: Sound; volume: () => number; seek: (t: number) => void };
 let player: Player | null = null;
 let pollT: ReturnType<typeof setInterval> | undefined;
 let askT: ReturnType<typeof setInterval> | undefined;
@@ -33,7 +34,8 @@ export function setPresencePlayer(p: Player | null) {
 /** The reader tells when it plays: polling runs only then. */
 export function presencePlaying(on: boolean) {
   clearInterval(pollT);
-  if (!on) return;
+  // only Windows tells how long nothing was touched
+  if (!on || isPhone) return;
   if (st.paused) put({ paused: false });
   pollT = setInterval(poll, 15000);
 }

@@ -1,12 +1,12 @@
 // What the reader does for each frame while a book plays, in mock mode (docs/mock.md): the time for scripts, styles and layout, taken
-// from the browser itself, so other programs on the PC don't change it. Drawing on the screen is not in it.
-// node scripts/frames.mjs <book id> [seconds] [slower=1]   (needs `npm run mock`; TRACE=1 names what asks for
+// from the browser itself, so it says the same on a PC and, slowed down, about a phone. Drawing on the screen is not in it.
+// node scripts/frames.mjs <book id> [seconds] [slower=1]   (needs `npm run mock`; PHONE=1 for the phone's screens, TRACE=1 names what asks for
 // it, FIRST='<js>' runs in the page before measuring, to try a change)
 import { AWAKE, openEdge } from './edge.mjs';
 
 const [book, secs = '6', slower = '1'] = process.argv.slice(2);
 if (!book) { console.error('node scripts/frames.mjs <book id> [seconds] [slower]'); process.exit(1); }
-const BASE = process.env.FONEMA_URL ?? 'http://localhost:1430/';
+const BASE = process.env.FONEMA_URL ?? 'http://localhost:1430/', PHONE = !!process.env.PHONE;
 const { port } = openEdge('frames', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let target;
@@ -23,8 +23,8 @@ const run = async (js) => { const r = await send('Runtime.evaluate', { expressio
 await send('Page.enable');
 // the page's own processor time: what other programs take from it is not counted
 await send('Performance.enable', { timeDomain: 'threadTicks' });
-await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: `${BASE}?open=${encodeURIComponent(book)}&fresh` });
+await send('Emulation.setDeviceMetricsOverride', PHONE ? { width: 412, height: 839, deviceScaleFactor: 2.625, mobile: true } : { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+await send('Page.navigate', { url: `${BASE}?open=${encodeURIComponent(book)}${PHONE ? '&phone' : ''}&fresh` });
 for (const end = Date.now() + 20000; !(await run('!!document.querySelector(".page-r .w") && !document.querySelector(".s-key.go")?.disabled').catch(() => false));) { if (Date.now() > end) throw new Error('the book did not open'); await sleep(100); }
 await sleep(1500);
 await run('document.querySelector(".s-key.go").click()');

@@ -34,7 +34,8 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
+        // on the phone, the folder other apps see too: Syncthing keeps it in step with the PC's
+        let home = if cfg!(target_os = "android") { "/storage/emulated/0".into() } else { std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into()) };
         Settings {
             books_dir: PathBuf::from(home).join("Fonema").to_string_lossy().into_owned(),
             python: String::new(),
@@ -92,6 +93,31 @@ pub fn save(config_dir: &std::path::Path, s: &Settings) -> Result<(), String> {
     crate::library::write_atomic(&path(config_dir), &json)
 }
 
+/// The labels of marks, beside the books, so the phone shows them in the same colors and names (docs/phone.md).
+fn labels_file(books_dir: &str) -> PathBuf {
+    PathBuf::from(books_dir).join("labels.json")
+}
+
+/// The PC leaves its labels there; written only when they changed, since every write is sent to the phone.
+pub fn share_labels(s: &Settings) {
+    let file = labels_file(&s.books_dir);
+    if s.labels.is_null() {
+        let _ = std::fs::remove_file(file);
+        return;
+    }
+    let json = s.labels.to_string();
+    if std::fs::read_to_string(&file).ok().as_deref() != Some(json.as_str()) {
+        let _ = crate::library::write_atomic(&file, &json);
+    }
+}
+
+pub fn with_shared_labels(mut s: Settings) -> Settings {
+    if let Some(l) = std::fs::read_to_string(labels_file(&s.books_dir)).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+        s.labels = l;
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,6 +136,20 @@ mod tests {
         assert_eq!((c.books_dir.as_str(), c.python.as_str(), c.models_dir.as_str()), ("D:/Books", "p", "m"));
         assert_eq!(c.cookies_from, "");
         assert_eq!(c.look, serde_json::json!({}));
+    }
+
+    #[test]
+    fn labels_reach_the_phone() {
+        let dir = std::env::temp_dir().join(format!("fonema-labels-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |labels| Settings { books_dir: dir.to_string_lossy().into(), labels, ..Default::default() };
+        let pc = at(serde_json::json!({ "list": [{ "id": "l1", "name": "Doubt", "color": "#aabbcc" }], "last": "l1" }));
+        share_labels(&pc);
+        assert_eq!(with_shared_labels(at(serde_json::Value::Null)).labels, pc.labels);
+        // the PC's go back to none: the phone's too
+        share_labels(&at(serde_json::Value::Null));
+        assert!(with_shared_labels(at(serde_json::Value::Null)).labels.is_null());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

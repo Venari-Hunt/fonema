@@ -1,5 +1,6 @@
 import { clock, hms } from '../shared/format';
 import { getLook } from '../shared/look';
+import { isPhone, type Sound } from '../shared/phone';
 import { noteName } from './domain/page';
 import { orp, wordAt, type Line, type W } from './domain/shape';
 import { T } from '../text';
@@ -78,6 +79,8 @@ export class Engine {
   }
   sleepT: ReturnType<typeof setTimeout> | undefined;
   saveT = 0;
+  /** the phone's player writes the place down itself while it plays (PlaybackService.kt) */
+  saves = true;
   duration = 0;
   readyTo = 0;
   /** word ranges whose timing the book text match guessed (start, end exclusive), marked on bind */
@@ -99,22 +102,29 @@ export class Engine {
   private pageNow = '';
   private off: (() => void)[] = [];
 
-  constructor(public app: HTMLElement, public page: HTMLElement, public audio: HTMLAudioElement) {
+  constructor(public app: HTMLElement, public page: HTMLElement, public audio: Sound) {
     const on = <K extends keyof HTMLElementEventMap>(el: EventTarget, ev: K | string, f: (e: Event) => void, opt?: AddEventListenerOptions) => {
       el.addEventListener(ev, f, opt);
-      this.off.push(() => el.removeEventListener(ev, f));
+      this.off.push(() => el.removeEventListener(ev, f, opt));
     };
     const leave = () => { if (this.follow) { this.follow = false; this.onLeave(true); } };
     on(page, 'wheel', leave, { passive: true });
-    on(page, 'touchstart', leave, { passive: true });
+    // a finger that moves scrolls; one that only taps goes to a word
+    on(page, 'touchmove', leave, { passive: true });
     on(page, 'keydown', (e) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes((e as KeyboardEvent).key)) leave(); });
-    on(page, 'pointerdown', (e) => { if (e.target === page) leave(); });
+    if (!isPhone) on(page, 'pointerdown', (e) => { if (e.target === page) leave(); });
     // the hidden edges stay up while the keyboard is on one of their controls, or the focus would be invisible
     const wake = () => {
       app.classList.add('awake');
       clearTimeout(this.sleepT);
-      this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : app.classList.remove('awake')), 1500);
+      this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : app.classList.remove('awake')), isPhone ? 4000 : 1500);
     };
+    if (isPhone) {
+      // no mouse to move: a tap brings the edges back, and does nothing else that time
+      let slept = false;
+      on(app, 'pointerdown', () => { const l = getLook(); slept = l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
+      on(app, 'click', (e) => { if (slept) { slept = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
+    }
     on(app, 'pointermove', () => { wake(); this.mouseForWord(); });
     on(document, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Tab') wake(); });
     on(audio, 'play', () => { app.classList.add('playing'); this.onPlaying(true); this.loop(); });
@@ -175,7 +185,7 @@ export class Engine {
     const step = () => {
       this.paint(false);
       if (!this.audio.paused) {
-        if (performance.now() - this.saveT > 5000) { this.saveT = performance.now(); this.onSave(this.t); }
+        if (this.saves && performance.now() - this.saveT > 5000) { this.saveT = performance.now(); this.onSave(this.t); }
         this.raf = requestAnimationFrame(step);
       }
     };
@@ -428,7 +438,7 @@ export class Engine {
   // Pause on mouse (owner, 2026-12-21): in One word, moving the mouse pauses and shows the last lines; with no movement
   // for "Resume after" seconds it hides them and plays on. Each movement restarts the count; "Stay paused" stops it.
   private delay() { return getLook().resume * 1000; }
-  private wordMode() { const l = getLook(); return l.layout === 'word' && l.hoverpause && this.app.dataset.screen === 'listen'; }
+  private wordMode() { const l = getLook(); return !isPhone && l.layout === 'word' && l.hoverpause && this.app.dataset.screen === 'listen'; }
 
   private mouseForWord() {
     if (!this.wordMode() || performance.now() < this.graceUntil) return;

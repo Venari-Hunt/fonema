@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { DictLang, Entry } from '../reader/domain/meaning';
 import type { Paired } from '../reader/domain/editions';
 import type { Doc, Runs } from '../reader/domain/page';
+import { isPhone, phone } from './phone';
 
 export type Chapter = { title: string; start: number };
 /** A bookmark, a highlight or a drawing (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none.
@@ -109,7 +110,7 @@ export const api = {
   /** "Windows 11 (26300)" */
   windowsVersion: () => invoke<string>('windows_version'),
   /** opens a web page (https only) in the browser */
-  openLink: (url: string) => invoke<void>('open_link', { url }),
+  openLink: (url: string) => (isPhone ? phone.browse(url) : invoke<void>('open_link', { url })),
   /** a file as the other edition of a book, its words, and the pairing kept for it (src-tauri/src/editions.rs) */
   setEdition: (id: string, path: string) => invoke<Book>('set_edition', { id, path }),
   dropEdition: (id: string) => invoke<Book>('drop_edition', { id }),
@@ -137,13 +138,18 @@ export const api = {
   syncUndo: (id: string) => invoke<number>('sync_undo', { id }),
   syncRetime: (id: string, t0: number, t1: number) => invoke<number>('sync_retime', { id, t0, t1 }),
   syncInfo: (id: string) => invoke<[number, boolean]>('sync_info', { id }),
-  keepAwake: (on: boolean) => invoke<void>('keep_awake', { on }),
+  keepAwake: (on: boolean) => (isPhone ? phone.keepScreen(on) : invoke<void>('keep_awake', { on })),
   /** what the book text match knows (src-tauri/src/align.rs) */
   guessed: (id: string) => invoke<Guessed | null>('get_guessed', { id }),
   /** the EPUB's own pages (src-tauri/src/epub.rs); null without an EPUB */
   bookPage: (id: string) => invoke<Doc | null>('get_book_page', { id }),
   compressStatus: () => invoke<CompressStatus>('compress_status'),
+  audioPath: (id: string) => invoke<string>('audio_path', { id }),
   audioUrl: async (id: string) => convertFileSrc(await invoke<string>('audio_path', { id })),
+  /** where the phone's player writes the place, and the time its first one has to be later than (src-tauri/src/place.rs) */
+  playerFile: (id: string) => invoke<[string, number]>('player_file', { id }),
+  /** the newest place in the book, when another device wrote it */
+  placeElsewhere: (id: string) => invoke<{ position: number; at: number; device: 'pc' | 'phone' } | null>('place_elsewhere', { id }),
   probeLink: (url: string) => invoke<Found>('probe_link', { url }),
   /** podcast shows by name, from Apple's list */
   findShows: (name: string) => invoke<ShowHit[]>('find_shows', { name }),
