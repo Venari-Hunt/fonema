@@ -1,0 +1,45 @@
+name: Dictionary
+
+# Builds the offline dictionaries from Wiktionary and publishes them as a release of their own (docs/dictionary.md).
+# To renew them: git tag dictionary-<n+1> && git push origin dictionary-<n+1>, then the number in src-tauri/src/dictionary.rs.
+on:
+  push:
+    tags: ["dictionary-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        lang: [pt, en]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --max-old-space-size=8192 scripts/dictionary.mjs out ${{ matrix.lang }}
+      - name: Pack
+        run: |
+          cd out
+          echo "Words and meanings from Wiktionary (https://www.wiktionary.org), by its contributors, extracted by wiktextract (https://kaikki.org). License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/. Shortened and put in one file by Fonema." > LICENSE.txt
+          zip -9 "dictionary-${{ matrix.lang }}.zip" "${{ matrix.lang }}.txt" LICENSE.txt
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.lang }}
+          path: out/*.zip
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      # never "latest": installed apps look for their update there
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" *.zip --repo "$GITHUB_REPOSITORY" --latest=false --prerelease --title "Dictionaries ($GITHUB_REF_NAME)" --notes "Offline dictionaries for Fonema, from Wiktionary (CC BY-SA 4.0). Fonema downloads them by itself; there is nothing to install here."
