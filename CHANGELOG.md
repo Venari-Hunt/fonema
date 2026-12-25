@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-25
 
+- Fixed: while a long book opened, the page said “Getting the first minutes ready” although it was finished. An audio with no words in it says so now.
+- Fixed: with two editions side by side, a book text that was matched again could light the wrong passage in the other edition.
 - Lighter while it plays: Paragraphs and Read from bed now take about half the work for each frame, which is easier on the battery and on slow PCs.
 - Two editions side by side: the new columns button at the top of the reader opens a translation, the original or another printing beside the book (EPUB, PDF or TXT). Fonema finds the passages that go together, without internet: the one beside the voice is lit and stands at the same height, pointing at a passage in either text shows it in the other, and a click goes there. It works in Read mode too.
 - Fixed: with the audio paused, another window size or full screen could leave the page away from the line you were on.

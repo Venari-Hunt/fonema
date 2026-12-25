@@ -118,22 +118,27 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   // words: load once, then append as pieces arrive. What the book text match knows (guessed timing, the book's paragraphs)
   // comes with the first ones, so the text is laid out once
   const [guessed, setGuessed] = useState<Awaited<ReturnType<typeof api.guessed>>>(null);
+  /** the words that are there have come: only then does an empty page mean that there are none */
+  const [arrived, setArrived] = useState(false);
   useEffect(() => {
     let live = true;
     count.current = 0;
     setRaw([]);
     setGuessed(null);
+    setArrived(false);
     const pull = async () => {
       const first = count.current === 0;
       const [more, g] = await Promise.all([api.words(book.id, count.current), first ? api.guessed(book.id).catch(() => null) : null]);
-      if (!live || !more.length) return;
+      if (!live) return;
+      setArrived(true);
+      if (!more.length) return;
       if (first) setGuessed(g);
       count.current += more.length;
       setRaw((r) => r.concat(more));
     };
     pull();
     const un = on.words((id) => { if (id === book.id) pull(); });
-    const unReset = on.wordsReset((id) => { if (id === book.id) { count.current = 0; setRaw([]); pull(); } });
+    const unReset = on.wordsReset((id) => { if (id === book.id) { count.current = 0; setRaw([]); setArrived(false); pull(); } });
     return () => { live = false; un.then((f) => f()); unReset.then((f) => f()); };
   }, [book.id]);
 
@@ -912,7 +917,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
               {!bookPart && <p className="ch-label">{[chaps.length > 1 ? T.read.chapter(chap + 1) : book.author, pt.n > 1 ? T.read.partOf(pt.k + 1, pt.n) : ''].filter(Boolean).join(' · ') || ' '}</p>}
               {pt.k > 0 && mode === 'read' && <button className="btn btn-sm part-nav" onClick={() => toPart(part - 1)}><Icon n="chevron-up" c="icon-sm" /> {T.read.earlier(clock(parts[part - 1].start))}</button>}
               {!bookPart && <h2 className="ch-title">{ch.title}</h2>}
-              {empty ? (
+              {empty && !arrived ? <div className="catch start soon" role="status"><Arc /><span><b>{T.read.opening}</b></span></div> : empty && book.status === 'ready' ? (
+                <div className="catch start"><Icon n="circle-alert" /><span><b>{T.read.noWords[0]}</b><small>{T.read.noWords[1]}</small></span></div>
+              ) : empty ? (
                 <div className="catch start">
                   {book.status === 'failed' ? <Icon n="triangle-alert" /> : <Arc />}
                   <span>

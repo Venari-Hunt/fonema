@@ -302,6 +302,7 @@ export const en = {
     getting: 'Getting the audio', whole: 'Transcribing the whole book', first: 'Getting the first minutes ready',
     gettingSub: (pct: number) => `${pct}% downloaded. Transcribing starts right after.`, wholeSub: (pct: number, left: string) => `${pct}% done · about ${left} left. It opens when the whole book is ready.`,
     firstSub: 'The text appears in about a minute; the rest keeps going in the background.',
+    opening: 'Opening the book', noWords: ['No text here', 'Fonema heard no words in this audio. You can still listen to it.'],
     catching: 'The text is catching up', catchingSub: (sec: number, at: string) => `Audio keeps playing; the next lines arrive in about ${sec} s. Your GPU is on ${at}.`, chapterIn: (n: number) => `chapter ${n}`,
     goesOn: (what: string, left: string) => `${what} goes on · ${left}`,
     notYet: (at: string) => `This chapter isn’t transcribed yet · starts at ${at}`,
