@@ -105,7 +105,8 @@ fn note_as(dir: &Path, who: &str, position: Option<f64>, read_at: Option<f64>, o
     }
     let file = dir.join(format!("place.{who}.json"));
     let places = all(dir);
-    let mut mine: Place = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    // a broken one is written anew: it holds nothing but the last place
+    let mut mine: Place = library::text_of(&file)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     if position.is_some() {
         mine.position = position;
         mine.at = after(&places);
