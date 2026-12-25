@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { setLook, useLook, SHOW, PAGES, LAYOUTS, PAGE_FONTS } from '../../shared/look';
+import { setLook, sizeKey, useLook, wordKey, SHOW, PAGES, LAYOUTS, PAGE_FONTS, TEXT, WORD } from '../../shared/look';
 import { Icon, Range, Segmented, Toggle } from '../../shared/ui';
 
 const R = ({ label, children }: { label: string; children: ReactNode }) => <div className="look-row"><span>{label}</span>{children}</div>;
@@ -26,7 +26,7 @@ export function LookPanel({ noPage }: { noPage: '' | 'epub' | 'match' }) {
             <R label="Glow strength"><Range label="Glow strength" min={0} max={150} value={l.glow} show={SHOW.glow} onChange={(v) => setLook('glow', v)} /></R>
             <R label="Trail"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></R>
             <R label="Glow timing"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></R>
-            <R label="Text size"><Range label="Text size" min={16} max={48} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></R>
+            <R label={l.bed ? 'Text size in bed' : 'Text size'}><Range label={l.bed ? 'Text size in bed' : 'Text size'} min={TEXT[0]} max={TEXT[1]} value={l[sizeKey(l)]} show={SHOW.size} onChange={(v) => setLook(sizeKey(l), v)} /></R>
             {book
               ? <R label="Font"><Segmented label="Font" value={l.pageFont} options={PAGE_FONTS} onChange={(v) => setLook('pageFont', v)} /></R>
               : <R label="Font"><Segmented label="Font" value={l.font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={(v) => setLook('font', v)} /></R>}
@@ -52,7 +52,7 @@ export function LookPanel({ noPage }: { noPage: '' | 'epub' | 'match' }) {
         )}
         {tab === 'word' && (
           <div className="look-pane">
-            <R label="Word size"><Range label="Word size" min={32} max={160} value={l.wsize} show={SHOW.wsize} onChange={(v) => setLook('wsize', v)} /></R>
+            <R label={l.bed ? 'Word size in bed' : 'Word size'}><Range label={l.bed ? 'Word size in bed' : 'Word size'} min={WORD[0]} max={WORD[1]} value={l[wordKey(l)]} show={SHOW.wsize} onChange={(v) => setLook(wordKey(l), v)} /></R>
             <R label="Words before"><Toggle label="Show words before" on={l.past} onChange={(v) => setLook('past', v)} /></R>
             <R label="How many before"><Range label="How many words before" min={1} max={5} value={l.pastn} show={SHOW.pastn} onChange={(v) => setLook('pastn', v)} /></R>
             <R label="Words after"><Toggle label="Show words after" on={l.next} onChange={(v) => setLook('next', v)} /></R>

@@ -9,6 +9,7 @@ import './styles/help.css';
 import './styles/marks.css';
 import './styles/bookpage.css';
 import './styles/said.css';
+import './styles/big.css';
 import './styles/notes.css';
 import sprite from './styles/sprite.svg?raw';
 import { App } from './App';

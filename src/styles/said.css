@@ -17,4 +17,4 @@ html[data-layout="book"] .lines .said { margin-block: 0; padding-inline-start: v
 .rsvp-bot { text-align: center; }
 .said-word { justify-content: center; margin-block-start: var(--space-xs); }
 .rsvp:has(.said-word:not([hidden])) .rsvp-word { font-family: var(--font-family); }
-.rsvp:has(.said-word:not([hidden])) .rsvp-word::before, .rsvp:has(.said-word:not([hidden])) .rsvp-word::after { display: block; left: calc(50% - 160px); width: 320px; height: 0; border-left: 0; border-top: 1px dashed var(--color-text-muted); }
+.rsvp:has(.said-word:not([hidden])) .rsvp-word::before, .rsvp:has(.said-word:not([hidden])) .rsvp-word::after { display: block; left: 50%; width: max(320px, 5em); translate: -50% 0; height: 0; border-left: 0; border-top: 1px dashed var(--color-text-muted); }

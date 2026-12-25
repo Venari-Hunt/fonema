@@ -18,7 +18,7 @@ body { user-select: none; }
 .overlay .dlg-body { overflow: auto; }
 
 /* long books: line blocks off screen skip layout and paint */
-.blk { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
+.blk { content-visibility: auto; contain-intrinsic-size: auto calc(var(--lh, 32px) * 37.5); }
 .blk:first-child > .voice:first-child { margin-top: 0; }
 
 /* Paragraphs layout ("book" in the settings): the same words as plain text, no steps, times or colored edges */

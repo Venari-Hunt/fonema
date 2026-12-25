@@ -211,6 +211,7 @@ export class Engine {
         this.app.querySelector('.now-voice')?.setAttribute('data-vi', String(v));
         this.app.querySelector<HTMLElement>('.now-voice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
         if (this.follow && !this.still && !this.glide()) this.center(li, jump);
+        if (jump) this.settle(li, 4);
       }
       this.showWord(i);
       const page = this.pageOf(i);
@@ -284,6 +285,14 @@ export class Engine {
     const c = this.lineCenter(li);
     if (c === null) return;
     this.page.scrollTo({ top: c - this.page.clientHeight / 2, behavior: jump ? 'auto' : 'smooth' });
+  }
+
+  /** After a jump: lines that were off screen had guessed heights (`.blk` in app.css), which turn real as they come on, so
+   * the line is put back in the center for a few frames. */
+  private settle(li: number, again: number) {
+    if (!again || li !== this.curLine || !this.follow || this.still) return;
+    if (this.glide()) this.glideTo(this.gt); else this.center(li, true);
+    requestAnimationFrame(() => this.settle(li, again - 1));
   }
 
   private glideTo(t: number) {

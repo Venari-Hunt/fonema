@@ -1,0 +1,22 @@
+/* Text over 48 px, or reading from bed (approved mock, owner, 2026-12-25): the text gets the whole window. look.ts turns the
+   two side panels off; here the times go, and what stands around the words grows with them. */
+html[data-big="on"] { --big-cap: clamp(18px, calc(var(--read-size) * 0.3), 40px); }
+html[data-big="on"] [data-screen="listen"] .page-r { --band: max(240px, min(calc(var(--read-lh) * 4), 60cqh)); }
+html[data-big="on"] .col { max-width: none; padding-inline: clamp(24px, 4cqw, 72px); }
+html[data-big="on"] .page-r .lines.bk { max-width: none; }
+html[data-big="on"] .lines { --step: 0.6em; overflow-wrap: anywhere; }
+html[data-big="on"] .lines .gut { display: none; }
+html[data-big="on"] .lines :is(.ln, .voice) { grid-template-columns: minmax(0, 1fr); }
+html[data-big="on"] .lines .voice > span:first-child { display: none; }
+html[data-big="on"] .lines .mk-note { grid-column: 1; }
+html[data-big="on"] .stark :is(.page-r .mk-note, .fn-head) { font-size: var(--big-cap); line-height: 1.35; }
+html[data-big="on"] :is(.lines .voice, .said-k, .wvoice) { font-size: var(--big-cap); line-height: 1.35; }
+html[data-big="on"] :is(.lines .voice, .said-k) .icon { width: 1em; height: 1em; }
+html[data-big="on"]:not([data-layout="book"]) .lines .said-k { padding-inline-start: calc(var(--space-md) + 2px); }
+/* short texts over the page stay readable from the same place without filling it */
+html[data-big="on"] .fn-pop { width: 900px; }
+html[data-big="on"] .fn-body { font-size: 40px; }
+html[data-big="on"] .recap-lines { font-size: 40px; line-height: 52px; }
+html[data-big="on"] .said-i .icon { width: 0.7em; height: 0.7em; }
+.read-foot .pl-mid { flex-direction: row; }
+.read-foot .btn[aria-pressed="true"] { border-color: var(--color-accent-ink); color: var(--color-accent-ink); }
