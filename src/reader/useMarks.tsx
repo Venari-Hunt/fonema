@@ -9,6 +9,7 @@ import type { Shaped } from './domain/shape';
 import { MarkBar, type Box } from './components/MarkBar';
 import { MarkToast, type MarkNews } from './components/MarkToast';
 import { placeNotes, selectedWords } from './marksDom';
+import { T } from '../text';
 
 type Open = { id: string; note: boolean; at?: Box } | { from: number; to: number; at: Box };
 type P = {
@@ -41,7 +42,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const openRef = useRef(open);
   openRef.current = open;
   const [panel, setPanel] = useState<{ labels: boolean; fresh?: string } | null>(null);
-  const dropLabel = (l: Label) => { const undo = removeLabel(l.id); say({ title: `Label removed: ${nameOf(l)}`, sub: 'Its marks are still here.', undo }); };
+  const dropLabel = (l: Label) => { const undo = removeLabel(l.id); say({ title: T.marks.dropped(nameOf(l)), sub: T.marks.droppedSub, undo }); };
   /** Where a mark's words are now: a sync fix may have moved them since it was made. */
   const timeOf = (m: Mark) => { const p = m.kind === 'highlight' && placed.find((x) => x.m.id === m.id); return p ? raw[p.from][1] : m.t0; };
   const [news, setNews] = useState<MarkNews | null>(null);
@@ -49,7 +50,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const say = (n: Omit<MarkNews, 'id'>) => setNews({ id: Date.now(), ...n });
   const put = (mark: Mark) => api.updateBook(book.id, { mark });
   const drop = (unmark: string) => api.updateBook(book.id, { unmark });
-  const failed = () => say({ title: 'This mark couldn’t be saved', sub: 'Try again in a moment.', bad: true });
+  const failed = () => say({ title: T.marks.failed, sub: T.marks.failedSub, bad: true });
 
   const shut = useCallback(() => {
     if (!openRef.current) return;
@@ -73,7 +74,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     } catch { failed(); return null; }
     if (byKey) {
       say({
-        title: `Highlighted: ${nameOf(labelOf(label))}`, sub: `“${short(m.text)}”`, note: () => edit(m.id, true),
+        title: T.marks.made(nameOf(labelOf(label))), sub: `“${short(m.text)}”`, note: () => edit(m.id, true),
         undo: async () => { for (const x of inside) await put(x); await drop(m.id); },
       });
     }
@@ -83,10 +84,10 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     const L = lines[li];
     if (!L) return;
     const has = placed.find((p) => p.m.kind === 'bookmark' && words[p.from].line === li);
-    if (has) { say({ title: 'This line has a bookmark already', note: () => edit(has.m.id, true) }); return; }
+    if (has) { say({ title: T.marks.has, note: () => edit(has.m.id, true) }); return; }
     const m = bookmark(L.t0, words.slice(L.from, L.to).map((w) => w.w).join(' '));
     try { await put(m); } catch { failed(); return; }
-    say({ title: 'Bookmarked', sub: `“${short(m.text)}”`, undo: () => { drop(m.id); }, note: () => edit(m.id, true) });
+    say({ title: T.marks.booked, sub: `“${short(m.text)}”`, undo: () => { drop(m.id); }, note: () => edit(m.id, true) });
   };
   /** `at` = where the bar opens, for a mark that may not be on the page (the Marks panel) */
   const edit = (id: string, note: boolean, at?: Box) => { getSelection()?.removeAllRanges(); setOpen({ id, note, at }); };
@@ -120,7 +121,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   };
   const remove = (m: Mark) => {
     shut();
-    drop(m.id).then(() => say({ title: m.kind === 'bookmark' ? 'Bookmark removed' : 'Highlight removed', sub: `“${short(m.text)}”`, undo: () => { put(m).catch(failed); } }), failed);
+    drop(m.id).then(() => say({ title: m.kind === 'bookmark' ? T.marks.bookGone : T.marks.highGone, sub: `“${short(m.text)}”`, undo: () => { put(m).catch(failed); } }), failed);
   };
 
   // the handlers below live on the document: they read what is on screen now through this
@@ -243,10 +244,10 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     const hit = drawn.get(words[at].line)?.runs.find((r) => r.m && at >= r.from && at < r.to)?.m;
     const fold = placed.find((p) => p.m.kind === 'bookmark' && words[p.from].line === words[at].line)?.m;
     const items: MenuItem[] = [];
-    if (hit) items.push({ icon: 'pencil', label: 'Change this highlight…', onClick: () => edit(hit.id, false) }, { icon: 'trash-2', label: 'Remove this highlight', onClick: () => remove(hit) });
-    else items.push({ icon: 'tag', label: sel ? 'Highlight these words' : 'Highlight this sentence', onClick: () => { const [a, b] = sel ?? sentenceAt(words, at); make(a, b, getLabels().last, true); } });
-    if (fold) items.push({ icon: 'bookmark', label: 'Change this bookmark…', onClick: () => edit(fold.id, false) });
-    else items.push({ icon: 'bookmark', label: 'Bookmark this line', onClick: () => { addBookmark(words[at].line); } });
+    if (hit) items.push({ icon: 'pencil', label: T.marks.change, onClick: () => edit(hit.id, false) }, { icon: 'trash-2', label: T.marks.drop, onClick: () => remove(hit) });
+    else items.push({ icon: 'tag', label: sel ? T.marks.words : T.marks.sentence, onClick: () => { const [a, b] = sel ?? sentenceAt(words, at); make(a, b, getLabels().last, true); } });
+    if (fold) items.push({ icon: 'bookmark', label: T.marks.changeBook, onClick: () => edit(fold.id, false) });
+    else items.push({ icon: 'bookmark', label: T.marks.line, onClick: () => { addBookmark(words[at].line); } });
     return items;
   };
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { TextField, type Source } from '../../add/Source';
 import { Segmented } from '../../shared/ui';
 import { BOOK_LINE, HEARD_LINE } from '../domain/sample';
+import { T } from '../../text';
 
 const marked = (line: string) => line.split(/[[\]]/).map((t, i) => (i % 2 ? <mark key={i}>{t}</mark> : t));
 
@@ -12,18 +13,18 @@ export function BookText({ s, title, ready }: { s: Source; title: string; ready:
   return (
     <>
       <div>
-        <h1 tabIndex={-1}>Give it the book’s text</h1>
-        <p className="in-lead">Optional. Without it, words are as heard and names can come out misspelled. With it, they match the book.</p>
-        {title && <p className="in-lead">For <b>{title}</b></p>}
+        <h1 tabIndex={-1}>{T.intro.text[0]}</h1>
+        <p className="in-lead">{T.intro.text[1]}</p>
+        {title && <p className="in-lead">{T.intro.for}<b>{title}</b></p>}
       </div>
       <div className="in-stage in-form">
         <div className={`in-cmp is-${side}`}>
-          <Segmented label="Sample sentence" value={side} onChange={setSide} options={[['heard', 'As heard'], ['book', 'With the book’s text']]} />
+          <Segmented label={T.intro.sample} value={side} onChange={setSide} options={[['heard', T.help.heard], ['book', T.help.withText]]} />
           <p aria-live="polite">{marked(side === 'heard' ? HEARD_LINE : BOOK_LINE)}</p>
         </div>
-        {title && s.picks.length < 2 && <TextField s={s} later="You can add it later: right-click the book in the library" />}
-        <p className="in-note">{!title ? 'No book added yet. You can add one from the library at any time.'
-          : `Fonema finds the language and the voices by itself. ${ready ? 'You can start listening in about a minute.' : 'It starts when setup is done.'}`}</p>
+        {title && s.picks.length < 2 && <TextField s={s} later={T.intro.later} />}
+        <p className="in-note">{!title ? T.intro.noBook
+          : T.intro.finds(ready)}</p>
       </div>
     </>
   );

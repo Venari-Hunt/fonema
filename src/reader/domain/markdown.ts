@@ -2,6 +2,7 @@ import type { Mark } from '../../shared/api';
 import { clock } from '../../shared/format';
 import { nameOf, type Label } from '../../shared/labels';
 import type { Group } from './markList';
+import { T } from '../../text';
 
 /** The book's own words must not turn into formatting. Notes stay as typed: a #tag or a [[link]] in one is meant. */
 const esc = (s: string) => s.replace(/[\\`*_[\]<>#|~]/g, '\\$&').replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2').replace(/^([-+])(?=\s|$)/, '\\$1');
@@ -10,7 +11,7 @@ const esc = (s: string) => s.replace(/[\\`*_[\]<>#|~]/g, '\\$&').replace(/^(\d+)
 export function marksMarkdown(book: { title: string; author: string }, groups: Group[], labels: Label[]): string {
   const under = (m: Mark) => {
     const l = labels.find((x) => x.id === m.label);
-    return [clock(m.t0), m.kind === 'bookmark' && 'Bookmark', l && esc(nameOf(l))].filter(Boolean).join(' · ');
+    return [clock(m.t0), m.kind === 'bookmark' && T.marks.bookmark, l && esc(nameOf(l))].filter(Boolean).join(' · ');
   };
   const one = (m: Mark) => [`> ${esc(m.text.replace(/\s+/g, ' ').trim())}`, m.note.trim(), `*${under(m)}*`].filter(Boolean).join('\n\n');
   const parts = groups.flatMap((g) => [`## ${esc(g.title)}`, ...g.marks.map(one)]);
@@ -18,4 +19,4 @@ export function marksMarkdown(book: { title: string; author: string }, groups: G
 }
 
 /** A file name Windows takes, from the book's title. */
-export const fileName = (title: string) => `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100).replace(/[. ]+$/, '') || 'Book'} - marks.md`;
+export const fileName = (title: string) => `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100).replace(/[. ]+$/, '') || T.read.book} - ${T.read.markFile}.md`;

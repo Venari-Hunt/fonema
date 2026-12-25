@@ -8,6 +8,7 @@ import { Arc, Icon, Segmented } from '../shared/ui';
 import { isYtdlpMissing, useYtdlp } from '../shared/ytdlp';
 import { asLink, asName, episodeBook, isBook, pickedAs, showError, wholeAs, wholeBook } from './domain/shows';
 import { Episodes, ShowSearch } from './Shows';
+import { T } from '../text';
 
 const AUDIO = ['mp3', 'm4a', 'm4b', 'aac', 'wav', 'flac', 'ogg', 'opus', 'webm', 'mp4', 'mkv'];
 const TEXT = ['epub', 'pdf', 'txt'];
@@ -108,11 +109,11 @@ export function useSource(first = '') {
   };
 
   const pickAudio = async () => {
-    const f = await open({ multiple: false, filters: [{ name: 'Audio', extensions: AUDIO }] });
+    const f = await open({ multiple: false, filters: [{ name: T.add.audio, extensions: AUDIO }] });
     if (typeof f === 'string') takeFile(f);
   };
   const pickText = async () => {
-    const f = await open({ multiple: false, filters: [{ name: 'Book text', extensions: TEXT }] });
+    const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: TEXT }] });
     if (typeof f === 'string') setText(f);
   };
 
@@ -184,31 +185,31 @@ export type Source = ReturnType<typeof useSource>;
 export function SourceFields({ s, autoFocus, onAddAgain, named }: { s: Source; autoFocus?: boolean; onAddAgain: () => void; named?: { title: string; author: string } }) {
   const { kind, link, file, found, err, why, addFailed, busy, slow } = s;
   const yt = useYtdlp();
-  const about = showError(why.text);
+  const about = showError(why.said);
   const title = named?.title ?? found?.title ?? '';
   return (
     <>
-      <Segmented label="Source" value={kind} onChange={s.pick}
-        options={[['link', <><Icon n="link" c="icon-sm" /> Link</>], ['file', <><Icon n="upload" c="icon-sm" /> Audio file</>]]} />
+      <Segmented label={T.add.source} value={kind} onChange={s.pick}
+        options={[['link', <><Icon n="link" c="icon-sm" /> {T.add.link}</>], ['file', <><Icon n="upload" c="icon-sm" /> {T.add.file}</>]]} />
       {kind === 'link' ? (
-        <div className="field"><label htmlFor="lnk">Link, or a podcast’s name</label><input id="lnk" className="input" autoFocus={autoFocus} placeholder="https://youtu.be/… or Planet Money" value={link} onChange={(e) => s.setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && s.name && !busy) { e.preventDefault(); s.findShows(); } }} aria-invalid={err && !addFailed && !why.offline ? 'true' : undefined} aria-describedby={err ? 'add-err' : undefined} /></div>
+        <div className="field"><label htmlFor="lnk">{T.add.linkLabel}</label><input id="lnk" className="input" autoFocus={autoFocus} placeholder={T.add.linkHint} value={link} onChange={(e) => s.setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && s.name && !busy) { e.preventDefault(); s.findShows(); } }} aria-invalid={err && !addFailed && !why.offline ? 'true' : undefined} aria-describedby={err ? 'add-err' : undefined} /></div>
       ) : (
-        <div className="field"><label>Audio file</label>
+        <div className="field"><label>{T.add.file}</label>
           <button className={`drop${file ? ' has' : ''}`} onClick={s.pickAudio}>
             <Icon n={file ? 'file' : 'upload'} />
-            <span className="fd-main"><span className="list-title">{file ? base(file) : 'Drop an audio file, or pick one'}</span><span className="list-sub">{file ? 'Click to pick another' : 'MP3, M4A, M4B (with chapters), WAV, FLAC, OGG'}</span></span>
+            <span className="fd-main"><span className="list-title">{file ? base(file) : T.add.drop}</span><span className="list-sub">{file ? T.add.another : T.add.kinds}</span></span>
           </button>
         </div>
       )}
-      {busy && <div className="found"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">Looking it up…</span><span className="list-sub">{slow ? 'This site is slow to answer; still looking' : 'Title, length and chapters, or a show’s episodes'}</span></span></div>}
+      {busy && <div className="found"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">{T.add.looking}</span><span className="list-sub">{slow ? T.add.slow : T.add.lookingSub}</span></span></div>}
       {err && (
         <div className="alert" role="alert" id="add-err" style={{ '--tone': 'var(--color-negative)', '--tone-soft': 'var(--color-negative-soft)' } as React.CSSProperties}>
-          <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{addFailed ? 'Couldn’t add the book' : why.offline ? 'You’re offline' : about ? about.title : kind === 'file' ? 'Couldn’t read the file' : 'Couldn’t get the audio'}</p>
-            <p className="alert-body" title={why.detail || undefined}>{about && !addFailed ? about.text : why.offline ? 'A link needs the internet; Fonema looks it up again when you’re back. An audio file on this PC works now, and so do the books you already have.' : yt.err || why.text}</p>
+          <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{addFailed ? T.add.failAdd : why.offline ? T.add.offline : about ? about.title : kind === 'file' ? T.add.failFile : T.add.failAudio}</p>
+            <p className="alert-body" title={why.detail || undefined}>{about && !addFailed ? about.text : why.offline ? T.add.offlineSub : yt.err || why.text}</p>
             <div className="alert-actions">
-              {isYtdlpMissing(err) ? <button className="btn btn-sm btn-primary" disabled={yt.busy} onClick={() => yt.get().then((ok) => { if (ok) s.again(); })}><Icon n="download" c="icon-sm" /> {yt.busy ? 'Downloading…' : 'Get yt-dlp'}</button>
-                : <button className="btn btn-sm" onClick={addFailed ? onAddAgain : s.again}><Icon n="refresh-cw" c="icon-sm" /> Try again</button>}
-              {kind === 'link' && !addFailed && <button className="btn btn-sm" onClick={s.pickInstead}><Icon n="upload" c="icon-sm" /> Pick an audio file</button>}
+              {isYtdlpMissing(err) ? <button className="btn btn-sm btn-primary" disabled={yt.busy} onClick={() => yt.get().then((ok) => { if (ok) s.again(); })}><Icon n="download" c="icon-sm" /> {yt.busy ? T.add.downloading : T.add.getYt}</button>
+                : <button className="btn btn-sm" onClick={addFailed ? onAddAgain : s.again}><Icon n="refresh-cw" c="icon-sm" /> {T.common.tryAgain}</button>}
+              {kind === 'link' && !addFailed && <button className="btn btn-sm" onClick={s.pickInstead}><Icon n="upload" c="icon-sm" /> {T.add.pickFile}</button>}
             </div>
           </div>
         </div>
@@ -217,7 +218,7 @@ export function SourceFields({ s, autoFocus, onAddAgain, named }: { s: Source; a
       {s.show && <Episodes s={s} />}
       {found && !s.show && (
         <div className="found"><span className="cover" style={{ '--tone': 'var(--color-violet)' } as React.CSSProperties}>{initials(title)}</span>
-          <span className="fd-main"><span className="list-title">{title}</span><span className="list-sub">{[found.site, named?.author ?? found.author, found.duration ? span(found.duration) : '', found.chapters.length > 1 ? `${found.chapters.length} chapters found` : ''].filter(Boolean).join(' · ')}</span></span>
+          <span className="fd-main"><span className="list-title">{title}</span><span className="list-sub">{[found.site, named?.author ?? found.author, found.duration ? span(found.duration) : '', found.chapters.length > 1 ? T.add.chaptersFound(found.chapters.length) : ''].filter(Boolean).join(' · ')}</span></span>
         </div>
       )}
     </>
@@ -228,11 +229,11 @@ export function SourceFields({ s, autoFocus, onAddAgain, named }: { s: Source; a
 export function TextField({ s, later }: { s: Source; later?: string }) {
   const { text, setText, pickText } = s;
   return (
-      <div className="field"><label>Book text <span className="muted opt">optional</span></label>
+      <div className="field"><label>{T.library.bookText} <span className="muted opt">{T.add.optional}</span></label>
         {text ? (
-          <div className="drop has"><Icon n="file-text" /><span className="fd-main"><span className="list-title">{base(text)}</span><span className="list-sub">Every word will match the book: names, spelling, punctuation. Also lets you read without audio</span></span><button className="btn btn-ghost btn-sm btn-icon" aria-label="Remove book text" onClick={() => setText('')}><Icon n="x" /></button></div>
+          <div className="drop has"><Icon n="file-text" /><span className="fd-main"><span className="list-title">{base(text)}</span><span className="list-sub">{T.add.textHas}</span></span><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.add.textRemove} onClick={() => setText('')}><Icon n="x" /></button></div>
         ) : (
-          <button className="drop" onClick={pickText}><Icon n="upload" /><span className="fd-main"><span className="list-title">Drop an EPUB, PDF or TXT, or pick a file</span><span className="list-sub">{later ?? 'Without it, words are as heard and names can come out misspelled. With it, they match the book'}</span></span></button>
+          <button className="drop" onClick={pickText}><Icon n="upload" /><span className="fd-main"><span className="list-title">{T.add.textDrop}</span><span className="list-sub">{later ?? T.add.textSub}</span></span></button>
         )}
       </div>
   );

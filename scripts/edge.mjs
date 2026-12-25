@@ -23,7 +23,7 @@ export function openEdge(name, flags = []) {
   const port = 9300 + Math.floor(Math.random() * 600);
   sweep();
   const profile = mkdtempSync(join(tmpdir(), `${PREFIX}${name}-`));
-  const edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--disable-gpu', '--disable-extensions', '--disable-sync', ...flags, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  const edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--disable-gpu', '--disable-extensions', '--disable-sync', `--lang=${process.env.FONEMA_LANG ?? 'en-US'}`, ...flags, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   process.on('exit', () => {
     // the whole tree: a helper process still alive keeps files of the profile locked
     if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(edge.pid), '/T', '/F'], { stdio: 'ignore' });

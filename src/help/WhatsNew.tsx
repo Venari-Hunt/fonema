@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import changelog from '../../CHANGELOG.md?raw';
 import { Icon } from '../shared/ui';
+import { T } from '../text';
 import { longDate, parseChangelog, visibleNews } from './domain/changelog';
 
 const NEWS = parseChangelog(changelog);
@@ -11,6 +12,7 @@ export function WhatsNew() {
   const { days, more } = visibleNews(NEWS, opened);
   return (
     <>
+      {T.help.inEnglish && <p className="hp-note">{T.help.inEnglish}</p>}
       <div className="list">
         {days.map((d) => (
           <div key={d.date} style={{ display: 'contents' }}>
@@ -24,7 +26,7 @@ export function WhatsNew() {
           </div>
         ))}
       </div>
-      <div className="hp-foot">{more && <button className="btn btn-ghost btn-sm" onClick={() => setOpened(opened + 1)}><Icon n="history" c="icon-sm" /> Show {more.count ? `all ${more.count} from ` : ''}{longDate(more.date)}</button>}</div>
+      <div className="hp-foot">{more && <button className="btn btn-ghost btn-sm" onClick={() => setOpened(opened + 1)}><Icon n="history" c="icon-sm" /> {T.help.showDay(more.count, longDate(more.date))}</button>}</div>
     </>
   );
 }

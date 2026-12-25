@@ -5,6 +5,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { api } from './api';
 import { plain } from './errors';
 import { flushLook } from './look';
+import { T } from '../text';
 
 /**
  * New versions come from GitHub releases (.github/workflows/release.yml, docs/updates.md), the way Noctívago updates:
@@ -71,16 +72,16 @@ export function later() {
 export async function installUpdate() {
   if (!pending || st.phase === 'installing') return;
   const u = pending;
-  put({ phase: 'installing', note: 'Saving your place…', offer: false, countdown: false });
+  put({ phase: 'installing', note: T.update.savingPlace, offer: false, countdown: false });
   let place: ReaderPlace | null = null;
   try {
     place = reader ? await reader.take() : null;
     await flushLook();
     const r: Restore = { at: Date.now(), from: await getVersion(), screen: screenNow(), reader: place };
     await api.saveRestore(r);
-    put({ note: 'Finishing the current piece…' });
+    put({ note: T.update.finishing });
     await api.prepareUpdate(true);
-    put({ note: 'Installing…' });
+    put({ note: T.update.installing });
     await u.install();
     await relaunch();
   } catch (e) {
@@ -99,7 +100,7 @@ export async function checkForUpdate() {
   try {
     const u = await check();
     put({ checkedAt: Date.now() });
-    if (!u) { put({ phase: 'idle', note: 'Up to date' }); return; }
+    if (!u) { put({ phase: 'idle', note: T.update.upToDate }); return; }
     put({ phase: 'downloading', version: u.version });
     await u.download();
     pending = u;

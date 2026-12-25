@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { findPage, lastPage, pageRange, type Pages } from '../domain/page';
 import { Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 /** The printed page you are on, in the side panel. A click on it takes a page to go to (approved mock: proto/mock-page.src.html). */
 export function PageNo({ page, pages, est, onGo }: { page: string; pages: Pages; est: boolean; onGo: (k: number, typed: string) => void }) {
@@ -30,7 +31,7 @@ export function PageNo({ page, pages, est, onGo }: { page: string; pages: Pages;
   if (!editing) {
     return (
       <div className="s-page-row">
-        <button ref={number} className="s-page-no" title="Go to a page" aria-label={`${est ? 'About page' : 'Page'} ${page || 'unknown'}${last && ` of ${last}`}. Go to a page`} onClick={() => { setBad(false); setTyped(page); }}>
+        <button ref={number} className="s-page-no" title={T.read.goPage} aria-label={T.read.pageSay(est, page, last)} onClick={() => { setBad(false); setTyped(page); }}>
           {page || '–'}{last && <span> / {last}</span>}<Icon n="pencil" c="icon-sm" />
         </button>
       </div>
@@ -41,12 +42,12 @@ export function PageNo({ page, pages, est, onGo }: { page: string; pages: Pages;
       // Esc closes only this, not the Marks panel too
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } }}>
       <form className="s-page-row" onSubmit={(e) => { e.preventDefault(); go(); }}>
-        <input ref={field} className="s-page-in" aria-label="Go to page" autoComplete="off" spellCheck={false} value={typed} aria-invalid={bad || undefined} aria-describedby={bad ? 'page-say' : undefined}
+        <input ref={field} className="s-page-in" aria-label={T.read.goPageField} autoComplete="off" spellCheck={false} value={typed} aria-invalid={bad || undefined} aria-describedby={bad ? 'page-say' : undefined}
           onChange={(e) => { setTyped(e.target.value); setBad(false); }} />
         {last && <span className="of">/ {last}</span>}
-        <button className="btn btn-sm">Go</button>
+        <button className="btn btn-sm">{T.read.go}</button>
       </form>
-      {bad && <p className="s-page-say" id="page-say" role="alert"><Icon n="triangle-alert" c="icon-sm" /><span>This book has pages {pageRange(pages).join(' to ')}.</span></p>}
+      {bad && <p className="s-page-say" id="page-say" role="alert"><Icon n="triangle-alert" c="icon-sm" /><span>{T.read.noPages(pageRange(pages))}</span></p>}
     </div>
   );
 }

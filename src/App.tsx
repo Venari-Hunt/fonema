@@ -5,7 +5,7 @@ import { UpdateToast, UpdatedToast } from './shared/UpdateToast';
 import { setScreenSource, type ReaderPlace, type Restore } from './shared/updates';
 import { clock } from './shared/format';
 import { api, on, type Book, type Now, type Settings as S } from './shared/api';
-import { initLook } from './shared/look';
+import { initLook, useLang } from './shared/look';
 import { initLabels } from './shared/labels';
 import { Library } from './library/Library';
 import { AddBook } from './add/AddBook';
@@ -16,11 +16,15 @@ import { Settings } from './settings/Settings';
 import { Help } from './help/Help';
 import { Shortcuts } from './help/Shortcuts';
 import { refreshSetup, runSetup, setupDone } from './shared/setup';
+import { T } from './text';
 
 type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string; at?: number } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
 
 /** The shortcuts sheet stays through every change of screen. */
-export const App = () => <><Screens /><Shortcuts /></>;
+export function App() {
+  useLang();
+  return <><Screens /><Shortcuts /></>;
+}
 
 function Screens() {
   const [settings, setSettings] = useState<S | null>(null);
@@ -75,7 +79,7 @@ function Screens() {
       if (r.from === 'mock') return; // mock mode's ?open= jump (src/dev/mock.ts) is no update
       const bk = place ? all.find((b) => b.id === place.book) : undefined;
       const version = await getVersion().catch(() => '');
-      setUpdated({ version, where: bk ? `Back where you were: ${bk.title}, ${clock(place!.position)}${place!.playing ? ', playing on' : ''}.` : 'Everything is where you left it.' });
+      setUpdated({ version, where: bk ? T.app.backAt(bk.title, clock(place!.position), place!.playing) : T.app.asLeft });
     })();
     api.now().then(setNow);
     const un = [
@@ -129,10 +133,10 @@ function Screens() {
   if (screen.s === 'settings' || screen.s === 'help') {
     const back = screen.back;
     const bk = back.s === 'reader' ? books.find((b) => b.id === back.id) : lastOpened?.openedAt ? lastOpened : undefined;
-    const backLabel = back.s === 'reader' && bk ? bk.title : 'Library';
+    const backLabel = back.s === 'reader' && bk ? bk.title : T.common.library;
     if (screen.s === 'help') {
       return <>{ready}{toasts}<Help jump={screen} onIntro={() => setScreen({ s: 'intro' })}
-        nav={[{ label: backLabel, onClick: () => setScreen(back) }, { label: 'Settings', onClick: () => setScreen({ s: 'settings', back }) }, { label: 'Help', on: true }]} /></>;
+        nav={[{ label: backLabel, onClick: () => setScreen(back) }, { label: T.common.settings, onClick: () => setScreen({ s: 'settings', back }) }, { label: T.common.help, on: true }]} /></>;
     }
     return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={backLabel} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onHelp={() => setScreen({ s: 'help', back })}
       onDeleted={(s) => { setSettings(s); initLabels(s.labels); setBooks([]); setScreen({ s: 'library' }); }} /></>;

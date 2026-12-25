@@ -3,6 +3,7 @@ import type { Mark } from '../../shared/api';
 import { useReturnFocus } from '../../shared/focus';
 import { nameOf, toneOf, useLabels } from '../../shared/labels';
 import { Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 export type Box = { left: number; top: number; bottom: number; width: number };
 type Props = {
@@ -62,29 +63,29 @@ export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct }: 
 
   const now = list.findIndex((l) => l.id === (mark ? mark.label : last)), shown = over === 'new' ? -1 : over >= 0 ? over : now;
   return (
-    <div ref={ref} className="mk-bar" role="dialog" aria-label={mark ? 'Change this mark' : 'Mark these words'} style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
-      <div className="mk-dots" role="group" aria-label="Label">
+    <div ref={ref} className="mk-bar" role="dialog" aria-label={mark ? T.marks.barMark : T.marks.barWords} style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
+      <div className="mk-dots" role="group" aria-label={T.marks.label}>
         {list.map((l, i) => (
           <button key={l.id} className="mk-dot" style={{ '--mk': toneOf(l.id) } as React.CSSProperties} aria-label={nameOf(l)} aria-pressed={mark ? mark.label === l.id : undefined}
             onMouseEnter={() => setOver(i)} onMouseLeave={() => setOver(-1)} onFocus={() => setOver(i)} onBlur={() => setOver(-1)}
             onClick={() => { flush(); onLabel(l.id); }}><i></i></button>
         ))}
-        <button className="mk-dot" aria-label="New label" onMouseEnter={() => setOver('new')} onMouseLeave={() => setOver(-1)} onFocus={() => setOver('new')} onBlur={() => setOver(-1)} onClick={() => { flush(); onNew(); }}><Icon n="plus" /></button>
+        <button className="mk-dot" aria-label={T.marks.newLabel} onMouseEnter={() => setOver('new')} onMouseLeave={() => setOver(-1)} onFocus={() => setOver('new')} onBlur={() => setOver(-1)} onClick={() => { flush(); onNew(); }}><Icon n="plus" /></button>
       </div>
-      <p className="mk-say"><b>{over === 'new' ? 'New label' : nameOf(list[shown])}</b><span>{shown >= 0 && shown < 9 ? `key ${shown + 1}` : ''}</span></p>
-      {mark && <textarea ref={field} className="input" aria-label="Note" placeholder="Write a note" value={note} onChange={(e) => type(e.target.value)} />}
+      <p className="mk-say"><b>{over === 'new' ? T.marks.newLabel : nameOf(list[shown])}</b><span>{shown >= 0 && shown < 9 ? T.marks.key(shown + 1) : ''}</span></p>
+      {mark && <textarea ref={field} className="input" aria-label={T.marks.note} placeholder={T.marks.write} value={note} onChange={(e) => type(e.target.value)} />}
       <div className="mk-acts">
         {mark ? (
           <>
-            <button className="btn btn-ghost btn-sm" onClick={() => act('play')}><Icon n="play" c="icon-sm" /> Play</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> Copy</button>
-            <button className="btn btn-danger btn-sm" onClick={() => act('remove')}><Icon n="trash-2" c="icon-sm" /> Remove</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('play')}><Icon n="play" c="icon-sm" /> {T.marks.play}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> {T.marks.copy}</button>
+            <button className="btn btn-danger btn-sm" onClick={() => act('remove')}><Icon n="trash-2" c="icon-sm" /> {T.common.remove}</button>
           </>
         ) : (
           <>
-            <button className="btn btn-ghost btn-sm" onClick={() => act('note')}><Icon n="pencil" c="icon-sm" /> Note</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => act('bookmark')}><Icon n="bookmark" c="icon-sm" /> Bookmark</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> Copy</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('note')}><Icon n="pencil" c="icon-sm" /> {T.marks.note}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('bookmark')}><Icon n="bookmark" c="icon-sm" /> {T.marks.bookmark}</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> {T.marks.copy}</button>
           </>
         )}
       </div>

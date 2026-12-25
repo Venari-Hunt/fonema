@@ -2,8 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { Row, Toggle } from '../shared/ui';
 import { checkForUpdate, installUpdate, useUpdates } from '../shared/updates';
+import { LANG, T } from '../text';
 
-const time = (ms: number) => ms ? new Date(ms).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const time = (ms: number) => ms ? new Date(ms).toLocaleString(LANG === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
 /** Settings › Updates. */
 export function Updates(p: { head: ReactNode; auto: boolean; onAuto: (on: boolean) => void }) {
@@ -11,14 +12,14 @@ export function Updates(p: { head: ReactNode; auto: boolean; onAuto: (on: boolea
   const [version, setVersion] = useState('');
   useEffect(() => { getVersion().then(setVersion); }, []);
 
-  const checked = u.checkedAt ? `Checked ${time(u.checkedAt)}` : '';
+  const checked = u.checkedAt ? T.set.up.checked(time(u.checkedAt)) : '';
   const status: Record<string, [string, string]> = {
-    idle: [u.note || 'Not checked yet', checked],
-    checking: ['Looking for a new version…', ''],
-    downloading: [`Downloading ${u.version}…`, ''],
-    ready: [`Version ${u.version} is ready`, 'Takes a few seconds; Fonema opens again right where you are'],
-    installing: [u.note || 'Installing…', 'Fonema closes and opens again right where you are'],
-    failed: ['The update didn’t install', `Nothing changed; your place is kept. ${u.note}`],
+    idle: [u.note || T.set.up.notYet, checked],
+    checking: [T.set.up.checking, ''],
+    downloading: [T.set.up.downloading(u.version), ''],
+    ready: [T.update.ready(u.version), T.set.up.readySub],
+    installing: [u.note || T.update.installing, T.set.up.installSub],
+    failed: [T.update.failed, T.set.up.failedSub + u.note],
   };
   const [title, sub] = status[u.phase];
   const busy = u.phase === 'checking' || u.phase === 'downloading' || u.phase === 'installing';
@@ -27,14 +28,14 @@ export function Updates(p: { head: ReactNode; auto: boolean; onAuto: (on: boolea
     <>
       {p.head}
       <div className="list">
-        <Row title="Version" sub={<span className="path">{version}</span>} />
-        <Row title="Update by itself" sub="Looks every hour. A new version installs by itself only outside the reader with nothing playing, after 10 s you can stop with Later, and Fonema opens again right where you were">
-          <Toggle label="Update by itself" on={p.auto} onChange={p.onAuto} />
+        <Row title={T.set.up.version} sub={<span className="path">{version}</span>} />
+        <Row title={T.set.up.auto[0]} sub={T.set.up.auto[1]}>
+          <Toggle label={T.set.up.auto[0]} on={p.auto} onChange={p.onAuto} />
         </Row>
         <Row title={title} sub={sub}>
           {u.phase === 'ready'
-            ? <button className="btn btn-sm btn-primary" onClick={installUpdate}>Update now</button>
-            : <button className="btn btn-sm" disabled={busy} onClick={() => checkForUpdate()}>{u.phase === 'failed' ? 'Try again' : 'Check now'}</button>}
+            ? <button className="btn btn-sm btn-primary" onClick={installUpdate}>{T.update.now}</button>
+            : <button className="btn btn-sm" disabled={busy} onClick={() => checkForUpdate()}>{u.phase === 'failed' ? T.common.tryAgain : T.set.up.check}</button>}
         </Row>
       </div>
     </>

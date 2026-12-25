@@ -7,10 +7,11 @@ import type { BookCss } from '../bookCss';
 import { fitDropCaps } from '../dropCaps';
 import type { Mark } from '../../shared/api';
 import type { LineMarks } from '../domain/marks';
-import { SAID, SaidLabel } from './Lines';
+import { SaidLabel } from './Lines';
 import { noteName, type Draw, type DrawSection, type Piece } from '../domain/page';
 import { classes, WORD_TAG } from '../domain/pageCss';
 import type { Line, W } from '../domain/shape';
+import { T } from '../../text';
 
 type Props = {
   sections: DrawSection[]; css: BookCss; words: W[]; lines: Line[]; drawn: Map<number, LineMarks>;
@@ -58,8 +59,8 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
     const L = lines[words[p.word].line], fold = at.folds[0];
     return (
       <span key={`${key}m`} className="mk-at">
-        {fold && <button className="mk-fold" data-m={fold.id} style={mkTone(fold.label)} aria-label={`Bookmark at ${clock(L.t0)}. Change it`} title="Change this bookmark"></button>}
-        {at.notes.map((m) => <button key={m.id} className="mk-note" data-m={m.id} style={mkTone(m.label)} aria-label={`Note: ${m.note}. Change it`}>{m.note}</button>)}
+        {fold && <button className="mk-fold" data-m={fold.id} style={mkTone(fold.label)} aria-label={T.marks.bookAt(clock(L.t0))} title={T.marks.bookTip}></button>}
+        {at.notes.map((m) => <button key={m.id} className="mk-note" data-m={m.id} style={mkTone(m.label)} aria-label={T.marks.noteIs(m.note)}>{m.note}</button>)}
       </span>
     );
   };
@@ -80,7 +81,7 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
       }
       for (; i < stop; i++) run.push(...(pieces[i].word < 0 ? [pieces[i].text] : word(pieces[i], i)));
       out.push(<mark key={`h${start}`} className="mk-h" data-m={hit.m.id} style={mkTone(hit.m.label)}>{run}{end && (
-        <span className="mk-end"><button className="mk-pen" data-m={hit.m.id} aria-label="Change this highlight" title="Change this highlight"><Icon n="pencil" /></button></span>
+        <span className="mk-end"><button className="mk-pen" data-m={hit.m.id} aria-label={T.marks.highTip} title={T.marks.highTip}><Icon n="pencil" /></button></span>
       )}</mark>);
     }
     return out;
@@ -92,12 +93,12 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
   };
   const draw = (d: Draw, key: number): ReactNode => {
     if (d.k === 'text') return text(d.pieces);
-    if (d.k === 'extra') return <p key={d.id} className="bk-said" title={SAID}><span className="said-k"><SaidLabel /></span>{extra(d.from, d.to)}</p>;
+    if (d.k === 'extra') return <p key={d.id} className="bk-said" title={T.read.said}><span className="said-k"><SaidLabel /></span>{extra(d.from, d.to)}</p>;
     const a = d.attrs, props: Record<string, unknown> = { key, ...named(a) };
     // a note's number keeps the book's look, and opens the note as a button does
     if (a.ref !== undefined) {
       const label = noteName(textOf(d));
-      Object.assign(props, { 'data-n': a.ref, 'data-label': label, role: 'button', tabIndex: 0, 'aria-label': `Note ${label}`, 'aria-expanded': false, 'aria-haspopup': 'dialog' });
+      Object.assign(props, { 'data-n': a.ref, 'data-label': label, role: 'button', tabIndex: 0, 'aria-label': T.read.note(label), 'aria-expanded': false, 'aria-haspopup': 'dialog' });
     }
     if (d.tag === 'img') {
       const src = picture(String(a.src));

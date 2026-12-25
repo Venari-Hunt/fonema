@@ -1,13 +1,13 @@
 import { cleanLabels, type Labels } from '../../shared/labels';
 import { cleanLook, type Look } from '../../shared/look';
 import type { Settings } from '../../shared/api';
+import { T } from '../../text';
 
 /**
  * The settings file (docs/app.md, "Settings file"): plain JSON. This PC's folders stay out, since they rarely exist on
  * another one, and so does the YouTube login choice, so a file from someone else never turns it on.
  */
 export const FORMAT = 1;
-const NOT_OURS = 'This isn’t a Fonema settings file.';
 
 const CHECKS = {
   startDefault: (v: unknown) => v === 'stream' || v === 'all',
@@ -33,9 +33,9 @@ export function exportText(settings: Settings, look: Look, labels: Labels, saved
 /** What a file can set here: values this version doesn't know or can't use are left as they are. Throws plain words. */
 export function readTransfer(text: string): Transfer {
   let f: Record<string, unknown>;
-  try { f = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error(NOT_OURS); }
-  if (!f || f.app !== 'Fonema' || f.kind !== 'settings' || typeof f.format !== 'number') throw new Error(NOT_OURS);
-  if (f.format > FORMAT) throw new Error('This file comes from a newer Fonema. Update Fonema, then import it.');
+  try { f = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error(T.set.data.notOurs); }
+  if (!f || f.app !== 'Fonema' || f.kind !== 'settings' || typeof f.format !== 'number') throw new Error(T.set.data.notOurs);
+  if (f.format > FORMAT) throw new Error(T.set.data.newer);
   const s = (f.settings ?? {}) as Record<string, unknown>;
   const list = (f.labels as Partial<Labels> | undefined)?.list;
   return { look: cleanLook(f.look), ...(Array.isArray(list) && { labels: cleanLabels(f.labels) }), set: Object.fromEntries(KEYS.filter((k) => CHECKS[k](s[k])).map((k) => [k, s[k]])) as Transfer['set'] };

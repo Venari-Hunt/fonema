@@ -2,24 +2,25 @@ import { SourceFields, type Source } from '../../add/Source';
 import { clock } from '../../shared/format';
 import { Icon } from '../../shared/ui';
 import { FREE, type FreeBook } from '../domain/sample';
+import { T } from '../../text';
 
 /** Intro, second screen: the first book, by link or file, or a free one for someone with none at hand. */
 export function FirstBook({ s, free, onAddAgain }: { s: Source; free?: FreeBook; onAddAgain: () => void }) {
   return (
     <>
       <div>
-        <h1 tabIndex={-1}>Add your first book</h1>
-        <p className="in-lead">Paste a link from YouTube or most video and podcast sites, type a podcast’s name, or pick an audio file. The book stays on this PC.</p>
+        <h1 tabIndex={-1}>{T.library.first}</h1>
+        <p className="in-lead">{T.intro.first}</p>
       </div>
       <div className="in-stage in-form">
         <SourceFields s={s} named={free} onAddAgain={onAddAgain} />
         {s.kind === 'link' && !s.show && !s.hits && (
           <div>
-            <div className="s-hd s-k"><span>No audiobook at hand? These are free</span><span>LibriVox</span></div>
+            <div className="s-hd s-k"><span>{T.intro.free}</span><span>LibriVox</span></div>
             {FREE.map((f) => (
               <button key={f.url} className="s-bk" aria-pressed={f === free} onClick={() => s.setLink(f.url)}>
                 <span className="gen cover" aria-hidden="true" style={{ '--tone': `var(--color-${f.tone})` } as React.CSSProperties}><i></i><span>{f.title}</span></span>
-                <b>{f.title}</b><span className="m">{clock(f.seconds)}</span><small>{[f.author, f.note].filter(Boolean).join(' · ')}</small>
+                <b>{f.title}</b><span className="m">{clock(f.seconds)}</span><small>{[f.author, f.lang === 'pt' ? T.intro.inPt : T.intro.inEn].filter(Boolean).join(' · ')}</small>
               </button>
             ))}
           </div>
@@ -34,12 +35,12 @@ export function NoCard({ onFolder, err }: { onFolder: () => void; err: string })
   return (
     <>
       <div>
-        <h1 tabIndex={-1}>This PC can’t transcribe</h1>
-        <p className="in-lead">Fonema turns speech into text on an NVIDIA graphics card, and this PC has none. Books transcribed on another PC open and play here.</p>
+        <h1 tabIndex={-1}>{T.library.cannot}</h1>
+        <p className="in-lead">{T.library.cannotSub}</p>
       </div>
       <div className="in-stage in-form">
-        <div className="field"><label>Books from another PC</label>
-          <button className="drop" onClick={onFolder}><Icon n="folder" /><span className="fd-main"><span className="list-title">Open the books folder</span><span className="list-sub">Copy a book’s folder into it from the PC that transcribed it</span></span></button>
+        <div className="field"><label>{T.intro.other}</label>
+          <button className="drop" onClick={onFolder}><Icon n="folder" /><span className="fd-main"><span className="list-title">{T.intro.folder[0]}</span><span className="list-sub">{T.intro.folder[1]}</span></span></button>
         </div>
         {err && <p className="set-err" role="alert">{err}</p>}
       </div>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Icon } from '../../shared/ui';
+import { T } from '../../text';
 
 export type MarkNews = { id: number; title: string; sub?: string; undo?: () => void; note?: () => void; back?: () => void; bad?: boolean };
 
@@ -14,10 +15,10 @@ export function MarkToast({ news, onClose }: { news: MarkNews; onClose: () => vo
         {news.sub && <p>{news.sub}</p>}
       </div>
       <div className="toast-side">
-        {news.note && <button className="btn btn-sm" onClick={() => { onClose(); news.note!(); }}>Add note</button>}
-        {news.back && <button className="btn btn-sm" onClick={() => { onClose(); news.back!(); }}>Go back</button>}
-        {news.undo && <button className="btn btn-sm" onClick={() => { onClose(); news.undo!(); }}>Undo</button>}
-        <button className="toast-close" aria-label="Close" onClick={onClose}><Icon n="x" /></button>
+        {news.note && <button className="btn btn-sm" onClick={() => { onClose(); news.note!(); }}>{T.marks.addNote}</button>}
+        {news.back && <button className="btn btn-sm" onClick={() => { onClose(); news.back!(); }}>{T.marks.goBack}</button>}
+        {news.undo && <button className="btn btn-sm" onClick={() => { onClose(); news.undo!(); }}>{T.common.undo}</button>}
+        <button className="toast-close" aria-label={T.common.close} onClick={onClose}><Icon n="x" /></button>
       </div>
     </div>
   );

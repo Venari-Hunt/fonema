@@ -1,10 +1,11 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Episode, type ShowHit } from '../shared/api';
-import { initials, span } from '../shared/format';
+import { initials, num, span } from '../shared/format';
 import { Lit } from '../shared/Lit';
 import { Icon } from '../shared/ui';
 import { bookName, epDate, findEpisodes, isBook, partWord, pickedLine, showLine, sources, wholeLine } from './domain/shows';
 import type { Source } from './Source';
+import { T } from '../text';
 
 const seen = new Map<string, string>();
 
@@ -32,17 +33,17 @@ export function ShowSearch({ s }: { s: Source }) {
   if (s.busy) return null;
   if (!hits) return s.err ? null : (
     <div className="eps">
-      <button className="btn eps-ask" onClick={s.findShows}><Icon n="search" c="icon-sm" /> <span>Find podcasts named “{s.name}”</span></button>
-      <p className="eps-say">Fonema sends the name to Apple’s free podcast list. Enter works too.</p>
+      <button className="btn eps-ask" onClick={s.findShows}><Icon n="search" c="icon-sm" /> <span>{T.add.findPods(s.name)}</span></button>
+      <p className="eps-say">{T.add.findPodsSub}</p>
     </div>
   );
   return (
     <div className="eps">
       {hits.length ? (
-        <ul className="eps-list" ref={list} aria-label={`Podcasts named “${s.name}”`}>
+        <ul className="eps-list" ref={list} aria-label={T.add.podsNamed(s.name)}>
           {hits.map((h) => <li key={h.url}><ShowRow h={h} onPick={() => s.openShow(h)} /></li>)}
         </ul>
-      ) : <p className="eps-none" role="status">No podcast named “{s.name}”. Check the name, or paste the show’s link.</p>}
+      ) : <p className="eps-none" role="status">{T.add.noPods(s.name)}</p>}
     </div>
   );
 }
@@ -50,7 +51,7 @@ export function ShowSearch({ s }: { s: Source }) {
 const ShowRow = ({ h, onPick }: { h: ShowHit; onPick: () => void }) => (
   <button className="show" onClick={onPick}>
     <Pic url={h.art} title={h.title} />
-    <span className="fd-main"><span className="list-title">{h.title}</span><span className="list-sub">{[h.author, h.count ? `${h.count.toLocaleString('en')} ${h.count === 1 ? 'episode' : 'episodes'} on Apple Podcasts` : ''].filter(Boolean).join(' · ')}</span></span>
+    <span className="fd-main"><span className="list-title">{h.title}</span><span className="list-sub">{[h.author, h.count ? T.add.onApple(num(h.count), h.count === 1) : ''].filter(Boolean).join(' · ')}</span></span>
     <Icon n="chevron-right" c="icon-sm" />
   </button>
 );
@@ -80,30 +81,30 @@ export function Episodes({ s }: { s: Source }) {
     <div className="found pick">
       <Pic url={s.picks.length === 1 ? s.picks[0].art : show.art} title={bookName(show).title} />
       <span className="fd-main"><span className="list-title" title={s.found.title}>{s.found.title}</span><span className="list-sub">{s.whole ? wholeLine(show) : pickedLine(show, s.picks)}</span>
-        {s.whole && have.has(show.url) && <span className="ep-in"><Icon n="check" /> In your library</span>}</span>
-      {(!s.whole || show.episodes.length > 1) && <button className="btn btn-sm" ref={change} onClick={s.unfold}><Icon n="list" c="icon-sm" /> {s.whole ? 'Pick' : 'Change'} {partWord(show, 2)}</button>}
+        {s.whole && have.has(show.url) && <span className="ep-in"><Icon n="check" /> {T.add.have}</span>}</span>
+      {(!s.whole || show.episodes.length > 1) && <button className="btn btn-sm" ref={change} onClick={s.unfold}><Icon n="list" c="icon-sm" /> {s.whole ? T.add.pickParts : isBook(show) ? T.add.changeParts : T.add.changeEps}</button>}
     </div>
   );
   const { title } = bookName(show);
-  const what = `Find ${partWord(show, 1) === 'part' ? 'a part' : 'an episode'}`;
+  const what = isBook(show) ? T.add.findPart : T.add.findEp;
   return (
     <>
       <div className={`found${s.hits || isBook(show) ? ' pick' : ''}`}>
         <Pic url={show.art} title={title} />
         <span className="fd-main"><span className="list-title" title={title}>{title}</span><span className="list-sub">{showLine(show)}</span></span>
         {(s.hits || isBook(show)) && <span className="fd-acts">
-          {s.hits && <button className="btn btn-sm" onClick={s.closeShow}><Icon n="arrow-left" c="icon-sm" /> Other podcasts</button>}
-          {isBook(show) && <button className="btn btn-sm" onClick={() => s.takeWhole(show)}><Icon n="arrow-left" c="icon-sm" /> Whole book</button>}
+          {s.hits && <button className="btn btn-sm" onClick={s.closeShow}><Icon n="arrow-left" c="icon-sm" /> {T.add.others}</button>}
+          {isBook(show) && <button className="btn btn-sm" onClick={() => s.takeWhole(show)}><Icon n="arrow-left" c="icon-sm" /> {T.add.wholeBook}</button>}
         </span>}
       </div>
       <div className="eps">
         <label className="eps-find"><Icon n="search" c="icon-sm" /><input ref={box} placeholder={what} aria-label={what} autoComplete="off" spellCheck={false} value={s.find} onChange={(e) => s.setFind(e.target.value)} />
-          <span className="eps-n" role="status">{find.trim() && `${listed.length.toLocaleString('en')} of ${show.episodes.length.toLocaleString('en')}`}</span></label>
+          <span className="eps-n" role="status">{find.trim() && T.add.of(num(listed.length), num(show.episodes.length))}</span></label>
         {listed.length ? (
           <ul className="eps-list scrolls thin-scroll" aria-label={partWord(show, 2)}>
             {listed.map((e) => <Row key={show.episodes.indexOf(e)} e={e} on={ticked.has(e)} have={have.has(e.url)} find={find} tick={tick} />)}
           </ul>
-        ) : <p className="eps-none">No {partWord(show, 1)} of {title} has “{find.trim()}” in its title.</p>}
+        ) : <p className="eps-none">{(isBook(show) ? T.add.noPart : T.add.noEp)(title, find.trim())}</p>}
       </div>
     </>
   );
@@ -113,7 +114,7 @@ const Row = memo(({ e, on, have, find, tick }: { e: Episode; on: boolean; have: 
   <li>
     <label className="ep check">
       <input type="checkbox" checked={on} disabled={have} onChange={() => tick.current?.(e)} />
-      <span><span className="ep-t"><Lit s={e.title} find={find} /></span>{have && <span className="ep-in"><Icon n="check" /> In your library</span>}</span>
+      <span><span className="ep-t"><Lit s={e.title} find={find} /></span>{have && <span className="ep-in"><Icon n="check" /> {T.add.have}</span>}</span>
       <span className="d">{epDate(e.date)}</span><span className="d">{e.duration ? span(e.duration) : ''}</span>
     </label>
   </li>

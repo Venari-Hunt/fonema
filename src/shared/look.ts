@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { setLang, T, type LangPick } from '../text';
+import { dec } from './format';
 import { currentColors, isLight, onColor } from './palette';
 
 /** Reading look: every taste value (owner, 2026-12-21: "configurable, preferably on the fly"). Defaults are the approved mock's. */
@@ -67,6 +69,8 @@ export const LOOK_DEFAULTS = {
   characters: true,
   // each voice's words in its own color, in books with more than one voice (owner, 2026-12-25)
   vtext: true,
+  // 'auto' follows Windows (text/index.ts)
+  lang: 'auto' as LangPick,
   // more taste (owner, 2026-12-21: "as customizable as it can be")
   accent: 'yellow' as 'yellow' | 'amber' | 'green' | 'cyan' | 'violet' | 'red' | 'white' | 'custom',
   density: 'comfortable' as 'comfortable' | 'compact',
@@ -91,9 +95,10 @@ export const LOOK_DEFAULTS = {
   cMuted: '#a8a59e',
   cAccent: '#ffc933',
 };
-export const LAYOUTS: [Look['layout'], string][] = [['lines', 'Lines'], ['book', 'Paragraphs'], ['page', 'Book page'], ['word', 'One word']];
-export const PAGE_FONTS: [Look['pageFont'], string][] = [['book', 'Book’s'], ['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']];
-export const PAGES: [Look['page'], string][] = [['black', 'Black'], ['graphite', 'Graphite'], ['sepia', 'Sepia'], ['paper', 'Paper'], ['custom', 'Custom']];
+/** Choices with their names in the language on screen, so they are asked for while drawing. */
+export const LAYOUTS = () => (['lines', 'book', 'page', 'word'] as const).map((k): [Look['layout'], string] => [k, T.look.layouts[k]]);
+export const PAGE_FONTS = () => (['book', 'sans', 'serif', 'mono'] as const).map((k): [Look['pageFont'], string] => [k, T.look.fonts[k]]);
+export const PAGES = () => (['black', 'graphite', 'sepia', 'paper', 'custom'] as const).map((k): [Look['page'], string] => [k, T.look.pages[k]]);
 /** Sepia and Paper are light pages: the design system's light theme, with sepia's own warm tones on top (stark.css). */
 const LIGHT_PAGES: Look['page'][] = ['sepia', 'paper'];
 export type Look = typeof LOOK_DEFAULTS;
@@ -134,6 +139,7 @@ export const bedPatch = (l: Look): Partial<Look> => (l.bed ? { bed: false } : { 
 
 /** Puts the look on <html>, the same attributes and variables the mock's CSS reads. */
 export function apply(l: Look) {
+  setLang(l.lang);
   const r = document.documentElement;
   const on = (b: boolean) => (b ? 'on' : 'off');
   Object.assign(r.dataset, {
@@ -178,7 +184,7 @@ export const patchLook = (p: Partial<Look>) => commit(p);
 const ENUMS: { [K in keyof Look]?: Look[K][] } = {
   layout: ['lines', 'word', 'book', 'page'], pageFont: ['book', 'sans', 'serif', 'mono'], pageLh: ['book', 'own'], bright: ['line', 'sentence', 'spoken', 'all'], v: ['A', 'C'], font: ['sans', 'mono', 'serif'],
   sleepAct: ['pause', 'screen', 'sleep', 'shutdown'], accent: ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'],
-  density: ['comfortable', 'compact'], mkStyle: ['tint', 'line'], page: ['black', 'graphite', 'sepia', 'paper', 'custom'],
+  lang: ['auto', 'en', 'pt'], density: ['comfortable', 'compact'], mkStyle: ['tint', 'line'], page: ['black', 'graphite', 'sepia', 'paper', 'custom'],
 };
 
 /** The values of a look read from a file that this version knows and can use; the rest are dropped. */
@@ -213,19 +219,21 @@ export async function flushLook() {
 /** How each slider's value reads next to it, in the unit it acts in. */
 const pct = (v: number) => v + '%';
 const px = (v: number) => v + ' px';
-const words = (v: number) => v + (v === 1 ? ' word' : ' words');
+const words = (v: number) => T.look.words(v);
 export const SHOW: Partial<Record<keyof Look, (v: number) => string>> = {
   dim: pct, glow: pct, side: pct, size: px, bedSize: px, bandH: px, wash: pct, hero: px,
   wsize: (v) => Math.round(v / 4) * 4 + ' px', bedWsize: (v) => Math.round(v / 4) * 4 + ' px',
-  trail: (v) => (v / 10).toFixed(1) + ' s',
+  trail: (v) => dec((v / 10).toFixed(1)) + ' s',
   resume: (v) => v + ' s',
   askAfter: (v) => v + ' min',
   askAnswer: (v) => v + ' s',
   syncms: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' ms',
   pastn: words, nextn: words,
   colw: pct,
-  lh: (v) => (v / 100).toFixed(2) + '×',
+  lh: (v) => dec((v / 100).toFixed(2)) + '×',
 };
 
 export const getLook = () => look;
+/** Draws its part again when the language changes; everything under it then reads the new table (src/text). */
+export const useLang = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => look.lang);
 export const useLook = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => look);

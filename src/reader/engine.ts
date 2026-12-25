@@ -2,6 +2,7 @@ import { clock, hms } from '../shared/format';
 import { getLook } from '../shared/look';
 import { noteName } from './domain/page';
 import { orp, wordAt, type Line, type W } from './domain/shape';
+import { T } from '../text';
 
 export type Voices = (v: number) => [name: string, tone: string];
 
@@ -391,7 +392,7 @@ export class Engine {
     fn.dataset.n = String(n[1]);
     fn.dataset.label = noteName(n[2]);
     const name = fn.querySelector('span');
-    if (name) name.textContent = `Note ${noteName(n[2])}`;
+    if (name) name.textContent = T.read.note(noteName(n[2]));
   }
 
   /** The audio waits while a note is open. True when it was playing, or about to (the mouse had paused One word). */
@@ -444,7 +445,7 @@ export class Engine {
     if (!this.autoP) return;
     if (this.hold) this.resumeAt = performance.now() + this.delay();
     const foot = this.app.querySelector('[data-foot]'), left = this.app.querySelector('[data-left]'), drain = this.app.querySelector<HTMLElement>('[data-drain]');
-    if (foot) foot.textContent = this.hold ? 'Held while the mouse is here' : 'Starts again in ';
+    if (foot) foot.textContent = this.hold ? T.read.held : T.read.again;
     const ms = this.resumeAt - performance.now();
     if (ms <= 0) {
       this.autoP = false;
