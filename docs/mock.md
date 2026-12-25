@@ -4,6 +4,7 @@
 
 - `?open=<book id>` opens the reader on that book; `?screen=settings` or `help` opens that screen (`&log=empty|failed` is Help's log); `?updated` shows the "Updated to" toast; `?fresh` drops the saved look; `?empty` shows an empty library; `?empty&intro` shows the first-run intro (`&adds` lets it add a book); `?setup=running|failed|nogpu` shows a new PC's setup; `?badfile` makes Settings › Import… read a file that isn't Fonema's.
 - Headless screenshot (Edge): `msedge --headless=new --mute-audio --window-size=1440,900 --virtual-time-budget=8000 --screenshot=out.png "http://localhost:1430/?open=<id>"`.
+- Podcasts: `?show` finds a show behind every link (`=long` 3,078 episodes, `=book` a LibriVox book, `=slow`), and any name but "nothing" finds shows. `&adds=2` makes the second add fail.
 - Not mocked: transcription, downloads, updates, voice merging (they return nothing). Real checks of those still run in the app.
 - Clicks and screenshots: `node scripts/shot.mjs <url> <out.png> [click=<css>] [wait=<ms>] [key=<Key>] [eval=<js>] [size=<w>x<h>]` (headless Edge over DevTools, muted, autoplay allowed).
 - Keyboard-only run of every screen: `node scripts/keys.mjs [folder]` (about a minute, two parts at a time; name parts after the folder to do only those). It fails on a stop without a visible focus, off screen or without a name, and on an Esc that doesn't close the top layer or give the focus back.

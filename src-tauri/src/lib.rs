@@ -6,6 +6,7 @@ mod compress;
 mod data;
 mod direct;
 mod epub;
+mod feed;
 mod jobs;
 mod library;
 mod links;
@@ -270,9 +271,21 @@ async fn get_book_page(s: State<'_, Arc<Shared>>, id: String) -> Result<tauri::i
 #[tauri::command]
 async fn probe_link(s: State<'_, Arc<Shared>>, url: String) -> Result<media::Found, String> {
     let cookies = s.settings.lock().unwrap().cookies_from.clone();
-    tauri::async_runtime::spawn_blocking(move || links::probe(&url, &links::Opts { cookies }))
+    tauri::async_runtime::spawn_blocking(move || links::probe(&url, &links::Opts { cookies, ..Default::default() }))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Podcast shows with this name, from Apple's directory.
+#[tauri::command]
+async fn find_shows(name: String) -> Result<Vec<feed::Hit>, String> {
+    tauri::async_runtime::spawn_blocking(move || feed::find_shows(&name)).await.map_err(|e| e.to_string())?
+}
+
+/// A show's picture as a data: address, or empty.
+#[tauri::command]
+async fn show_picture(url: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || feed::thumb(&url)).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -342,6 +355,11 @@ struct NewBook {
     language: String,
     find_speakers: bool,
     wait_all: bool,
+    /// a podcast episode's, from its feed
+    #[serde(default)]
+    ext: String,
+    #[serde(default)]
+    art: String,
 }
 
 /// Title, author and cover from a book file (an EPUB has them), read as soon as it is added; its chapters come once it
@@ -393,20 +411,25 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         text_file = format!("book.{ext}");
         std::fs::copy(&src, dir.join(&text_file)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
     }
-    let n = library::list_books(&books).len();
+    let all = library::list_books(&books);
+    let n = all.len();
+    // episodes added in one go come within a second, and the queue goes by this
+    let created_at = library::now().max(all.iter().map(|b| b.created_at).max().unwrap_or(0) + 1);
     let mut b = Book {
         id,
         title: book.title,
         author: book.author,
         site: book.site,
         source: book.source,
+        ext: book.ext,
+        art: book.art,
         text_file,
         duration: book.duration,
         chapters: book.chapters,
         language: book.language,
         find_speakers: book.find_speakers,
         wait_all: book.wait_all,
-        created_at: library::now(),
+        created_at,
         tone: library::tone_for(n),
         ..Default::default()
     };
@@ -703,6 +726,8 @@ pub fn run() {
             save_restore,
             take_restore,
             probe_link,
+            find_shows,
+            show_picture,
             probe_file,
             ytdlp_status,
             get_ytdlp,

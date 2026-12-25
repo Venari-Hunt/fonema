@@ -49,10 +49,12 @@ html[data-leds="off"] .s-nav button::before { display: none; }
 .s-main { min-height: 0; overflow: auto; overflow-x: hidden; padding-bottom: var(--space-xl); }
 .s-hero { position: relative; min-height: 254px; container: hero / inline-size; }
 .s-hero .s-big { position: absolute; right: 0; top: 0; width: 172px; height: 254px; border-radius: 4px; box-shadow: 0 0 90px color-mix(in srgb, var(--book) 30%, transparent); }
+/* a podcast's square picture stays whole; a book's cover fills the box as before */
+.s-hero img.s-big { height: auto; max-height: 254px; }
 .s-hero .s-big.gen { padding: 14px; font-size: 13px; }
 .s-hero .s-big.gen i { width: 16px; height: 16px; }
 .s-meta { display: flex; gap: 24px; max-width: calc(100% - 200px); }
-.s-title { margin: 18px 0 0; max-width: calc(100% - 200px); font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; font-size: calc(var(--hero, 112px) * var(--scale, 1)); line-height: 0.9; letter-spacing: -0.045em; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0.08em; }
+.s-title { margin: 18px 0 0; max-width: calc(100% - 200px); font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; font-size: calc(var(--hero, 112px) * var(--scale, 1)); line-height: 0.9; letter-spacing: -0.045em; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0.2em; margin-bottom: -0.12em; }
 .s-by { margin-top: 14px; max-width: calc(100% - 200px); color: var(--color-text-muted); font-size: 15px; }
 .s-read { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 56px; margin-top: 40px; }
 .s-read b { font-family: var(--font-mono); font-size: 32px; line-height: 40px; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -99,6 +101,7 @@ html[data-covers="off"] :is(.s-meta, .s-title, .s-by) { max-width: none; }
 .s-bk { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 15px 0; border: 0; border-bottom: 1px solid var(--color-rule); background: none; text-align: left; cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out); }
 .s-bk:hover { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 5%, transparent)); }
 .s-bk > :is(.cover, .gen) { grid-row: 1 / 3; width: 34px; height: 48px; }
+.s-bk > img.cover { align-self: center; height: auto; max-height: 48px; }
 .s-bk b { font-size: 14px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-bk.cur b::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 8px; border-radius: 50%; background: var(--color-accent); vertical-align: 2px; }
 .s-bk small { color: var(--color-text-muted); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -183,6 +186,7 @@ html[data-sidepanel="off"] .s-side { display: none; }
 .stark .catch, .stark .recap { background: none; border: 1px solid var(--color-rule); }
 .s-side { display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow: auto; scrollbar-width: none; padding: 20px var(--pad-x) 0 24px; border-left: 1px solid var(--color-rule); transition: opacity 600ms var(--motion-ease-in); }
 .s-side .s-side-cover { width: 120px; height: 176px; flex: none; box-shadow: 0 20px 60px color-mix(in srgb, var(--book) 30%, transparent); }
+.s-side img.s-side-cover { height: auto; max-height: 176px; }
 .s-side .s-side-cover.gen { padding: 10px; font-size: 10px; }
 .s-side .s-side-add { margin-top: 8px; }
 .s-side b { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 18px; line-height: 24px; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -242,7 +246,7 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
 .stark .read-foot { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 .stark .read-foot .pl-side small > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Short windows: with the page number, Match fell off the end of the side panel; the cover gives the room */
-@media (max-height: 868px) { .s-side:has(.s-side-page) .s-side-cover { width: 72px; height: 104px; } }
+@media (max-height: 868px) { .s-side:has(.s-side-page) .s-side-cover { width: 72px; height: 104px; } .s-side:has(.s-side-page) img.s-side-cover { height: auto; max-height: 104px; } }
 
 /* Narrow windows. Kept last so they win over the base rules above (the side panel rule once sat before .s-side and lost:
    at 960 px the panel wrapped under the text and cut the page in half). */

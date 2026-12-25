@@ -21,7 +21,7 @@ export function BookText({ s, title, ready }: { s: Source; title: string; ready:
           <Segmented label="Sample sentence" value={side} onChange={setSide} options={[['heard', 'As heard'], ['book', 'With the book’s text']]} />
           <p aria-live="polite">{marked(side === 'heard' ? HEARD_LINE : BOOK_LINE)}</p>
         </div>
-        {title && <TextField s={s} later="You can add it later: right-click the book in the library" />}
+        {title && s.picks.length < 2 && <TextField s={s} later="You can add it later: right-click the book in the library" />}
         <p className="in-note">{!title ? 'No book added yet. You can add one from the library at any time.'
           : `Fonema finds the language and the voices by itself. ${ready ? 'You can start listening in about a minute.' : 'It starts when setup is done.'}`}</p>
       </div>

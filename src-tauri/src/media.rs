@@ -76,6 +76,8 @@ pub fn download_file(url: &str, to: &Path) -> Result<(), String> {
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
+    /// the link is to a podcast show: its episodes, to pick from
+    pub show: Option<crate::feed::Show>,
     pub title: String,
     pub author: String,
     pub site: String,
@@ -127,6 +129,7 @@ pub fn probe_file(path: &Path) -> Result<Found, String> {
         site: "Local file".into(),
         duration: v["format"]["duration"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0.0),
         chapters,
+        show: None,
     })
 }
 

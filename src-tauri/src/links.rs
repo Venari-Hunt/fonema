@@ -2,12 +2,22 @@
 //! sources there are. They take and give plain data, so one of them can become a separate program (a plugin) later:
 //! vault "Fonema plugins plan".
 use crate::direct::Direct;
+use crate::feed;
 use crate::media::Found;
 use crate::ytdlp::YtDlp;
 use std::path::Path;
 
 /// The UI knows it by its start (src/shared/errors.ts).
 pub const OFFLINE: &str = "This PC is offline. Connect to the internet and try again.";
+
+/// The UI knows it by its start (src/add/domain/shows.ts).
+const SPOTIFY: &str = "Spotify doesn’t let other apps get its audio. Most shows are also outside Spotify: type the show’s name here instead.";
+
+/// Known to be no feed, so the link isn't asked for twice.
+fn youtube(url: &str) -> bool {
+    let h = host(url).to_lowercase();
+    h == "youtu.be" || h == "youtube.com" || h.ends_with(".youtube.com")
+}
 
 pub trait Source: Sync {
     /// Whether this source takes the link, told from its text alone: no network.
@@ -23,6 +33,8 @@ pub trait Source: Sync {
 pub struct Opts {
     /// the browser whose login may be borrowed; empty = none
     pub cookies: String,
+    /// a podcast episode's audio type, from its feed: such a link is an audio file whatever it ends in
+    pub ext: String,
 }
 
 /// In order: the first that takes a link gets it.
@@ -32,12 +44,25 @@ fn source(url: &str) -> Result<&'static dyn Source, String> {
     SOURCES.into_iter().find(|s| s.can(url)).ok_or_else(|| "Fonema can’t read this link. Download the audio yourself and pick it as a file.".into())
 }
 
+/// Also takes a podcast show: its feed, or its page in Apple Podcasts. The answer then has the show's episodes to pick from.
 pub fn probe(url: &str, opts: &Opts) -> Result<Found, String> {
+    if host(url) == "open.spotify.com" {
+        return Err(SPOTIFY.into());
+    }
+    if let Some(s) = feed::apple(url) {
+        return Ok(feed::found(url, s?));
+    }
+    if !Direct.can(url) && !youtube(url) {
+        if let Some(s) = feed::show(url)? {
+            return Ok(feed::found(url, s));
+        }
+    }
     source(url)?.probe(url, opts)
 }
 
 pub fn download(url: &str, dir: &Path, opts: &Opts, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
-    source(url)?.download(url, dir, opts, on_progress)
+    let from = if opts.ext.is_empty() { source(url)? } else { &Direct };
+    from.download(url, dir, opts, on_progress)
 }
 
 /// The site a link is on, as the book shows it.

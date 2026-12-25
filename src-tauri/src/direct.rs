@@ -50,7 +50,7 @@ fn head(dump: &str) -> Head {
 }
 
 /// Spaces and letters outside ASCII, as links pasted from a browser's page may have them.
-fn safe_url(url: &str) -> String {
+pub fn safe_url(url: &str) -> String {
     url.trim().bytes().map(|b| if b.is_ascii_graphic() { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
@@ -134,7 +134,7 @@ fn run(url: &str, part: &Path, tag: &Path, dump: &Path, on_progress: &mut dyn Fn
 }
 
 /// The audio type a link ends in.
-fn audio_ext(url: &str) -> Option<&'static str> {
+pub fn audio_ext(url: &str) -> Option<&'static str> {
     let path = url.split(['?', '#']).next().unwrap_or("").to_lowercase();
     ["mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav"].into_iter().find(|e| path.ends_with(&format!(".{e}")))
 }
@@ -160,13 +160,13 @@ impl Source for Direct {
     }
 
     /// Goes on from what an earlier try left.
-    fn download(&self, url: &str, dir: &Path, _opts: &Opts, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
-        get(url, dir, Duration::from_secs(2), on_progress)
+    fn download(&self, url: &str, dir: &Path, opts: &Opts, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
+        let ext = if opts.ext.is_empty() { audio_ext(url).ok_or("This link isn’t an audio file.")? } else { &opts.ext };
+        get(url, ext, dir, Duration::from_secs(2), on_progress)
     }
 }
 
-fn get(url: &str, dir: &Path, pause: Duration, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
-    let ext = audio_ext(url).ok_or("This link isn’t an audio file.")?;
+fn get(url: &str, ext: &str, dir: &Path, pause: Duration, on_progress: &mut dyn FnMut(f64)) -> Result<String, String> {
     let name = format!("audio.{ext}");
     // all end in .part: nothing else in Fonema takes them for the book's audio
     let [part, tag, dump] = ["", ".tag", ".head"].map(|x| dir.join(format!("{name}{x}.part")));
@@ -268,7 +268,7 @@ mod tests {
     }
     fn go(url: &str, dir: &Path) -> (Result<String, String>, Vec<f64>) {
         let mut seen = vec![];
-        let r = get(url, dir, Duration::from_millis(1), &mut |p| seen.push(p));
+        let r = get(url, "mp3", dir, Duration::from_millis(1), &mut |p| seen.push(p));
         (r, seen)
     }
     fn files(dir: &Path) -> Vec<String> {
@@ -351,7 +351,7 @@ mod tests {
     #[ignore = "needs the internet"]
     fn a_real_librivox_file() {
         let dir = folder("real");
-        let r = get("https://archive.org/download/adventures_holmes/adventureholmes_01_doyle_64kb.mp3", &dir, Duration::from_secs(2), &mut |_| {});
+        let r = get("https://archive.org/download/adventures_holmes/adventureholmes_01_doyle_64kb.mp3", "mp3", &dir, Duration::from_secs(2), &mut |_| {});
         eprintln!("{r:?} {:?} {}", files(&dir), fs::metadata(dir.join("audio.mp3")).map(|m| m.len()).unwrap_or(0));
         assert!(r.is_ok());
     }
