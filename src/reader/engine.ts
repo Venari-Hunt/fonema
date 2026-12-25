@@ -12,6 +12,18 @@ export function topIn(el: HTMLElement, page: HTMLElement) {
   return y;
 }
 
+let shown: HTMLElement[] = [];
+/** Has the block around `el` drawn, on screen or not. A block off screen has a guessed height, and a line deep in one
+ * would measure as standing far past its end, over other lines: the page went there, so the block never came on and the
+ * place stayed wrong. The last two stay, since the glide looks at the next line too. */
+export function draw(el: HTMLElement) {
+  const b = el.closest<HTMLElement>('.blk');
+  if (!b || shown.includes(b)) return;
+  b.style.contentVisibility = 'visible';
+  shown.push(b);
+  if (shown.length > 2) shown.shift()!.style.removeProperty('content-visibility');
+}
+
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** One word offers a note this many words after its number (about two sentences). */
@@ -272,15 +284,18 @@ export class Engine {
     if (!this.lineEl(lo)) return -1;
     best = lo;
     while (lo <= hi) {
-      const m = (lo + hi) >> 1, el = this.lineEl(m);
-      if (el && topIn(el, this.page) <= y) { best = m; lo = m + 1; } else hi = m - 1;
+      const m = (lo + hi) >> 1, el = this.lineEl(m), b = el?.closest<HTMLElement>('.blk');
+      // a line of a block that isn't drawn can measure past its block's end (draw)
+      if (el && Math.min(topIn(el, this.page), b ? topIn(b, this.page) + b.offsetHeight : Infinity) <= y) { best = m; lo = m + 1; } else hi = m - 1;
     }
     return best;
   }
 
   private lineCenter(li: number) {
     const el = this.lineEl(li);
-    return el ? topIn(el, this.page) + el.offsetHeight / 2 : null;
+    if (!el) return null;
+    draw(el);
+    return topIn(el, this.page) + el.offsetHeight / 2;
   }
 
   center(li: number, jump: boolean) {

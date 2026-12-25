@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-25
 
+- Fixed: after a jump in a long chapter, the page could stand still a minute or more away from the words being read, and Read mode could open at the wrong place. About one jump in ten did it, most often in Read from bed.
 - Fixed: phrases nobody said. In a few places the transcription got stuck and made up words ("a little bit of a little bit of…"), all lit within half a second. New books were already free of them; now they leave the books you have too, at the next start, and Fonema listens to those places again for what was really said.
 - Reading look, tidier: the panel now has an edge and an arrow from its button, the four layouts are small pictures, and under them stand only the settings that change the layout you picked, in short groups. Settings that need another one on show up with it. Read from bed and line spacing are there too, and the × closes it.
 - Full screen button: at the end of the top row on every screen, also while in full screen. It was a small arrow by the window's buttons. F11 still works, and Esc leaves.

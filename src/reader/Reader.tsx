@@ -6,7 +6,7 @@ import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
 import { bedPatch, getLook, patchLook, setLook, sizeKey, stepSize, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
-import { Engine, topIn } from './engine';
+import { draw, Engine, topIn } from './engine';
 import { audioOnly, shape, type Shaped } from './domain/shape';
 import { useMarks } from './useMarks';
 import { sectionsOf, type Group } from './domain/markList';
@@ -466,7 +466,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     // a part just drawn has guessed heights until its text comes on screen: put the line there again as they turn real
     const put = (again: number) => {
       const el = eng.current?.lineEl(li);
-      if (el) page.scrollTo({ top: Math.max(0, topIn(el, page) - page.clientHeight * 0.3 + 1) });
+      if (el) { draw(el); page.scrollTo({ top: Math.max(0, topIn(el, page) - page.clientHeight * 0.3 + 1) }); }
       if (again) requestAnimationFrame(() => put(again - 1));
     };
     put(4);
