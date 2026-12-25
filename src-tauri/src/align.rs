@@ -7,6 +7,9 @@ use crate::library::{Chapter, Word};
 use std::collections::HashMap;
 use std::path::Path;
 
+/// Changes when the match itself does: books matched by an older one are matched again at the next start.
+pub const MATCH_V: u32 = 1;
+
 /// What the match found, for the library badge.
 pub struct Matched {
     pub words: Vec<Word>,
@@ -396,6 +399,36 @@ fn told(a: &[String], b: &[String], notes: &[(usize, usize)], taken: &[bool]) ->
     out
 }
 
+/// How alike two stretches of text sound when written down, 0 to 1.
+fn alike(a: &str, b: &str) -> f64 {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    1.0 - edits(&a, &b) as f64 / a.len().max(b.len()).max(1) as f64
+}
+
+/// The reader says something else than the book here, not the same words misheard. In Dune (21 h, read as written) a misheard
+/// stretch is at least 0.36 alike, however strange its names; a number read out ("AR-81088587") looks like nothing it says.
+fn differs(heard: &[Word], book: &[&str]) -> bool {
+    const LONGEST: usize = 200;
+    if heard.len() < 4 || book.iter().any(|w| w.chars().any(|c| c.is_ascii_digit())) {
+        return false;
+    }
+    let a: String = heard.iter().take(LONGEST).map(|w| norm(&w.0)).collect();
+    let b: String = book.iter().take(LONGEST).map(|w| norm(w)).collect();
+    alike(&a, &b) < 0.35
+}
+
+/// Without the phrases the engine makes up when it loops on a few words: six words within 0.6 s, which nobody can say
+/// (`rushed` in worker.py keeps them out of new books).
+pub fn without_loops(heard: &[Word]) -> Vec<Word> {
+    let mut made_up = vec![false; heard.len()];
+    for (i, w) in heard.windows(6).enumerate() {
+        if w[5].2 - w[0].1 < 0.6 {
+            made_up[i..i + 6].fill(true);
+        }
+    }
+    heard.iter().zip(made_up).filter(|(_, m)| !m).map(|(w, _)| w.clone()).collect()
+}
+
 /// The matched words as they are put together, in the order heard.
 struct Out<'a> {
     heard: &'a [Word],
@@ -435,15 +468,28 @@ impl Out<'_> {
     /// Between two matched words: heard words `r` and the book's words `ys`. `before`: when the word before ended, and its voice.
     fn fill(&mut self, r: std::ops::Range<usize>, ys: &[usize], before: (f64, usize)) {
         let gap_a = &self.heard[r.clone()];
+        // nobody says over 10 words a second: the engine made them up
+        let spoken = gap_a.first().zip(gap_a.last()).is_some_and(|(f, l)| (l.2 - f.1) * 10.0 >= gap_a.len() as f64);
         if ys.is_empty() {
-            // the reader said more than the book holds (an intro, a correction): keep it
-            if gap_a.len() > 3 {
+            // the reader said more than the book holds (an intro, a correction): keep it. A lone word is nearly always a
+            // misheard one, and a few words the ones beside them heard twice.
+            let n = gap_a.len();
+            let same = |o: Option<&[Word]>| o.is_some_and(|o| o.iter().zip(gap_a).all(|(x, y)| norm(&x.0) == norm(&y.0)));
+            if spoken && (n > 3 || n > 1 && !same(r.start.checked_sub(n).map(|p| &self.heard[p..r.start])) && !same(self.heard.get(r.end..r.end + n))) {
                 self.say(r);
             }
             return;
         }
         if ys.len() > 3 * gap_a.len() + 20 {
-            // the audio skipped this part of the book (a table, a letter)
+            // the audio skipped this part of the book (a table, a letter), or the engine did: then the two or three words
+            // heard are what is left of the book's, misheard
+            if spoken && gap_a.len() > 3 {
+                self.say(r);
+            }
+            return;
+        }
+        if spoken && differs(gap_a, &ys.iter().map(|&y| self.book[y].as_str()).collect::<Vec<_>>()) {
+            // until 2026-12-25 the book's words were spread over it, and the text stood still while something else was read
             self.say(r);
             return;
         }
@@ -505,6 +551,7 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)], starts:
     if pairs.len() < 20 || share < 0.5 {
         return None;
     }
+    whole_sentences(heard, &a, &b, &mut pairs);
     let mut taken = vec![false; a.len()];
     pairs.iter().for_each(|p| taken[p.0] = true);
     let told = told(&a, &all, notes, &taken);
@@ -561,6 +608,24 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)], starts:
     Some(Matched { words, share, chapters, guessed, paras, runs })
 }
 
+/// "in your [jaw? He touched Leto's] jaw?" and "in your jaw? [He touched Leto's jaw?]" match equally well: what only the
+/// audio says starts after a sentence where it can.
+fn whole_sentences(heard: &[Word], a: &[String], b: &[String], pairs: &mut [(usize, usize)]) {
+    let ends = |x: usize| heard[x].0.trim_end_matches(|c: char| "”\"’')]".contains(c)).ends_with(['.', '?', '!', '…']);
+    for k in 1..pairs.len() {
+        // the words that could move over, up to the end of a sentence; past six the two texts just say the same thing twice
+        let (x, y) = pairs[k - 1];
+        if pairs[k].1 != y + 1 || pairs[k].0 < x + 3 || ends(x) {
+            continue;
+        }
+        let fits = |i: usize| pairs.get(k + i - 1).is_some_and(|p| p.1 == y + i && p.0 == pairs[k].0 + i - 1) && x + i < pairs[k].0 && a[x + i] == b[y + i];
+        let Some(n) = (1..=6).take_while(|&i| fits(i)).find(|&i| ends(x + i)) else { continue };
+        for i in 1..=n {
+            pairs[k + i - 1].0 = x + i;
+        }
+    }
+}
+
 /// The words of a book of `n` that are in none of its notes.
 fn without(n: usize, notes: &[(usize, usize)]) -> Vec<usize> {
     let mut text = vec![true; n];
@@ -590,7 +655,7 @@ pub fn known(m: &Matched, book: &BookText) -> serde_json::Value {
         }
     }
     let notes: Vec<_> = book.refs.iter().filter_map(|r| Some((after(&m.runs, r)?, r.note, &r.label))).collect();
-    serde_json::json!({ "notes": notes, "n": m.words.len(), "ranges": m.guessed, "paras": m.paras, "runs": m.runs, "pages": pages, "pagesEst": est, "look": book.look.as_ref().map_or(0, |_| crate::epub::LOOK_V) })
+    serde_json::json!({ "v": MATCH_V, "notes": notes, "n": m.words.len(), "ranges": m.guessed, "paras": m.paras, "runs": m.runs, "pages": pages, "pagesEst": est, "look": book.look.as_ref().map_or(0, |_| crate::epub::LOOK_V) })
 }
 
 /// The word here that a note's number stands after: the last one before it in its paragraph, or the first after it when the
@@ -729,6 +794,60 @@ mod tests {
         let (a, b) = m.guessed[0];
         let got: Vec<&str> = m.words[a..b].iter().map(|w| w.0.as_str()).collect();
         assert_eq!(got, ["worst", "of"]);
+    }
+
+    #[test]
+    fn what_only_the_audio_says_stands_between_the_books_words() {
+        let story = "it was the best of times it was the worst of times it was the age of wisdom it was the age of foolishness it was the epoch of belief";
+        let book = tokens(&story.replacen("age of wisdom", "age of quiet lamps and wisdom", 1));
+        let text = |said: &str| {
+            let m = align(&heard(said), &book, &[], &[], &[]).expect("matched");
+            m.words.iter().map(|w| w.0.clone()).collect::<Vec<_>>().join(" ")
+        };
+        // another wording: the reader's own words, not the book's stretched over them
+        let other = story.replacen("age of wisdom", "age of some big yellow dogs who barked wisdom", 1);
+        assert_eq!(text(&other), other);
+        // misheard: the book's words
+        let misheard = story.replacen("age of wisdom", "age of quite lambs end wisdom", 1);
+        assert_eq!(text(&misheard), book.join(" "));
+        // an aside is kept, a lone word and words heard twice are not
+        let base = book.join(" ");
+        let aside = base.replacen("the worst", "oh dear the worst", 1);
+        assert_eq!(text(&aside), aside);
+        assert_eq!(text(&base.replacen("the worst", "uh the worst", 1)), base);
+        // nor are words said faster than anyone speaks
+        let mut fast = heard(&aside);
+        let at = fast.iter().position(|w| w.0 == "oh").unwrap();
+        for (i, w) in fast[at..at + 2].iter_mut().enumerate() {
+            (w.1, w.2) = (w.1.min(at as f64) + i as f64 * 0.05, at as f64 + (i + 1) as f64 * 0.05);
+        }
+        let m = align(&fast, &book, &[], &[], &[]).expect("matched");
+        assert_eq!(m.words.iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" "), base);
+        assert_eq!(text(&base.replacen("the worst of", "the worst the worst of", 1)), base);
+    }
+
+    #[test]
+    fn what_only_the_audio_says_starts_after_a_sentence() {
+        let story = "it was the best of times it was the worst of times. it was the age of wisdom it was the age of foolishness it was the epoch of belief";
+        let said = story.replacen("worst of times.", "worst of times. he looked at the times.", 1);
+        let m = align(&heard(&said), &tokens(story), &[], &[], &[]).expect("matched");
+        assert_eq!(m.runs, vec![(0, 0, 12), (17, 12, 18)]);
+    }
+
+    #[test]
+    fn scraps_beside_a_skipped_part_are_no_words() {
+        let told = |r: std::ops::Range<usize>| r.map(|i| format!("word{i}")).collect::<Vec<_>>().join(" ");
+        let said = format!("{} hanging rounds {}", told(0..60), told(100..160));
+        let m = align(&heard(&said), &tokens(&told(0..160)), &[], &[], &[]).expect("matched");
+        assert_eq!(m.runs, vec![(0, 0, 60), (60, 100, 60)]);
+    }
+
+    #[test]
+    fn made_up_loops_are_no_words() {
+        let mut h = heard("a real sentence");
+        h.extend((0..12).map(|i| ("bit".to_string(), 10.0 + i as f64 * 0.02, 10.08 + i as f64 * 0.02, 0)));
+        h.extend([("goes".to_string(), 12.0, 12.4, 0), ("on".to_string(), 12.5, 12.9, 0)]);
+        assert_eq!(without_loops(&h).iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["a", "real", "sentence", "goes", "on"]);
     }
 
     #[test]
@@ -908,6 +1027,7 @@ mod real_book_full {
     fn epub_data_of_a_real_book() {
         let dir = std::path::PathBuf::from(std::env::var("FONEMA_BOOK").unwrap());
         let heard: Vec<Word> = serde_json::from_str(&std::fs::read_to_string(dir.join("words.heard.json")).unwrap()).unwrap();
+        let heard = without_loops(&heard);
         let t = book_text(&dir.join("book.epub")).unwrap();
         println!("title {:?} author {:?} cover {:?} marks {}", t.title, t.author, t.cover.as_ref().map(|c| (c.0.len(), c.1.clone())), t.marks.len());
         for m in t.marks.iter().take(8) { println!("  mark {} {:?}", m.0, m.1); }

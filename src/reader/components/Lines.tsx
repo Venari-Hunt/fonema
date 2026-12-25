@@ -30,6 +30,20 @@ export function blocksOf(lines: Line[], from: number, to: number): [number, numb
   return out;
 }
 
+/** The lines from a to b, with those of one stretch that only the audio says together. */
+function grouped(lines: Line[], a: number, b: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = a; i < b; i++) {
+    const l = out[out.length - 1], own = lines[i].said === 'own';
+    if (l && (lines[l[0]].said === 'own') === own && !(own && lines[i].saidStart)) l[1] = i + 1; else out.push([i, i + 1]);
+  }
+  return out;
+}
+
+export const SAID = 'Said in the audio, not in the book';
+export const SaidLabel = () => <><Icon n="volume-2" c="icon-sm" />Audio only</>;
+const SaidIcon = () => <span className="said-i" role="img" aria-label="Audio only:"><Icon n="volume-2" c="icon-sm" /></span>;
+
 export const Lines = memo(function Lines({ words, lines, from, to, voice, showNames, drawn, refs }: Props) {
   const word = (i: number) => {
     const w = words[i], el = <span key={i} className={`w${w.nm ? ' nm' : ''}${w.neg ? ' neg' : ''}`} data-i={i}>{w.w}</span>, fn = refs?.get(i);
@@ -42,8 +56,9 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
     <div className="lines">
       {blocks.map(([a, b]) => (
         <div className="blk" key={a}>
-          {lines.slice(a, b).map((L, k) => {
-            const li = a + k;
+          {grouped(lines, a, b).map(([x, y]) => {
+          const drawnLines = lines.slice(x, y).map((L, k) => {
+            const li = x + k;
             const [vName, tone] = voice(L.v);
             const mk = drawn.get(li);
             // which layout shows the name here: Lines at each change of voice, Paragraphs only where one opens
@@ -51,7 +66,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
             const inParas = showNames !== 'never' && (L.paraLabel || li === from);
             return (
               <Fragment key={li}>
-                {L.para && li > from && <div className="para"></div>}
+                {L.para && li > from && (k > 0 || L.said !== 'own') && <div className="para"></div>}
                 {inLines || inParas ? (
                   <div className={`voice${inLines ? '' : ' paras-only'}${inParas ? '' : ' lines-only'}`} style={{ '--tone': `var(--color-${tone})` } as React.CSSProperties}>
                     <span></span><button className="vname" data-vi={L.v} title="Rename or recolor this voice"><Icon n="user" c="icon-sm" />{vName}<Icon n="pencil" c="icon-sm ve-pen" /></button>
@@ -59,7 +74,8 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
                 ) : null}
                 <div className="ln" data-l={li} data-t={L.t0} style={{ '--tone': `var(--color-${tone})`, '--ind': L.ind } as React.CSSProperties}>
                   <button className="gut" tabIndex={-1} aria-label={`Play from ${clock(L.t0)}`}>{clock(L.t0)}</button>
-                  <p className="txt">
+                  <p className={`txt${L.said === 'in' ? ' said-in' : ''}`} title={L.said && SAID}>
+                    {L.said === 'in' && L.saidStart && <SaidIcon />}
                     {(mk?.runs.length ? mk.runs : [{ m: null, from: L.from, to: L.to, end: false }]).map((r) => (
                       <Fragment key={r.from}>
                         {r.m ? (
@@ -75,6 +91,17 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
                 </div>
               </Fragment>
             );
+          });
+          if (lines[x].said !== 'own') return drawnLines;
+          return (
+            <Fragment key={`s${x}`}>
+              {x > from && <div className="para"></div>}
+              <div className="said">
+                {(lines[x].saidStart || x === from) && <p className="said-k"><SaidLabel /></p>}
+                {drawnLines}
+              </div>
+            </Fragment>
+          );
           })}
         </div>
       ))}

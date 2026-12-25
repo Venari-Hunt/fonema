@@ -1,10 +1,11 @@
 import type { RawWord } from '../../shared/api';
 
 /** One word as the reader shows it. */
-export type W = { w: string; t: number; e: number; v: number; s: number; nm: boolean; neg: boolean; line: number };
+export type W = { w: string; t: number; e: number; v: number; s: number; nm: boolean; neg: boolean; line: number; said?: true };
 /** One line: voice, indent (0-2), words [from, to), start time, whether it shows the voice label. For the Paragraphs
- * layout: whether a paragraph starts at it, and whether that one shows its voice. */
-export type Line = { v: number; ind: number; from: number; to: number; t0: number; label: boolean; para: boolean; paraLabel: boolean };
+ * layout: whether a paragraph starts at it, and whether that one shows its voice. `said`: what only the audio says, inside a
+ * sentence of the book ('in') or on its own ('own'); `saidStart`: the first line of it. */
+export type Line = { v: number; ind: number; from: number; to: number; t0: number; label: boolean; para: boolean; paraLabel: boolean; said?: 'in' | 'own'; saidStart?: true };
 
 const NEG = new Set([
   'not', 'never', 'no', 'nor', 'neither', 'none', 'nobody', 'nothing', 'nowhere', 'seldom', 'hardly', 'rarely',
@@ -40,6 +41,16 @@ function opensPara(raw: RawWord[], i: number, n: number): boolean {
   return (n >= 25 && breath >= 0.7) || (n >= 70 && breath >= 0.45) || n >= 120;
 }
 
+/** The words the audio says and the book's text doesn't hold: those outside `runs`, the book's own of `n` words. */
+export function audioOnly(runs: [number, number, number][] | undefined, n: number): [number, number][] {
+  const out: [number, number][] = [];
+  if (!runs?.length) return out;
+  let at = 0;
+  for (const [from, , len] of runs) { if (from > at) out.push([at, from]); at = Math.max(at, from + len); }
+  if (at < n) out.push([at, n]);
+  return out;
+}
+
 type State = { n: number; sn: number; sentStart: boolean; lineLen: number; prevEndedPause: boolean; para: number };
 export type Shaped = { words: W[]; lines: Line[]; st?: State };
 
@@ -47,8 +58,8 @@ export type Shaped = { words: W[]; lines: Line[]; st?: State };
  * Given the last result for the start of the same raw words, it shapes only the words added since (owner, 2026-12-22:
  * reshaping all of Dune's 175k words froze the reader each time a piece landed). Old words and lines stay the same
  * objects, so the part on screen can skip its re-render; only the last line, which may grow, is a new object.
- * `paras`: the words the book's own paragraphs start at, when the book text has them. */
-export function shape(raw: RawWord[], prev?: Shaped, paras?: Set<number>): Shaped {
+ * `paras`: the words the book's own paragraphs start at, when the book text has them. `said`: see audioOnly. */
+export function shape(raw: RawWord[], prev?: Shaped, paras?: Set<number>, said: [number, number][] = []): Shaped {
   // before the book's first paragraph (an audiobook's intro) and in very long ones, breaths open them as without a book
   const firstPara = paras?.size ? Math.min(...paras) : Infinity;
   const resume = !!prev?.st && prev.st.n > 0 && prev.st.n <= raw.length;
@@ -60,6 +71,11 @@ export function shape(raw: RawWord[], prev?: Shaped, paras?: Set<number>): Shape
   let cur: Line | null = null;
   if (resume && lines.length) { cur = { ...lines[lines.length - 1] }; lines[lines.length - 1] = cur; }
 
+  let at = 0;
+  while (at < said.length && said[at][1] <= start) at++;
+  // whole sentences, or a long stretch, stand on their own; a few words ("to you") stay in the sentence they are said in
+  const kind = ([a, b]: [number, number]) => ((!a || ends(raw[a - 1][0])) && (b >= raw.length || ends(raw[b - 1][0])) || b - a >= 12 ? 'own' as const : 'in' as const);
+
   const open = (i: number, v: number, ind: number, bookPara = false) => {
     if (cur) cur.to = i;
     const prev = cur;
@@ -68,6 +84,8 @@ export function shape(raw: RawWord[], prev?: Shaped, paras?: Set<number>): Shape
     const paraLabel = newPara && (!prev || raw[para][3] !== v);
     if (newPara) para = i;
     cur = { v, ind, from: i, to: i, t0: raw[i][1], label, para: newPara, paraLabel };
+    const s = said[at];
+    if (s && s[0] <= i) { cur.said = kind(s); if (s[0] === i) cur.saidStart = true; }
     lines.push(cur);
     lineLen = 0;
   };
@@ -79,11 +97,14 @@ export function shape(raw: RawWord[], prev?: Shaped, paras?: Set<number>): Shape
     const prev = i > 0 ? raw[i - 1] : null;
     const gap = prev ? t - prev[2] : 0;
     const voiceChange = !!cur && cur.v !== v;
-    const bookPara = i >= firstPara && !!paras?.has(i);
+    let edge = false, own = false;
+    if (at < said.length && said[at][1] === i) { edge = true; own = kind(said[at]) === 'own'; at++; }
+    if (at < said.length && said[at][0] === i) { edge = true; own ||= kind(said[at]) === 'own'; }
+    const bookPara = own || (i >= firstPara && !!paras?.has(i));
     if (voiceChange || gap > 1.6 || bookPara) {
       if (!sentStart) { sn++; sentStart = true; }
     }
-    if (!cur || voiceChange || sentStart) {
+    if (!cur || voiceChange || sentStart || edge) {
       open(i, v, 0, bookPara);
     } else {
       const strong = CLAUSE.has(low) && !WEAK.has(low);
@@ -99,7 +120,7 @@ export function shape(raw: RawWord[], prev?: Shaped, paras?: Set<number>): Shape
       }
     }
     const nm = !sentStart && /^[A-ZÀ-Þ]/.test(b) && b !== 'I' && !/^I['’]/.test(b) && b.length > 1 && !NOT_NAMES.has(low);
-    words.push({ w: text, t, e, v, s: sn, nm, neg: isNeg(text), line: lines.length - 1 });
+    words.push({ w: text, t, e, v, s: sn, nm, neg: isNeg(text), line: lines.length - 1, ...(said[at]?.[0] <= i ? { said: true as const } : null) });
     lineLen++;
     sentStart = false;
     prevEndedPause = pause(text);
