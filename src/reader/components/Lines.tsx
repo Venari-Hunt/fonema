@@ -4,6 +4,7 @@ import { Icon } from '../../shared/ui';
 import { toneOf } from '../../shared/labels';
 import type { LineMarks } from '../domain/marks';
 import { noteName } from '../domain/page';
+import { MarkNote } from './MarkNote';
 import type { Line, W } from '../domain/shape';
 import { T } from '../../text';
 
@@ -89,7 +90,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, many, voice, 
                     ))}
                   </p>
                   {mk?.folds[0] && <button className="mk-fold" data-m={mk.folds[0].id} style={mkTone(mk.folds[0].label)} aria-label={T.marks.bookAt(clock(L.t0))} title={T.marks.bookTip}></button>}
-                  {mk?.notes.map((m) => <button key={m.id} className="mk-note" data-m={m.id} style={mkTone(m.label)} aria-label={T.marks.noteIs(m.note)}>{m.note}</button>)}
+                  {mk?.notes.map((n) => <MarkNote key={n.m.id} n={n} />)}
                 </div>
               </Fragment>
             );

@@ -8,6 +8,7 @@ import { Lit } from '../../shared/Lit';
 import { Menu } from '../../shared/Menu';
 import { Icon } from '../../shared/ui';
 import { kindOf, listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
+import { keyOf, type End } from '../domain/links';
 import type { Box } from './MarkBar';
 import { T } from '../../text';
 
@@ -16,6 +17,8 @@ const tone = (id: string) => ({ '--mk': toneOf(id) }) as React.CSSProperties;
 
 type Props = {
   marks: Mark[];
+  linksOf: (m: Mark) => End[];
+  onOpen: (to: End) => void;
   sections: { title: string; start: number }[];
   /** the label editor instead of the marks; `fresh` = the label just made, whose name is next */
   labels: boolean;
@@ -47,7 +50,7 @@ export function MarksPanel(p: Props) {
   );
 }
 
-function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExport, onClose, f, setF }: Props & { f: Filter; setF: (f: Filter) => void }) {
+function MarkList({ marks, linksOf, onOpen, sections, onLabels, onGo, onEdit, onBookmark, onExport, onClose, f, setF }: Props & { f: Filter; setF: (f: Filter) => void }) {
   const { list } = useLabels();
   const field = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -106,6 +109,7 @@ function MarkList({ marks, sections, onLabels, onGo, onEdit, onBookmark, onExpor
                   <span className="mk-m">{clock(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={name(m)} find={f.find} /></span>
                 </button>
                 <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : m.kind === 'ink' ? T.marks.inkTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>
+                {linksOf(m).map((l) => <button key={keyOf(l)} className="mk-l" title={T.links.go(l.book.title, clock(l.mark.t0))} onClick={() => onOpen(l)}><Icon n="link" /><span>{l.book.title} · “{l.mark.text}”</span></button>)}
               </div>
             ))}
           </section>

@@ -347,6 +347,11 @@ export const pt: Text = {
     h: 'Coleções', put: 'Pôr numa coleção…', move: 'Mudar para outra coleção…', out: (c) => `Tirar de ${c}`, rename: 'Renomear coleção', renameIt: 'Renomear…', ungroup: 'Desagrupar os livros',
     fresh: 'Nova coleção', name: 'Nome da coleção', example: 'Uma série, um autor, um assunto', more: (c) => `Mais opções de ${c}`, rest: 'Outros livros', mates: (c) => `Mais em ${c}`,
   },
+  links: {
+    link: 'Ligar a outro trecho', here: (q) => `Ligar aqui a “${q}”`, stop: 'Cancelar a ligação', list: 'Trechos ligados', to: (where) => `Ligado a ${where}`,
+    hand: (q, book) => `Ligando “${q}”, de ${book}`, handSub: 'Selecione o outro trecho, neste livro ou em outro, e escolha Ligar aqui.',
+    made: 'Ligados', madeSub: (a, b) => `“${a}” e “${b}”`, gone: 'Ligação removida', go: (book, at) => `Abrir: ${book}, ${at}`, drop: 'Remover esta ligação',
+  },
   ink: {
     draw: 'Desenhar na página', drawLong: 'Desenhar na página com o mouse ou uma caneta (D)', noWord: 'Uma palavra não tem página para desenhar', bar: 'Desenho', tool: 'Ferramenta', pen: 'Caneta', eraser: 'Borracha', done: 'Pronto', undoKey: 'Ctrl Z', doneKey: 'Esc',
   },

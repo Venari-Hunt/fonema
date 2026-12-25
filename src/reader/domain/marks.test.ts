@@ -71,12 +71,18 @@ describe('drawMarks', () => {
     expect(runs.filter((r) => r.m === old).map(text).join(' ')).toBe('He was');
     expect(runs.filter((r) => r.end).map((r) => r.m)).toEqual([old, fresh]);
   });
+  it('puts what a mark is linked to beside it, with or without a note', () => {
+    const h = highlight(raw, 0, 2);
+    const out = drawMarks(place(raw, [h]), words, lines, 0, lines.length, (m) => (m.id === h.id ? ['Vidas Secas'] : []));
+    expect([...out.values()].flatMap((d) => d.notes)).toEqual([{ m: h, links: ['Vidas Secas'] }]);
+  });
+
   it('folds the line being read, also from inside its last word, and puts each note once', () => {
     const b = { ...bookmark(words[lines[1].to - 1].t + 0.3, ''), note: 'here' };
-    expect(draw(b).get(1)).toEqual({ runs: [], folds: [b], notes: [b] });
+    expect(draw(b).get(1)).toEqual({ runs: [], folds: [b], notes: [{ m: b, links: [] }] });
     const h = { ...highlight(raw, 0, words.length), note: 'all of it' };
     expect([...draw(h).values()].filter((d) => d.notes.length).length).toBe(1);
-    expect(draw(h).get(lines.length - 1)!.notes).toEqual([h]);
+    expect(draw(h).get(lines.length - 1)!.notes).toEqual([{ m: h, links: [] }]);
   });
   it('draws only the part on screen', () => {
     const h = highlight(raw, 0, words.length);

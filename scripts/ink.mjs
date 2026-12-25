@@ -57,7 +57,7 @@ try {
   await send('Runtime.enable'); await send('Page.enable'); await size(1920, 1080);
   await send('Page.startScreencast', { format: 'jpeg', quality: 10, maxWidth: 320, maxHeight: 240, everyNthFrame: 1 });
   const books = await (await fetch(BASE + 'mock-books/_list')).json();
-  const book = books.find((b) => b.id === process.argv[3]) ?? books.filter((b) => b.status === 'ready').sort((a, b) => a.duration - b.duration)[0];
+  const book = books.find((b) => b.id === process.argv[3]) ?? books.filter((b) => b.status === 'ready').sort((a, b) => b.duration - a.duration)[0];
   const load = async (query = '') => {
     await send('Page.navigate', { url: `${BASE}?open=${encodeURIComponent(book.id)}&fresh${query}` });
     await until('document.querySelectorAll(".lines .w").length > 50 && document.querySelector("audio").readyState > 0 && !!document.querySelector(".ln.cur")', 15000);

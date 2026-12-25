@@ -6,6 +6,11 @@ const mark = (more: Partial<Mark>): Mark => ({ id: 'x', kind: 'highlight', t0: 1
 const labels = [{ id: 'a', name: 'Question', color: 'info' }, { id: 'b', name: '', color: 'negative' }];
 
 describe('marks as Markdown', () => {
+  it('lists the linked passages of a mark', () => {
+    const m = mark({ text: 'a wife' }), to = { book: { id: 'v', title: 'Vidas *Secas*' }, mark: mark({ text: 'Fabiano  sat down', t0: 3661 }) };
+    expect(marksMarkdown({ title: 'T', author: '' }, [{ title: 'C', marks: [m] }], [], () => [to])).toContain('- Linked to Vidas \\*Secas\\*, 1:01:01: “Fabiano sat down”');
+  });
+
   it('has chapters, quotes, notes, times and labels', () => {
     const md = marksMarkdown({ title: 'A Scandal in Bohemia', author: 'Doyle' }, [
       { title: 'Chapter 1', marks: [mark({ text: 'the late Irene Adler,', label: 'a', note: 'Who says this? #holmes\n[[Watson]]' }), mark({ kind: 'bookmark', text: 'Buried among his old books', t0: 3725, label: 'b' })] },

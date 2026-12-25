@@ -10,8 +10,11 @@ html[data-mk="line"][data-mk] .mk-h.mk-h { background: none; border-bottom: 2px 
 /* the pencil at a highlight's end: a click on the words still plays from them, so changing the mark needs its own button.
    .mk-end is the empty spot after the last word: the highlight itself can wrap, and then has no right edge to stand on */
 .mk-end { position: relative; }
-.mk-pen { position: absolute; z-index: 2; left: 0; top: 50%; translate: 4px -50%; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-raised); color: var(--color-text); cursor: pointer; opacity: 0; transition: opacity var(--motion-fast) var(--motion-ease-out); }
-.mk-on .mk-pen, .mk-pen:focus-visible, .mk-h.is-open .mk-pen { opacity: 1; }
+.mk-pen { position: absolute; z-index: 2; left: 0; top: 50%; translate: 4px -50%; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-raised); color: var(--color-text); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-out); }
+/* unseen it lets the mouse through: it stands on the next word, where a selection can start */
+.mk-on .mk-pen, .mk-pen:focus-visible, .mk-h.is-open .mk-pen { opacity: 1; pointer-events: auto; }
+/* and the way to it from the highlight is part of it, or it would go before the mouse gets there */
+.mk-pen::before { content: ""; position: absolute; inset: -6px -4px -6px -8px; }
 .mk-pen .icon { width: 14px; height: 14px; }
 .recap .mk-pen { display: none; }
 /* a bookmark: the page's corner folded over, beside the line's time */
@@ -47,6 +50,22 @@ html[data-layout="book"] .stark .page-r .mk-note { position: static; display: in
 .mk-bar textarea.input { display: block; width: 100%; min-height: 64px; box-sizing: border-box; margin-bottom: 8px; padding: 8px 12px; resize: vertical; font: 14px/20px var(--font-family); }
 .mk-acts { display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--color-rule); }
 .mk-acts .btn-danger { margin-left: auto; }
+/* linked passages (domain/links.ts): in the bar, beside the mark on the page, and in the panel */
+.mk-links { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-rule); }
+.mk-links > .btn { width: 100%; justify-content: flex-start; } .mk-links > .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-links ul { max-height: 156px; margin: 0 0 4px; padding: 0; overflow: auto; list-style: none; }
+.mk-links li { display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; }
+.mk-links li > .btn { width: 32px; }
+.mk-to-go { display: grid; min-width: 0; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mk-to-go:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+.mk-to-go :is(b, small) { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.mk-to-go small { color: var(--color-text-muted); font-size: 13px; }
+:is(.mk-to-go, .mk-l):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.mk-to { display: flex; align-items: center; gap: 8px; font-style: normal; font-size: 13px; }
+.mk-to .icon { flex: none; width: 14px; height: 14px; color: var(--color-text-muted); }
+html[data-layout="book"] .stark .page-r .mk-note .mk-to { display: inline-flex; margin-left: 8px; }
+/* the passage in hand stands where the messages do, and they stand on it */
+body:has(.link-bar) .toast.lib-toast:not(.link-bar) { bottom: 212px; }
 /* holding MARK fills the key; when it is full the sentence is highlighted */
 .s-key.mk-key { position: relative; }
 .mk-key::after { content: ""; position: absolute; inset: auto 8px 4px; height: 3px; background: var(--mk, var(--color-accent)); transform: scaleX(0); transform-origin: left; }
@@ -78,6 +97,10 @@ html[data-layout="book"] .stark .page-r .mk-note { position: static; display: in
 .mk-row .mk-n { display: flex; gap: 8px; margin-top: 4px; font-style: italic; color: var(--color-text); } .mk-row .mk-n .icon { flex: none; margin-top: 3px; width: 14px; height: 14px; color: var(--color-text-muted); }
 .mk-row .mk-m { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: 13px; }
 .mk-row > .btn { margin-top: 8px; }
+.mk-l { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; margin: 0 0 4px 12px; padding: 0 8px 0 0; border: 0; background: none; color: var(--color-text-muted); font: 13px/20px var(--font-family); text-align: left; cursor: pointer; }
+.mk-l span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-l:hover { color: var(--color-text); }
+.mk-l .icon { flex: none; width: 14px; height: 14px; }
 .mk-row mark { background: color-mix(in srgb, var(--color-accent) 32%, transparent); color: inherit; }
 .mk-empty { padding: 32px 24px; color: var(--color-text-muted); } .mk-empty b { display: block; margin-bottom: 4px; color: var(--color-text); font-size: 15px; } .mk-empty p { margin: 0 0 12px; } .mk-empty .kbd { color: var(--color-text); }
 .mk-edit { display: flex; flex-direction: column; gap: 8px; padding: 16px 24px; }

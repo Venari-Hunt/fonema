@@ -25,6 +25,20 @@ export function draw(el: HTMLElement) {
   if (shown.length > 2) shown.shift()!.style.removeProperty('content-visibility');
 }
 
+/** Puts a line in its place again, frame by frame, until the page has stood still for a few (half a second at most): lines
+ * that were off screen had guessed heights (`.blk` in app.css), and each one that turns real can bring on others. `put` says
+ * whether there is still a line to put. */
+export function settle(page: HTMLElement, put: () => boolean) {
+  let was = NaN, same = 0;
+  const step = (left: number) => {
+    if (!put()) return;
+    same = page.scrollTop === was ? same + 1 : 0;
+    was = page.scrollTop;
+    if (same < 4 && left) requestAnimationFrame(() => step(left - 1));
+  };
+  step(30);
+}
+
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** One word offers a note this many words after its number (about two sentences). */
@@ -226,7 +240,7 @@ export class Engine {
         this.app.querySelector('.now-voice')?.setAttribute('data-vi', String(v));
         this.app.querySelector<HTMLElement>('.now-voice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
         if (this.follow && !this.still && !this.glide()) this.center(li, jump);
-        if (jump) this.settle(li, 4);
+        if (jump) this.settle(li);
       }
       this.showWord(i);
       const page = this.pageOf(i);
@@ -305,12 +319,13 @@ export class Engine {
     this.page.scrollTo({ top: c - this.page.clientHeight / 2, behavior: jump ? 'auto' : 'smooth' });
   }
 
-  /** After a jump: lines that were off screen had guessed heights (`.blk` in app.css), which turn real as they come on, so
-   * the line is put back in the center for a few frames. */
-  private settle(li: number, again: number) {
-    if (!again || li !== this.curLine || !this.follow || this.still) return;
-    if (this.glide()) this.glideTo(this.gt); else this.center(li, true);
-    requestAnimationFrame(() => this.settle(li, again - 1));
+  /** After a jump the line is put back in the center until the page stands still. */
+  private settle(li: number) {
+    settle(this.page, () => {
+      if (li !== this.curLine || !this.follow || this.still) return false;
+      if (this.glide()) this.glideTo(this.gt); else this.center(li, true);
+      return true;
+    });
   }
 
   private glideTo(t: number) {

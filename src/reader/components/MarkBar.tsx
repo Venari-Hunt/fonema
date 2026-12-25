@@ -3,6 +3,8 @@ import type { Mark } from '../../shared/api';
 import { useReturnFocus } from '../../shared/focus';
 import { nameOf, toneOf, useLabels } from '../../shared/labels';
 import { Icon } from '../../shared/ui';
+import { clock, short } from '../../shared/format';
+import { keyOf, type End } from '../domain/links';
 import { T } from '../../text';
 
 export type Box = { left: number; top: number; bottom: number; width: number };
@@ -16,11 +18,17 @@ type Props = {
   /** a new label for these words, named in the Marks panel */
   onNew: () => void;
   onNote: (note: string) => void;
-  onAct: (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove') => void;
+  onAct: (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove' | 'link' | 'unhold') => void;
+  /** the passages it is linked to */
+  links?: End[];
+  onOpen?: (to: End) => void;
+  onUnlink?: (to: End) => void;
+  /** the words of the passage in hand, waiting for this one; own = this mark is the one in hand */
+  held?: { text: string; own: boolean };
 };
 
 /** The bar over selected words, and over a mark being changed (approved mock: proto/mock-marks.src.html). */
-export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct }: Props) {
+export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct, links = [], onOpen, onUnlink, held }: Props) {
   const { list, last } = useLabels();
   const ref = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -88,6 +96,19 @@ export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct }: 
             <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> {T.marks.copy}</button>
           </>
         )}
+      </div>
+      <div className="mk-links">
+        {links.length > 0 && (
+          <ul className="thin-scroll" aria-label={T.links.list}>
+            {links.map((l) => (
+              <li key={keyOf(l)}>
+                <button className="mk-to-go" title={mark && T.links.go(l.book.title, clock(l.mark.t0))} onClick={() => onOpen?.(l)}><b>“{l.mark.text}”</b><small>{l.book.title} · {clock(l.mark.t0)}</small></button>
+                <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.links.drop} title={T.links.drop} onClick={() => onUnlink?.(l)}><Icon n="x" c="icon-sm" /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button className={`btn btn-sm ${held && !held.own ? 'btn-primary' : 'btn-ghost'}`} onClick={() => act(held?.own ? 'unhold' : 'link')}><Icon n={held?.own ? 'x' : 'link'} c="icon-sm" /> <span>{held?.own ? T.links.stop : held ? T.links.here(short(held.text, 24)) : T.links.link}</span></button>
       </div>
     </div>
   );

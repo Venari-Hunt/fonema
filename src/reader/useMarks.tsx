@@ -3,10 +3,13 @@ import { api, type Book, type Mark, type RawWord } from '../shared/api';
 import { addLabel, getLabels, labelVars, nameOf, removeLabel, setLast, toneOf, useLabels, type Label } from '../shared/labels';
 import { setLook, type Look } from '../shared/look';
 import type { MenuItem } from '../shared/Menu';
+import { clock, short } from '../shared/format';
+import { hold, useHeld } from '../shared/linking';
 import type { Engine } from './engine';
 import { strokesOf } from './domain/ink';
 import { drawInk, type Ink } from './inkDom';
 import { InkPen, type InkChange } from './components/InkPen';
+import { keyOf, linkedTo, linkIndex, unlinked, type End } from './domain/links';
 import { bookmark, drawMarks, highlight, place, sentenceAt, type LineMarks } from './domain/marks';
 import type { Shaped } from './domain/shape';
 import { MarkBar, type Box } from './components/MarkBar';
@@ -20,16 +23,19 @@ type P = {
   page: RefObject<HTMLElement | null>; eng: RefObject<Engine | null>;
   /** plays from a time (the bar's Play) */
   play: (t: number) => void;
+  /** the whole library: links go across books */
+  books: Book[];
+  /** goes to a linked passage, in this book or another */
+  openEnd: (to: End) => void;
 };
 
 const OWN = '.mk-bar, .mk-pen, .mk-fold, .mk-note, .ink, .toast, .s-key, .menu, input, textarea';
-const short = (s: string) => (s.length > 44 ? s.slice(0, 44).trimEnd() + '…' : s);
 /** Whether the saved mark is the one drawn here; its other fields come from these. */
 const same = (a: Mark | undefined, b: Mark | null) => (!a || !b ? !a && !b : a.label === b.label && a.note === b.note && JSON.stringify(a.ink) === JSON.stringify(b.ink));
 const labelOf = (id: string) => getLabels().list.find((l) => l.id === id);
 
 /** Marks in the reader: drawn on the page, made from selected words, the H key or the MARK key, changed in a bar. */
-export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page, eng, play }: P) {
+export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page, eng, play, books, openEnd }: P) {
   const { words, lines } = shaped;
   const labels = useLabels();
   // by content: every saved place sends a new book object, and new marks would draw the part again
@@ -44,12 +50,18 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
     if (left.length < ahead.size) setAhead(new Map(left));
   }, [saved, ahead, sending]);
   const placed = useMemo(() => (words.length === raw.length ? place(raw, marks) : []), [raw, marks, words]);
+  const linked = useMemo(() => linkIndex(books), [books]);
+  const endOf = (mark: Mark): End => ({ book, mark });
+  const linksOf = (m: Mark) => linked.get(keyOf(endOf(m))) ?? [];
+  // by content too: any book's saved place makes the list anew
+  const beside = JSON.stringify(marks.map((m) => [m.id, [...new Set(linksOf(m).map((l) => (l.book.id === book.id ? clock(l.mark.t0) : l.book.title)))]]).filter(([, l]) => l.length));
   const was = useRef<{ sig: string; out: Map<number, LineMarks> }>({ sig: '', out: new Map() });
   const drawn = useMemo(() => {
-    const out = drawMarks(placed, words, lines, lineFrom, lineTo), sig = JSON.stringify([...out]);
+    const names = new Map<string, string[]>(JSON.parse(beside));
+    const out = drawMarks(placed, words, lines, lineFrom, lineTo, (m) => names.get(m.id) ?? []), sig = JSON.stringify([...out]);
     if (sig !== was.current.sig) was.current = { sig, out };
     return was.current.out;
-  }, [placed, words, lines, lineFrom, lineTo]);
+  }, [placed, words, lines, lineFrom, lineTo, beside]);
 
   const inks = useMemo((): Ink[] => {
     if (lineFrom < 0 || lineFrom >= lineTo) return [];
@@ -97,10 +109,11 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const barTop = useRef(0);
   useLayoutEffect(() => { if (eng.current) eng.current.still = !!open || drawing; barTop.current = page.current?.scrollTop ?? 0; }, [open, drawing, eng, page]);
 
-  /** Marks the words [from, to). Highlights they cover give way, and their notes move to the new one. */
+  /** Marks the words [from, to). Highlights they cover give way, and their notes and links move to the new one. */
   const make = async (from: number, to: number, label: string, byKey: boolean) => {
     const inside = placed.filter((p) => p.m.kind === 'highlight' && p.from >= from && p.to <= to).map((p) => p.m);
-    const m = { ...highlight(raw, from, to, label), note: inside.map((x) => x.note.trim()).filter(Boolean).join('\n') };
+    const links = [...new Set(inside.flatMap((x) => linksOf(x).map(keyOf)))].filter((k) => !inside.some((x) => keyOf(endOf(x)) === k));
+    const m: Mark = { ...highlight(raw, from, to, label), note: inside.map((x) => x.note.trim()).filter(Boolean).join('\n'), ...(links.length && { links }) };
     if (label) setLast(label);
     try {
       await put(m);
@@ -144,12 +157,30 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   };
   const pickNew = () => { const { id } = addLabel(); pick(id); shut(); setPanel({ labels: true, fresh: id }); };
   const setNote = (m: Mark) => (note: string) => { latest.current = latest.current.map((x) => (x.id === m.id ? { ...x, note } : x)); change(m, { note }); };
-  const act = async (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove') => {
+  const hand = useHeld();
+  const from = hand && books.find((b) => b.id === hand.book), taken = from?.marks.find((m) => m.id === hand!.mark);
+  const inHand: End | null = from && taken ? { book: from, mark: taken } : null;
+  const now = (m: Mark) => latest.current.find((x) => x.id === m.id) ?? m;
+  const link = async (m: Mark) => {
+    if (!inHand) { hold({ book: book.id, mark: m.id }); return; }
+    try { await put(linkedTo(now(m), inHand)); } catch { failed(); return; }
+    hold(null);
+    say({ title: T.links.made, sub: T.links.madeSub(short(inHand.mark.text), short(m.text)), undo: () => { put({ ...now(m), links: m.links }).catch(failed); } });
+  };
+  const unlink = (m: Mark, to: End) => {
+    Promise.all(unlinked(endOf(now(m)), to).map((e) => api.updateBook(e.book.id, { mark: e.mark }))).then(() => say({ title: T.links.gone, sub: T.links.madeSub(short(m.text), short(to.mark.text)), undo: () => { api.updateBook(book.id, { mark: linkedTo(now(m), to) }).catch(failed); } }), failed);
+  };
+  const act = async (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove' | 'link' | 'unhold') => {
     if (!open) return;
     const text = current ? current.text : 'from' in open ? words.slice(open.from, open.to).map((w) => w.w).join(' ') : '';
     if (what === 'copy') { navigator.clipboard.writeText(text).catch(() => {}); shut(); }
     if (what === 'note' && 'from' in open) { const { from, to } = open; const m = await make(from, to, getLabels().last, false); if (m) edit(m.id, true); }
     if (what === 'bookmark' && 'from' in open) { const li = words[open.from].line; shut(); addBookmark(li); }
+    if (what === 'unhold') { hold(null); shut(); }
+    if (what === 'link') {
+      if (current) { shut(); link(current); }
+      else if ('from' in open) { const { from, to } = open; shut(); const m = await make(from, to, getLabels().last, false); if (m) link(m); }
+    }
     if (what === 'play' && current) { shut(); play(current.t0); }
     if (what === 'remove' && current) remove(current);
   };
@@ -287,7 +318,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   /** A click on the page: true when it was for a mark, or only ended a selection or closed the bar. */
   const onClick = (e: React.MouseEvent): boolean => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('.mk-pen, .mk-fold, .mk-note, .ink');
-    if (b) { edit(b.dataset.m!, b.matches('.mk-note')); return true; }
+    if (b) { edit(b.dataset.m!, b.matches('.mk-note:not(.just-links)')); return true; }
     return drawing || !!openRef.current || !getSelection()?.isCollapsed;
   };
   /** The right-click menu's part, for the word or line it opened on. */
@@ -317,11 +348,12 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   );
   const layer = (
     <>
-      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} />}
-      {open && 'id' in open && current && <MarkBar key={open.id} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act} />}
+      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} held={inHand ? { text: inHand.mark.text, own: false } : undefined} />}
+      {open && 'id' in open && current && <MarkBar key={open.id} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act}
+        links={linksOf(current)} onOpen={(l) => { shut(); openEnd(l); }} onUnlink={(l) => unlink(current, l)} held={inHand ? { text: inHand.mark.text, own: inHand.book.id === book.id && inHand.mark.id === current.id } : undefined} />}
       {news && <MarkToast news={news} onClose={closeNews} />}
     </>
   );
-  return { say, panel, setPanel, dropLabel, timeOf, edit, marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, inkItems, drawing, canDraw, togglePen, settled: () => redraw.current(),
+  return { linksOf, say, panel, setPanel, dropLabel, timeOf, edit, marks, drawn, vars: labelVars(labels.list), ticks, layer, markKey, addBookmark, onClick, menuItems, inkItems, drawing, canDraw, togglePen, settled: () => redraw.current(),
     pen: drawing && <InkPen page={page} raw={raw} lineOf={(i) => { const L = lines[words[i].line]; return [L.from, L.to]; }} inks={inks} save={saveInk} onClose={() => setPen(false)} />, close: shut, busy: !!news, sel: () => (page.current ? selectedWords(page.current) : null) };
 }

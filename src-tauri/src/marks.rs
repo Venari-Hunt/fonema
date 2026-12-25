@@ -20,6 +20,9 @@ pub struct Mark {
     /// A drawing's strokes, each tied to words counted from the mark's first one (src/reader/domain/ink.ts writes and reads them).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ink: Vec<String>,
+    /// Marks it is linked to, each "<book id>/<mark id>". Saved on one of the two only (src/reader/domain/links.ts shows both ways).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
     /// When it was made (seconds since 1970); 0 for bookmarks from before 2026-12-23, which never kept it.
     pub made: u64,
 }
@@ -58,6 +61,13 @@ fn stroke(s: &str) -> bool {
 /// More than any drawing by hand, and little enough that book.json stays quick to save.
 const MOST_INK: usize = 400_000;
 
+/// A link as the reader writes it: two ids, and neither can hold a slash.
+fn link(s: &str) -> bool {
+    s.len() <= 400 && s.split_once('/').is_some_and(|(book, mark)| !book.is_empty() && !mark.is_empty() && !mark.contains('/'))
+}
+
+const MOST_LINKS: usize = 500;
+
 /// Adds a mark, or replaces the one with its id. One at a time, so a page with an older list can't undo another change.
 pub fn put(marks: &mut Vec<Mark>, mut m: Mark) -> Result<(), String> {
     let sane = m.t0.is_finite() && m.t1.is_finite() && m.t0 >= 0.0 && m.t1 >= m.t0;
@@ -66,7 +76,8 @@ pub fn put(marks: &mut Vec<Mark>, mut m: Mark) -> Result<(), String> {
         "ink" => !m.ink.is_empty() && m.ink.iter().map(String::len).sum::<usize>() <= MOST_INK && m.ink.iter().all(|s| stroke(s)),
         _ => false,
     };
-    if m.id.is_empty() || !sane || !drawn {
+    let linked = m.links.len() <= MOST_LINKS && m.links.iter().all(|s| link(s));
+    if m.id.is_empty() || !sane || !drawn || !linked {
         return Err("This mark couldn't be saved.".into());
     }
     match marks.iter_mut().find(|x| x.id == m.id) {
@@ -151,6 +162,19 @@ mod tests {
         assert!(!serde_json::to_string(&mark("a", 1.0)).unwrap().contains("ink"));
         let m = Mark { kind: "ink".into(), ink: vec!["b0-0:1 2".into()], ..mark("a", 1.0) };
         assert_eq!(serde_json::from_str::<Mark>(&serde_json::to_string(&m).unwrap()).unwrap(), m);
+    }
+
+    #[test]
+    fn a_link_names_a_book_and_a_mark() {
+        let tied = |s: &str| Mark { links: vec![s.into()], ..mark("a", 1.0) };
+        let mut ms = vec![];
+        for bad in ["", "novel", "/x", "novel/", "novel/x/y"] {
+            assert!(put(&mut ms, tied(bad)).is_err(), "{bad:?}");
+        }
+        put(&mut ms, tied("vidas-secas/3f2a")).unwrap();
+        let saved = serde_json::to_string(&ms[0]).unwrap();
+        assert_eq!(serde_json::from_str::<Mark>(&saved).unwrap().links, ["vidas-secas/3f2a"]);
+        assert!(!serde_json::to_string(&mark("b", 1.0)).unwrap().contains("links"));
     }
 
     #[test]
