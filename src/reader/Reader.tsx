@@ -269,8 +269,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     for (const [i, n, label] of numbers) by.set(i, [...(by.get(i) ?? []), [n, label]]);
     return by;
   }, [numbers]);
+  const inkMoved = useRef(mk.settled);
+  inkMoved.current = mk.settled;
   /** drop caps and fonts moved the text: the page goes back to the word being read */
-  const settled = useCallback(() => { const e = eng.current; if (e && e.cur >= 0 && e.follow) e.paint(true); }, []);
+  const settled = useCallback(() => { const e = eng.current; if (e && e.cur >= 0 && e.follow) e.paint(true); inkMoved.current(); }, []);
 
   // keyed on names and colors only: every saved place sends a new book object, and a new `voice` re-rendered all the
   // chapter's words (66 ms every 5 s while playing)
@@ -625,7 +627,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const items: MenuItem[] = [];
     if (wi >= 0) items.push({ icon: 'play', label: T.read.playWord, onClick: () => listenFrom(shaped.words[wi].t) });
     else if (L) items.push({ icon: 'play', label: T.read.playLine, onClick: () => listenFrom(L.t0) });
-    if (L) items.push(...mk.menuItems(wi, li, over));
+    const ink = t.closest<HTMLElement>('.ink')?.dataset.m;
+    if (ink) items.push(...mk.inkItems(ink));
+    else if (L) items.push(...mk.menuItems(wi, li, over));
     if (sel) items.push({ icon: 'copy', label: T.read.copy, onClick: () => navigator.clipboard.writeText(sel) });
     else if (L) items.push({ icon: 'copy', label: T.read.copyLine, onClick: () => navigator.clipboard.writeText(lineText(li)) });
     // Fix sync here (docs/sync-fix.md): the selected words, else the line; only once the book is transcribed
@@ -737,6 +741,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
             <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.panel.h} aria-expanded={pop === 'look'} onClick={() => setPop(pop === 'look' ? '' : 'look')}><Icon n="sliders-horizontal" /></button>
             {pop === 'look' && <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} reading={mode === 'read'} onClose={closePop} />}
           </div>
+          <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.ink.draw} title={mk.canDraw ? T.ink.drawLong : T.ink.noWord} aria-pressed={mk.drawing} disabled={!mk.canDraw} onClick={() => { setPop(''); mk.togglePen(); }}><Icon n="pen" /></button>
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.marks.h} title={T.marks.h} aria-expanded={!!mk.panel} onClick={() => { setPop(''); mk.setPanel(mk.panel ? null : { labels: false }); }}><Icon n="bookmark" /></button>
           </div>
@@ -781,7 +786,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
             <div className="rsvp-word"><span className="pre"></span><span className="piv"></span><span className="post"></span></div>
             <div className="rsvp-bot"><button className="wvoice" data-vi="0" title={T.read.rename} onClick={(e) => { e.stopPropagation(); editVoiceAt(e.currentTarget); }}><span className="vdot"></span><span data-wvoice></span></button><span className="said-k said-word" title={T.read.said} hidden><SaidLabel /></span><button className="btn btn-sm fn-word" hidden aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); openNote(e.currentTarget, e.detail === 0); }}><Icon n="file-text" c="icon-sm" /> <span></span></button></div>
           </div>
-          {left && mode === 'listen' && <button className="btn btn-sm back-now" onClick={() => eng.current?.backToNow()}><Icon n="play" c="icon-sm" /> {T.read.backToNow}</button>}
+          {mk.pen}
+          {left && mode === 'listen' && !mk.drawing && <button className="btn btn-sm back-now" onClick={() => eng.current?.backToNow()}><Icon n="play" c="icon-sm" /> {T.read.backToNow}</button>}
         </div>
         <aside className="s-side">
           <Cover b={book} dir={booksDir} className="s-side-cover" />

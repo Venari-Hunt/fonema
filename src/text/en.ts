@@ -97,7 +97,7 @@ export const en = {
     found: 'Found', all: 'All books',
     noMatch: (q: string) => `No book or mark matches “${q}”.`, noBook: (q: string) => `No book matches “${q}”.`,
     failed: 'FAILED', pausedK: 'PAUSED', queued: 'QUEUED', new: 'NEW', newLong: 'Finished transcribing, not opened yet',
-    marksFound: 'Marks found', marks: 'Marks', bookmark: 'Bookmark',
+    marksFound: 'Marks found', marks: 'Marks',
     more: (n: number) => `${n} more. Add a word to narrow it down.`,
     libraryHeard: 'Library heard', nothing: 'Nothing playing', play: 'PLAY', engine: 'Engine', queue: 'Queue', gpu: 'GPU',
     removeQ: 'Remove this book?', removeSub: ' leaves the library. Its audio, transcript, bookmarks, highlights and notes go to the Recycle Bin, so you can still bring them back from there.',
@@ -156,7 +156,8 @@ export const en = {
     screenon: ['Keep screen on while playing', 'Also the SCREEN key on the player'],
     marks: ['Highlights', 'How marked words look on the page'], tint: 'Tint', underline: 'Underline',
     notes: ['Notes on the page', 'Beside the text when there is room, else under their line'],
-    ticks: ['Marks on the progress line', 'A tick for every highlight and bookmark'],
+    ink: ['Drawings on the page', 'What you drew over the text; hidden, it is not lost'],
+    ticks: ['Marks on the progress line', 'A tick for every highlight, bookmark and drawing'],
     neg: ['Flag words that flip the meaning', 'not, never, seldom… in red'],
     page: ['Page', 'Pick one, or change a color below to make your own'],
     accent: ['Accent color', "Logo, lights, the play key and the bright word's glow; the well picks any color"], accentWell: 'Custom accent color',
@@ -255,7 +256,7 @@ export const en = {
     or: 'or', shortcuts: 'Shortcuts', showDay: (n: number, day: string) => `Show ${n ? `all ${n} from ` : ''}${day}`, inEnglish: '',
     sheet: {
       any: ['Everywhere', 'This list', 'Full screen, in and out', 'Close what is on top'],
-      reader: ['Reader', 'Play or pause', 'Find in the book', 'Go to the first match', 'Bigger or smaller text', 'Read from bed: big text, on and off', 'Menu of the line you are on', 'Highlight the sentence you hear, or the selected words', 'Pick a label while its bar is open'],
+      reader: ['Reader', 'Play or pause', 'Find in the book', 'Go to the first match', 'Bigger or smaller text', 'Read from bed: big text, on and off', 'Menu of the line you are on', 'Highlight the sentence you hear, or the selected words', 'Pick a label while its bar is open', 'Draw on the page, on and off'],
       library: ['Library', 'Find a book, or paste a link', 'Add the link you pasted'],
       line: ['On the progress line', 'Back or forward 5 seconds', 'Back or forward 1 minute', 'Start or end of the book'],
       sync: ['In Fix sync', 'Mark the word as you hear it', 'Nudge earlier or later'],
@@ -330,12 +331,12 @@ export const en = {
   },
   marks: {
     dropped: (l: string) => `Label removed: ${l}`, droppedSub: 'Its marks are still here.', failed: 'This mark couldn’t be saved', failedSub: 'Try again in a moment.',
-    made: (l: string) => `Highlighted: ${l}`, has: 'This line has a bookmark already', booked: 'Bookmarked', bookGone: 'Bookmark removed', highGone: 'Highlight removed',
+    made: (l: string) => `Highlighted: ${l}`, has: 'This line has a bookmark already', booked: 'Bookmarked', bookGone: 'Bookmark removed', highGone: 'Highlight removed', inkGone: 'Drawing removed',
     change: 'Change this highlight…', drop: 'Remove this highlight', words: 'Highlight these words', sentence: 'Highlight this sentence', changeBook: 'Change this bookmark…', line: 'Bookmark this line',
-    bookAt: (at: string) => `Bookmark at ${at}. Change it`, bookTip: 'Change this bookmark', highTip: 'Change this highlight', noteIs: (n: string) => `Note: ${n}. Change it`,
+    bookAt: (at: string) => `Bookmark at ${at}. Change it`, bookTip: 'Change this bookmark', highTip: 'Change this highlight', inkTip: 'Change this drawing', dropInk: 'Remove this drawing', noteIs: (n: string) => `Note: ${n}. Change it`,
     barMark: 'Change this mark', barWords: 'Mark these words', label: 'Label', newLabel: 'New label', key: (n: number) => `key ${n}`, note: 'Note', write: 'Write a note',
     play: 'Play', copy: 'Copy', bookmark: 'Bookmark', addNote: 'Add note', goBack: 'Go back',
-    h: 'Marks', labels: 'Labels', find: 'Words, notes or a label', findLong: 'Find in marks', kind: 'Kind', all: 'All', highlights: 'Highlights', notes: 'Notes', bookmarks: 'Bookmarks',
+    h: 'Marks', labels: 'Labels', find: 'Words, notes or a label', findLong: 'Find in marks', kind: 'Kind', all: 'All', highlights: 'Highlights', notes: 'Notes', bookmarks: 'Bookmarks', ink: 'Drawing', inks: 'Drawings',
     none: 'No marks in this book yet', none1: 'Select words on the page and pick a color.',
     /** the H key goes between the parts */
     none2: ['While listening, press ', ' or hold the MARK key to highlight the sentence you hear. A tap on MARK bookmarks the line.'],
@@ -343,6 +344,9 @@ export const en = {
     export: 'Export these marks', md: 'Copy as Markdown', mdFile: 'Save as Markdown…', back: 'Back to the marks',
     labelsSub: 'Give a color your own meaning. Removing a label keeps its marks, without a label.',
     colorOf: (l: string) => `Color of ${l}`, noName: (l: string) => `${l}, no name yet`, nameOf: (l: string) => `Name of ${l}`, remove: (l: string) => `Remove ${l}`,
+  },
+  ink: {
+    draw: 'Draw on the page', drawLong: 'Draw on the page with the mouse or a pen (D)', noWord: 'One word has no page to draw on', bar: 'Drawing', tool: 'Tool', pen: 'Pen', eraser: 'Eraser', done: 'Done', undoKey: 'Ctrl Z', doneKey: 'Esc',
   },
   sleep: {
     h: 'Sleep timer', chapter: 'Chapter', acts: { pause: 'Pause', screen: 'Screen off', sleep: 'Sleep PC', shutdown: 'Shut down PC' },

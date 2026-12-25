@@ -98,6 +98,7 @@ export function LookPanel({ noPage, many, reading, onClose }: { noPage: '' | 'ep
           {characters}
           <R label={T.set.marks[0]}><Segmented label={T.set.marks[0]} value={l.mkStyle} options={[['tint', T.set.tint], ['line', T.set.underline]]} onChange={(v) => setLook('mkStyle', v)} /></R>
           <R label={T.set.notes[0]}><Toggle label={T.set.notes[0]} on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></R>
+          <R label={T.set.ink[0]}><Toggle label={T.set.ink[0]} on={l.mkInk} onChange={(v) => setLook('mkInk', v)} /></R>
           {!book && <R label={T.panel.flag}><Toggle label={T.set.neg[0]} on={l.neg} onChange={(v) => setLook('neg', v)} /></R>}
         </>}
         {tab === 'word' && <>

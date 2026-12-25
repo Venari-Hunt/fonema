@@ -3,8 +3,9 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Doc, Runs } from '../reader/domain/page';
 
 export type Chapter = { title: string; start: number };
-/** A bookmark or a highlight (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none. */
-export type Mark = { id: string; kind: 'bookmark' | 'highlight'; t0: number; t1: number; label: string; note: string; text: string; made: number };
+/** A bookmark, a highlight or a drawing (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none.
+ * ink: a drawing's strokes (reader/domain/ink.ts). */
+export type Mark = { id: string; kind: 'bookmark' | 'highlight' | 'ink'; t0: number; t1: number; label: string; note: string; text: string; made: number; ink?: string[] };
 /** One file of a book that comes as one per chapter. */
 export type Part = { title: string; url: string; ext: string; duration: number };
 export type Voice = { name: string; color: string; secs: number; sample: number; mergedInto: number | null };
@@ -18,7 +19,7 @@ export type Book = {
   showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
   /** where Read mode left off (the place line's start, seconds); 0 = none */
   readAt: number;
-  /** bookmarks and highlights, in book order */
+  /** bookmarks, highlights and drawings, in book order */
   marks: Mark[]; openedAt: number; createdAt: number; tone: string;
   /** cover image file name in the book's folder, empty when the book text had none */
   cover: string;
