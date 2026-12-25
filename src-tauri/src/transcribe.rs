@@ -211,14 +211,15 @@ pub fn keep_piece(
 }
 
 /// Where a stretch that starts at `from` ends when a finished book is searched for missed speech: between two words close
-/// together, so no gap is cut in two.
+/// together, so no gap is cut in two. Four minutes: 20 like the first time peak at 7.7 GB of graphics memory, and on an
+/// 8 GB card with other windows open that crawls (4 minutes: 6.6 GB, as fast).
 pub fn gap_stretch(words: &[Word], from: f64, duration: f64) -> f64 {
-    let far = from + 1200.0;
-    if far >= duration - 60.0 {
+    let far = from + 240.0;
+    if far >= duration {
         return duration;
     }
     let i = words.partition_point(|w| w.1 <= far);
-    (1..i).rev().take_while(|&i| words[i].1 > from + 600.0).find(|&i| words[i].1 - words[i - 1].2 < 0.5).map_or(far, |i| words[i].1)
+    (1..i).rev().take_while(|&i| words[i].1 > from + 120.0).find(|&i| words[i].1 - words[i - 1].2 < 0.5).map_or(far, |i| words[i].1)
 }
 
 /// Puts found words between the ones a book has; how many went in. A word that would stand on another, or inside a stretch
@@ -261,13 +262,13 @@ mod tests {
 
     #[test]
     fn a_gap_is_never_cut_in_two() {
-        // words every second up to 1100 s, then a 200 s hole
-        let mut words: Vec<Word> = (0..1100).map(|i| w("x", i as f64, i as f64 + 0.8)).collect();
-        words.extend((1300..3000).map(|i| w("x", i as f64, i as f64 + 0.8)));
-        assert_eq!(gap_stretch(&words, 0.0, 3000.0), 1099.0);
-        assert_eq!(gap_stretch(&words, 1099.0, 3000.0), 2299.0);
-        assert_eq!(gap_stretch(&words, 2299.0, 3000.0), 3000.0);
-        assert_eq!(gap_stretch(&[], 0.0, 3000.0), 1200.0);
+        // words every second up to 200 s, then a 100 s hole
+        let mut words: Vec<Word> = (0..200).map(|i| w("x", i as f64, i as f64 + 0.8)).collect();
+        words.extend((300..600).map(|i| w("x", i as f64, i as f64 + 0.8)));
+        assert_eq!(gap_stretch(&words, 0.0, 600.0), 199.0);
+        assert_eq!(gap_stretch(&words, 199.0, 600.0), 439.0);
+        assert_eq!(gap_stretch(&words, 439.0, 600.0), 600.0);
+        assert_eq!(gap_stretch(&[], 0.0, 600.0), 240.0);
     }
 
     fn sp(label: &str, emb: &[f32], secs: f64) -> LocalSpeaker {

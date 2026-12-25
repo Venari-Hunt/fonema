@@ -65,6 +65,8 @@ Speech without words, before and after:
 
 Against the printed Holmes, words missing in runs of four or more went from 1,676 to 6. It costs 15 to 55 % more time per piece.
 
-Books transcribed before this get it once, when nothing else is queued (`hear_gaps` in `jobs.rs`; `gapsTo` in `book.json` is how far). Only missing words are put in; the others keep their text, time and voice, and a book with a book text is matched again at the end. The library's engine readout says Checking meanwhile. A failure there never marks the book failed; it is tried again at the next start.
+The engine is only given five lengths of audio (`LENGTHS`), padded with silence: it keeps graphics memory for each new length, and clips of any length filled 8 GB within a few pieces. A 20-minute piece alone peaks at 7.6 GB, a 4-minute one at 5.9.
+
+Books transcribed before this get it once, when nothing else is queued, four minutes at a time (`hear_gaps` in `jobs.rs`; `gapsTo` in `book.json` is how far). Only missing words are put in; the others keep their text, time and voice, and a book with a book text is matched again at the end. The library's engine readout says Checking meanwhile. A failure there never marks the book failed; it is tried again at the next start.
 
 Tests: `python -m unittest discover src-tauri/worker` (rules only, no engine).
