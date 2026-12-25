@@ -68,6 +68,14 @@ function Screens() {
     return () => { listening.forEach((l) => l.then((x) => x.unregister()).catch(() => {})); };
   }, []);
 
+  // the first books on their way from the PC show up by themselves
+  const none = isPhone && !!files && !books.length;
+  useEffect(() => {
+    if (!none) return;
+    const look = setInterval(() => { if (!document.hidden) api.books().then((all) => { if (all.length) setBooks(all); }).catch(() => {}); }, 5000);
+    return () => clearInterval(look);
+  }, [none]);
+
   useEffect(() => {
     const loaded = api.settings();
     loaded.then((s) => {

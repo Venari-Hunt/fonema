@@ -411,7 +411,7 @@ export const en = {
     filesHow: 'The next screen is Android’s own. Turn on “Allow access to manage all files”, then come back here.', allow: 'Open the switch',
     find: 'Find a book', more: 'More', noEpub: 'This book has no EPUB, so it shows as Paragraphs. Add one on the PC.', noMarks: 'Highlights, notes and bookmarks you make on the PC show up here.',
     none: 'Books come from Fonema on your PC, through a folder both keep in step.',
-    steps: ['On the PC, open Settings › Sync to see where your books folder is.', 'Install Syncthing on the PC and on this phone, and share that folder between them.', 'On this phone, set the folder to “Fonema” in the main storage.'], getSync: 'Get Syncthing',
+    steps: ['Syncthing keeps the folder in step. It has to be on the PC and on this phone; if you have it already, go to step 2.', 'In Syncthing on this phone, add a folder: pick “Fonema” in the main storage, and share it with your PC.', 'On the PC, accept it and pick your books folder (Settings › Sync shows where it is). Your books appear here as they arrive.'], getSync: 'I don’t have Syncthing yet',
     set: {
       size: 'Every layout but One word', bedSize: 'The BED key on the player switches to it: big text with the whole screen to itself. Tap it again for your usual size.',
       screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, SLEEP under the player keys',
