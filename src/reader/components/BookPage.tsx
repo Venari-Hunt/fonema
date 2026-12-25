@@ -14,6 +14,8 @@ import type { Line, W } from '../domain/shape';
 
 type Props = {
   sections: DrawSection[]; css: BookCss; words: W[]; lines: Line[]; drawn: Map<number, LineMarks>;
+  /** the book has more than one voice: their words can take their colors */
+  many: boolean; voice: (v: number) => [string, string];
   /** address of a picture of the book, '' when the EPUB doesn't have it */
   picture: (path: string) => string;
   /** the page took its final shape (drop caps, fonts): what stands on it may have moved */
@@ -23,7 +25,7 @@ const textOf = (d: Draw): string => (d.k === 'text' ? d.pieces.map((p) => p.text
 const mkTone = (label: string) => ({ '--mk': toneOf(label) }) as React.CSSProperties;
 
 /** The Book page: the EPUB's own elements and styles, with every heard word in an element of its own (data-i) for the glow. */
-export const BookPage = memo(function BookPage({ sections, css, words, lines, drawn, picture, onSettled }: Props) {
+export const BookPage = memo(function BookPage({ sections, css, words, lines, drawn, many, voice, picture, onSettled }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const look = useLook();
 
@@ -61,7 +63,7 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
       </span>
     );
   };
-  const word = (p: Piece, key: number): ReactNode[] => [before(p, key), createElement(WORD_TAG, { key, class: 'w', 'data-i': p.word }, p.text)];
+  const word = (p: Piece, key: number): ReactNode[] => [before(p, key), createElement(WORD_TAG, { key, class: many ? 'w vc' : 'w', 'data-i': p.word, ...(many && { style: { '--tone': `var(--color-${voice(words[p.word]?.v ?? 0)[1]})` } }) }, p.text)];
   const text = (pieces: Piece[]): ReactNode[] => {
     const out: ReactNode[] = [];
     for (let i = 0; i < pieces.length;) {

@@ -196,6 +196,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const to = people.names.map((n, k) => { const r = real.indexOf(n.toLowerCase()); return r >= 0 ? r : nvoices + k; });
     return raw.map((w, i): RawWord => (people.of[i] >= 0 ? [w[0], w[1], w[2], to[people.of[i]]] : w));
   }, [raw, people, nvoices, realNames]);
+  // more than one voice, counting the characters from quotes: only then do words take their voice's color
+  const many = useMemo(() => shown.some((w) => w[3] !== shown[0][3]), [shown]);
   const paras = useMemo(() => (guessed?.paras?.length && guessed.n === raw.length ? new Set(guessed.paras) : undefined), [guessed, raw]);
   const said = useMemo(() => (guessed?.n === raw.length ? audioOnly(guessed.runs, raw.length) : undefined), [guessed, raw]);
   const last = useRef<{ raw: RawWord[]; paras?: Set<number>; said?: [number, number][]; out: Shaped } | null>(null);
@@ -317,6 +319,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     const e = eng.current;
     if (!e) return;
     e.setData(shaped.words, shaped.lines);
+    e.many = many;
     e.pageOf = (i) => pageAt(prints, i);
     e.notes = numbers ?? [];
     // ranges from another version of the words (a re-transcribe since) would mark the wrong words
@@ -324,7 +327,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     // reading scrolls by hand: a piece landing (a new bind) must not pull the page back to the audio
     if (mode === 'read') e.follow = false;
     e.bind();
-  }, [shaped, part, mode, book.showNames, guessed, mk.drawn, bookPart, wantsPage && doc === null]);
+  }, [shaped, many, part, mode, book.showNames, guessed, mk.drawn, bookPart, wantsPage && doc === null]);
 
   // start where the reader left off
   const started = useRef('');
@@ -731,7 +734,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
           </div>
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label="Reading look" aria-expanded={pop === 'look'} onClick={() => setPop(pop === 'look' ? '' : 'look')}><Icon n="sliders-horizontal" /></button>
-            {pop === 'look' && <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} />}
+            {pop === 'look' && <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} />}
           </div>
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label="Marks" title="Marks" aria-expanded={!!mk.panel} onClick={() => { setPop(''); mk.setPanel(mk.panel ? null : { labels: false }); }}><Icon n="bookmark" /></button>
@@ -762,8 +765,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
                 </div>
               ) : (
                 <>
-                  {bookPart && css && <BookPage sections={bookPart} css={css} words={shaped.words} lines={shaped.lines} drawn={mk.drawn} picture={picture} onSettled={settled} />}
-                  {lineFrom >= 0 && !bookPart && !(wantsPage && doc === undefined) && <Lines words={shaped.words} lines={shaped.lines} from={lineFrom} to={lineTo} voice={voice} showNames={look.voices ? book.showNames : 'never'} drawn={mk.drawn} refs={refs} />}
+                  {bookPart && css && <BookPage sections={bookPart} css={css} words={shaped.words} lines={shaped.lines} drawn={mk.drawn} many={many} voice={voice} picture={picture} onSettled={settled} />}
+                  {lineFrom >= 0 && !bookPart && !(wantsPage && doc === undefined) && <Lines words={shaped.words} lines={shaped.lines} from={lineFrom} to={lineTo} many={many} voice={voice} showNames={look.voices ? book.showNames : 'never'} drawn={mk.drawn} refs={refs} />}
                   {lineFrom < 0 && !chapterDone && <div className="more muted"><Icon n="ellipsis" /> This chapter isn’t transcribed yet · starts at {clock(ch.start)}</div>}
                   {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>The text is catching up</b><small>Audio keeps playing; the next lines arrive in about {Math.max(10, Math.round(1200 / speedOf(book) / 6))} s. Your GPU is on {chaps.length > 1 ? `chapter ${chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1}` : clock(book.transcribedTo)}.</small></span></div>}
                   {!chapterDone && lineFrom >= 0 && <div className="more muted"><Icon n="ellipsis" /> {chaps.length > 1 ? `Chapter ${chap + 1}` : 'The book'} goes on · {span(ch.end - Math.max(ch.start, book.transcribedTo))}</div>}

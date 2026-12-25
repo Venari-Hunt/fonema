@@ -5,7 +5,9 @@ import { setLook } from '../shared/look';
 import { useModal } from '../shared/focus';
 import { Icon, Radios, Segmented } from '../shared/ui';
 
-export const COLORS: [string, string][] = [['info', 'Blue'], ['violet', 'Violet'], ['teal', 'Teal'], ['warning', 'Amber'], ['positive', 'Green'], ['negative', 'Red'], ['accent', 'Accent']];
+export const COLORS: [string, string][] = [['info', 'Blue'], ['violet', 'Violet'], ['teal', 'Teal'], ['warning', 'Amber'], ['positive', 'Green'], ['negative', 'Red'], ['accent', 'Accent'],
+  // the page's own text color: a voice that should not stand out
+  ['text', 'Plain']];
 const nextColor = (c: string) => COLORS[(COLORS.findIndex(([k]) => k === c) + 1) % COLORS.length][0];
 
 /** Plays a few seconds of one voice from the book's audio, for "Hear". */

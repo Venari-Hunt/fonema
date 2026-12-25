@@ -8,6 +8,8 @@ import type { Line, W } from '../domain/shape';
 
 type Props = {
   words: W[]; lines: Line[]; from: number; to: number;
+  /** the book has more than one voice: their words can take their colors */
+  many: boolean;
   voice: (v: number) => [string, string]; showNames: 'change' | 'every' | 'never';
   /** highlights, corners and notes by line; a new map only when what this part draws changed */
   drawn: Map<number, LineMarks>;
@@ -44,7 +46,7 @@ export const SAID = 'Said in the audio, not in the book';
 export const SaidLabel = () => <><Icon n="volume-2" c="icon-sm" />Audio only</>;
 const SaidIcon = () => <span className="said-i" role="img" aria-label="Audio only:"><Icon n="volume-2" c="icon-sm" /></span>;
 
-export const Lines = memo(function Lines({ words, lines, from, to, voice, showNames, drawn, refs }: Props) {
+export const Lines = memo(function Lines({ words, lines, from, to, many, voice, showNames, drawn, refs }: Props) {
   const word = (i: number) => {
     const w = words[i], el = <span key={i} className={`w${w.nm ? ' nm' : ''}${w.neg ? ' neg' : ''}`} data-i={i}>{w.w}</span>, fn = refs?.get(i);
     // the number never starts a line without its word
@@ -72,7 +74,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
                     <span></span><button className="vname" data-vi={L.v} title="Rename or recolor this voice"><Icon n="user" c="icon-sm" />{vName}<Icon n="pencil" c="icon-sm ve-pen" /></button>
                   </div>
                 ) : null}
-                <div className="ln" data-l={li} data-t={L.t0} style={{ '--tone': `var(--color-${tone})`, '--ind': L.ind } as React.CSSProperties}>
+                <div className={`ln${many ? ' vc' : ''}`} data-l={li} data-t={L.t0} style={{ '--tone': `var(--color-${tone})`, '--ind': L.ind } as React.CSSProperties}>
                   <button className="gut" tabIndex={-1} aria-label={`Play from ${clock(L.t0)}`}>{clock(L.t0)}</button>
                   <p className={`txt${L.said === 'in' ? ' said-in' : ''}`} title={L.said && SAID}>
                     {L.said === 'in' && L.saidStart && <SaidIcon />}
@@ -110,7 +112,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, voice, showNa
 }, (a, b) => {
   // a landed piece hands new arrays but keeps every finished line the same object: skip the re-render when this part's
   // lines did not change (owner, 2026-12-22: each piece re-rendered the ~3k words on screen)
-  if (a.from !== b.from || a.to !== b.to || a.voice !== b.voice || a.showNames !== b.showNames || a.drawn !== b.drawn || a.refs !== b.refs) return false;
+  if (a.from !== b.from || a.to !== b.to || a.many !== b.many || a.voice !== b.voice || a.showNames !== b.showNames || a.drawn !== b.drawn || a.refs !== b.refs) return false;
   if (a.words === b.words && a.lines === b.lines) return true;
   for (let l = a.from; l < a.to; l++) if (a.lines[l] !== b.lines[l]) return false;
   return true;
