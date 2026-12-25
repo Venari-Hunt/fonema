@@ -210,6 +210,17 @@ pub fn keep_piece(
     (kept, next)
 }
 
+/// Fonema can end between saving a piece's words and noting how far it got. The piece is then heard again, so what it left
+/// goes first; what the owner fixed there stays.
+pub fn drop_unfinished(words: &mut Vec<Word>, start: f64, fixes: &[Fix]) {
+    let mut i = 0;
+    words.retain(|w| {
+        let fixed = fixes.iter().any(|f| f.at <= i && i < f.at + f.len);
+        i += 1;
+        w.1 < start || fixed
+    });
+}
+
 /// Where a stretch that starts at `from` ends when a finished book is searched for missed speech: between two words close
 /// together, so no gap is cut in two. Four minutes: 20 like the first time peak at 7.7 GB of graphics memory, and on an
 /// 8 GB card with other windows open that crawls (4 minutes: 6.6 GB, as fast).
@@ -262,6 +273,22 @@ pub fn take_loops_out(words: &mut Vec<Word>, fixes: &mut [Fix]) -> Option<f64> {
 mod tests {
     use super::*;
     use crate::sync::Kind;
+
+    #[test]
+    fn a_piece_heard_again_does_not_stand_twice() {
+        let fix = |at, len| Fix { t0: 0.0, t1: 0.0, kind: Kind::Heard, at, len, before: vec![] };
+        let all = vec![w("one", 0.0, 0.5), w("two", 59.0, 60.0), w("three", 60.0, 60.4), w("four", 61.0, 61.5)];
+        let mut words = all.clone();
+        drop_unfinished(&mut words, 60.0, &[]);
+        assert_eq!(words, all[..2]);
+        // a fix moved the last words past the piece's end: they are the owner's
+        let mut words = all.clone();
+        drop_unfinished(&mut words, 60.0, &[fix(1, 2)]);
+        assert_eq!(words, all[..3]);
+        let mut words = all.clone();
+        drop_unfinished(&mut words, 0.0, &[]);
+        assert!(words.is_empty());
+    }
 
     fn w(t: &str, a: f64, b: f64) -> Word {
         (t.into(), a, b, 0)
