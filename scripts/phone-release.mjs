@@ -27,10 +27,12 @@ writeFileSync(join(dir, 'book.json'), JSON.stringify({
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '120', '-c:a', 'libopus', join(dir, 'audio.opus')]);
 
 /** the middle of what is on screen with this text or label, as Android reads the page to a blind reader; it needs a moment after a change */
-const find = async (what, ms = 30_000) => {
+let seen = [];
+const find = async (what, ms = 40_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(700)) {
     let xml = '';
     try { sh('uiautomator dump /sdcard/ui.xml'); xml = sh('cat /sdcard/ui.xml'); } catch { continue; }
+    seen = [...xml.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
     for (const [node] of xml.matchAll(/<node [^>]*>/g)) {
       const says = [node.match(/ text="([^"]*)"/)?.[1], node.match(/ content-desc="([^"]*)"/)?.[1]];
       const box = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number);
@@ -39,11 +41,13 @@ const find = async (what, ms = 30_000) => {
   }
   return null;
 };
-const tap = async (name, what) => { const at = await find(what); ok(name, !!at, at ? '' : sh(`appops get ${APP} MANAGE_EXTERNAL_STORAGE`)); if (!at) picture(`missing-${name.replaceAll(' ', '-')}`); if (at) sh(`input tap ${at[0]} ${at[1]}`); return !!at; };
+const tap = async (name, what) => { const at = await find(what); ok(name, !!at, at ? '' : `Android reads: ${seen.join(' | ') || 'nothing'}`); if (at) sh(`input tap ${at[0]} ${at[1]}`); else picture(`missing-${name.replaceAll(' ', '-')}`); };
 
+// the slow emulator's own launcher can stop answering, and Android's dialog about it would lie over the app
+sh('settings put global hide_error_dialogs 1');
 adb('install', '-r', '-g', apk);
 sh(`am start -n ${APP}/.MainActivity`);
-ok('asks for the books folder first', !!(await find(/Open the switch/)));
+{ const at = await find(/Open the switch/); ok('asks for the books folder first', !!at, at ? '' : `Android reads: ${seen.join(' | ') || 'nothing'}`); }
 sh('mkdir -p /sdcard/Fonema');
 adb('push', dir, '/sdcard/Fonema/');
 // only now: set right after the install, it did not last (the app still asked)

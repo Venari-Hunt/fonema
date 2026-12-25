@@ -102,6 +102,8 @@ const glow = async () => {
 };
 
 console.time('book'); const dir = make(); console.timeEnd('book');
+// the slow emulator's own launcher can stop answering, and Android's dialog about it would lie over the app
+sh('settings put global hide_error_dialogs 1');
 adb('install', '-r', '-g', apk);
 sh('settings put system screen_off_timeout 600000');
 start();
