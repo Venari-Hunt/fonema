@@ -54,9 +54,11 @@ adb('push', dir, '/sdcard/Fonema/');
 sh(`appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`);
 sh(`am force-stop ${APP}`);
 sh(`am start -n ${APP}/.MainActivity`);
-await tap('the book is in the library', /A short book/);
-await sleep(2500);
-await tap('the reader opens', /^Play$/i);
+const there = async (name, what) => { const at = await find(what); ok(name, !!at, at ? '' : `Android reads: ${seen.join(' | ') || 'nothing'}`); if (!at) picture(`missing-${name.replaceAll(' ', '-')}`); };
+await there('the book is in the library', /A short book/);
+// its title is only a heading: Start opens the book and plays it
+await tap('Start is there', /^Start$/);
+await there('the reader opens', /^Pause$/i);
 await sleep(4000);
 picture('release');
 ok('it plays', new RegExp(`${APP}[\\s\\S]*?state=(PLAYING|3|PlaybackState \\{state=(PLAYING|3))`).test(sh('dumpsys media_session')));
