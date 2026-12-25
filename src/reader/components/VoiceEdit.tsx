@@ -71,8 +71,8 @@ export function VoiceEdit(p: { book: Book; v: number; x: number; y: number; name
       )}
       <span className="ve-k">{T.voice.color}</span>
       <div className="ve-colors" role="group" aria-label={T.voice.color}>
-        {COLORS.map(([k, n]) => (
-          <button key={k} className="btn btn-ghost btn-sm btn-icon" aria-label={n} aria-pressed={voice.color === k} title={n}
+        {COLORS.map((k) => (
+          <button key={k} className="btn btn-ghost btn-sm btn-icon" aria-label={T.look.voices[k]} aria-pressed={voice.color === k} title={T.look.voices[k]}
             onClick={() => save.current(k)}>
             <span className="vdot big" style={{ '--tone': `var(--color-${k})` } as React.CSSProperties}></span>
           </button>
