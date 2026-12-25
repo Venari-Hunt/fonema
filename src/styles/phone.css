@@ -67,6 +67,7 @@ html[data-phone] .lines :is(.ln, .voice) { grid-template-columns: minmax(0, 1fr)
 /* never display: none for the times (app.css) */
 html[data-phone] .lines .gut { position: absolute; visibility: hidden; }
 html[data-phone] .lines .voice > span:first-child { display: none; }
+html[data-phone] .catch.start { margin-left: 0; }
 html[data-phone] .stark .mk-note { grid-column: 1; }
 html[data-phone]:not([data-layout="book"]) .lines .said-k { padding-inline-start: var(--space-md); }
 html[data-phone] .stark .ch-title { font-size: 30px; line-height: 34px; }
