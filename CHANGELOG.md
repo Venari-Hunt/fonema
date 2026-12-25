@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-25
 
+- Lighter while it plays: Paragraphs and Read from bed now take about half the work for each frame, which is easier on the battery and on slow PCs.
 - Two editions side by side: the new columns button at the top of the reader opens a translation, the original or another printing beside the book (EPUB, PDF or TXT). Fonema finds the passages that go together, without internet: the one beside the voice is lit and stands at the same height, pointing at a passage in either text shows it in the other, and a click goes there. It works in Read mode too.
 - Fixed: with the audio paused, another window size or full screen could leave the page away from the line you were on.
 - What a word means: select a word (or a short phrase) and pick Meaning of “…”, or right-click it. The meaning opens beside the word and the audio waits. It works without internet: the first time, Fonema offers the dictionary of the book's language, Portuguese (9 MB) or English (39 MB), made from Wiktionary. A form leads to its word (“metesse” to “meter”), and with Fonema in Portuguese, English words also show in Portuguese. Settings › Dictionaries downloads or removes them.

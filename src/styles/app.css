@@ -25,7 +25,10 @@ body { user-select: none; }
 .para, html:not([data-layout="book"]) .voice.paras-only { display: none; }
 html[data-layout="book"] .lines .para { display: block; height: calc(var(--lh) * 0.6); }
 html[data-layout="book"] .lines .ln { display: inline; }
-html[data-layout="book"] .lines :is(.gut, .voice.lines-only) { display: none; }
+html[data-layout="book"] .lines .voice.lines-only { display: none; }
+/* Lines without their times. Never display: none here: the browser then looked up the style of every one of them again each time a
+   word's glow changed, more than all the rest of a frame (scripts/frames.mjs: 2.5 ms with it, 1.3 without). */
+html:is([data-layout="book"], [data-big="on"]) .lines .gut { position: absolute; visibility: hidden; }
 html[data-layout="book"]:not([data-voices="off"]) .lines .voice:not(.lines-only) { display: block; margin: 0 0 var(--space-xs); }
 html[data-layout="book"] .lines .voice > span { display: none; }
 html[data-layout="book"] .lines .vname { margin-inline-start: calc(-1 * var(--space-md)); }
