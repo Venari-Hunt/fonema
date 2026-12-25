@@ -10,7 +10,7 @@ export const SECTIONS = {
       'keylabels', 'readout', 'sidepanel', 'rail', 'colw', 'statChap', 'statBook', 'statPage', 'statVoices', 'statMatch'],
     set: [],
   },
-  glow: { look: ['bright', 'dim', 'v', 'glow', 'trail', 'syncms', 'guessed', 'characters'], set: [] },
+  glow: { look: ['bright', 'dim', 'v', 'glow', 'trail', 'syncms', 'guessed', 'vtext', 'characters'], set: [] },
   focus: { look: ['focus', 'chrome', 'glide', 'band', 'bandH', 'follow'], set: [] },
   word: { look: ['wsize', 'bedWsize', 'past', 'pastn', 'next', 'nextn', 'side', 'hoverpause', 'resume'], set: [] },
   transcribing: { look: [], set: ['startDefault', 'pauseForGames'] },

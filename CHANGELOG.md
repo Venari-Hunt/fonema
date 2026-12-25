@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-25
 
+- Colored letters: in a book with more than one voice, the words of each voice now show in the color picked for it, in every layout and in Read mode. In One word the key letter turns white on them. Click a voice's name to pick its color, the narrator's too; the new color Plain keeps a voice like normal text. The switch is in the reader's look panel and Settings › Glow; a book with one voice stays as it was.
+- Words that flip the meaning (not, never, seldom…) are now a strong red, bold, on a thick line. Their orange could also be a voice's color.
 - Read from bed: the new BED key on the player (or B on the keyboard) makes the text big in every layout and gives it the whole window; press it again for your usual size. Fonema remembers both sizes. Ctrl + and Ctrl − change the one on screen, and Settings › Reading has a slider for each. Read mode has the button too.
 - Text size now goes up to 160 (it stopped at 48) in Lines, Paragraphs and Book page. Past 48 the side panels and the times step aside, and lines stand closer together.
 - Fixed: after a jump in a long chapter, the page could stop some lines away from the one being read.

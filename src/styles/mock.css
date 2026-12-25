@@ -127,7 +127,7 @@ html[data-voices="off"] .txt { border-left-color: var(--color-rule); }
 .w { position: relative; cursor: pointer; border-radius: 4px; }
 .w:hover { background: color-mix(in srgb, var(--color-text) 8%, transparent); }
 .w.nm { font-weight: 600; }
-html:not([data-neg="off"]) .w.neg { color: var(--color-warning); text-decoration: underline 2px color-mix(in srgb, var(--color-warning) 50%, transparent); text-underline-offset: 6px; }
+html:not([data-neg="off"]) .w.neg { color: var(--color-flag); font-weight: 700; text-decoration: underline 3px var(--color-flag); text-underline-offset: 6px; }
 /* Glow (owner, 2026-12-21: the copy drawn on top sat off the letters and grabbed attention): a text-shadow is painted behind
    the glyphs, so the letters keep their own color and position. --gl (0-1) is how lit a word is; --glow is the strength slider. */
 @property --gl { syntax: "<number>"; inherits: false; initial-value: 0; }

@@ -1,0 +1,10 @@
+/* Colored letters (approved mock, owner, 2026-12-25): in a book with more than one voice, the words of each take the color
+   picked for it, the narrator's too. They dim and glow like any other word, because only --color-text changes for them. */
+.vc { --vt: var(--tone); }
+/* the accent as a text color: on a light page the bright yellow could not be read */
+.vc[style*="--color-accent)"] { --vt: var(--color-accent-ink); }
+html[data-vtext="on"] :is(.ln.vc .txt, .bk .w.vc) { --color-text: var(--vt); }
+html[data-vtext="on"] :is(.ln.vc .txt, [data-screen="read"] .bk .w.vc) { color: var(--color-text); }
+/* One word: the key letter is white, seen on every color; a Plain voice keeps the accent */
+html[data-vtext="on"] .rsvp-word.vc :is(.pre > span:last-child, .post > span:first-child) { color: var(--vt); }
+html[data-vtext="on"] .rsvp-word.vc:not(.plain) .piv { color: var(--color-text); }

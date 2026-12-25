@@ -65,6 +65,8 @@ export const LOOK_DEFAULTS = {
   mkTicks: true,
   // characters from quotes (domain/characters.ts): a one-reader book's quoted lines shown as the person who says them
   characters: true,
+  // each voice's words in its own color, in books with more than one voice (owner, 2026-12-25)
+  vtext: true,
   // more taste (owner, 2026-12-21: "as customizable as it can be")
   accent: 'yellow' as 'yellow' | 'amber' | 'green' | 'cyan' | 'violet' | 'red' | 'white' | 'custom',
   density: 'comfortable' as 'comfortable' | 'compact',
@@ -135,7 +137,7 @@ export function apply(l: Look) {
   const r = document.documentElement;
   const on = (b: boolean) => (b ? 'on' : 'off');
   Object.assign(r.dataset, {
-    layout: l.layout === 'page' ? 'book' : l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), neg: on(l.neg), focus: on(l.focus),
+    layout: l.layout === 'page' ? 'book' : l.layout, bright: l.bright, v: l.v, font: l.font, voices: on(l.voices), vtext: on(l.vtext), neg: on(l.neg), focus: on(l.focus),
     chrome: on(l.chrome), glide: on(l.glide), band: on(l.band), past: on(l.past), next: on(l.next), wvoice: on(l.wvoice),
     marks: on(l.marks), hoverpause: on(l.hoverpause), covers: on(l.covers), leds: on(l.leds), dots: on(l.dots),
     keylabels: on(l.keylabels), readout: on(l.readout), ruler: on(l.ruler), sidepanel: on(l.sidepanel && !isBig(l)), big: on(isBig(l)), guessed: on(l.guessed), mk: l.mkStyle, notes: on(l.mkNotes), ticks: on(l.mkTicks), accent: l.accent, rail: on(l.rail && !isBig(l)), density: l.density, page: l.page, theme: (l.page === 'custom' ? isLight(l.cPage) : LIGHT_PAGES.includes(l.page)) ? 'light' : 'dark', pastn: String(l.pastn), nextn: String(l.nextn), resume: String(l.resume),

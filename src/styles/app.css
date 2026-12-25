@@ -115,16 +115,18 @@ html[data-focus="on"]:not([data-chrome="off"]) .app.playing:not(.awake):not(:has
 :root { --color-void: #000000; }
 :root[data-theme="light"] { --color-void: var(--color-ground); }
 
-/* Words that flip the meaning (not, never…) change only their color (owner, 2026-12-21: they stayed bright on dimmed lines):
-   outside the bright set they dim like every other word, in it they are full yellow; the underline follows the color. */
+/* Words that flip the meaning (not, never…): a red of their own that no voice or label has, bold, on a thick line (owner,
+   2026-12-25: their orange was also a voice's). Outside the bright set they dim like every other word (owner, 2026-12-21). */
+:root { --color-flag: #ff3b3b; }
+:root[data-theme="light"] { --color-flag: #c4001a; }
 /* guessed timing (docs/sync-fix.md, step 2): the book text match shared the time here, so the glow can drift */
 html[data-guessed="on"] .w.gs:not(.neg) { text-decoration: underline dotted 2px color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 6px; }
-html:not([data-neg="off"]) .w.neg { text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
-html:not([data-neg="off"]) [data-screen="listen"] .w.neg { color: color-mix(in srgb, var(--color-warning) calc(var(--dim) * 100%), var(--color-surface)); }
+html:not([data-neg="off"]) .w.neg { text-decoration-color: currentColor; }
+html:not([data-neg="off"]) [data-screen="listen"] .w.neg { color: color-mix(in srgb, var(--color-flag) calc(var(--dim) * 100%), var(--color-surface)); }
 html:not([data-neg="off"])[data-bright="all"] [data-screen="listen"] .w.neg,
 html:not([data-neg="off"])[data-bright="line"] [data-screen="listen"] .ln.cur .w.neg,
 html:not([data-neg="off"])[data-bright="sentence"] [data-screen="listen"] .w.neg.cs,
-html:not([data-neg="off"])[data-bright="spoken"] [data-screen="listen"] .w.neg.sp { color: var(--color-warning); }
+html:not([data-neg="off"])[data-bright="spoken"] [data-screen="listen"] .w.neg.sp { color: var(--color-flag); }
 
 /* Glow never transitions (owner, 2026-12-21: some words never stopped glowing): WebView2 kept finished --gl transitions
    holding a word at full glow after it lost .cw. On is instant (it was 80 ms); off is the engine's trail fade or instant. */
@@ -144,12 +146,12 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 :is(.vname, .now-voice, .wvoice):is(:hover, :focus-visible) .ve-pen { opacity: 1; }
 
 /* the voice editor: name, then one swatch per color */
-.voice-edit { gap: var(--space-xs); width: 304px; padding: var(--space-md); }
+.voice-edit { gap: var(--space-xs); width: 320px; padding: var(--space-md); }
 .ve-k { color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .voice-edit .input { margin-bottom: var(--space-sm); }
 .ve-colors { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-sm); }
 /* seven colors, one row */
-.ve-colors .btn { width: 36px; }
+.ve-colors .btn { width: 32px; }
 .ve-colors .btn[aria-pressed="true"] { outline: var(--size-focus-ring) solid var(--color-accent); outline-offset: -2px; }
 .ve-foot { display: flex; align-items: center; gap: var(--space-xs); margin: 0; font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 

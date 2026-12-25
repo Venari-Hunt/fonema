@@ -62,6 +62,8 @@ export class Engine {
   onSave: (t: number) => void = () => {};
   onPlaying: (on: boolean) => void = () => {};
   onLeave: (left: boolean) => void = () => {};
+  /** the book has more than one voice (voices.css) */
+  many = false;
   /** the printed page a word is on, and who to tell when the spoken word reaches another one */
   pageOf: (i: number) => string = () => '';
   onPage: (name: string) => void = () => {};
@@ -356,6 +358,10 @@ export class Engine {
     pre.innerHTML = '<span class="past">' + esc(this.words.slice(Math.max(0, j - l.pastn), j).map((x) => x.w).join(' ')) + '  </span><span>' + esc(w.slice(0, k)) + '</span>';
     post.innerHTML = '<span>' + esc(w.slice(k + 1)) + '</span><span class="next">  ' + esc(this.words.slice(j + 1, j + 1 + l.nextn).map((x) => x.w).join(' ')) + '</span>';
     const [vn, tone] = this.voices(this.words[j].v);
+    const word = pre.parentElement!;
+    word.classList.toggle('vc', this.many);
+    word.classList.toggle('plain', tone === 'text');
+    word.style.setProperty('--tone', `var(--color-${tone})`);
     const wv = this.app.querySelector('[data-wvoice]');
     if (wv) wv.textContent = vn;
     this.app.querySelector('.wvoice')?.setAttribute('data-vi', String(this.words[j].v));
@@ -408,7 +414,11 @@ export class Engine {
     const nodes: Node[] = [];
     for (let k = Math.max(0, li - 2); k <= li; k++) {
       const txt = this.lineEls[k]?.querySelector('.txt');
-      if (txt) nodes.push(txt.cloneNode(true));
+      if (!txt) continue;
+      const copy = txt.cloneNode(true) as HTMLElement;
+      // the copy stands outside its line, which holds the voice's color
+      if (this.many && getLook().vtext) copy.style.setProperty('--color-text', getComputedStyle(txt).getPropertyValue('--color-text'));
+      nodes.push(copy);
     }
     // the copy's note numbers would open nothing: the button beside the voice does
     nodes.forEach((x) => (x as HTMLElement).querySelectorAll('.fn').forEach((n) => n.remove()));

@@ -66,7 +66,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Highlights" sub="How marked words look on the page"><Segmented label="Highlights" value={l.mkStyle} options={[['tint', 'Tint'], ['line', 'Underline']]} onChange={(v) => setLook('mkStyle', v)} /></Row>
           <Row title="Notes on the page" sub="Beside the text when there is room, else under their line"><Toggle label="Notes on the page" on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></Row>
           <Row title="Marks on the progress line" sub="A tick for every highlight and bookmark"><Toggle label="Marks on the progress line" on={l.mkTicks} onChange={(v) => setLook('mkTicks', v)} /></Row>
-          <Row title="Flag words that flip the meaning" sub="not, never, seldom… in yellow"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
+          <Row title="Flag words that flip the meaning" sub="not, never, seldom… in red"><Toggle label="Flag words that flip the meaning" on={l.neg} onChange={(v) => setLook('neg', v)} /></Row>
         </div>
         {head('look', 'Look')}
         <div className="list">
@@ -101,6 +101,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title="Trail" sub="How long a spoken word keeps its glow"><Range label="Trail" min={2} max={40} value={l.trail} show={SHOW.trail} onChange={(v) => setLook('trail', v)} /></Row>
           <Row title="Glow timing" sub="Move it later if the glow runs ahead of the voice; Bluetooth headphones need about +150 to +250 ms"><Range label="Glow timing" min={-500} max={500} step={25} value={l.syncms} show={SHOW.syncms} onChange={(v) => setLook('syncms', v)} /></Row>
           <Row title="Mark guessed timing" sub="A dotted line under words the audio didn't clearly say; the glow can drift there"><Toggle label="Mark guessed timing" on={l.guessed} onChange={(v) => setLook('guessed', v)} /></Row>
+          <Row title="Colored letters" sub="In books with more than one voice, each voice’s words take its color; pick the colors under Voices, or click a name in the text"><Toggle label="Colored letters" on={l.vtext} onChange={(v) => setLook('vtext', v)} /></Row>
           <Row title="Characters from quotes" sub="When one narrator reads the book, quoted lines take the color and name of the person who says them, worked out from the book text"><Toggle label="Characters from quotes" on={l.characters} onChange={(v) => setLook('characters', v)} /></Row>
         </div>
         {head('focus', 'Focus mode')}

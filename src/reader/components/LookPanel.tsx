@@ -4,8 +4,9 @@ import { Icon, Range, Segmented, Toggle } from '../../shared/ui';
 
 const R = ({ label, children }: { label: string; children: ReactNode }) => <div className="look-row"><span>{label}</span>{children}</div>;
 
-/** Reading look: same controls as Settings › Reading, changed live while playing. `noPage`: why this book has no Book page. */
-export function LookPanel({ noPage }: { noPage: '' | 'epub' | 'match' }) {
+/** Reading look: same controls as Settings › Reading, changed live while playing. `noPage`: why this book has no Book page.
+ * `many`: it has more than one voice. */
+export function LookPanel({ noPage, many }: { noPage: '' | 'epub' | 'match'; many: boolean }) {
   const l = useLook();
   // on the Book page the book's own font and spacing are the start, and nothing is added to its words
   const book = l.layout === 'page' && !noPage;
@@ -33,6 +34,7 @@ export function LookPanel({ noPage }: { noPage: '' | 'epub' | 'match' }) {
             {book && <R label="Line spacing"><Segmented label="Line spacing" value={l.pageLh} options={[['book', 'Book’s'], ['own', 'Mine']]} onChange={(v) => setLook('pageLh', v)} /></R>}
             {book && l.pageLh === 'own' && <R label="Mine"><Range label="My line spacing" min={130} max={220} step={5} value={l.lh} show={SHOW.lh} onChange={(v) => setLook('lh', v)} /></R>}
             {!book && <R label="Voice names"><Toggle label="Voice names" on={l.voices} onChange={(v) => setLook('voices', v)} /></R>}
+            {many && <R label="Colored letters"><Toggle label="Colored letters: each voice’s words in its color" on={l.vtext} onChange={(v) => setLook('vtext', v)} /></R>}
             <R label="Characters"><Toggle label="Characters from quotes" on={l.characters} onChange={(v) => setLook('characters', v)} /></R>
             <R label="Highlights"><Segmented label="Highlights" value={l.mkStyle} options={[['tint', 'Tint'], ['line', 'Underline']]} onChange={(v) => setLook('mkStyle', v)} /></R>
             <R label="Notes"><Toggle label="Notes on the page" on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></R>
