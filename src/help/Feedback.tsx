@@ -4,6 +4,7 @@ import { api } from '../shared/api';
 import { plain } from '../shared/errors';
 import { Icon } from '../shared/ui';
 import { DISCORD, issueLink, LOG_LINES, messageText, REPO, type Report } from './domain/message';
+import { isPhone } from '../shared/phone';
 import { T } from '../text';
 
 // what was typed stays while Fonema is open: someone may leave Help to look at the thing they are describing
@@ -77,7 +78,7 @@ export function Feedback() {
       </details>
       <div className="hp-acts">
         <label className="check"><input type="checkbox" checked={add} disabled={!lines.length} onChange={(e) => { setWithLog(e.target.checked); setSaid(null); }} /> {T.help.addLog(LOG_LINES)}</label>
-        <button className="btn btn-ghost btn-sm" onClick={openLogs}><Icon n="folder" c="icon-sm" /> {T.help.openLogs}</button>
+        {!isPhone && <button className="btn btn-ghost btn-sm" onClick={openLogs}><Icon n="folder" c="icon-sm" /> {T.help.openLogs}</button>}
         <button className="btn btn-sm" onClick={copy}><Icon n="copy" c="icon-sm" /> {T.help.copy}</button>
         <button className="btn btn-sm" onClick={github}><Icon n="external-link" c="icon-sm" /> {T.help.github}</button>
       </div>

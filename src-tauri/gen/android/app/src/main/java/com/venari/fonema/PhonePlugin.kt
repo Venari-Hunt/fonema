@@ -4,17 +4,21 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.View
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -34,6 +38,7 @@ import java.io.File
 @InvokeArg class RateArgs { var rate = 1f }
 @InvokeArg class VolumeArgs { var volume = 1f }
 @InvokeArg class OnArgs { var on = false }
+@InvokeArg class BarsArgs { var light = false; var color = "#000000" }
 @InvokeArg class BrowseArgs { lateinit var url: String }
 /** Times in seconds; -1 = not that way. */
 @InvokeArg class SleepArgs { var after = -1.0; var place = -1.0; var fade = true }
@@ -152,15 +157,22 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  /** Dark signs on the bars at the top and bottom, for a light page. */
+  /** The bars at the top and bottom take the page's color, with dark signs on a light page. */
   @Command
-  fun lightBars(invoke: Invoke) {
-    val a = invoke.parseArgs(OnArgs::class.java)
+  fun bars(invoke: Invoke) {
+    val a = invoke.parseArgs(BarsArgs::class.java)
     activity.runOnUiThread {
-      WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = a.on; isAppearanceLightNavigationBars = a.on }
+      WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = a.light; isAppearanceLightNavigationBars = a.light }
+      try { frame().setBackgroundColor(Color.parseColor(a.color)) } catch (_: IllegalArgumentException) {}
       invoke.resolve()
     }
   }
+
+  /** Back on the library: Fonema goes behind the other apps, as it is, and playing goes on. */
+  @Command
+  fun leave(invoke: Invoke) = activity.runOnUiThread { activity.moveTaskToBack(true); invoke.resolve() }
+
+  private fun frame(): View = activity.findViewById(android.R.id.content)
 
   private fun mayRead() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
     else ContextCompat.checkSelfPermission(activity, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
@@ -190,7 +202,16 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   override fun load(webView: WebView) {
     // the page follows its own text size (Reading look), not the phone's twice over
     webView.settings.textZoom = 100
-    webView.overScrollMode = android.view.View.OVER_SCROLL_NEVER
+    webView.overScrollMode = View.OVER_SCROLL_NEVER
+    // the page starts under the phone's own bars and camera, and ends over the keyboard: older WebViews don't tell a page about them
+    activity.runOnUiThread {
+      ViewCompat.setOnApplyWindowInsetsListener(frame()) { v, all ->
+        val i = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+        v.setPadding(i.left, i.top, i.right, i.bottom)
+        WindowInsetsCompat.CONSUMED
+      }
+      ViewCompat.requestApplyInsets(frame())
+    }
   }
 
   override fun onResume(activity: AppCompatActivity) {

@@ -51,8 +51,8 @@ pub async fn get_edition_pairs(s: State<'_, Arc<Shared>>, id: String) -> Result<
 #[tauri::command]
 pub async fn save_edition_pairs(s: State<'_, Arc<Shared>>, id: String, pairs: serde_json::Value) -> Result<(), String> {
     let dir = dir(&s, &id);
-    // the edition can be gone by the time they are ready
-    if !dir.join(FILE).exists() {
+    // the edition can be gone by the time they are ready; and the phone leaves the shared folder as it is
+    if crate::place::PHONE || !dir.join(FILE).exists() {
         return Ok(());
     }
     library::write_atomic(&dir.join(PAIRS), &pairs.to_string())

@@ -64,7 +64,8 @@ type S<'a> = State<'a, Arc<Shared>>;
 
 #[tauri::command]
 fn get_settings(s: S) -> Settings {
-    s.settings.lock().unwrap().clone()
+    let own = s.settings.lock().unwrap().clone();
+    if place::PHONE { settings::with_shared_labels(own) } else { own }
 }
 
 #[tauri::command]
@@ -88,6 +89,7 @@ fn set_labels(s: S, labels: serde_json::Value) -> Result<(), String> {
     let mut cur = s.settings.lock().unwrap();
     let next = Settings { labels, ..cur.clone() };
     settings::save(&s.config_dir, &next)?;
+    settings::share_labels(&next);
     *cur = next;
     Ok(())
 }
@@ -701,6 +703,80 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
     StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
 }
 
+/// What changes a book or its files. The phone reads the same folder through Syncthing, so doing any of it there would undo or
+/// delete things on the PC; its screens don't offer them, and this makes sure.
+const PC_ONLY: &[&str] = &[
+    "add_book", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
+    "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action",
+];
+
+fn commands(invoke: tauri::ipc::Invoke) -> bool {
+    let all: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+        get_settings,
+        set_settings,
+        set_labels,
+        data::default_settings,
+        data::data_info,
+        data::open_books_folder,
+        data::save_text,
+        data::import_settings,
+        data::delete_all_data,
+        log::recent_log,
+        log::open_logs_folder,
+        log::log_screen_error,
+        log::windows_version,
+        log::open_link,
+        dictionary::dictionaries,
+        dictionary::get_dictionary,
+        dictionary::drop_dictionary,
+        dictionary::look_up,
+        editions::set_edition,
+        editions::drop_edition,
+        editions::get_edition,
+        editions::get_edition_pairs,
+        editions::save_edition_pairs,
+        list_books,
+        get_book,
+        audio_path,
+        player_file,
+        place_elsewhere,
+        compress_status,
+        get_words,
+        get_guessed,
+        get_book_page,
+        keep_awake,
+        idle_seconds,
+        power_action,
+        sync_fix, sync_retime,
+        sync_undo,
+        sync_info,
+        prepare_update,
+        save_restore,
+        take_restore,
+        probe_link,
+        find_shows,
+        show_picture,
+        probe_file,
+        ytdlp_status,
+        get_ytdlp,
+        setup_status,
+        run_setup,
+        gpu_name,
+        add_book,
+        update_book,
+        merge_voices,
+        split_voice,
+        not_alike,
+        alike_voices,
+        remove_book,
+        set_book_text,
+        now,
+        set_paused,
+        start_despite_game
+    ];
+    all(invoke)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -735,6 +811,10 @@ pub fn run() {
                 .filter(|p| p.exists())
                 .unwrap_or(dev_script);
             let settings = settings::load(&config_dir);
+            // none here says nothing: they may have been made on another PC with this folder
+            if !place::PHONE && !settings.labels.is_null() {
+                settings::share_labels(&settings);
+            }
             #[cfg(desktop)]
             if settings.remember_window {
                 if let Some(w) = app.get_webview_window("main") {
@@ -772,69 +852,13 @@ pub fn run() {
             std::thread::spawn(move || jobs::run(handle, shared));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            get_settings,
-            set_settings,
-            set_labels,
-            data::default_settings,
-            data::data_info,
-            data::open_books_folder,
-            data::save_text,
-            data::import_settings,
-            data::delete_all_data,
-            log::recent_log,
-            log::open_logs_folder,
-            log::log_screen_error,
-            log::windows_version,
-            log::open_link,
-            dictionary::dictionaries,
-            dictionary::get_dictionary,
-            dictionary::drop_dictionary,
-            dictionary::look_up,
-            editions::set_edition,
-            editions::drop_edition,
-            editions::get_edition,
-            editions::get_edition_pairs,
-            editions::save_edition_pairs,
-            list_books,
-            get_book,
-            audio_path,
-            player_file,
-            place_elsewhere,
-            compress_status,
-            get_words,
-            get_guessed,
-            get_book_page,
-            keep_awake,
-            idle_seconds,
-            power_action,
-            sync_fix, sync_retime,
-            sync_undo,
-            sync_info,
-            prepare_update,
-            save_restore,
-            take_restore,
-            probe_link,
-            find_shows,
-            show_picture,
-            probe_file,
-            ytdlp_status,
-            get_ytdlp,
-            setup_status,
-            run_setup,
-            gpu_name,
-            add_book,
-            update_book,
-            merge_voices,
-            split_voice,
-            not_alike,
-            alike_voices,
-            remove_book,
-            set_book_text,
-            now,
-            set_paused,
-            start_despite_game
-        ])
+        .invoke_handler(move |invoke| {
+            if place::PHONE && PC_ONLY.contains(&invoke.message.command()) {
+                invoke.resolver.reject("This can be changed on the PC only.");
+                return true;
+            }
+            commands(invoke)
+        })
         .run(tauri::generate_context!())
         .expect("error while running Fonema");
 }

@@ -20,7 +20,10 @@ const call = <R = void>(command: string, args: Record<string, unknown> = {}) => 
 
 export const phone = {
   keepScreen: (on: boolean) => call('keep_screen', { on }),
-  lightBars: (on: boolean) => call('light_bars', { on }),
+  /** the bars at the top and bottom of the screen, in the page's color */
+  bars: (light: boolean, color: string) => call('bars', { light, color }),
+  /** goes behind the other apps */
+  leave: () => call('leave'),
   /** whether the books folder can be read */
   files: () => call<{ ok: boolean }>('files').then((x) => x.ok),
   /** opens Android's own switch for it */

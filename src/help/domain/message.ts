@@ -1,3 +1,4 @@
+import { isPhone } from '../../shared/phone';
 import { T } from '../../text';
 
 /** The message Help › Tell us makes: the owner's words, this PC, and the log's end. Nothing here sends anything. */
@@ -11,7 +12,7 @@ export const LOG_LINES = 50;
 export const MAX_LINK = 2000;
 const TITLE = 70;
 
-export const pcLine = (r: Report) => [`Fonema ${r.version}`, r.windows, r.gpu ? `NVIDIA ${r.gpu}` : 'no NVIDIA card'].filter(Boolean).join(' · ');
+export const pcLine = (r: Report) => [`Fonema ${r.version}`, r.windows, isPhone ? '' : r.gpu ? `NVIDIA ${r.gpu}` : 'no NVIDIA card'].filter(Boolean).join(' · ');
 
 export function messageText(r: Report): string {
   const log = r.log.length ? `\n\nLast log lines\n${r.log.join('\n')}` : '';

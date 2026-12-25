@@ -5,6 +5,7 @@ import { setLook, type Look } from '../shared/look';
 import type { MenuItem } from '../shared/Menu';
 import { clock, short } from '../shared/format';
 import { hold, useHeld } from '../shared/linking';
+import { isPhone } from '../shared/phone';
 import type { Engine } from './engine';
 import { strokesOf } from './domain/ink';
 import { drawInk, type Ink } from './inkDom';
@@ -195,9 +196,11 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   };
 
   // the handlers below live on the document: they read what is on screen now through this
+  // the phone shows marks and never changes them: they are in the book, which only the PC writes (docs/phone.md)
   const live = useRef({ make, markSentence, pick, togglePen, words, mode, drawing });
   live.current = { make, markSentence, pick, togglePen, words, mode, drawing };
   useEffect(() => {
+    if (isPhone) return;
     let onPage = false;
     const down = (e: PointerEvent) => {
       if (live.current.drawing) return;
@@ -325,7 +328,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   /** A click on the page: true when it was for a mark, or only ended a selection or closed the bar. */
   const onClick = (e: React.MouseEvent): boolean => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('.mk-pen, .mk-fold, .mk-note, .ink');
-    if (b) { edit(b.dataset.m!, b.matches('.mk-note:not(.just-links)')); return true; }
+    if (b) { if (!isPhone) edit(b.dataset.m!, b.matches('.mk-note:not(.just-links)')); return true; }
     return drawing || !!openRef.current || !getSelection()?.isCollapsed;
   };
   /** The right-click menu's part, for the word or line it opened on. */

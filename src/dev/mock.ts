@@ -10,6 +10,7 @@
  * ?show finds a podcast show behind every link (?show=long a very long one, =book a LibriVox book, =slow answers after 2 s), and every name finds shows but "nothing",
  * ?edition has the other edition of each book that has an edition.json,
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
+ * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC),
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
@@ -70,11 +71,48 @@ const setupMock = () => {
   return all;
 };
 
+// ?phone: the phone's own commands (docs/phone.md), with a page's <audio> where the phone has its service. window.mockBack() presses
+// Back, window.mockPhone counts what the page asked for; ?nofiles starts without the books folder, ?from=<seconds> has a newer place from the PC.
+const events: Record<string, (x: unknown) => void> = {};
+const asked: Record<string, unknown> = {};
+let files = !q.has('nofiles'), sounding: HTMLAudioElement | null = null, sleepAt = 0;
+const playerState = (more = {}) => ({ position: sounding?.currentTime ?? 0, duration: sounding?.duration || 0, playing: !!sounding && !sounding.paused, moving: !!sounding && !sounding.paused && sounding.readyState > 2, ready: !!sounding, ended: !!sounding?.ended, speed: sounding?.playbackRate ?? 1, sleeping: sleepAt > 0, ...more });
+const onPhone = async (cmd: string, a: Record<string, unknown>) => {
+  asked[cmd] = a;
+  switch (cmd) {
+    case 'files': return { ok: files };
+    case 'ask_files': files = true; setTimeout(() => events.back?.({ files }), 300); return null;
+    case 'load': {
+      sounding?.pause();
+      const s = new Audio(a.path as string);
+      sounding = s;
+      await new Promise((r) => { s.onloadedmetadata = r; s.onerror = r; });
+      s.currentTime = a.position as number; s.playbackRate = a.speed as number; s.volume = a.volume as number;
+      for (const e of ['play', 'playing', 'pause', 'ended', 'waiting']) s.addEventListener(e, () => events.state?.(playerState()));
+      return null;
+    }
+    case 'play': await sounding?.play(); return playerState();
+    case 'pause': sounding?.pause(); return playerState();
+    case 'seek': if (sounding) sounding.currentTime = a.to as number; return playerState();
+    case 'speed': if (sounding) sounding.playbackRate = a.rate as number; return playerState();
+    case 'volume': if (sounding) sounding.volume = a.volume as number; return null;
+    case 'sleep': clearTimeout(sleepAt); sleepAt = a.after ? +setTimeout(() => { sleepAt = 0; sounding?.pause(); }, (a.after as number) * 1000) : 0; return null;
+    case 'close': sounding?.pause(); sounding = null; return null;
+    case 'state': return playerState();
+    default: return null;
+  }
+};
+Object.assign(window, { mockPhone: asked, mockBack: () => events['back-button']?.({ canGoBack: false }) });
+
 mockWindows('main');
 let full = false;
 mockIPC(async (cmd, args) => {
   const a = (args ?? {}) as Record<string, unknown>;
+  if (/^plugin:(phone|app)\|register_listener$/.test(cmd)) { events[a.event as string] = (a.handler as { onmessage: (x: unknown) => void }).onmessage; return null; }
+  if (cmd.startsWith('plugin:phone|')) return onPhone(cmd.slice(13), a);
   switch (cmd) {
+    case 'player_file': return ['', 0];
+    case 'place_elsewhere': return q.has('from') ? { position: +q.get('from')!, at: Date.now(), device: 'pc' } : null;
     case 'get_settings': return settings;
     case 'set_settings': settings = { ...(a.settings as Settings), labels: settings.labels }; localStorage.setItem('fonema-mock-look', JSON.stringify(settings.look)); return null;
     case 'set_labels': settings = { ...settings, labels: a.labels }; return null;

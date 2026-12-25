@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { setLook, useLook } from '../../shared/look';
 import { installRoller } from '../../shared/roller';
 import { addSleep, cancelSleep, startSleep, useSleep, type SleepAct } from '../../shared/sleep';
+import { isPhone } from '../../shared/phone';
 import { Icon } from '../../shared/ui';
 import { T } from '../../text';
 
@@ -71,8 +72,10 @@ export function SleepPanel(p: { chapterEnd: () => number; chapterName: string; o
 
   const start = () => {
     setLook('sleepMin', min);
-    if (chapter) startSleep('chapter', l.sleepAct, l.sleepFade, p.chapterEnd());
-    else startSleep(min, l.sleepAct, l.sleepFade);
+    // the phone turns its own screen off; Fonema only stops playing
+    const act = isPhone ? 'pause' : l.sleepAct;
+    if (chapter) startSleep('chapter', act, l.sleepFade, p.chapterEnd());
+    else startSleep(min, act, l.sleepFade);
   };
 
   if (s.running) {
@@ -116,11 +119,11 @@ export function SleepPanel(p: { chapterEnd: () => number; chapterName: string; o
           <button key={label} type="button" aria-pressed={v === 'chapter' ? chapter : !chapter && min === v} onClick={() => (v === 'chapter' ? setChapter(true) : pick(v))}>{label}</button>
         ))}
       </div>
-      <div className="sleep-acts" role="group" aria-label={T.sleep.when}>
+      {!isPhone && <div className="sleep-acts" role="group" aria-label={T.sleep.when}>
         {ACTS.map(([v, icon]) => (
           <button key={v} type="button" aria-pressed={l.sleepAct === v} onClick={() => setLook('sleepAct', v)}><Icon n={icon} />{T.sleep.acts[v]}</button>
         ))}
-      </div>
+      </div>}
       <div className="sleep-foot">
         <label className="toggle"><input type="checkbox" role="switch" checked={l.sleepFade} onChange={(e) => setLook('sleepFade', e.target.checked)} aria-label={T.sleep.fade} /><span className="track"></span> {T.sleep.fade}</label>
         <button className="btn btn-primary" type="button" onClick={start}><Icon n="moon" c="icon-sm" />{T.sleep.start}</button>

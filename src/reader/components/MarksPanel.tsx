@@ -6,6 +6,7 @@ import { addLabel, editLabel, nameOf, toneOf, useLabels, type Label } from '../.
 import { hexOf } from '../../shared/palette';
 import { Lit } from '../../shared/Lit';
 import { Menu } from '../../shared/Menu';
+import { isPhone } from '../../shared/phone';
 import { Icon } from '../../shared/ui';
 import { kindOf, listMarks, NO_FILTER, type Filter, type Group, type Kind } from '../domain/markList';
 import { keyOf, type End } from '../domain/links';
@@ -62,7 +63,7 @@ function MarkList({ marks, linksOf, onOpen, sections, onLabels, onGo, onEdit, on
     <>
       <div className="mk-head">
         <h2>{T.marks.h}</h2>
-        <button className="btn btn-ghost btn-sm" onClick={() => onLabels(true)}><Icon n="tag" c="icon-sm" /> {T.marks.labels}</button>
+        {!isPhone && <button className="btn btn-ghost btn-sm" onClick={() => onLabels(true)}><Icon n="tag" c="icon-sm" /> {T.marks.labels}</button>}
         <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={onClose}><Icon n="x" /></button>
       </div>
       {marks.length > 0 && (
@@ -89,8 +90,8 @@ function MarkList({ marks, linksOf, onOpen, sections, onLabels, onGo, onEdit, on
         {!marks.length ? (
           <div className="mk-empty">
             <b>{T.marks.none}</b>
-            <p>{T.marks.none1}</p>
-            <p>{T.marks.none2[0]}<kbd className="kbd">H</kbd>{T.marks.none2[1]}</p>
+            {isPhone ? <p>{T.phone.noMarks}</p> : <><p>{T.marks.none1}</p>
+            <p>{T.marks.none2[0]}<kbd className="kbd">H</kbd>{T.marks.none2[1]}</p></>}
           </div>
         ) : !groups.length ? (
           <div className="mk-empty">
@@ -108,21 +109,21 @@ function MarkList({ marks, linksOf, onOpen, sections, onLabels, onGo, onEdit, on
                   {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={f.find} /></span></span>}
                   <span className="mk-m">{clock(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={name(m)} find={f.find} /></span>
                 </button>
-                <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : m.kind === 'ink' ? T.marks.inkTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>
+                {!isPhone && <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : m.kind === 'ink' ? T.marks.inkTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>}
                 {linksOf(m).map((l) => <button key={keyOf(l)} className="mk-l" title={T.links.go(l.book.title, clock(l.mark.t0))} onClick={() => onOpen(l)}><Icon n="link" /><span>{l.book.title} · “{l.mark.text}”</span></button>)}
               </div>
             ))}
           </section>
         ))}
       </div>
-      <div className="mk-foot"><button className="btn btn-sm" disabled={!onBookmark} onClick={() => onBookmark?.()}><Icon n="bookmark" c="icon-sm" /> {T.marks.line}</button>
+      {!isPhone && <div className="mk-foot"><button className="btn btn-sm" disabled={!onBookmark} onClick={() => onBookmark?.()}><Icon n="bookmark" c="icon-sm" /> {T.marks.line}</button>
         <button className="btn btn-ghost btn-sm btn-icon mk-out" aria-label={T.marks.export} title={T.marks.export} aria-haspopup="menu" aria-expanded={!!menu} disabled={!groups.length}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right, y: r.bottom + 4 }); }}><Icon n="download" /></button>
         {menu && <Menu x={menu.x} y={menu.y} alignRight onClose={closeMenu} label={T.marks.export} items={[
           { icon: 'copy', label: T.marks.md, onClick: () => onExport(groups, 'copy') },
           { icon: 'download', label: T.marks.mdFile, onClick: () => onExport(groups, 'file') },
         ]} />}
-      </div>
+      </div>}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { setLang, T, type LangPick } from '../text';
 import { dec } from './format';
 import { currentColors, isLight, onColor } from './palette';
+import { isPhone, phone } from './phone';
 
 /** Reading look: every taste value (owner, 2026-12-21: "configurable, preferably on the fly"). Defaults are the approved mock's. */
 export const LOOK_DEFAULTS = {
@@ -97,6 +98,8 @@ export const LOOK_DEFAULTS = {
   cText: '#f1efea',
   cMuted: '#a8a59e',
   cAccent: '#ffc933',
+  // the phone keeps a look of its own (docs/phone.md): held closer, with a third of the width
+  ...(isPhone && { size: 18, bedSize: 40, wsize: 40, bedWsize: 64 }),
 };
 /** Choices with their names in the language on screen, so they are asked for while drawing. */
 export const LAYOUTS = () => (['lines', 'book', 'page', 'word'] as const).map((k): [Look['layout'], string] => [k, T.look.layouts[k]]);
@@ -120,7 +123,7 @@ let onSave: ((l: Look) => unknown) | null = null;
 let saveT: ReturnType<typeof setTimeout> | undefined;
 
 /** Text size in px, for every layout but One word, and for One word. */
-export const TEXT = [16, 160] as const, WORD = [32, 160] as const;
+export const TEXT: readonly [number, number] = isPhone ? [14, 72] : [16, 160], WORD: readonly [number, number] = isPhone ? [24, 96] : [32, 160];
 /** From here on the text needs the whole window: the side panels and the times step aside, and lines stand closer. */
 const BIG = 48;
 /** The sizes on screen, and which value holds each: reading from bed has its own two. */
@@ -169,6 +172,16 @@ export function apply(l: Look) {
   r.style.setProperty('--c-muted', l.cMuted);
   r.style.setProperty('--c-accent', l.cAccent);
   r.style.setProperty('--c-on-accent', onColor(l.cAccent));
+  if (isPhone) bars();
+}
+
+let barsNow = '';
+/** The phone's own bars above and under the page take its color. */
+function bars() {
+  const r = document.documentElement, color = getComputedStyle(r).getPropertyValue('--color-void').trim(), light = r.dataset.theme === 'light';
+  if (barsNow === color + light || !/^#[0-9a-f]{6}$/i.test(color)) return;
+  barsNow = color + light;
+  phone.bars(light, color).catch(() => {});
 }
 
 export function initLook(saved: Record<string, unknown>, save: (l: Look) => unknown) {
