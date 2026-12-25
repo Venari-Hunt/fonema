@@ -40,6 +40,11 @@ class PlaybackService : MediaSessionService() {
     // each writing is one more file for Syncthing to send; a pause writes at once
     private const val WRITE = 30_000L
 
+    @Volatile private var running: PlaybackService? = null
+
+    /** The window is about to go, and the process may go with it: the place is written now. */
+    fun windowGoes() { running?.apply { session?.player?.let { note(it) } } }
+
     /** One writer per file, so a folder kept in step with the PC never has two versions of it (src-tauri/src/place.rs). */
     fun writePlace(ms: Long) {
       val path = placeFile
@@ -113,6 +118,7 @@ class PlaybackService : MediaSessionService() {
       override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: MutableList<MediaItem>) =
         com.google.common.util.concurrent.Futures.immediateFuture(items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() }.toMutableList())
     }).build()
+    running = this
     main.post(tick)
   }
 
@@ -130,6 +136,7 @@ class PlaybackService : MediaSessionService() {
   }
 
   override fun onDestroy() {
+    running = null
     main.removeCallbacksAndMessages(null)
     session?.run { player.release(); release() }
     session = null

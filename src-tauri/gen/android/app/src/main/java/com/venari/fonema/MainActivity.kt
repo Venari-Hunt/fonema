@@ -8,4 +8,10 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
   }
+
+  /** Tauri ends the whole process with its window, often before the player hears that the app was swiped away. */
+  override fun onDestroy() {
+    PlaybackService.windowGoes()
+    super.onDestroy()
+  }
 }
