@@ -829,6 +829,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const pct = book.duration ? Math.floor((book.transcribedTo / book.duration) * 100) : 0;
   const waitingAll = book.waitAll && book.status !== 'ready';
   const empty = !raw.length || waitingAll;
+  const none = isPhone ? T.phone.noText : T.read.noWords;
   const chapterDone = book.status === 'ready' || book.transcribedTo >= pt.end - 0.5;
   const toPart = (k: number) => { setPart(k); requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 })); };
   const placeLine = shaped.lines[place];
