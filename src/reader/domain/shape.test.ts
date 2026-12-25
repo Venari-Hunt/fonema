@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orp, shape, wordAt } from './shape';
+import { audioOnly, orp, shape, wordAt } from './shape';
 import type { RawWord } from '../../shared/api';
 
 const words = (text: string, v = 0, t0 = 0): RawWord[] =>
@@ -16,6 +16,23 @@ describe('shape', () => {
       '  but with a kindly eye,',
       '  he waved me to an armchair.',
     ]);
+  });
+
+  it('marks what only the audio says', () => {
+    // the book's own words: all but "He looked up." and "to you"
+    const runs: [number, number, number][] = [[0, 0, 4], [7, 4, 4], [13, 8, 3]];
+    expect(audioOnly(runs, 16)).toEqual([[4, 7], [11, 13]]);
+    expect(audioOnly(runs, 18).at(-1)).toEqual([16, 18]);
+    expect(audioOnly(undefined, 16)).toEqual([]);
+    const raw = words('He is in here. He looked up. Did I not say to you that you waited?');
+    const r = shape(raw, undefined, undefined, audioOnly(runs, 16));
+    const said = r.lines.filter((l) => l.said).map((l) => [l.said, !!l.saidStart, l.para, raw.slice(l.from, l.to).map((w) => w[0]).join(' ')]);
+    expect(said).toEqual([['own', true, true, 'He looked up.'], ['in', true, false, 'to you']]);
+    // the book goes on in a paragraph of its own after a whole sentence, and in the same one after a few words
+    expect(r.lines.find((l) => l.from === 7)).toMatchObject({ para: true });
+    expect(r.lines.find((l) => l.from === 13)).toMatchObject({ para: false });
+    expect(r.lines.find((l) => l.from === 13)?.said).toBeUndefined();
+    expect(r.words.filter((w) => w.said)).toHaveLength(5);
   });
 
   it('flags words that flip the meaning and marks names', () => {

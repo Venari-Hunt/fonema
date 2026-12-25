@@ -351,6 +351,8 @@ export class Engine {
     if (wv) wv.textContent = vn;
     this.app.querySelector('.wvoice')?.setAttribute('data-vi', String(this.words[j].v));
     this.app.querySelector<HTMLElement>('.wvoice .vdot')?.style.setProperty('--tone', `var(--color-${tone})`);
+    const said = this.app.querySelector<HTMLElement>('.said-word');
+    if (said) said.hidden = !this.words[j].said;
     // no running text to hold a note's number: it waits beside the voice for the next words
     const fn = this.app.querySelector<HTMLElement>('.fn-word'), n = this.notes.findLast((x) => x[0] <= j);
     if (!fn) return;
@@ -358,8 +360,8 @@ export class Engine {
     if (!n || fn.hidden || fn.dataset.n === String(n[1])) return;
     fn.dataset.n = String(n[1]);
     fn.dataset.label = noteName(n[2]);
-    const said = fn.querySelector('span');
-    if (said) said.textContent = `Note ${noteName(n[2])}`;
+    const name = fn.querySelector('span');
+    if (name) name.textContent = `Note ${noteName(n[2])}`;
   }
 
   /** The audio waits while a note is open. True when it was playing, or about to (the mouse had paused One word). */

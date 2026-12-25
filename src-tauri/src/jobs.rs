@@ -305,7 +305,7 @@ fn match_old_books(app: &AppHandle, s: &Shared) {
     for b in library::list_books(&books) {
         let old = || {
             let known: serde_json::Value = std::fs::read_to_string(library::book_dir(&books, &b.id).join("words.guessed.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-            known["runs"].is_null() || (b.text_file.ends_with(".epub") && known["look"] != crate::epub::LOOK_V)
+            known["v"] != crate::align::MATCH_V || (b.text_file.ends_with(".epub") && known["look"] != crate::epub::LOOK_V)
         };
         if b.status == "ready" && b.text_share > 0.0 && old() {
             match_book_text(app, s, &b.id);
@@ -324,8 +324,9 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         Ok(t) => serde_json::from_str(&t).unwrap_or_default(),
         Err(_) => library::load_words(&books, id),
     };
+    let real = crate::align::without_loops(&heard);
     let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
-        let m = crate::align::align(&heard, &book.words, &book.marks, &book.paras, &book.notes).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
+        let m = crate::align::align(&real, &book.words, &book.marks, &book.paras, &book.notes).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
         Ok((m, book))
     });
     let mut chapters = vec![];
@@ -343,7 +344,7 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
                 let mut words = m.words.clone();
                 let mut fixes = crate::sync::load(&dir);
                 if !fixes.is_empty() {
-                    crate::sync::reapply(&mut words, &heard, &mut fixes);
+                    crate::sync::reapply(&mut words, &real, &mut fixes);
                     crate::sync::save(&dir, &fixes)?;
                 }
                 library::save_words(&books, id, &words)?;

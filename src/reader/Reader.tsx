@@ -7,14 +7,14 @@ import { getLabels } from '../shared/labels';
 import { getLook, setLook, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { Engine, topIn } from './engine';
-import { shape, type Shaped } from './domain/shape';
+import { audioOnly, shape, type Shaped } from './domain/shape';
 import { useMarks } from './useMarks';
 import { sectionsOf, type Group } from './domain/markList';
 import { fileName, marksMarkdown } from './domain/markdown';
 import { bookCss } from './bookCss';
 import { drawPart, heardOf, pageAt, type Doc } from './domain/page';
 import { BookPage } from './components/BookPage';
-import { Lines } from './components/Lines';
+import { Lines, SAID, SaidLabel } from './components/Lines';
 import { MarksPanel } from './components/MarksPanel';
 import { PageNo } from './components/PageNo';
 import { NotePop, type OpenNote } from './components/NotePop';
@@ -197,14 +197,15 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
     return raw.map((w, i): RawWord => (people.of[i] >= 0 ? [w[0], w[1], w[2], to[people.of[i]]] : w));
   }, [raw, people, nvoices, realNames]);
   const paras = useMemo(() => (guessed?.paras?.length && guessed.n === raw.length ? new Set(guessed.paras) : undefined), [guessed, raw]);
-  const last = useRef<{ raw: RawWord[]; paras?: Set<number>; out: Shaped } | null>(null);
+  const said = useMemo(() => (guessed?.n === raw.length ? audioOnly(guessed.runs, raw.length) : undefined), [guessed, raw]);
+  const last = useRef<{ raw: RawWord[]; paras?: Set<number>; said?: [number, number][]; out: Shaped } | null>(null);
   const shaped = useMemo(() => {
     const p = last.current;
-    const grew = !!p && p.paras === paras && p.raw.length > 0 && p.raw.length <= shown.length && shown[p.raw.length - 1] === p.raw[p.raw.length - 1];
-    const out = shape(shown, grew ? p!.out : undefined, paras);
-    last.current = { raw: shown, paras, out };
+    const grew = !!p && p.paras === paras && p.said === said && p.raw.length > 0 && p.raw.length <= shown.length && shown[p.raw.length - 1] === p.raw[p.raw.length - 1];
+    const out = shape(shown, grew ? p!.out : undefined, paras, said);
+    last.current = { raw: shown, paras, said, out };
     return out;
-  }, [shown, paras]);
+  }, [shown, paras, said]);
   // names read from "said X" in the text, offered in the voice editor (only worked out while it is open)
   const suggested = useMemo(() => (vEdit ? suggestNames(shaped.words) : new Map()), [shaped, !!vEdit]); // eslint-disable-line react-hooks/exhaustive-deps
   const chaps: Chap[] = useMemo(() => {
@@ -764,7 +765,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
           <div className="rsvp" aria-live="off">
             <div className="rsvp-top"><div className="recap" hidden><p className="recap-k">Just said</p><div className="recap-lines"></div><div className="recap-foot"><span className="muted"><span data-foot>Starts again in </span><b className="tnum" data-left>3 s</b></span><button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); eng.current?.stayPaused(); }}><Icon n="pause" c="icon-sm" /> Stay paused</button></div><div className="drain"><span data-drain></span></div></div></div>
             <div className="rsvp-word"><span className="pre"></span><span className="piv"></span><span className="post"></span></div>
-            <div className="rsvp-bot"><button className="wvoice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => { e.stopPropagation(); editVoiceAt(e.currentTarget); }}><span className="vdot"></span><span data-wvoice></span></button><button className="btn btn-sm fn-word" hidden aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); openNote(e.currentTarget, e.detail === 0); }}><Icon n="file-text" c="icon-sm" /> <span></span></button></div>
+            <div className="rsvp-bot"><button className="wvoice" data-vi="0" title="Rename or recolor this voice" onClick={(e) => { e.stopPropagation(); editVoiceAt(e.currentTarget); }}><span className="vdot"></span><span data-wvoice></span></button><span className="said-k said-word" title={SAID} hidden><SaidLabel /></span><button className="btn btn-sm fn-word" hidden aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); openNote(e.currentTarget, e.detail === 0); }}><Icon n="file-text" c="icon-sm" /> <span></span></button></div>
           </div>
           {left && mode === 'listen' && <button className="btn btn-sm back-now" onClick={() => eng.current?.backToNow()}><Icon n="play" c="icon-sm" /> Back to now</button>}
         </div>

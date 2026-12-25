@@ -1,0 +1,20 @@
+/* What only the audio says (approved mock, owner, 2026-12-25): whole sentences stand on their own behind a dashed edge, in
+   smaller plain letters under a label; a few words inside a sentence of the book get the icon. */
+.said-k { display: flex; align-items: center; gap: var(--space-xs); margin: 0; color: var(--color-text-muted); font: 600 var(--type-caption-size) / var(--type-caption-line) var(--font-family); text-indent: 0; user-select: none; }
+.said-k[hidden] { display: none; }
+.said-i { margin-inline-end: var(--space-xs); color: var(--color-text-muted); vertical-align: -0.1em; user-select: none; }
+.lines .said { margin-block: var(--space-md); }
+.lines .said-k { margin-block-end: var(--space-xs); }
+.lines .said-k + .voice { margin-block-start: 0; }
+.lines :is(.said .txt, .said-in) { font-family: var(--font-family); }
+.lines .said .txt { font-size: 0.85em; }
+.lines .said-in .w { font-style: italic; }
+html:not([data-layout="book"]) .lines .said-k { padding-inline-start: calc(56px + var(--space-lg) + var(--space-md)); }
+html:not([data-layout="book"]) .lines .said .txt { border-left-style: dashed; border-left-color: var(--color-text-muted); }
+html[data-layout="book"] .lines .said { margin-block: 0; padding-inline-start: var(--space-md); border-inline-start: 2px dashed var(--color-text-muted); }
+
+/* One word: a dashed line above and below the word, in place of the two ticks */
+.rsvp-bot { text-align: center; }
+.said-word { justify-content: center; margin-block-start: var(--space-xs); }
+.rsvp:has(.said-word:not([hidden])) .rsvp-word { font-family: var(--font-family); }
+.rsvp:has(.said-word:not([hidden])) .rsvp-word::before, .rsvp:has(.said-word:not([hidden])) .rsvp-word::after { display: block; left: calc(50% - 160px); width: 320px; height: 0; border-left: 0; border-top: 1px dashed var(--color-text-muted); }

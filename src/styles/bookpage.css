@@ -19,7 +19,7 @@
 /* what the audio skips is as dim as the words that are not being read */
 [data-screen="listen"] .bk { color: color-mix(in srgb, var(--color-text) calc(var(--dim) * 100%), var(--color-surface)); }
 /* said in the audio, not in the book: an intro, a word from the reader */
-.bk-said { margin: 1em 0; padding-inline-start: 1em; border-inline-start: 2px solid var(--color-rule); font-family: var(--font-family); font-size: 0.8em; }
+.bk-said { margin: 1em 0; padding-inline-start: 1em; border-inline-start: 2px dashed var(--color-text-muted); font-family: var(--font-family); font-size: 0.8em; }
 /* the page is the book's: words that flip the meaning and guessed timing are not marked on it */
 html[data-guessed="on"] .bk .w.gs { text-decoration: inherit; }
 .bk .mk-at { user-select: none; }

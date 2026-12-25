@@ -7,6 +7,7 @@ import type { BookCss } from '../bookCss';
 import { fitDropCaps } from '../dropCaps';
 import type { Mark } from '../../shared/api';
 import type { LineMarks } from '../domain/marks';
+import { SAID, SaidLabel } from './Lines';
 import { noteName, type Draw, type DrawSection, type Piece } from '../domain/page';
 import { classes, WORD_TAG } from '../domain/pageCss';
 import type { Line, W } from '../domain/shape';
@@ -89,7 +90,7 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
   };
   const draw = (d: Draw, key: number): ReactNode => {
     if (d.k === 'text') return text(d.pieces);
-    if (d.k === 'extra') return <p key={d.id} className="bk-said" title="Said in the audio, not in the book">{extra(d.from, d.to)}</p>;
+    if (d.k === 'extra') return <p key={d.id} className="bk-said" title={SAID}><span className="said-k"><SaidLabel /></span>{extra(d.from, d.to)}</p>;
     const a = d.attrs, props: Record<string, unknown> = { key, ...named(a) };
     // a note's number keeps the book's look, and opens the note as a button does
     if (a.ref !== undefined) {
