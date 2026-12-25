@@ -50,6 +50,21 @@ jobs:
           Get-Content out/errors.txt, out/said.txt
           if (-not (Test-Path out/numbers.json)) { throw "no numbers: it did not draw" }
           Copy-Item $exe out/
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: choco install ffmpeg -y --no-progress | Select-Object -Last 1
+      # the same reader as a web page, on the same screen: neither has a graphics card here, so it is one against the other
+      - name: Against the web reader
+        shell: pwsh
+        run: |
+          $env:FONEMA_BOOKS = "$env:RUNNER_TEMP/books"
+          $env:SIZE = "1000x700"
+          node proto/gpui/sample-book.mjs $env:FONEMA_BOOKS
+          Start-Process cmd -ArgumentList "/c npm run mock" -WindowStyle Hidden
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest http://localhost:1430/ -UseBasicParsing | Out-Null; break } catch { Start-Sleep 1 } }
+          node proto/gpui/compare.mjs "$env:FONEMA_BOOKS/sample" out/fonema-gpui.exe 20 60 out/compare
+        timeout-minutes: 5
       - uses: actions/upload-artifact@v4
         if: always()
         with:

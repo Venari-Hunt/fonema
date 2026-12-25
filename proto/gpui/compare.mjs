@@ -1,6 +1,7 @@
 // The reader as it is (a web page, in Edge: the engine WebView2 has) against the GPUI try-out: the same book, place and window
 // size, playing for the same time. Opens two windows, one after the other, and closes them. Leave the PC alone meanwhile.
-// node proto/gpui/compare.mjs <book folder> <fonema-gpui.exe> [seconds] [at] [out folder]   (needs `npm run mock` with that book)
+// node proto/gpui/compare.mjs <book folder> <fonema-gpui.exe> [seconds] [at] [out folder]   (needs `npm run mock` with that book; SIZE=1000x700 for
+// another window)
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { basename, join } from 'node:path';
 const [dir, exe, secs = '20', at = '60', out = mkdtempSync(join(tmpdir(), 'fonema-gpui-'))] = process.argv.slice(2);
 if (!exe) { console.error('node proto/gpui/compare.mjs <book folder> <fonema-gpui.exe> [seconds] [at] [out folder]'); process.exit(1); }
 mkdirSync(out, { recursive: true });
-const [W, H] = [1280, 800], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const [W, H] = (process.env.SIZE ?? '1280x800').split('x').map(Number), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const q = (v, p) => +(v[Math.floor((v.length - 1) * p)] ?? 0).toFixed(2);
 const stats = (v) => { v.sort((a, b) => a - b); return { n: v.length, median: q(v, 0.5), p95: q(v, 0.95), p99: q(v, 0.99), worst: q(v, 1) }; };
 
@@ -29,6 +30,8 @@ async function web() {
     const send = (method, params) => new Promise((r) => { waits.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
     const run = async (js) => (await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true, userGesture: true })).result.result.value;
     for (let i = 0; i < 60 && !(await run('!!document.querySelector(".ln.cur") && document.querySelector("audio").readyState > 0')); i++) await sleep(300);
+    // a sleeping or locked screen draws nothing, and the numbers would never come
+    if (await run('document.hidden')) throw new Error('The window is hidden: turn the screen on and unlock it.');
     // the text alone, as the try-out has it
     await run(`(async () => { const a = document.querySelector('audio'); a.currentTime = ${at}; await a.play(); document.querySelector('.app').classList.remove('awake'); })()`);
     await sleep(3000);
