@@ -39,7 +39,7 @@ jobs:
           New-ItemProperty "HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Fonts" -Name "Cascadia Mono (TrueType)" -Value CascadiaMono.ttf -Force | Out-Null
           mkdir out | Out-Null
           $exe = "proto/gpui/target/release/fonema-gpui.exe"
-          $p = Start-Process $exe -ArgumentList "proto/gpui/sample/sign-of-the-four-2.json", "--at", "60", "--size", "1000x700", "--bench", "12", "out/numbers.json" -PassThru -RedirectStandardError out/errors.txt -RedirectStandardOutput out/said.txt
+          $p = Start-Process $exe -ArgumentList "proto/gpui/sample/sign-of-the-four-2.json", "--at", "60", "--size", "1000x700", "--bench", "12", "out/numbers.json" -NoNewWindow -PassThru -RedirectStandardError out/errors.txt -RedirectStandardOutput out/said.txt
           Start-Sleep 7
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
