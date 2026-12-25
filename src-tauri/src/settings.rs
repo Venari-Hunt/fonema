@@ -73,10 +73,12 @@ pub fn path(config_dir: &std::path::Path) -> PathBuf {
 }
 
 pub fn load(config_dir: &std::path::Path) -> Settings {
-    let mut s: Settings = std::fs::read_to_string(path(config_dir))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let mut s: Settings = crate::library::read_kept(&path(config_dir)).unwrap_or_else(|e| {
+        // the next change saves over the file: what it holds (where the books are, for one) stays beside it
+        crate::log::line(&format!("settings not read, starting with new ones: {e}"));
+        let _ = std::fs::copy(path(config_dir), config_dir.join("settings.unread.json"));
+        Settings::default()
+    });
     // builds before 2026-12-22 stored the owner's engine path on every PC; one that isn't there means Fonema's own
     if !s.python.is_empty() && !std::path::Path::new(&s.python).exists() {
         s.python.clear();
@@ -108,5 +110,17 @@ mod tests {
         assert_eq!((c.books_dir.as_str(), c.python.as_str(), c.models_dir.as_str()), ("D:/Books", "p", "m"));
         assert_eq!(c.cookies_from, "");
         assert_eq!(c.look, serde_json::json!({}));
+    }
+
+    #[test]
+    fn broken_settings_are_kept_beside_the_new_ones() {
+        let dir = std::env::temp_dir().join(format!("fonema-settings-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(load(&dir).compress_kbps, 24);
+        assert!(!dir.join("settings.unread.json").exists());
+        std::fs::write(path(&dir), r#"{"booksDir":"D:\\Books","#).unwrap();
+        save(&dir, &load(&dir)).unwrap();
+        assert!(std::fs::read_to_string(dir.join("settings.unread.json")).unwrap().contains("Books"));
+        std::fs::remove_dir_all(dir).ok();
     }
 }

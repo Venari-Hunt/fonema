@@ -167,9 +167,17 @@ fn while_held<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T
 /// Reads a file that is about to be changed and written again. Only a missing one counts as empty: one that can't be read, or
 /// isn't whole, is an error, because writing it again from nothing would lose what it holds.
 pub fn read_kept<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+    match text_of(path)? {
+        Some(t) => serde_json::from_str(&t).map_err(|e| format!("Couldn’t read one of this book’s files: {} {e}", path.file_name().unwrap_or_default().to_string_lossy())),
+        None => Ok(T::default()),
+    }
+}
+
+/// What a file holds, once no other program holds it; none when it isn't there.
+pub fn text_of(path: &Path) -> Result<Option<String>, String> {
     match while_held(|| std::fs::read_to_string(path)) {
-        Ok(t) => serde_json::from_str(&t).map_err(|e| format!("Couldn’t read one of this book’s files: {} {e}", path.file_name().unwrap_or_default().to_string_lossy())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }
 }
