@@ -30,8 +30,13 @@ class PlaybackService : MediaSessionService() {
     @Volatile var sleepFades = true
     /** The volume the reader set: a fade goes down from it and back to it. */
     @Volatile var volume = 1f
-    private const val FADE = 10_000L
+    /** The first place written has to be later than this: another device's clock may run ahead (src-tauri/src/place.rs). */
+    @Volatile var after = 0L
+    // the same as on the PC (src/shared/sleep.ts)
+    private const val FADE = 30_000L
     private const val BACK = 30_000L
+    // each writing is one more file for Syncthing to send; a pause writes at once
+    private const val WRITE = 30_000L
 
     /** One writer per file, so a folder kept in step with the PC never has two versions of it (src-tauri/src/place.rs). */
     fun writePlace(ms: Long) {
@@ -39,7 +44,7 @@ class PlaybackService : MediaSessionService() {
       if (path.isEmpty()) return
       try {
         val tmp = File("$path.tmp")
-        tmp.writeText(JSONObject().put("position", ms / 1000.0).put("at", System.currentTimeMillis()).toString())
+        tmp.writeText(JSONObject().put("position", ms / 1000.0).put("at", maxOf(after, System.currentTimeMillis())).toString())
         tmp.renameTo(File(path))
       } catch (_: Exception) {
         // the folder can be gone (a card taken out): the page still has the place
@@ -54,11 +59,9 @@ class PlaybackService : MediaSessionService() {
   private val tick = object : Runnable {
     override fun run() {
       val p = session?.player ?: return
-      if (p.isPlaying) {
-        val now = SystemClock.elapsedRealtime()
-        if (now - written > 10_000) { written = now; writePlace(p.currentPosition) }
-        sleep(p, now)
-      }
+      val now = SystemClock.elapsedRealtime()
+      if (p.isPlaying && now - written > WRITE) { written = now; writePlace(p.currentPosition) }
+      sleep(p, now)
       main.postDelayed(this, 250)
     }
   }
@@ -75,6 +78,8 @@ class PlaybackService : MediaSessionService() {
     }
     val byTime = sleepAt > 0
     sleepAt = 0; sleepAtPlace = -1
+    // it ran out during a pause: there is nothing to stop, and the place stays
+    if (!p.playWhenReady) { p.volume = volume; return }
     p.pause()
     // what was heard while falling asleep is heard again; the end of a chapter stays the end of it
     if (sleepFades && byTime) p.seekTo(maxOf(0, p.currentPosition - BACK))

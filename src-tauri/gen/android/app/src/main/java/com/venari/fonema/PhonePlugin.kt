@@ -29,11 +29,12 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 
-@InvokeArg class LoadArgs { lateinit var path: String; var title = ""; var author = ""; var cover = ""; var position = 0.0; var speed = 1f; var volume = 1f; var placeFile = "" }
+@InvokeArg class LoadArgs { lateinit var path: String; var title = ""; var author = ""; var cover = ""; var position = 0.0; var speed = 1f; var volume = 1f; var placeFile = ""; var after = 0L }
 @InvokeArg class SeekArgs { var to = 0.0 }
 @InvokeArg class RateArgs { var rate = 1f }
 @InvokeArg class VolumeArgs { var volume = 1f }
 @InvokeArg class OnArgs { var on = false }
+@InvokeArg class BrowseArgs { lateinit var url: String }
 /** Times in seconds; -1 = not that way. */
 @InvokeArg class SleepArgs { var after = -1.0; var place = -1.0; var fade = true }
 
@@ -95,6 +96,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       p.volume = a.volume
       p.playWhenReady = false
       p.prepare()
+      PlaybackService.after = a.after
       PlaybackService.placeFile = a.placeFile
       invoke.resolve(state(p))
     }
@@ -175,6 +177,14 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       ActivityCompat.requestPermissions(activity, arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
     }
     invoke.resolve()
+  }
+
+  /** Opens a web page in the browser: https only, as open_link in log.rs. */
+  @Command
+  fun browse(invoke: Invoke) {
+    val url = Uri.parse(invoke.parseArgs(BrowseArgs::class.java).url)
+    if (url.scheme != "https") { invoke.reject("That isn’t a web link."); return }
+    try { activity.startActivity(Intent(Intent.ACTION_VIEW, url)); invoke.resolve() } catch (_: Exception) { invoke.reject("Couldn’t open your browser.") }
   }
 
   override fun load(webView: WebView) {

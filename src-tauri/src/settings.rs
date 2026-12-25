@@ -34,7 +34,8 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
+        // on the phone, the folder other apps see too: Syncthing keeps it in step with the PC's
+        let home = if cfg!(target_os = "android") { "/storage/emulated/0".into() } else { std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into()) };
         Settings {
             books_dir: PathBuf::from(home).join("Fonema").to_string_lossy().into_owned(),
             python: String::new(),
