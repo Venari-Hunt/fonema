@@ -139,7 +139,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     pull();
     const un = on.words((id) => { if (id === book.id) pull(); });
     const unReset = on.wordsReset((id) => { if (id === book.id) { count.current = 0; setRaw([]); setArrived(false); pull(); } });
-    return () => { live = false; un.then((f) => f()); unReset.then((f) => f()); };
+    // the phone hears nothing from the folder: it looks again when you come back to a book whose text was still on its way
+    const late = () => { if (isPhone && !document.hidden && !count.current) pull(); };
+    document.addEventListener('visibilitychange', late);
+    return () => { live = false; un.then((f) => f()); unReset.then((f) => f()); document.removeEventListener('visibilitychange', late); };
   }, [book.id]);
 
   // updates (shared/updates.ts): never install while this plays; before one does, hand over the exact place
@@ -918,7 +921,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
               {pt.k > 0 && mode === 'read' && <button className="btn btn-sm part-nav" onClick={() => toPart(part - 1)}><Icon n="chevron-up" c="icon-sm" /> {T.read.earlier(clock(parts[part - 1].start))}</button>}
               {!bookPart && <h2 className="ch-title">{ch.title}</h2>}
               {empty && !arrived ? <div className="catch start soon" role="status"><Arc /><span><b>{T.read.opening}</b></span></div> : empty && book.status === 'ready' ? (
-                <div className="catch start"><Icon n="circle-alert" /><span><b>{T.read.noWords[0]}</b><small>{T.read.noWords[1]}</small></span></div>
+                <div className="catch start"><Icon n="circle-alert" /><span><b>{none[0]}</b><small>{none[1]}</small></span></div>
               ) : empty ? (
                 <div className="catch start">
                   {book.status === 'failed' ? <Icon n="triangle-alert" /> : <Arc />}

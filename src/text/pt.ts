@@ -418,6 +418,7 @@ export const pt: Text = {
     online: ['Na internet.', ' O Fonema não tem conta nem rastreamento, e nunca envia seus livros. No celular, ele só usa a internet para baixar um dicionário, quando você pede (GitHub). As palavras que você procura ficam neste celular.'],
     dict: (mb) => `Neste celular, ${mb} MB`,
     noAudio: 'O áudio deste livro ainda não está no celular. Quando a pasta estiver igual à do PC, aperte Tocar.',
+    noText: ['O texto ainda não está no celular', 'Ele vem pela pasta que você divide com o PC. Volte aqui quando ela estiver igual à do PC.'],
   },
   // next
 };
