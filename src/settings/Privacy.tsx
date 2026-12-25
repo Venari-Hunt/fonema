@@ -79,6 +79,7 @@ function DeleteDialog(p: { info: DataInfo | null; onClose: () => void; onDeleted
       // a look change still waiting to be saved would come back after the delete
       await flushLook();
       const s = await api.deleteAllData();
+      localStorage.clear(); // folded collections, by name
       patchLook(LOOK_DEFAULTS);
       setAuto(s.autoUpdate);
       p.onDeleted(s);

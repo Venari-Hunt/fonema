@@ -98,11 +98,12 @@ export function TitleBar() {
 export type NavItem = { label: ReactNode; on?: boolean; onClick?: () => void; title?: string };
 
 /** Stark nav: words with a small light, lit on the current one. */
-export const Nav = ({ items, label }: { items: NavItem[]; label: string }) => (
+export const Nav = ({ items, label, after }: { items: NavItem[]; label: string; /** right after the last word */ after?: ReactNode }) => (
   <nav className="s-nav" aria-label={label}>
     {items.map((it, i) => (
       <button key={i} className={(it.on ? 'on' : '') + (typeof it.label === 'string' && it.label.length > 14 ? ' long' : '')} aria-current={it.on ? 'page' : undefined} title={it.title ?? (typeof it.label === 'string' ? it.label : undefined)} onClick={it.onClick}><span className="s-nav-t">{it.label}</span></button>
     ))}
+    {after}
   </nav>
 );
 
@@ -114,10 +115,10 @@ function FullButton() {
 }
 
 /** The Stark top row: logo, nav, whatever the screen puts on the right, and full screen. */
-export const Top = ({ nav, children }: { nav: NavItem[]; children?: ReactNode }) => (
+export const Top = ({ nav, after, children }: { nav: NavItem[]; /** right after the screen's name */ after?: ReactNode; children?: ReactNode }) => (
   <header className="s-top bar">
     <span className="s-logo" aria-hidden="true"><i></i>FONEMA</span>
-    <Nav items={nav} label={T.common.screens} />
+    <Nav items={nav} label={T.common.screens} after={after} />
     <span className="grow"></span>
     {children}
     <FullButton />

@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-25
 
+- Collections: keep the books of a series, an author or a subject together. Right-click a book in the library and pick Put in a collection. Collections stand first in the list and fold with a click; their … button renames or ungroups them. In the reader, the arrow by the title goes to another book of the same collection.
+- Fixed: in a narrow window, the search box of the reader could cover the word Read.
 - Draw on the page: the pen at the top of the reader (or D) lets you write over the text and in its margins with the mouse or a pen, as on paper: underline, ring a word, put a bar beside a passage, scribble a note. The ink belongs to the words, so it goes with them when you change the text size, the layout or the window, and in Read from bed. It has your label colors, an eraser and Undo; click a line to change its color, add a note or remove it. Drawings are listed in the Marks panel, and a switch in Reading look hides them.
 - Fixed: after a jump in a long chapter, the page could stand still a minute or more away from the words being read, and Read mode could open at the wrong place. About one jump in ten did it, most often in Read from bed.
 - Fonema in Portuguese: every screen now comes in Brazilian Portuguese too, messages and errors included. It follows the language of Windows; Settings › Window › Language picks one yourself, and the change shows at once. Only this list of news stays in English.

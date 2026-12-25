@@ -461,6 +461,8 @@ struct BookPatch {
     /// one mark to add or change, and the id of one to remove
     mark: Option<marks::Mark>,
     unmark: Option<String>,
+    /// the collection to keep it in; empty takes it out
+    collection: Option<String>,
     opened: Option<bool>,
     retry: Option<bool>,
 }
@@ -500,6 +502,9 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if let Some(id) = patch.unmark {
             b.marks.retain(|m| m.id != id);
+        }
+        if let Some(v) = patch.collection {
+            b.collection = v.trim().chars().take(60).collect();
         }
         if patch.opened == Some(true) {
             b.opened_at = library::now();

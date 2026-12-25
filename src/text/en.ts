@@ -345,6 +345,10 @@ export const en = {
     labelsSub: 'Give a color your own meaning. Removing a label keeps its marks, without a label.',
     colorOf: (l: string) => `Color of ${l}`, noName: (l: string) => `${l}, no name yet`, nameOf: (l: string) => `Name of ${l}`, remove: (l: string) => `Remove ${l}`,
   },
+  collections: {
+    h: 'Collections', put: 'Put in a collection…', move: 'Move to another collection…', out: (c: string) => `Take out of ${c}`, rename: 'Rename collection', renameIt: 'Rename…', ungroup: 'Ungroup its books',
+    fresh: 'New collection', name: 'Name of the collection', example: 'A series, an author, a subject', more: (c: string) => `More for ${c}`, rest: 'Other books', mates: (c: string) => `More in ${c}`,
+  },
   ink: {
     draw: 'Draw on the page', drawLong: 'Draw on the page with the mouse or a pen (D)', noWord: 'One word has no page to draw on', bar: 'Drawing', tool: 'Tool', pen: 'Pen', eraser: 'Eraser', done: 'Done', undoKey: 'Ctrl Z', doneKey: 'Esc',
   },
