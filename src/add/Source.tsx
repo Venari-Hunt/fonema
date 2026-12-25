@@ -6,7 +6,7 @@ import { initials, span } from '../shared/format';
 import { plain } from '../shared/errors';
 import { Arc, Icon, Segmented } from '../shared/ui';
 import { isYtdlpMissing, useYtdlp } from '../shared/ytdlp';
-import { asLink, asName, episodeBook, pickedAs, showError } from './domain/shows';
+import { asLink, asName, episodeBook, isBook, pickedAs, showError, wholeAs, wholeBook } from './domain/shows';
 import { Episodes, ShowSearch } from './Shows';
 
 const AUDIO = ['mp3', 'm4a', 'm4b', 'aac', 'wav', 'flac', 'ogg', 'opus', 'webm', 'mp4', 'mkv'];
@@ -32,10 +32,18 @@ export function useSource(first = '') {
   const [show, setShow] = useState<Show | null>(null);
   const [find, setFind] = useState('');
   const [picks, setPicks] = useState<Episode[]>([]);
+  /** a book in parts, taken as one book */
+  const [whole, setWhole] = useState(false);
   const lookAgain = useRef<(() => void) | null>(null);
   const name = kind === 'link' ? asName(link) : '';
-  const clear = () => { seq.current++; setBusy(false); setFound(null); setErr(''); setAddFailed(false); setShow(null); setPicks([]); setFind(''); lookAgain.current = null; };
-  const take = (f: Found) => { if (f.show) { setShow(f.show); setFind(f.show.find); } else setFound(f); };
+  const clear = () => { seq.current++; setBusy(false); setFound(null); setErr(''); setAddFailed(false); setShow(null); setWhole(false); setPicks([]); setFind(''); lookAgain.current = null; };
+  const takeWhole = (s: Show) => { setPicks([]); setFind(''); setWhole(true); setFound(wholeAs(s)); };
+  const take = (f: Found) => {
+    if (!f.show) { setFound(f); return; }
+    setShow(f.show);
+    setFind(f.show.find);
+    if (isBook(f.show) && !f.show.find) takeWhole(f.show);
+  };
 
   // some sites take a while to answer: say so instead of looking stuck
   const [slow, setSlow] = useState(false);
@@ -85,7 +93,7 @@ export function useSource(first = '') {
     setPicks(inOrder);
     setFound(pickedAs(show, inOrder));
   };
-  const unfold = () => { setFound(null); setErr(''); setAddFailed(false); };
+  const unfold = () => { setFound(null); setWhole(false); setErr(''); setAddFailed(false); };
   const closeShow = () => clear();
 
   const takeFile = (path: string) => {
@@ -137,6 +145,10 @@ export function useSource(first = '') {
     // one that couldn't be added stops the rest; Try again goes on with the ones still ticked
     let left = picks;
     try {
+      if (show && whole) {
+        await api.addBook({ ...wholeBook(show), textFile: text, ...how });
+        return true;
+      }
       if (show) {
         for (const e of picks) {
           await api.addBook({ ...episodeBook(show, e), textFile: picks.length === 1 ? text : '', ...how });
@@ -164,7 +176,7 @@ export function useSource(first = '') {
   /** a podcast is being looked for by its name: there is no audio yet to set anything for */
   const searching = !!name && !show;
   return { kind, pick, link, setLink, file, found, err, why, addFailed, busy, slow, text, setText, pickAudio, pickText, pickInstead, again, add,
-    name, hits, findShows, openShow, closeShow, show, find, setFind, picks, tick, takePicks, unfold, picking, searching };
+    name, hits, findShows, openShow, closeShow, show, find, setFind, picks, tick, takePicks, whole, takeWhole, unfold, picking, searching };
 }
 export type Source = ReturnType<typeof useSource>;
 

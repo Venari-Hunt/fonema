@@ -27,11 +27,19 @@ export const epDate = (raw: string) => {
 export const isBook = (s: Show) => s.serial && s.episodes.every((e) => !e.date);
 export const partWord = (s: Show, n: number) => `${isBook(s) ? 'part' : 'episode'}${n === 1 ? '' : 's'}`;
 
+/** A book's own title and author, from LibriVox's "Count of Monte Cristo, The by Alexandre Dumas (1802 - 1870)". */
+export const bookName = (s: Show) => {
+  const m = isBook(s) && s.author === 'LibriVox' ? /^(.+)\s+by\s+(.+)$/.exec(s.title) : null;
+  const title = (m?.[1] ?? s.title).trim();
+  const late = m && /^(.+), (The|An?)$/.exec(title);
+  return { title: late ? `${late[2]} ${late[1]}` : title, author: m ? m[2].replace(/\s*\((?:[^()]*\d[^()]*|[^()\p{L}]*)\)$/u, '').trim() : '' };
+};
+
 /** "NPR · 355 episodes, newest first" */
 export const showLine = (s: Show) => {
   const n = s.episodes.length;
   const order = n < 2 ? '' : isBook(s) ? ', in book order' : s.serial ? ', first one first' : newestFirst(s) ? ', newest first' : '';
-  return [s.author, `${n.toLocaleString('en')} ${partWord(s, n)}${order}`].filter(Boolean).join(' · ');
+  return [bookName(s).author, s.author, `${n.toLocaleString('en')} ${partWord(s, n)}${order}`].filter(Boolean).join(' · ');
 };
 const newestFirst = (s: Show) => +new Date(s.episodes[0].date) >= +new Date(s.episodes[s.episodes.length - 1].date);
 
@@ -60,7 +68,24 @@ export const pickedLine = (s: Show, picks: Episode[]) => {
 export const episodeBook = (s: Show, e: Episode): Pick<NewBook, 'source' | 'title' | 'author' | 'site' | 'duration' | 'chapters' | 'ext' | 'art'> =>
   ({ source: e.url, title: e.title, author: s.title, site: 'Podcast', duration: e.duration, chapters: [], ext: e.ext, art: e.art });
 
-export const sources = (books: Book[]) => new Set(books.map((b) => b.source));
+/** All parts as one book, a chapter each. A book of one part is a plain audio file. */
+export const wholeBook = (s: Show): Pick<NewBook, 'source' | 'title' | 'author' | 'site' | 'duration' | 'chapters' | 'ext' | 'art' | 'parts'> => {
+  const { title, author } = bookName(s);
+  const all = { title, author: author || s.author, site: s.author || 'Podcast', duration: total(s.episodes), art: s.art };
+  if (s.episodes.length === 1) return { ...all, source: s.episodes[0].url, ext: s.episodes[0].ext, chapters: [] };
+  let start = 0;
+  // until the parts are here, by the lengths the feed tells (jobs.rs then puts the exact ones)
+  const chapters = s.episodes.every((e) => e.duration) ? s.episodes.map((e) => { const c = { title: e.title, start }; start += e.duration; return c; }) : [];
+  return { ...all, source: s.url, chapters, parts: s.episodes.map(({ title, url, ext, duration }) => ({ title, url, ext, duration })) };
+};
+export const wholeAs = (s: Show): Found => { const { title, author, site, duration, chapters } = wholeBook(s); return { title, author, site, duration, chapters, show: null }; };
+export const wholeLine = (s: Show) => {
+  const n = s.episodes.length;
+  return [wholeAs(s).author, total(s.episodes) ? span(total(s.episodes)) : '', n > 1 ? `${n} chapters` : ''].filter(Boolean).join(' · ');
+};
+
+/** What the library has: each book's address, and those of its parts. */
+export const sources = (books: Book[]) => new Set(books.flatMap((b) => [b.source, ...(b.parts ?? []).map((p) => p.url)]));
 
 const TITLES: [string, string][] = [
   ['The list this show publishes', 'Couldn’t read the show’s episodes'],

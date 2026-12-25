@@ -35,6 +35,8 @@ pub struct Episode {
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Show {
+    /// the feed's address
+    pub url: String,
     pub title: String,
     pub author: String,
     pub art: String,
@@ -126,7 +128,7 @@ pub fn show(url: &str) -> Result<Option<Show>, String> {
         if !g.whole {
             return Err(if g.body.len() > MAX_FEED { BROKEN.into() } else { no_answer_words(&g.raw) });
         }
-        let s = read(&crate::align::decode_text(&g.body));
+        let s = Show { url: url.trim().into(), ..read(&crate::align::decode_text(&g.body)) };
         return if s.episodes.is_empty() { Err(BROKEN.into()) } else { Ok(Some(s)) };
     }
     // a site may refuse curl and still work with yt-dlp, so only an address that says "feed" ends here
@@ -214,7 +216,7 @@ fn read(xml: &str) -> Show {
         both.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
         episodes = both.into_iter().map(|x| x.1).collect();
     }
-    Show { title, author: text(channel, "author"), art, serial, find: String::new(), episodes }
+    Show { url: String::new(), title, author: text(channel, "author"), art, serial, find: String::new(), episodes }
 }
 
 /// The show's number and, when the link is to one, the episode's, in an Apple Podcasts link.

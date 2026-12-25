@@ -44,10 +44,14 @@ fn probe(path: &Path) -> Option<(String, u64, f64)> {
     Some((codec, num(&v["format"]["bit_rate"]) as u64, num(&v["format"]["duration"])))
 }
 
-/// Old audio files a swap could not delete (the reader still had them open): gone at the next start.
+/// Old audio files a swap could not delete (the reader still had them open), and the parts of a book that was put together
+/// right before Fonema closed: gone at the next start.
 pub fn clean_leftovers(books: &Path) {
     for b in library::list_books(books) {
         let dir = library::book_dir(books, &b.id);
+        if !b.parts.is_empty() && !b.audio.is_empty() {
+            crate::parts::clean(&dir);
+        }
         let Ok(rd) = std::fs::read_dir(&dir) else { continue };
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
