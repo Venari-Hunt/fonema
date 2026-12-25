@@ -286,7 +286,7 @@ export const pt: Text = {
   read: {
     thisChapter: 'este capítulo', theBook: 'o livro', chapter: (n) => `Capítulo ${n}`, partOf: (k, n) => `parte ${k} de ${n}`, wholeBook: 'O livro',
     listen: 'Ouvir', read: 'Ler', mode: 'Modo',
-    atMark: (at) => `Na sua marca, ${at}`, wereAt: (at) => `Você estava em ${at}.`, wereAtPage: (p) => `Você estava na página ${p}.`,
+    atMark: (at) => `Na sua marca, ${at}`, wereAt: (at) => `Você estava em ${at}.`, from: { pc: (at) => `Onde você estava no PC, ${at}`, phone: (at) => `Onde você estava no celular, ${at}` }, wereAtPage: (p) => `Você estava na página ${p}.`,
     atPage: (p) => `Na página ${p}`, noPage: (p) => `A página ${p} não está no áudio. `,
     bed: 'Ler na cama', bedLong: 'Ler na cama: texto grande, liga e desliga (B)', bedShort: 'Cama',
     fromText: (name) => `${name} vem do texto do livro (“disse ${name}”). Desligue os personagens em Configurações › Brilho.`,

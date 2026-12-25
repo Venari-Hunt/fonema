@@ -32,7 +32,8 @@ import { cast, mainVoice } from './domain/characters';
 const CHAR_COLORS = ['violet', 'teal', 'warning', 'positive', 'negative', 'accent', 'info'];
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { setPlaying as tellPlaying, setReader, type ReaderPlace } from '../shared/updates';
-import { setSleepPlayer, useSleep } from '../shared/sleep';
+import { isPhone, PhoneSound, type Sound } from '../shared/phone';
+import { phoneSleeping, setSleepPlayer, useSleep } from '../shared/sleep';
 import { SleepPanel, leftText } from './components/SleepPanel';
 import { SleepWarning } from './components/SleepWarning';
 import { StillThere } from './components/StillThere';
@@ -74,7 +75,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const [left, setLeft] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(resume?.speed ?? 1);
-  const [vol, setVol] = useState(resume?.vol ?? 70);
+  const [vol, setVol] = useState(resume?.vol ?? (isPhone ? 100 : 70));
   const [savedAgo, setSavedAgo] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState(0);
@@ -101,7 +102,12 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
 
   const appRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
-  const audioRef = useRef<HTMLAudioElement>(null);
+  // on the phone a service plays (shared/phone.ts), on the PC the <audio> below
+  const [far] = useState(() => (isPhone ? new PhoneSound() : null));
+  const audioRef = useRef<Sound | null>(far);
+  const audioTag = useCallback((el: HTMLAudioElement | null) => { audioRef.current = el; }, []);
+  /** the place as it was last read or written: an unmoved one is not written again, or it would beat a newer one from the phone */
+  const savedAt = useRef(-1);
   const eng = useRef<Engine | null>(null);
   const placed = useRef('');
   const count = useRef(0);
@@ -143,7 +149,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
         // the audio's own time only once it has jumped to the saved place; before that the book's saved place stands
         const ok = placed.current === book.id;
         const position = ok ? audio.currentTime : book.position || book.startAt;
-        if (ok) await api.updateBook(book.id, { position });
+        if (ok && Math.abs(position - savedAt.current) > 0.05) await api.updateBook(book.id, { position });
         return { book: book.id, position, playing: wasPlaying, ...handNow.current };
       },
       resume: () => { audioRef.current?.play().catch(() => {}); },
@@ -178,8 +184,17 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   // book.audio changes when Smaller audio swaps the file (compress.rs): the open reader moves to it at the same second
   useEffect(() => {
     if (!hasAudio) return;
+    if (far) {
+      let live = true;
+      Promise.all([api.audioPath(book.id), api.playerFile(book.id)]).then(([path, [placeFile, after]]) => {
+        if (!live) return;
+        const position = placed.current === book.id ? far.currentTime : at ?? (book.position || book.startAt);
+        return far.load({ path, title: book.title, author: book.author || book.site, cover: book.cover ? `${booksDir}/${book.id}/${book.cover}` : '', position, speed, volume: vol / 100, placeFile, after }).then(() => { if (live) setSrc(path); });
+      }).catch((e) => { if (live) setNote(plain(e).text); });
+      return () => { live = false; };
+    }
     api.audioUrl(book.id).then((url) => {
-      const a = audioRef.current;
+      const a = audioRef.current as HTMLAudioElement | null;
       if (a && a.currentSrc && placed.current === book.id && !a.currentSrc.endsWith(encodeURI(book.audio))) {
         const t = a.currentTime, play = !a.paused;
         a.addEventListener('loadedmetadata', () => { a.currentTime = t; if (play) a.play().catch(() => {}); }, { once: true });
@@ -322,7 +337,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     e.onPlaying = setPlaying;
     e.onPage = setHeardPage;
     // never before the audio has jumped to the saved place: an audio that has not loaded reads 0 and would wipe it
-    e.onSave = (t) => { if (placed.current !== book.id) return; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
+    e.saves = !far;
+    e.onSave = (t) => { if (placed.current !== book.id || Math.abs(t - savedAt.current) < 0.05) return; savedAt.current = t; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
     eng.current = e;
     return () => { e.onSave(audio.currentTime); e.destroy(); eng.current = null; };
   }, [book.id]);
@@ -363,7 +379,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     if (!audio || !src || started.current === book.id) return;
     const was = book.position || book.startAt;
     const go = () => {
-      audio.currentTime = at ?? was; placed.current = book.id; eng.current?.paint(true);
+      const to = at ?? was;
+      // the phone's player opened there already
+      if (Math.abs(audio.currentTime - to) > 0.05) audio.currentTime = to;
+      savedAt.current = was; placed.current = book.id; eng.current?.paint(true);
       if (autoplay) audio.play().catch(() => {});
       // going to a mark moves the place: the way back is one click
       if (at !== undefined && Math.abs(was - at) > AHEAD) marksNow.current.say({ title: T.read.atMark(clock(at)), sub: T.read.wereAt(clock(was)), back: () => eng.current?.seek(was) });
@@ -371,6 +390,33 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     started.current = book.id;
     if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
   }, [src, book.id, book.position, book.startAt]);
+
+  // the phone's player: gone with the reader, and its sleep timer goes on without this page
+  useEffect(() => {
+    if (!far) return;
+    far.onSleeping = phoneSleeping;
+    return () => far.close();
+  }, [far]);
+
+  // the other device went on in this book meanwhile (docs/phone.md): coming back to a paused reader goes there, one click back
+  const elsewhere = useRef(() => {});
+  elsewhere.current = () => {
+    const a = audioRef.current;
+    if (!a?.paused || placed.current !== book.id || modeNow.current !== 'listen') return;
+    api.placeElsewhere(book.id).then((p) => {
+      const was = a.currentTime;
+      if (!p || !a.paused || Math.abs(p.position - was) < AHEAD) return;
+      savedAt.current = p.position;
+      jumpNow.current(p.position);
+      marksNow.current.say({ title: T.read.from[p.device](clock(p.position)), sub: T.read.wereAt(clock(was)), back: () => jumpNow.current(was) });
+    }).catch(() => {});
+  };
+  useEffect(() => {
+    const back = () => { if (!document.hidden) elsewhere.current(); };
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => { window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); };
+  }, []);
 
   useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = speed; }, [speed]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = vol / 100; }, [vol]);
@@ -898,7 +944,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       {syncAt && <SyncPanel bookId={book.id} words={shaped.words} a={syncAt.a} b={syncAt.b} x={syncAt.x} y={syncAt.y} audio={audioRef.current} glowTime={() => eng.current?.gt ?? 0} onClose={() => setSyncAt(null)} />}
       <SleepWarning />
       <StillThere />
-      <audio ref={audioRef} src={src || undefined} preload="auto" />
+      {!far && <audio ref={audioTag} src={src || undefined} preload="auto" />}
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label={T.read.reader} />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
       {mk.layer}

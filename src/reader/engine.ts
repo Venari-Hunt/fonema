@@ -1,5 +1,6 @@
 import { clock, hms } from '../shared/format';
 import { getLook } from '../shared/look';
+import type { Sound } from '../shared/phone';
 import { noteName } from './domain/page';
 import { orp, wordAt, type Line, type W } from './domain/shape';
 import { T } from '../text';
@@ -78,6 +79,8 @@ export class Engine {
   }
   sleepT: ReturnType<typeof setTimeout> | undefined;
   saveT = 0;
+  /** the phone's player writes the place down itself while it plays (PlaybackService.kt) */
+  saves = true;
   duration = 0;
   readyTo = 0;
   /** word ranges whose timing the book text match guessed (start, end exclusive), marked on bind */
@@ -99,7 +102,7 @@ export class Engine {
   private pageNow = '';
   private off: (() => void)[] = [];
 
-  constructor(public app: HTMLElement, public page: HTMLElement, public audio: HTMLAudioElement) {
+  constructor(public app: HTMLElement, public page: HTMLElement, public audio: Sound) {
     const on = <K extends keyof HTMLElementEventMap>(el: EventTarget, ev: K | string, f: (e: Event) => void, opt?: AddEventListenerOptions) => {
       el.addEventListener(ev, f, opt);
       this.off.push(() => el.removeEventListener(ev, f));
@@ -173,7 +176,7 @@ export class Engine {
     const step = () => {
       this.paint(false);
       if (!this.audio.paused) {
-        if (performance.now() - this.saveT > 5000) { this.saveT = performance.now(); this.onSave(this.t); }
+        if (this.saves && performance.now() - this.saveT > 5000) { this.saveT = performance.now(); this.onSave(this.t); }
         this.raf = requestAnimationFrame(step);
       }
     };

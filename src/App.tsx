@@ -108,8 +108,8 @@ function Screens() {
   /** `at` = a mark's time, from the library's find box; else the book's own place */
   const open = (id: string, play = false, at?: number) => {
     setAutoplay(play);
-    api.updateBook(id, { opened: true });
-    setScreen({ s: 'reader', id, at });
+    // the reader starts from what this gives back: the place may be newer than the list, from the other device
+    api.updateBook(id, { opened: true }).then((b) => setBooks((all) => all.map((x) => (x.id === id ? b : x))), () => {}).then(() => setScreen({ s: 'reader', id, at }));
   };
   const onFirstOpen = useCallback(() => setFirst(true), []);
   // the library row carries it from here, so a toast never comes back stale

@@ -287,7 +287,7 @@ export const en = {
   read: {
     thisChapter: 'this chapter', theBook: 'the book', chapter: (n: number) => `Chapter ${n}`, partOf: (k: number, n: number) => `part ${k} of ${n}`, wholeBook: 'The book',
     listen: 'Listen', read: 'Read', mode: 'Mode',
-    atMark: (at: string) => `At your mark, ${at}`, wereAt: (at: string) => `You were at ${at}.`, wereAtPage: (p: string) => `You were at page ${p}.`,
+    atMark: (at: string) => `At your mark, ${at}`, wereAt: (at: string) => `You were at ${at}.`, from: { pc: (at: string) => `Where you were on the PC, ${at}`, phone: (at: string) => `Where you were on the phone, ${at}` }, wereAtPage: (p: string) => `You were at page ${p}.`,
     atPage: (p: string) => `At page ${p}`, noPage: (p: string) => `Page ${p} isn’t in the audio. `,
     bed: 'Read from bed', bedLong: 'Read from bed: big text, on and off (B)', bedShort: 'Bed',
     fromText: (name: string) => `${name} comes from the book text (“said ${name}”). Turn characters off in Settings › Glow.`,

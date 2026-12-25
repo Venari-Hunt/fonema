@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
+import { isPhone, phone, type Sound } from './phone';
 
 /**
  * Sleep timer (owner, 2026-12-22: "copy/be inspired by the way it works on Noctívago"). Runs on the clock like
  * Noctívago's (a pause doesn't stop it), or to the end of the chapter on the audio. At the end: pause, then the screen off,
  * the PC to sleep or shut down; the last two first warn for 30 s. With Fade out, the voice gets quieter over the last
  * 30 s and the place goes back 30 s, to a little before you drifted off.
+ * On the phone the player's service does all of it (PlaybackService.kt), since this page sleeps with the screen; here only
+ * the time left is counted, and `phoneSleeping` tells when it is over.
  */
 export type SleepAct = 'pause' | 'screen' | 'sleep' | 'shutdown';
 export type SleepState = {
@@ -34,7 +37,7 @@ const subs = new Set<() => void>();
 const put = (p: Partial<SleepState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
 
 /** The open reader's audio; the timer acts on it. */
-type Player = { audio: HTMLAudioElement; volume: () => number };
+type Player = { audio: Sound; volume: () => number };
 let player: Player | null = null;
 let tickT: ReturnType<typeof setInterval> | undefined;
 let warnT: ReturnType<typeof setTimeout> | undefined;
@@ -53,6 +56,7 @@ function leftNow() {
 function tick() {
   if (!st.running) return;
   const left = leftNow();
+  if (isPhone) { put({ left: Math.max(0, left), fading: st.fade && left <= FADE_MS }); return; }
   const a = player?.audio;
   if (st.fade && a && left <= FADE_MS && left > 0) {
     a.volume = Math.max(0, player!.volume() * (left / FADE_MS));
@@ -83,6 +87,20 @@ function finish() {
   }
 }
 
+/** Gives the timer to the phone's player, as it stands now. */
+function tellPhone() {
+  if (!isPhone) return;
+  asked = Date.now();
+  phone.sleep(st.running ? (st.endsAt !== null ? { after: Math.max(0, st.endsAt - Date.now()) / 1000, fade: st.fade } : { place: st.chapterAt ?? 0, fade: st.fade }) : null).catch(() => {});
+}
+let asked = 0;
+/** What the phone's player says of its timer; an answer from just before it was asked doesn't count. */
+export function phoneSleeping(on: boolean) {
+  if (on || !st.running || Date.now() - asked < 1500) return;
+  clearInterval(tickT);
+  put({ running: false, fading: false, left: 0, endsAt: null, chapterAt: null });
+}
+
 /** The warning's "Now". */
 export function goNow() {
   clearTimeout(warnT);
@@ -109,6 +127,7 @@ export function startSleep(minutes: number | 'chapter', act: SleepAct, fade: boo
     put({ running: true, endsAt: Date.now() + ms, chapterAt: null, total: ms, left: ms, act, fade, fading: false, warnUntil: null });
   }
   tickT = setInterval(tick, 250);
+  tellPhone();
 }
 
 /** Add 15 min: in chapter mode it turns into a clock timer from what is left. */
@@ -117,12 +136,15 @@ export function addSleep(minutes = 15) {
   const left = Math.max(0, leftNow()) + minutes * 60000;
   restoreVolume();
   put({ endsAt: Date.now() + left, chapterAt: null, total: Math.max(st.total, left), left, fading: false });
+  tellPhone();
 }
 
 export function cancelSleep() {
   clearInterval(tickT);
   restoreVolume();
+  const was = st.running;
   put({ running: false, fading: false, endsAt: null, chapterAt: null, left: 0 });
+  if (was) tellPhone();
 }
 
 export const getSleep = () => st;

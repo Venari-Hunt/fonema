@@ -11,7 +11,7 @@ export type Sound = {
   currentTime: number; playbackRate: number; volume: number;
   readonly paused: boolean; readonly readyState: number;
   play(): Promise<void>; pause(): void;
-} & Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+} & EventTarget;
 
 export type PhoneState = { position: number; duration: number; playing: boolean; moving: boolean; ready: boolean; ended: boolean; speed: number; sleeping: boolean; jumped?: boolean; error?: string };
 export type PhoneLoad = { path: string; title: string; author: string; cover: string; position: number; speed: number; volume: number; placeFile: string; after: number };

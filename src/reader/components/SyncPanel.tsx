@@ -3,6 +3,7 @@ import { api } from '../../shared/api';
 import { clock, dec } from '../../shared/format';
 import { plain } from '../../shared/errors';
 import { useReturnFocus } from '../../shared/focus';
+import type { Sound } from '../../shared/phone';
 import { Icon, Segmented } from '../../shared/ui';
 import type { W } from '../domain/shape';
 import { T } from '../../text';
@@ -15,7 +16,7 @@ type Props = {
   b: number;
   x: number;
   y: number;
-  audio: HTMLAudioElement | null;
+  audio: Sound | null;
   /** where the glow is (audio time minus Glow timing): what a tap means */
   glowTime: () => number;
   onClose: () => void;
