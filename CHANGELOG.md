@@ -7,6 +7,8 @@ Newest first.
 - Fixed: while a long book opened, the page said “Getting the first minutes ready” although it was finished. An audio with no words in it says so now.
 - Fixed: a book's folder copied by hand counted as the first book, so removing or changing the copy did it to the original. The copy is a book of its own now.
 - Settings that can't be read at start are waited for, and kept beside the new ones (`settings.unread.json`) instead of being saved over.
+- Fixed: old Windows text files keep their curly quotes, dashes and “…”, and text files saved as Unicode (UTF-16) can be read.
+- Fixed: “Still listening?” also takes an answer in its last seconds, while the voice fades; it paused and went back all the same.
 - Fixed: the speed stays when a book's audio file is replaced by a smaller one (it showed 1.25× and played at 1×).
 - Fixed: in Read mode, picking one chapter after another moves your place along.
 - Fixed: back from Settings, a book plays on only if it was playing; and one that waits for its whole text no longer starts by itself.
