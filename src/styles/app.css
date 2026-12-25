@@ -37,6 +37,8 @@ html[data-layout="book"] .lines .txt { display: inline; padding: 0; border: 0; }
 /* states before the text exists */
 .catch.start { margin-left: 72px; color: var(--color-text-muted); }
 .catch.start .arc { flex: none; margin-top: 4px; }
+/* most books open sooner than this can be read */
+.catch.soon { animation: scrim-in 150ms 300ms both; }
 .catch[hidden] { display: none; }
 
 /* find and bookmarks: the Reading look popover's shell */

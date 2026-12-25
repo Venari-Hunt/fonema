@@ -301,6 +301,7 @@ export const pt: Text = {
     getting: 'Pegando o áudio', whole: 'Transcrevendo o livro inteiro', first: 'Preparando os primeiros minutos',
     gettingSub: (pct) => `${pct}% baixado. A transcrição começa logo depois.`, wholeSub: (pct, left) => `${pct}% feito · faltam cerca de ${left}. Abre quando o livro inteiro estiver pronto.`,
     firstSub: 'O texto aparece em cerca de um minuto; o resto continua em segundo plano.',
+    opening: 'Abrindo o livro', noWords: ['Sem texto aqui', 'O Fonema não ouviu nenhuma palavra neste áudio. Você ainda pode ouvi-lo.'],
     catching: 'O texto está alcançando a voz', catchingSub: (sec, at) => `O áudio continua; as próximas linhas chegam em cerca de ${sec} s. Sua GPU está em ${at}.`, chapterIn: (n) => `capítulo ${n}`,
     goesOn: (what, left) => `${what} continua · ${left}`,
     notYet: (at) => `Este capítulo ainda não foi transcrito · começa em ${at}`,
