@@ -281,7 +281,8 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
   .stark .s-find-book { width: clamp(144px, 100vw - 880px, 200px); }
   .stark .s-lib { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; }
 }
-@media (max-width: 1060px) { .stark .s-find-book kbd { display: none; } }
+/* the book's title needs the room of the name beside the logo */
+@media (max-width: 1060px) { .stark .s-find-book kbd { display: none; } .s-reader .s-logo { font-size: 0; gap: 0; } }
 @media (max-width: 900px) { .stark .s-player .s-r .vol { display: none; } }
 /* The hero measures itself, not the window: the readouts (Heard, Left, Voices, Matched) need ~580px plus 200px beside the
    cover. A window breakpoint missed widths like 1106px, where the cover sat on Voices and Matched. */

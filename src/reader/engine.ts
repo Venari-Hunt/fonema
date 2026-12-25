@@ -94,6 +94,8 @@ export class Engine {
   /** the printed page a word is on, and who to tell when the spoken word reaches another one */
   pageOf: (i: number) => string = () => '';
   onPage: (name: string) => void = () => {};
+  /** tells the word reached, for the other edition beside the text */
+  onWord: (i: number) => void = () => {};
   private pageNow = '';
   private off: (() => void)[] = [];
 
@@ -243,6 +245,7 @@ export class Engine {
         if (jump) this.settle(li);
       }
       this.showWord(i);
+      this.onWord(i);
       const page = this.pageOf(i);
       if (page !== this.pageNow) { this.pageNow = page; this.onPage(page); }
     }

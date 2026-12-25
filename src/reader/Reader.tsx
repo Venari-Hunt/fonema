@@ -4,7 +4,7 @@ import { api, fileUrl, on, type Book, type Now, type RawWord } from '../shared/a
 import { clock, dec, hms, span, speedOf, textMatch, voiceName } from '../shared/format';
 import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
-import { bedPatch, getLook, patchLook, setLook, sizeKey, stepSize, useLook } from '../shared/look';
+import { bedPatch, getLook, isBig, patchLook, setLook, sizeKey, stepSize, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { draw, Engine, settle, topIn } from './engine';
 import { audioOnly, shape, type Shaped } from './domain/shape';
@@ -16,6 +16,7 @@ import { drawPart, heardOf, pageAt, type Doc } from './domain/page';
 import { BookPage } from './components/BookPage';
 import { Lines, SaidLabel } from './components/Lines';
 import { MarksPanel } from './components/MarksPanel';
+import { EditionPanel } from './components/EditionPanel';
 import type { End } from './domain/links';
 import { PageNo } from './components/PageNo';
 import { NotePop, type OpenNote } from './components/NotePop';
@@ -248,6 +249,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   };
 
   const mk = useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page: pageRef, eng, play: (t) => listenFrom(t), books, openEnd: (to) => openEnd(to), meaning: (from, to) => meaningAt(from, to) });
+
+  // the other edition: open wherever a book has one, once opened; asked for on a book without, it says how to add one
+  const [edAsked, setEdAsked] = useState(false), edOn = !isBig(look) && (edAsked || (look.edition && !!book.edition)) && !mk.panel;
+  const openEdition = (on: boolean) => { setPop(''); setEdAsked(on); setLook('edition', on); if (on) mk.setPanel(null); };
+  const edTell = useRef<((word: number) => void) | null>(null), edPlace = useRef(-1);
+  const edFollow = useCallback((tell: (word: number) => void) => { edTell.current = tell; tell(modeNow.current === 'read' ? edPlace.current : eng.current?.cur ?? -1); return () => { edTell.current = null; }; }, []);
+  useEffect(() => { const e = eng.current; if (e) e.onWord = (i) => { if (modeNow.current === 'listen') edTell.current?.(i); }; });
 
   // the printed book's pages; none without an EPUB, or when the words changed since the match
   const prints = guessed?.pages?.length && guessed.n === raw.length ? guessed.pages : undefined;
@@ -487,6 +495,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((x) => x + 1), 5000); return () => clearInterval(i); }, []);
 
+  useEffect(() => { edPlace.current = shaped.lines[place]?.from ?? -1; if (mode === 'read') edTell.current?.(edPlace.current); else edTell.current?.(eng.current?.cur ?? -1); }, [place, mode, shaped]);
+
   // read mode: your place is the line at the top of the view
   const onScroll = () => {
     if (mode !== 'read' || !pageRef.current) return;
@@ -520,6 +530,24 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     if (mode === 'listen') eng.current?.paint(true);
     else if (shaped.lines[place]) placeAt(shaped.lines[place].t0);
   }, [px]); // eslint-disable-line react-hooks/exhaustive-deps
+  // so does another window size, full screen, or the other edition opening beside the text
+  const keep = useRef(() => {});
+  keep.current = () => { if (mode === 'listen') eng.current?.paint(true); else if (readPlaced.current && shaped.lines[place]) placeAt(shaped.lines[place].t0); };
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    let was = `${page.clientWidth} ${page.clientHeight}`, t = 0, back: (() => void) | null = null;
+    const ro = new ResizeObserver(() => {
+      const now = `${page.clientWidth} ${page.clientHeight}`;
+      if (now === was || !page.clientHeight) return;
+      was = now;
+      back ??= keep.current; // the place before the lines moved
+      clearTimeout(t);
+      t = window.setTimeout(() => { back?.(); back = null; }, 60);
+    });
+    ro.observe(page);
+    return () => { clearTimeout(t); ro.disconnect(); };
+  }, [book.id]);
   // entering Read: the page opens where you were, the place you read to if it is ahead of the audio, else what was heard
   useEffect(() => {
     if (mode !== 'read' || readPlaced.current || !shaped.lines.length || (wantsPage && doc === undefined)) return;
@@ -756,6 +784,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
 
   useEffect(() => { if (!book.firstOpened && book.voices.length && raw.length && !waitingAll) onFirstOpen(); }, [book.firstOpened, book.voices.length, raw.length, waitingAll, onFirstOpen]);
 
+  const edPart: [number, number] = lineFrom >= 0 && lineTo > lineFrom ? [shaped.lines[lineFrom].from, shaped.lines[lineTo - 1].to] : [0, 0];
+
   return (
     <div className="app stark s-reader" data-screen={mode} ref={appRef} onContextMenu={contextMenu} style={{ '--book': color, ...mk.vars } as React.CSSProperties}>
       <TitleBar />
@@ -789,6 +819,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
             {pop === 'look' && <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} reading={mode === 'read'} onClose={closePop} />}
           </div>
           <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.ink.draw} title={mk.canDraw ? T.ink.drawLong : T.ink.noWord} aria-pressed={mk.drawing} disabled={!mk.canDraw} onClick={() => { setPop(''); mk.togglePen(); }}><Icon n="pen" /></button>
+          <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.editions.h} title={isBig(look) ? T.editions.bed : T.editions.h} aria-pressed={edOn} disabled={isBig(look)} onClick={() => openEdition(!edOn)}><Icon n="columns" /></button>
           <div className="look-wrap">
             <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.marks.h} title={T.marks.h} aria-expanded={!!mk.panel} onClick={() => { setPop(''); mk.setPanel(mk.panel ? null : { labels: false }); }}><Icon n="bookmark" /></button>
           </div>
@@ -856,6 +887,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
             </div>
           )}
         </aside>
+        {edOn && <EditionPanel key={book.id} book={book} raw={raw} paras={guessed?.n === raw.length ? guessed.paras : undefined} part={edPart} page={pageRef} follow={edFollow} at={mode === 'read' ? 0.3 : 0.5} onGo={(i) => { const w = shaped.words[i]; if (w) jump(w.t); }} onClose={() => openEdition(false)} />}
         {mk.panel && (
           <MarksPanel marks={mk.marks} linksOf={mk.linksOf} onOpen={openEnd} sections={sections} labels={mk.panel.labels} fresh={mk.panel.fresh}
             onLabels={(labels) => mk.setPanel({ labels })} onGo={(m) => jump(mk.timeOf(m))} onEdit={(m, at) => mk.edit(m.id, false, at)}

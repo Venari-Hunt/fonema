@@ -6,6 +6,7 @@ mod compress;
 mod data;
 mod dictionary;
 mod direct;
+mod editions;
 mod epub;
 mod feed;
 mod jobs;
@@ -724,6 +725,11 @@ pub fn run() {
             dictionary::get_dictionary,
             dictionary::drop_dictionary,
             dictionary::look_up,
+            editions::set_edition,
+            editions::drop_edition,
+            editions::get_edition,
+            editions::get_edition_pairs,
+            editions::save_edition_pairs,
             list_books,
             get_book,
             audio_path,

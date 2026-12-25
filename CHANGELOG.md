@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-25
 
+- Two editions side by side: the new columns button at the top of the reader opens a translation, the original or another printing beside the book (EPUB, PDF or TXT). Fonema finds the passages that go together, without internet: the one beside the voice is lit and stands at the same height, pointing at a passage in either text shows it in the other, and a click goes there. It works in Read mode too.
+- Fixed: with the audio paused, another window size or full screen could leave the page away from the line you were on.
 - What a word means: select a word (or a short phrase) and pick Meaning of “…”, or right-click it. The meaning opens beside the word and the audio waits. It works without internet: the first time, Fonema offers the dictionary of the book's language, Portuguese (9 MB) or English (39 MB), made from Wiktionary. A form leads to its word (“metesse” to “meter”), and with Fonema in Portuguese, English words also show in Portuguese. Settings › Dictionaries downloads or removes them.
 - Fixed: a highlight's pencil stayed on the page after the mouse had left the text.
 - Collections: keep the books of a series, an author or a subject together. Right-click a book in the library and pick Put in a collection. Collections stand first in the list and fold with a click; their … button renames or ungroups them. In the reader, the arrow by the title goes to another book of the same collection.

@@ -354,6 +354,12 @@ export const en = {
     hand: (q: string, book: string) => `Linking “${q}”, from ${book}`, handSub: 'Select the other passage, in this book or any other, and pick Link here.',
     made: 'Linked', madeSub: (a: string, b: string) => `“${a}” and “${b}”`, gone: 'Link removed', go: (book: string, at: string) => `Open it: ${book}, ${at}`, drop: 'Remove this link',
   },
+  editions: {
+    h: 'Other edition', text: 'Text of the other edition', none: 'Read a second edition beside this one', noneSub: 'A translation, the original, or another printing. Fonema finds the passages that go together, and the second text follows the first.',
+    pick: 'Choose a file (EPUB, PDF, TXT)', change: 'Choose another file…', drop: 'Take this edition out', more: 'Change or remove this edition', reading: 'Reading the file…',
+    pairing: 'Laying the two side by side…', pairingSub: 'A few seconds, the first time only.', wait: 'Waiting for the first words', waitSub: 'It shows once the book’s first pages are transcribed.',
+    unlike: 'These two hardly match. Is it the same book?', lone: 'Only in this edition', empty: 'This edition has nothing for this part of the book.', bed: 'Read from bed has no room for it',
+  },
   meaning: {
     h: 'Meaning', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q: string) => `Meaning of “${q}”`, names: { pt: 'Portuguese dictionary', en: 'English dictionary' },
     getSub: (mb: number) => `Fonema can look words up without internet. The dictionary is downloaded once: ${mb} MB.`, get: 'Download', getting: 'Downloading…',

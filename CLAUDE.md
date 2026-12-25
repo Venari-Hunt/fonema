@@ -17,6 +17,7 @@ Conventions and build/run: `CONTRIBUTING.md`. App checklist (Must rows: first ru
 - `docs/app.md` — the PC app: books folder, queue, reader engine, how to check it (always muted).
 - `docs/setup.md` — a new PC: what Fonema gets by itself on first start, and how to check it.
 - `docs/dictionary.md` — the offline dictionaries: how they are built on GitHub, downloaded and looked up.
+- `docs/editions.md` — another edition (a translation, the original) beside the text: how passages are paired without a model.
 - `docs/updates.md` — releases from CI on every master push, the in-app updater, the signing key.
 
 Inbox: C:\Claude\Vault Claude\02 - Projetos\Fonema\Notas para Claude.md ("the file"); Board.md + History.md in the same folder.

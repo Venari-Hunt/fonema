@@ -352,6 +352,12 @@ export const pt: Text = {
     hand: (q, book) => `Ligando “${q}”, de ${book}`, handSub: 'Selecione o outro trecho, neste livro ou em outro, e escolha Ligar aqui.',
     made: 'Ligados', madeSub: (a, b) => `“${a}” e “${b}”`, gone: 'Ligação removida', go: (book, at) => `Abrir: ${book}, ${at}`, drop: 'Remover esta ligação',
   },
+  editions: {
+    h: 'Outra edição', text: 'Texto da outra edição', none: 'Leia uma segunda edição ao lado desta', noneSub: 'Uma tradução, o original ou outra impressão. O Fonema acha os trechos que se correspondem, e o segundo texto acompanha o primeiro.',
+    pick: 'Escolher um arquivo (EPUB, PDF, TXT)', change: 'Escolher outro arquivo…', drop: 'Tirar esta edição', more: 'Trocar ou tirar esta edição', reading: 'Lendo o arquivo…',
+    pairing: 'Colocando as duas lado a lado…', pairingSub: 'Alguns segundos, só na primeira vez.', wait: 'Esperando as primeiras palavras', waitSub: 'Aparece quando as primeiras páginas do livro estiverem transcritas.',
+    unlike: 'As duas quase não combinam. É o mesmo livro?', lone: 'Só nesta edição', empty: 'Esta edição não tem nada para esta parte do livro.', bed: 'Ler na cama não deixa espaço para ela',
+  },
   meaning: {
     h: 'Significado', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q) => `Significado de “${q}”`, names: { pt: 'Dicionário de português', en: 'Dicionário de inglês' },
     getSub: (mb) => `O Fonema pode procurar palavras sem internet. O dicionário é baixado uma vez só: ${mb} MB.`, get: 'Baixar', getting: 'Baixando…',
