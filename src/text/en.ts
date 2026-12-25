@@ -349,6 +349,11 @@ export const en = {
     h: 'Collections', put: 'Put in a collection…', move: 'Move to another collection…', out: (c: string) => `Take out of ${c}`, rename: 'Rename collection', renameIt: 'Rename…', ungroup: 'Ungroup its books',
     fresh: 'New collection', name: 'Name of the collection', example: 'A series, an author, a subject', more: (c: string) => `More for ${c}`, rest: 'Other books', mates: (c: string) => `More in ${c}`,
   },
+  links: {
+    link: 'Link to another passage', here: (q: string) => `Link here to “${q}”`, stop: 'Cancel linking', list: 'Linked passages', to: (where: string) => `Linked to ${where}`,
+    hand: (q: string, book: string) => `Linking “${q}”, from ${book}`, handSub: 'Select the other passage, in this book or any other, and pick Link here.',
+    made: 'Linked', madeSub: (a: string, b: string) => `“${a}” and “${b}”`, gone: 'Link removed', go: (book: string, at: string) => `Open it: ${book}, ${at}`, drop: 'Remove this link',
+  },
   ink: {
     draw: 'Draw on the page', drawLong: 'Draw on the page with the mouse or a pen (D)', noWord: 'One word has no page to draw on', bar: 'Drawing', tool: 'Tool', pen: 'Pen', eraser: 'Eraser', done: 'Done', undoKey: 'Ctrl Z', doneKey: 'Esc',
   },

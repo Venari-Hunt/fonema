@@ -67,3 +67,6 @@ export const num = (n: number) => n.toLocaleString(LANG === 'pt' ? 'pt-BR' : 'en
 
 /** Bytes as "340 MB" or "1.2 GB". */
 export const size = (b: number) => (b >= 1e9 ? `${dec((b / 1e9).toFixed(1))} GB` : `${Math.round(b / 1e6)} MB`);
+
+/** The start of a long text, for a message or a button. */
+export const short = (s: string, most = 44) => (s.length > most ? s.slice(0, most).trimEnd() + '…' : s);

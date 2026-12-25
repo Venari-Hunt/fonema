@@ -8,6 +8,7 @@ import { fitDropCaps } from '../dropCaps';
 import type { Mark } from '../../shared/api';
 import type { LineMarks } from '../domain/marks';
 import { SaidLabel } from './Lines';
+import { MarkNote } from './MarkNote';
 import { noteName, type Draw, type DrawSection, type Piece } from '../domain/page';
 import { classes, WORD_TAG } from '../domain/pageCss';
 import type { Line, W } from '../domain/shape';
@@ -60,7 +61,7 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
     return (
       <span key={`${key}m`} className="mk-at">
         {fold && <button className="mk-fold" data-m={fold.id} style={mkTone(fold.label)} aria-label={T.marks.bookAt(clock(L.t0))} title={T.marks.bookTip}></button>}
-        {at.notes.map((m) => <button key={m.id} className="mk-note" data-m={m.id} style={mkTone(m.label)} aria-label={T.marks.noteIs(m.note)}>{m.note}</button>)}
+        {at.notes.map((n) => <MarkNote key={n.m.id} n={n} />)}
       </span>
     );
   };

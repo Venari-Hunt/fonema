@@ -6,7 +6,7 @@ import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
 import { bedPatch, getLook, patchLook, setLook, sizeKey, stepSize, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
-import { draw, Engine, topIn } from './engine';
+import { draw, Engine, settle, topIn } from './engine';
 import { audioOnly, shape, type Shaped } from './domain/shape';
 import { useMarks } from './useMarks';
 import { sectionsOf, type Group } from './domain/markList';
@@ -16,6 +16,7 @@ import { drawPart, heardOf, pageAt, type Doc } from './domain/page';
 import { BookPage } from './components/BookPage';
 import { Lines, SaidLabel } from './components/Lines';
 import { MarksPanel } from './components/MarksPanel';
+import type { End } from './domain/links';
 import { PageNo } from './components/PageNo';
 import { NotePop, type OpenNote } from './components/NotePop';
 import { LookPanel } from './components/LookPanel';
@@ -48,7 +49,9 @@ type Props = {
   resume?: ReaderPlace;
   /** the other books of its collection */
   mates: Book[];
-  onOpen: (id: string) => void;
+  /** the whole library: marks can be linked across books */
+  books: Book[];
+  onOpen: (id: string, at?: number) => void;
   onLibrary: () => void; onSettings: () => void; onFirstOpen: () => void;
 };
 
@@ -57,7 +60,7 @@ const PART = 1800;
 /** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
 const AHEAD = 15;
 
-export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, onOpen, onLibrary, onSettings, onFirstOpen }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, books, onOpen, onLibrary, onSettings, onFirstOpen }: Props) {
   const color = useBookColor(booksDir, book);
   const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
@@ -234,7 +237,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const lineFrom = useMemo(() => shaped.lines.findIndex((l) => l.t0 >= pt.start - 0.01), [shaped, pt]);
   const lineTo = useMemo(() => { const k = shaped.lines.findIndex((l) => l.t0 >= pt.end - 0.01); return k < 0 ? shaped.lines.length : k; }, [shaped, pt]);
 
-  const mk = useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page: pageRef, eng, play: (t) => listenFrom(t) });
+  const mk = useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page: pageRef, eng, play: (t) => listenFrom(t), books, openEnd: (to) => openEnd(to) });
 
   // the printed book's pages; none without an EPUB, or when the words changed since the match
   const prints = guessed?.pages?.length && guessed.n === raw.length ? guessed.pages : undefined;
@@ -465,23 +468,23 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
 
   const heardAt = () => (placed.current === book.id && audioRef.current ? audioRef.current.currentTime : book.position || book.startAt);
   /** Puts the line at time t where Read mode takes its place from (30% down the view). */
+  const placing = useRef(0);
   const placeAt = (t: number) => {
     const page = pageRef.current;
     if (!page) return;
     const li = Math.max(0, shaped.lines.findLastIndex((l) => l.t0 <= t + 0.01));
-    // a part just drawn has guessed heights until its text comes on screen: put the line there again as they turn real
-    const put = (again: number) => {
+    const turn = ++placing.current;
+    settle(page, () => {
       const el = eng.current?.lineEl(li);
       if (el) { draw(el); page.scrollTo({ top: Math.max(0, topIn(el, page) - page.clientHeight * 0.3 + 1) }); }
-      if (again) requestAnimationFrame(() => put(again - 1));
-    };
-    put(4);
+      return turn === placing.current;
+    });
     readPlaced.current = true;
     setPlace(li);
     if (shaped.lines[li]) keepRead(shaped.lines[li].t0);
   };
-  // another text size (Bed, Ctrl +, the slider) moves every line: keep the one you are on in view
-  const px = look[sizeKey(look)], shownPx = useRef(px);
+  // another text size (Bed, Ctrl +, the slider), layout, font or width moves every line: keep the one you are on in view
+  const px = [look[sizeKey(look)], look.layout, look.font, look.lh, look.colw, look.density, look.pageFont, look.pageLh].join(), shownPx = useRef(px);
   useLayoutEffect(() => {
     if (shownPx.current === px) return;
     shownPx.current = px;
@@ -591,7 +594,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const lineHere = () => (mode === 'read' ? place : shaped.words[Math.max(0, eng.current?.cur ?? 0)]?.line ?? 0);
 
   const exportMarks = async (groups: Group[], to: 'copy' | 'file') => {
-    const text = marksMarkdown(book, groups, getLabels().list), n = groups.reduce((s, g) => s + g.marks.length, 0), what = T.read.marksN(n);
+    const text = marksMarkdown(book, groups, getLabels().list, mk.linksOf), n = groups.reduce((s, g) => s + g.marks.length, 0), what = T.read.marksN(n);
     try {
       if (to === 'copy') { await navigator.clipboard.writeText(text); mk.say({ title: T.read.copied(what), sub: T.read.copiedSub }); return; }
       const f = await save({ defaultPath: fileName(book.title), filters: [{ name: 'Markdown', extensions: ['md'] }] });
@@ -678,6 +681,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   // the way back is clicked some seconds later: by then the part, or the mode, can be another
   const jumpNow = useRef(jump);
   jumpNow.current = jump;
+  /** To a linked passage: in this book like any jump, else its own book opens there. */
+  const openEnd = ({ book: b, mark }: End) => {
+    if (b.id !== book.id) { onOpen(b.id, mark.t0); return; }
+    const was = mode === 'read' ? shaped.lines[place]?.t0 ?? 0 : heardAt(), t = mk.timeOf(mark);
+    jump(t);
+    mk.say({ title: T.read.atMark(clock(t)), sub: T.read.wereAt(clock(was)), back: () => jumpNow.current(was) });
+  };
   const toPage = (k: number, typed: string) => {
     if (!prints) return;
     const [word, name] = prints[k], was = mode === 'read' ? shaped.lines[place]?.t0 ?? 0 : heardAt(), wasPage = page;
@@ -813,7 +823,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
           )}
         </aside>
         {mk.panel && (
-          <MarksPanel marks={mk.marks} sections={sections} labels={mk.panel.labels} fresh={mk.panel.fresh}
+          <MarksPanel marks={mk.marks} linksOf={mk.linksOf} onOpen={openEnd} sections={sections} labels={mk.panel.labels} fresh={mk.panel.fresh}
             onLabels={(labels) => mk.setPanel({ labels })} onGo={(m) => jump(mk.timeOf(m))} onEdit={(m, at) => mk.edit(m.id, false, at)}
             onBookmark={raw.length ? () => mk.addBookmark(lineHere()) : null} onRemoveLabel={mk.dropLabel} onExport={exportMarks} onClose={() => mk.setPanel(null)} />
         )}

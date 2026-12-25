@@ -4,8 +4,8 @@ import type { Doc, Runs } from '../reader/domain/page';
 
 export type Chapter = { title: string; start: number };
 /** A bookmark, a highlight or a drawing (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none.
- * ink: a drawing's strokes (reader/domain/ink.ts). */
-export type Mark = { id: string; kind: 'bookmark' | 'highlight' | 'ink'; t0: number; t1: number; label: string; note: string; text: string; made: number; ink?: string[] };
+ * ink: a drawing's strokes (reader/domain/ink.ts). links: marks it is linked to, here or in other books (reader/domain/links.ts). */
+export type Mark = { id: string; kind: 'bookmark' | 'highlight' | 'ink'; t0: number; t1: number; label: string; note: string; text: string; made: number; ink?: string[]; links?: string[] };
 /** One file of a book that comes as one per chapter. */
 export type Part = { title: string; url: string; ext: string; duration: number };
 export type Voice = { name: string; color: string; secs: number; sample: number; mergedInto: number | null };

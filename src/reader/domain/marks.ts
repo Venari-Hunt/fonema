@@ -65,7 +65,9 @@ export function sentenceAt(words: Pick<W, 's'>[], i: number): [number, number] {
 
 /** Words [from, to) of one line, under one highlight or none; end = the highlight's last words are here. */
 export type Run = { m: Mark | null; from: number; to: number; end: boolean };
-export type LineMarks = { runs: Run[]; folds: Mark[]; notes: Mark[] };
+/** What stands beside a mark's words: its note, and the names of what it is linked to. */
+export type Note = { m: Mark; links: string[] };
+export type LineMarks = { runs: Run[]; folds: Mark[]; notes: Note[] };
 export type Placed = { m: Mark; from: number; to: number };
 
 /** Every mark whose words are on the page so far, with those words. */
@@ -81,7 +83,7 @@ export function place(raw: RawWord[], marks: Mark[]): Placed[] {
 const heardAt = (raw: RawWord[], t: number) => { const k = firstAt(raw, t); return k < raw.length && raw[k][1] <= t ? k : k - 1; };
 
 /** What each line from `lineFrom` to `lineTo` draws; lines without marks have no entry. Where highlights overlap, the newest shows. */
-export function drawMarks(placed: Placed[], words: Pick<W, 'line'>[], lines: Pick<Line, 'from' | 'to'>[], lineFrom: number, lineTo: number): Map<number, LineMarks> {
+export function drawMarks(placed: Placed[], words: Pick<W, 'line'>[], lines: Pick<Line, 'from' | 'to'>[], lineFrom: number, lineTo: number, linksOf: (m: Mark) => string[] = () => []): Map<number, LineMarks> {
   const out = new Map<number, LineMarks>();
   if (lineFrom < 0 || lineFrom >= lineTo) return out;
   const w0 = lines[lineFrom].from, w1 = lines[lineTo - 1].to;
@@ -104,7 +106,8 @@ export function drawMarks(placed: Placed[], words: Pick<W, 'line'>[], lines: Pic
     const li = words[p.to - 1].line;
     if (li < lineFrom || li >= lineTo) continue;
     if (p.m.kind === 'bookmark') at(li).folds.push(p.m);
-    if (p.m.note.trim()) at(li).notes.push(p.m);
+    const links = linksOf(p.m);
+    if (p.m.note.trim() || links.length) at(li).notes.push({ m: p.m, links });
   }
   return out;
 }

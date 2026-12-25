@@ -5,6 +5,9 @@ Newest first.
 ## 2026-12-25
 
 - Collections: keep the books of a series, an author or a subject together. Right-click a book in the library and pick Put in a collection. Collections stand first in the list and fold with a click; their … button renames or ungroups them. In the reader, the arrow by the title goes to another book of the same collection.
+- Linked passages: tie a passage to another one, in the same book or in any other, like a page of a study to the lines of the novel it talks about. Select words (or open a mark), pick Link to another passage, go to the other place, select it and pick Link here. Each side then names the other beside its words; a click there lists the linked passages, and a click on one opens its book at that place. They also show in the Marks panel and in the exported Markdown.
+- Fixed: picking another layout, font or text width while paused could leave the page far from the line you were on.
+- Fixed: right after a highlight, the first letters of the next word belonged to a button you couldn't see, so a selection could not start there.
 - Fixed: in a narrow window, the search box of the reader could cover the word Read.
 - Draw on the page: the pen at the top of the reader (or D) lets you write over the text and in its margins with the mouse or a pen, as on paper: underline, ring a word, put a bar beside a passage, scribble a note. The ink belongs to the words, so it goes with them when you change the text size, the layout or the window, and in Read from bed. It has your label colors, an eraser and Undo; click a line to change its color, add a note or remove it. Drawings are listed in the Marks panel, and a switch in Reading look hides them.
 - Fixed: after a jump in a long chapter, the page could stand still a minute or more away from the words being read, and Read mode could open at the wrong place. About one jump in ten did it, most often in Read from bed.
