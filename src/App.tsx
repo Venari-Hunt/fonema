@@ -8,6 +8,7 @@ import { api, on, type Book, type Now, type Settings as S } from './shared/api';
 import { initLook, useLang } from './shared/look';
 import { initLabels } from './shared/labels';
 import { Library } from './library/Library';
+import { matesOf } from './library/domain/collections';
 import { AddBook } from './add/AddBook';
 import { Reader } from './reader/Reader';
 import { FirstOpen } from './first/FirstOpen';
@@ -145,7 +146,7 @@ function Screens() {
     return (
       <>
         <Reader key={current.id} book={current} now={now} ahead={books.find((b) => b.id === now.book)}
-          autoplay={autoplay} at={screen.s === 'reader' ? screen.at : undefined} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: { s: 'reader', id: current.id } })} onFirstOpen={onFirstOpen} />
+          autoplay={autoplay} at={screen.s === 'reader' ? screen.at : undefined} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} mates={matesOf(books, current)} onOpen={(id) => open(id)} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: { s: 'reader', id: current.id } })} onFirstOpen={onFirstOpen} />
         {ready}
         {toasts}
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}

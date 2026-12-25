@@ -64,6 +64,9 @@ pub struct Book {
     /// Until 2026-12-23: read once, turned into marks, never written again.
     #[serde(skip_serializing)]
     pub bookmarks: Vec<OldBookmark>,
+    /// The collection it is kept in, by name; empty = none. A collection is nothing but its books' names for it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub collection: String,
     pub opened_at: u64,
     pub created_at: u64,
     pub tone: String,
@@ -118,6 +121,7 @@ impl Default for Book {
             text_share: 0.0,
             text_note: String::new(),
             speed: 0.0,
+            collection: String::new(),
             cover: String::new(),
             compressed: false,
             audio_saved: 0,
@@ -288,6 +292,15 @@ mod tests {
         assert_eq!(new_id(&dir, "Dom Casmurro: Parte 1"), "dom-casmurro-parte-1");
         assert_eq!(new_id(&dir, "???"), "book");
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_collection_is_kept_and_an_old_book_has_none() {
+        let old: Book = serde_json::from_str(r#"{"id":"dune"}"#).unwrap();
+        assert_eq!(old.collection, "");
+        assert!(!serde_json::to_string(&old).unwrap().contains("collection"));
+        let kept = serde_json::to_string(&Book { collection: "Dune saga".into(), ..old }).unwrap();
+        assert_eq!(serde_json::from_str::<Book>(&kept).unwrap().collection, "Dune saga");
     }
 
     #[test]

@@ -21,6 +21,8 @@ export type Book = {
   readAt: number;
   /** bookmarks, highlights and drawings, in book order */
   marks: Mark[]; openedAt: number; createdAt: number; tone: string;
+  /** the collection it is kept in, by name (library/domain/collections.ts) */
+  collection?: string;
   /** cover image file name in the book's folder, empty when the book text had none */
   cover: string;
   /** book text match: share of its words heard (0 = not matched yet), or why it didn't match */
@@ -70,6 +72,8 @@ export type BookPatch = Partial<{
   voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number;
   /** one mark to add or change, and the id of one to remove */
   mark: Mark; unmark: string; opened: boolean; retry: boolean;
+  /** '' takes it out of its collection */
+  collection: string;
 }>;
 
 export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';

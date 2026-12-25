@@ -10,10 +10,15 @@ import { SetupList, setupDone, useSetup } from '../shared/setup';
 import { labelVars, nameOf, toneOf, useLabels } from '../shared/labels';
 import { Lit } from '../shared/Lit';
 import { findMarks, kindOf } from '../reader/domain/markList';
+import { collect, type Collection } from './domain/collections';
+import { CollectionDialog } from './CollectionDialog';
 import { T } from '../text';
 
 /** Marks listed at once under the found books. */
 const MOST = 50;
+/** Collections folded on this PC, by name. */
+const FOLDED = 'fonema-folded';
+const readFolded = (): string[] => { try { const v = JSON.parse(localStorage.getItem(FOLDED) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
 /** The badge text for a book's state, like the mock's ("Transcribing · 38% · playable to 3:41:00"). */
 export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'done' | 'wait' | 'fail'; text: string } {
@@ -118,6 +123,11 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const [note, setNote] = useState('');
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
   const [removing, setRemoving] = useState<Book | null>(null);
+  const [placing, setPlacing] = useState<{ book?: Book; rename?: string } | null>(null);
+  const [groupMenu, setGroupMenu] = useState<{ group: Collection<Book>; x: number; y: number; right: boolean } | null>(null);
+  const closeGroupMenu = useCallback(() => setGroupMenu(null), []);
+  const [folded, setFolded] = useState(readFolded);
+  const fold = (name: string) => setFolded((f) => { const next = f.includes(name) ? f.filter((x) => x !== name) : [...f, name]; localStorage.setItem(FOLDED, JSON.stringify(next)); return next; });
   const closeMenu = useCallback(() => setMenu(null), []);
   const [find, setFind] = useState('');
   const findRef = useRef<HTMLInputElement>(null);
@@ -130,7 +140,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   }, []);
   const isLink = /^https?:\/\/\S+\.\S+/.test(find.trim());
   const q = isLink ? '' : find.trim().toLowerCase();
-  const shown = q ? books.filter((b) => [b.title, b.author, b.site].some((x) => x.toLowerCase().includes(q))) : books;
+  const shown = q ? books.filter((b) => [b.title, b.author, b.site, b.collection ?? ''].some((x) => x.toLowerCase().includes(q))) : books;
   const { list: labels } = useLabels();
   const found = useMemo(() => findMarks(books, labels, q), [books, labels, q]);
   const heardAll = books.reduce((s, b) => s + Math.min(b.position, b.duration), 0);
@@ -145,9 +155,42 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
       const f = await pickBookText();
       if (f) api.setBookText(b.id, f).then(() => setNote(T.library.textAdded(b.title)), (e) => setNote(plain(e).text));
     } },
+    { icon: 'folder', label: b.collection ? T.collections.move : T.collections.put, onClick: () => setPlacing({ book: b }) },
+    ...(b.collection ? [{ icon: 'x', label: T.collections.out(b.collection), onClick: () => { api.updateBook(b.id, { collection: '' }).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     'sep',
     { icon: 'trash-2', label: T.library.removeBook, danger: true, onClick: () => setRemoving(b) },
   ];
+  const groupItems = (g: Collection<Book>): MenuItem[] => [
+    { icon: 'pencil', label: T.collections.renameIt, onClick: () => setPlacing({ rename: g.name }) },
+    { icon: 'x', label: T.collections.ungroup, onClick: async () => { try { for (const b of g.books) await api.updateBook(b.id, { collection: '' }); } catch (e) { setNote(plain(e).text); } } },
+  ];
+  // while finding, one list: a folded collection must not hide a book that was found
+  const { collections, loose } = q ? { collections: [], loose: shown } : collect(shown);
+  const row = (b: Book) => {
+    const s = statusOf(b, now, books);
+    const ready = s.kind === 'done';
+    const fresh = ready && !b.openedAt;
+    const heard = b.duration ? Math.floor((b.position / b.duration) * 100) : 0;
+    const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
+    const n = liveVoices(b);
+    return (
+      <Fragment key={b.id}>
+        <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : s.kind === 'fail' ? `${s.text}: ${plain(b.error).text}` : s.text}
+          onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
+          <Cover b={b} dir={p.booksDir} />
+          <b>{b.title}</b>
+          <span className="m">{b.duration ? hms(b.duration) : '—'}</span>
+          <small>{[b.author || b.site, n > 1 ? T.library.voices(n) : ''].filter(Boolean).join(' · ')}</small>
+          {s.kind === 'fail' ? <span className="m bad">{T.library.failed}</span>
+            : s.kind === 'run' ? <span className="m y"><Arc sm /> {b.status === 'downloading' ? Math.floor(b.progress * 100) : pct}%</span>
+              : s.kind === 'wait' ? <span className="m">{now.phase === 'paused' || now.phase === 'game' ? T.library.pausedK : T.library.queued}</span>
+                : fresh ? <span className="m y" title={T.library.newLong}>{T.library.new}</span>
+                  : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
+        </button>
+        {s.kind === 'fail' && b !== hero && <FailNote b={b} row />}
+      </Fragment>
+    );
+  };
   return (
     <div className="app stark s-lib-app" style={{ '--book': color } as React.CSSProperties}>
       <TitleBar />
@@ -189,31 +232,20 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
           <div className="s-hd s-k"><span>{q ? T.library.found : T.library.all}</span><span>{pad(shown.length)}</span></div>
           <div className="s-list thin-scroll">
             {q && !shown.length && <p className="muted s-none">{(found.length ? T.library.noBook : T.library.noMatch)(find.trim())}</p>}
-            {shown.map((b) => {
-              const s = statusOf(b, now, books);
-              const ready = s.kind === 'done';
-              const fresh = ready && !b.openedAt;
-              const heard = b.duration ? Math.floor((b.position / b.duration) * 100) : 0;
-              const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
-              const n = liveVoices(b);
+            {collections.map((g) => {
+              const shut = folded.includes(g.name);
               return (
-                <Fragment key={b.id}>
-                <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : s.kind === 'fail' ? `${s.text}: ${plain(b.error).text}` : s.text}
-                  onContextMenu={(e) => { e.preventDefault(); setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
-                  <Cover b={b} dir={p.booksDir} />
-                  <b>{b.title}</b>
-                  <span className="m">{b.duration ? hms(b.duration) : '—'}</span>
-                  <small>{[b.author || b.site, n > 1 ? T.library.voices(n) : ''].filter(Boolean).join(' · ')}</small>
-                  {s.kind === 'fail' ? <span className="m bad">{T.library.failed}</span>
-                    : s.kind === 'run' ? <span className="m y"><Arc sm /> {b.status === 'downloading' ? Math.floor(b.progress * 100) : pct}%</span>
-                      : s.kind === 'wait' ? <span className="m">{now.phase === 'paused' || now.phase === 'game' ? T.library.pausedK : T.library.queued}</span>
-                        : fresh ? <span className="m y" title={T.library.newLong}>{T.library.new}</span>
-                          : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
-                </button>
-                {s.kind === 'fail' && b !== hero && <FailNote b={b} row />}
-                </Fragment>
+                <section key={g.name} className="s-col" aria-label={g.name}>
+                  <div className="s-col-h" onContextMenu={(e) => { e.preventDefault(); setGroupMenu({ group: g, x: e.clientX, y: e.clientY, right: false }); }}>
+                    <button className="s-col-t" aria-expanded={!shut} onClick={() => fold(g.name)}><Icon n={shut ? 'chevron-right' : 'chevron-down'} c="icon-sm" /><b>{g.name}</b><span className="m">{pad(g.books.length)}</span></button>
+                    <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.collections.more(g.name)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroupMenu({ group: g, x: r.right, y: r.bottom + 4, right: true }); }}><Icon n="ellipsis" /></button>
+                  </div>
+                  {!shut && <div className="s-col-b">{g.books.map(row)}</div>}
+                </section>
               );
             })}
+            {collections.length > 0 && loose.length > 0 && <div className="s-col-rest s-k">{T.collections.rest}</div>}
+            {loose.map(row)}
             {found.length > 0 && (
               <section className="s-found" aria-label={T.library.marksFound} style={labelVars(labels) as React.CSSProperties}>
                 <div className="s-hd s-k"><span>{T.library.marks}</span><span>{pad(found.length)}</span></div>
@@ -253,6 +285,8 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
       </footer>
       {menu && <Menu x={menu.x} y={menu.y} alignRight={menu.right} label={menu.book.title} onClose={closeMenu} items={bookItems(menu.book)} />}
       {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={() => setNote('')}><Icon n="x" /></button></div>}
+      {groupMenu && <Menu x={groupMenu.x} y={groupMenu.y} alignRight={groupMenu.right} label={groupMenu.group.name} onClose={closeGroupMenu} items={groupItems(groupMenu.group)} />}
+      {placing && <CollectionDialog books={books} {...placing} onClose={() => setPlacing(null)} />}
       {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
     </div>
   );

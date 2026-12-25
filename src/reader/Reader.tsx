@@ -46,6 +46,9 @@ type Props = {
   at?: number;
   /** after an update: the mode, speed and volume the reader had (its place is already saved on the book) */
   resume?: ReaderPlace;
+  /** the other books of its collection */
+  mates: Book[];
+  onOpen: (id: string) => void;
   onLibrary: () => void; onSettings: () => void; onFirstOpen: () => void;
 };
 
@@ -54,7 +57,7 @@ const PART = 1800;
 /** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
 const AHEAD = 15;
 
-export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLibrary, onSettings, onFirstOpen }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, onOpen, onLibrary, onSettings, onFirstOpen }: Props) {
   const color = useBookColor(booksDir, book);
   const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
@@ -712,7 +715,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, onLib
   return (
     <div className="app stark s-reader" data-screen={mode} ref={appRef} onContextMenu={contextMenu} style={{ '--book': color, ...mk.vars } as React.CSSProperties}>
       <TitleBar />
-      <Top nav={[{ label: T.common.library, onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }]}>
+      <Top nav={[{ label: T.common.library, onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }]} after={mates.length > 0 && <button className="btn btn-ghost btn-sm btn-icon s-mates" aria-label={T.collections.mates(book.collection!)} title={T.collections.mates(book.collection!)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, items: mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) })) }); }}><Icon n="chevron-down" c="icon-sm" /></button>}>
         <Nav label={T.read.mode} items={[
           { label: T.read.listen, on: mode === 'listen', onClick: toListen },
           { label: T.read.read, on: mode === 'read', onClick: toRead },

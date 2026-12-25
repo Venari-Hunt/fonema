@@ -343,6 +343,10 @@ export const pt: Text = {
     labelsSub: 'Dê a cada cor o significado que quiser. Remover uma etiqueta mantém as marcas dela, sem etiqueta.',
     colorOf: (l) => `Cor de ${l}`, noName: (l) => `${l}, ainda sem nome`, nameOf: (l) => `Nome de ${l}`, remove: (l) => `Remover ${l}`,
   },
+  collections: {
+    h: 'Coleções', put: 'Pôr numa coleção…', move: 'Mudar para outra coleção…', out: (c) => `Tirar de ${c}`, rename: 'Renomear coleção', renameIt: 'Renomear…', ungroup: 'Desagrupar os livros',
+    fresh: 'Nova coleção', name: 'Nome da coleção', example: 'Uma série, um autor, um assunto', more: (c) => `Mais opções de ${c}`, rest: 'Outros livros', mates: (c) => `Mais em ${c}`,
+  },
   ink: {
     draw: 'Desenhar na página', drawLong: 'Desenhar na página com o mouse ou uma caneta (D)', noWord: 'Uma palavra não tem página para desenhar', bar: 'Desenho', tool: 'Ferramenta', pen: 'Caneta', eraser: 'Borracha', done: 'Pronto', undoKey: 'Ctrl Z', doneKey: 'Esc',
   },
