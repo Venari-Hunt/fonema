@@ -83,12 +83,23 @@ pub fn book_text(path: &Path) -> Result<BookText, String> {
     Ok(book)
 }
 
-/// UTF-8 (with or without BOM), else Windows-1252 as most old TXT books are.
+/// UTF-8 (with or without BOM), UTF-16 with one (Notepad's "Unicode"), else Windows-1252 as most old TXT books are.
 pub fn decode_text(bytes: &[u8]) -> String {
+    /// Windows-1252 from 0x80 to 0x9F, where Latin-1 has only control characters: the curly quotes and the dashes are here.
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›',
+        'œ', '\u{9d}', 'ž', 'Ÿ',
+    ];
+    let wide = |b: &[u8], of: fn([u8; 2]) -> u16| String::from_utf16_lossy(&b.chunks_exact(2).map(|c| of([c[0], c[1]])).collect::<Vec<_>>());
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => return wide(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => return wide(rest, u16::from_be_bytes),
+        _ => {}
+    }
     let b = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     match std::str::from_utf8(b) {
         Ok(s) => s.to_string(),
-        Err(_) => b.iter().map(|&c| c as char).collect(),
+        Err(_) => b.iter().map(|&c| if (0x80..0xA0).contains(&c) { HIGH[c as usize - 0x80] } else { c as char }).collect(),
     }
 }
 
@@ -770,6 +781,14 @@ fn chapters_at(heard: &[Word], pairs: &[(usize, usize)], marks: &[(usize, String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_text_files_keep_their_quotes_and_dashes() {
+        assert_eq!(decode_text(b"\x93Don\x92t\x94 \x97 caf\xe9\x85"), "“Don’t” — café…");
+        let wide = |of: fn(u16) -> [u8; 2]| "\u{feff}“Olá”".encode_utf16().flat_map(of).collect::<Vec<u8>>();
+        assert_eq!((decode_text(&wide(u16::to_le_bytes)), decode_text(&wide(u16::to_be_bytes))), ("“Olá”".into(), "“Olá”".into()));
+        assert_eq!(decode_text("\u{feff}“Olá”".as_bytes()), "“Olá”");
+    }
 
     fn heard(text: &str) -> Vec<Word> {
         text.split_whitespace().enumerate().map(|(i, w)| (w.to_string(), i as f64, i as f64 + 0.5, 0)).collect()

@@ -170,7 +170,7 @@ function Screens() {
     return (
       <>
         <Reader key={current.id} book={current} now={now} ahead={books.find((b) => b.id === now.book)}
-          autoplay={autoplay} at={screen.s === 'reader' ? screen.at : undefined} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} mates={matesOf(books, current)} books={books} onOpen={(id, at) => open(id, false, at)} onLibrary={() => setScreen({ s: 'library' })} onSettings={() => setScreen({ s: 'settings', back: { s: 'reader', id: current.id } })} onFirstOpen={onFirstOpen} />
+          autoplay={autoplay} at={screen.s === 'reader' ? screen.at : undefined} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} mates={matesOf(books, current)} books={books} onOpen={(id, at) => open(id, false, at)} onLibrary={() => setScreen({ s: 'library' })} onSettings={(playing) => { setAutoplay(playing); setScreen({ s: 'settings', back: { s: 'reader', id: current.id } }); }} onFirstOpen={onFirstOpen} />
         {ready}
         {toasts}
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}

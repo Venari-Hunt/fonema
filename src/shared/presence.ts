@@ -48,7 +48,8 @@ async function poll() {
   const l = getLook();
   if (!l.askIdle || !player || player.audio.paused || st.asking || getSleep().running) return;
   const s = await idle();
-  if (s >= l.askAfter * 60) ask(s);
+  // the reader can be gone, or paused, by the time Windows answers
+  if (s >= l.askAfter * 60 && player && !player.audio.paused && !st.asking) ask(s);
 }
 
 function ask(idleS: number) {
@@ -60,25 +61,30 @@ function ask(idleS: number) {
   if (l.askChime) chime();
   askT = setInterval(async () => {
     const s = await idle();
-    // input since we asked: the reader is here
+    if (!st.asking) return;
+    // input since we asked, also while the voice fades: the reader is here
     if (s < lastIdle) { here(); return; }
     lastIdle = s;
-    if (Date.now() >= st.until) { clearInterval(askT); fadeAndPause(); }
+    if (Date.now() >= st.until && !fadeRaf) fadeAndPause();
   }, 1000);
 }
 
 /** "I'm here" (or any input). */
 export function here() {
   clearInterval(askT);
-  cancelAnimationFrame(fadeRaf);
+  endFade();
   if (player) player.audio.volume = player.volume();
   put({ asking: false });
 }
 
 /** "Pause now": straight to the end, without the fade. */
 export function pauseNow() {
-  clearInterval(askT);
   end();
+}
+
+function endFade() {
+  cancelAnimationFrame(fadeRaf);
+  fadeRaf = 0;
 }
 
 function fadeAndPause() {
@@ -96,7 +102,8 @@ function fadeAndPause() {
 }
 
 function end() {
-  cancelAnimationFrame(fadeRaf);
+  clearInterval(askT);
+  endFade();
   const p = player;
   if (p) {
     p.audio.pause();
@@ -111,7 +118,7 @@ export function dismissPaused() { put({ paused: false }); }
 function stop() {
   clearInterval(pollT);
   clearInterval(askT);
-  cancelAnimationFrame(fadeRaf);
+  endFade();
   put({ asking: false, paused: false });
 }
 

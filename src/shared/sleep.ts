@@ -43,7 +43,8 @@ let tickT: ReturnType<typeof setInterval> | undefined;
 let warnT: ReturnType<typeof setTimeout> | undefined;
 
 export function setSleepPlayer(p: Player | null) {
-  if (!p && player) cancelSleep();
+  // the warning goes with the reader, and nothing may switch the PC off without one
+  if (!p && player) { cancelSleep(); cancelWarning(); }
   player = p;
 }
 
@@ -118,6 +119,7 @@ export function cancelWarning() {
 /** minutes > 0: on the clock; minutes = 'chapter': until audio time chapterAt. */
 export function startSleep(minutes: number | 'chapter', act: SleepAct, fade: boolean, chapterAt = 0) {
   clearInterval(tickT);
+  clearTimeout(warnT);
   restoreVolume();
   if (minutes === 'chapter') {
     put({ running: true, endsAt: null, chapterAt, act, fade, fading: false, warnUntil: null });

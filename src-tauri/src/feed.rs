@@ -199,7 +199,7 @@ fn read(xml: &str) -> Show {
         };
         let own = picture(item);
         let name = text(item, "title");
-        let number = |t: &str| text(item, t).parse::<f64>().unwrap_or(0.0);
+        let number = |t: &str| text(item, t).parse::<f64>().ok().filter(|n| n.is_finite()).unwrap_or(0.0);
         told.push((number("season"), number("episode")));
         episodes.push(Episode {
             title: if name.is_empty() { format!("Episode {}", episodes.len() + 1) } else { name },
@@ -388,6 +388,8 @@ mod tests {
         let items = item(2, 1) + &item(1, 10) + &item(1, 2);
         assert_eq!(titles(feed("serial", items.clone())), ["1-2", "1-10", "2-1"]);
         assert_eq!(titles(feed("episodic", items)), ["2-1", "1-10", "1-2"]);
+        // "NaN" reads as a number, and can't be put in order
+        assert_eq!(titles(feed("serial", item(1, 1) + &item(1, 2).replace("<itunes:season>1", "<itunes:season>NaN"))), ["1-2", "1-1"]);
         // one without a number: the feed's own order is the better guess
         assert_eq!(titles(feed("serial", item(1, 2) + "<item><title>x</title><enclosure url='http://a.b/x.mp3'/></item>" + &item(1, 1))), ["1-2", "x", "1-1"]);
     }

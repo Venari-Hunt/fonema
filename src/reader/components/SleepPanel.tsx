@@ -107,7 +107,7 @@ export function SleepPanel(p: { chapterEnd: () => number; chapterName: string; o
         </label>
         <span className="sleep-dim sleep-endrow">{chapter ? T.sleep.endsWith(p.chapterName) : <>{T.sleep.endsAt} <input className="sleep-endat" type="text" inputMode="numeric" aria-label={T.sleep.endsAtName}
           value={editing === 'at' ? endText : endsAt} onFocus={() => { setEditing('at'); setEndText(endsAt); }} onChange={(e) => setEndText(e.target.value)}
-          onBlur={() => { setEditing(''); const m = minutesUntil(endText); if (m) pick(m); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></>}</span>
+          onBlur={() => { setEditing(''); const m = endText === endsAt ? null : minutesUntil(endText); if (m) pick(m); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></>}</span>
       </div>
       <div className="roll-row">
         <button type="button" className="roll-btn" aria-label={T.sleep.less} onClick={() => roll.current?.nudge(false)}><Icon n="minus" /></button>

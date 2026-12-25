@@ -57,7 +57,7 @@ type Props = {
   /** the whole library: marks can be linked across books */
   books: Book[];
   onOpen: (id: string, at?: number) => void;
-  onLibrary: () => void; onSettings: () => void; onFirstOpen: () => void;
+  onLibrary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -351,7 +351,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     e.onPage = setHeardPage;
     // never before the audio has jumped to the saved place: an audio that has not loaded reads 0 and would wipe it
     e.saves = !far;
-    e.onSave = (t) => { if (placed.current !== book.id || Math.abs(t - savedAt.current) < 0.05) return; savedAt.current = t; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
+    e.onSave = (t) => { if (placed.current !== book.id || !audio.readyState || Math.abs(t - savedAt.current) < 0.05) return; savedAt.current = t; api.updateBook(book.id, { position: t }).then(() => setSavedAgo(Date.now())); };
     eng.current = e;
     return () => { e.onSave(audio.currentTime); e.destroy(); eng.current = null; };
   }, [book.id]);
@@ -386,23 +386,30 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   }, [shaped, many, part, mode, book.showNames, guessed, mk.drawn, bookPart, wantsPage && doc === null]);
 
   // start where the reader left off
-  const started = useRef('');
+  const started = useRef(''), bookNow = useRef(book);
+  bookNow.current = book;
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !src || started.current === book.id) return;
-    const was = book.position || book.startAt;
     const go = () => {
-      const to = at ?? was;
+      const was = bookNow.current.position || bookNow.current.startAt, to = at ?? was;
       // the phone's player opened there already
       if (Math.abs(audio.currentTime - to) > 0.05) audio.currentTime = to;
       savedAt.current = was; placed.current = book.id; eng.current?.paint(true);
-      if (autoplay) audio.play().catch(() => {});
+      if (autoplay && !(book.waitAll && book.status !== 'ready')) audio.play().catch(() => {});
       // going to a mark moves the place: the way back is one click
       if (at !== undefined && Math.abs(was - at) > AHEAD) marksNow.current.say({ title: T.read.atMark(clock(at)), sub: T.read.wereAt(clock(was)), back: () => eng.current?.seek(was) });
     };
     started.current = book.id;
     if (audio.readyState >= 1) go(); else audio.addEventListener('loadedmetadata', go, { once: true });
   }, [src, book.id, book.position, book.startAt]);
+  // "Start from" is picked over the open reader (FirstOpen), whose audio already stands at the beginning, or plays from there
+  const startWas = useRef(book.startAt);
+  useEffect(() => {
+    if (startWas.current === book.startAt) return;
+    startWas.current = book.startAt;
+    if (placed.current === book.id && (audioRef.current?.currentTime ?? 0) < book.startAt) eng.current?.seek(book.startAt);
+  }, [book.id, book.startAt]);
 
   // the phone's player: gone with the reader, and its sleep timer goes on without this page
   useEffect(() => {
@@ -434,7 +441,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     return () => { window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); };
   }, []);
 
-  useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = speed; }, [speed]);
+  // the default too: an audio that loads another file goes back to it
+  useEffect(() => { const a = audioRef.current; if (!a) return; if (a instanceof HTMLMediaElement) a.defaultPlaybackRate = speed; a.playbackRate = speed; }, [speed]);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = vol / 100; }, [vol]);
 
   // a note of the book: a click or a key on its number opens it, and the audio waits until it closes (owner, 2026-12-24)
@@ -681,7 +689,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     el.setPointerCapture(e.pointerId);
     const move = (m: PointerEvent) => go(m.clientX);
     el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', () => el.removeEventListener('pointermove', move), { once: true });
+    // also comes when the drag is cut off (a touch the system takes over)
+    el.addEventListener('lostpointercapture', () => el.removeEventListener('pointermove', move), { once: true });
   };
 
   const scrubKey = (e: React.KeyboardEvent) => {
@@ -699,16 +708,18 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     requestAnimationFrame(() => { eng.current?.seek(t); audioRef.current?.play(); });
   };
 
+  /** Read mode at the top of a new part: the place goes along, also when the page was at its top and nothing scrolls. */
+  const toTop = () => requestAnimationFrame(() => { pageRef.current?.scrollTo({ top: 0 }); onScroll(); });
   const goPart = (k: number) => {
     setPart(k);
     if (mode === 'listen') eng.current?.seek(parts[k].start);
-    else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
+    else toTop();
   };
 
   const goChapter = (i: number) => {
     setPart(Math.max(0, parts.findIndex((x) => x.ci === i)));
     if (mode === 'listen') eng.current?.seek(chaps[i].start);
-    else requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 }));
+    else toTop();
   };
 
   const lineText = (li: number) => { const L = shaped.lines[li]; return L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : ''; };
@@ -831,7 +842,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const empty = !raw.length || waitingAll;
   const none = isPhone ? T.phone.noText : T.read.noWords;
   const chapterDone = book.status === 'ready' || book.transcribedTo >= pt.end - 0.5;
-  const toPart = (k: number) => { setPart(k); requestAnimationFrame(() => pageRef.current?.scrollTo({ top: 0 })); };
+  const toPart = (k: number) => { setPart(k); toTop(); };
   const placeLine = shaped.lines[place];
   const placeText = placeLine ? shaped.words.slice(placeLine.from, Math.min(placeLine.to, placeLine.from + 5)).map((w) => w.w).join(' ') : '';
   // the side panel tells where you are: in Listen the engine keeps it on the audio
@@ -871,7 +882,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     ...(book.edition ? [{ icon: 'columns', label: T.editions.h, disabled: isBig(look), onClick: () => openEdition(!edOn) } satisfies MenuItem] : []),
     ...(mates.length ? ['sep' as const, ...mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) } satisfies MenuItem))] : []),
     'sep',
-    { icon: 'settings', label: T.common.settings, onClick: onSettings },
+    { icon: 'settings', label: T.common.settings, onClick: () => onSettings(playing) },
   ];
 
   return (
@@ -908,7 +919,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
             <div className="look-wrap">
               <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.marks.h} title={T.marks.h} aria-expanded={!!mk.panel} onClick={() => { setPop(''); mk.setPanel(mk.panel ? null : { labels: false }); }}><Icon n="bookmark" /></button>
             </div>
-            <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.settings} onClick={onSettings}><Icon n="settings" /></button>
+            <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.settings} onClick={() => onSettings(playing)}><Icon n="settings" /></button>
           </div>
         </Top>
       )}
