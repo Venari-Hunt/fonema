@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { drawPart, heardOf, lastPage, noteName, noteOf, pageAt, pieces, type Doc, type Draw, type PNode } from './page';
+import { drawPart, findPage, heardOf, lastPage, noteName, noteOf, pageAt, pageRange, pieces, type Doc, type Draw, type PNode } from './page';
 
 /** Marks every word of a text as the book's, as epub.rs does. */
 const w = (s: string) => s.replace(/\S+/g, (x) => `\u0001${x}`);
@@ -82,6 +82,23 @@ test('lastPage is the last one with a number', () => {
   expect(lastPage([[3, 'ix'], [10, '1'], [20, '782'], [30, 'A1']])).toBe('782');
   expect(lastPage([[3, 'ix']])).toBe('');
   expect(lastPage(undefined)).toBe('');
+});
+
+test('findPage takes a number, a roman numeral in any case, and the page before a gap', () => {
+  const pages: [number, string][] = [[0, 'xi'], [3, 'xii'], [10, '3'], [20, '4'], [30, '7'], [40, 'A1']];
+  const name = (typed: string) => pages[findPage(pages, typed)]?.[1];
+  expect(['4', ' 4 ', '04', 'XII', 'a1', '5', '6', '7'].map(name)).toEqual(['4', '4', '4', 'xii', 'A1', '4', '4', '7']);
+  expect(['', '1', '8', '-4', '4.5', 'xx', '4a'].map((t) => findPage(pages, t))).toEqual([-1, -1, -1, -1, -1, -1, -1]);
+});
+
+test('findPage in a book whose numbers start again takes the first', () => {
+  expect(findPage([[0, '1'], [5, '2'], [9, '1'], [14, '3']], '1')).toBe(0);
+});
+
+test('pageRange is the numbered pages, or all when none has a number', () => {
+  expect(pageRange([[0, 'xii'], [10, '3'], [20, '782'], [30, 'A1']])).toEqual(['3', '782']);
+  expect(pageRange([[0, 'i'], [10, 'ii']])).toEqual(['i', 'ii']);
+  expect(findPage([[0, 'i'], [10, 'ii']], '1')).toBe(-1);
 });
 
 const ref = (k: number, label: string): PNode => ['sup', { frame: true }, ['a', { ref: k }, `\u0002${label}`]];

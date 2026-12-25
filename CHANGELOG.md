@@ -4,6 +4,9 @@ Newest first.
 
 ## 2026-12-24
 
+- Go to a page: click the page number beside the text, type a page of the printed book and press Enter. The text and the audio go there, and in Read mode only the text does. A message offers the way back.
+- Fixed: in Read mode, picking another chapter, a found line or a mark could jump back to the chapter the audio is in. The side panel's chapter time and book percentage now follow your reading place there.
+- Fixed: titles of the small messages were pale yellow on Sepia and Paper, hard to read.
 - Buttons: new look on every screen. A quiet gray face with small corners replaces the round outlines, and the yellow and red buttons share the shape. The seven colors for a voice stand in one row.
 - Poems: the verse numbers printed beside the lines (5, 10, 15) no longer count as words the reader should say, so they get no made-up timing and no glow. They still show on the Book page. Books you already have are fixed at the next start.
 - Fixed: a list's scrollbar showed only with the mouse right on the thin bar. It now shows as soon as the mouse is over the list.
