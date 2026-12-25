@@ -48,22 +48,23 @@ Next ideas, not built: constrained re-clustering of all prints with the owner's 
 
 The engine drops whole stretches of clear speech, 3 to 25 s long, in any book: 1,676 of the 34,527 printed words of a one-narrator Holmes (3.7 h). Which ones depends only on where the audio is cut, not on its quality or on a new reader. The speaker finder (`segments`) still hears somebody there, so a pause between words that holds speech is a hole.
 
-`worker.py` hears each hole again, with 5 s of audio around it, then 0.3, 30, 2 and 12 s, until no more than 0.6 s of speech is left without words. One hearing takes about 0.1 s; no single cut always works. Two rules keep the text clean:
+`worker.py` hears each hole again, with 5 s of audio around it, then with seven other amounts, until no more than 0.6 s of speech is left without words. One hearing takes about 0.1 s; no single cut always works. A piece's own start gets silence in front, since the cuts would otherwise all be the same there. Three rules keep the text clean:
 
 - a hearing the engine is unsure of (average under 0.75; real speech is near 1) is thrown away, since it is made up;
+- a hearing stuck on a few words (the same ones three times over, or six words within 0.6 s) is thrown away too, for the engine is sure of those (the six-word rule also cleans the first hearing);
 - up to four words that the neighbors already have are dropped, unless that hearing has them twice itself.
 
 Speech without words, before and after:
 
 | Audio | Before | After |
 |---|---|---|
-| Sherlock Holmes, stories 1-4, 3.7 h, one narrator | 551 s | 1 s |
+| Sherlock Holmes, stories 1-4, 3.7 h, one narrator | 551 s | 3 s |
 | Dune, first 83 min | 131 s | 6 s |
 | Hitchhiker's Guide, 67 min | 45 s | 1 s |
 | Short Poetry Collection 168, 22 min, three cuts | 51, 88, 47 s | 1, 3, 0 s |
 | Cantiga de Esponsais (Portuguese), 11 min | 0 s | 0 s |
 
-Against the printed Holmes, words missing in runs of four or more went from 1,676 to 6. It costs 15 to 55 % more time per piece.
+Against the printed Holmes, words missing in runs of four or more went from 1,676 to 11. It costs 15 to 60 % more time per piece. In the app, the whole of Dune (21 h, transcribed before) got 6,428 words in about 11 min, and its book text went from 90 to 93 % matched.
 
 The engine is only given five lengths of audio (`LENGTHS`), padded with silence: it keeps graphics memory for each new length, and clips of any length filled 8 GB within a few pieces. A 20-minute piece alone peaks at 7.6 GB, a 4-minute one at 5.9.
 

@@ -19,7 +19,7 @@ GAP = 1.0
 SPEECH = 0.6
 # Seconds of audio taken around a gap, in the order tried. The engine drops a whole stretch or not by where the audio is
 # cut, so another cut mostly hears it; no single one always does (docs/transcription.md, "Speech the engine leaves out").
-PADS = (5.0, 0.3, 30.0, 2.0, 12.0)
+PADS = (5.0, 0.3, 30.0, 2.0, 12.0, 8.0, 1.0, 20.0)
 # The engine is only given these lengths, in seconds: it keeps graphics memory for each new one, and clips of any length
 # filled 8 GB within a few pieces, after which it crawls.
 LENGTHS = (30, 60, 120, 240, 1200)
@@ -43,11 +43,15 @@ def read_wav(path):
 
 
 def sized(samples, start, least):
-    """At least `least` seconds from `start` on, up to the next length the engine is given; silence after the end."""
+    """At least `least` seconds from `start` on, up to the next length the engine is given. Silence before the sound (a
+    negative start) and after it."""
     first = int(start * SR)
     size = next((n * SR for n in LENGTHS if n >= least), int(least * SR))
-    part = samples[first : first + size]
-    return np.concatenate([part, np.zeros(size - len(part), dtype=np.float32)])
+    out = np.zeros(size, dtype=np.float32)
+    lead = max(0, -first)
+    part = samples[first + lead : first + size]
+    out[lead : lead + len(part)] = part
+    return out
 
 
 def words_of(dialog, shift=0.0):
@@ -105,6 +109,19 @@ def fit(heard, a, b, before, after):
     return [(t, max(s, a), min(e, b), k, c) for t, s, e, k, c in heard[i:j]]
 
 
+def rushed(words):
+    """The numbers of words nobody can say that fast: six within 0.6 s (real speech stays under six in 0.7)."""
+    return {k for i in range(len(words) - 5) if words[i + 5][2] - words[i][1] < 0.6 for k in range(i, i + 6)}
+
+
+def stuck(got):
+    """The engine sometimes loops on a few words, and is sure of them: too many in no time, or the same ones 3 times over."""
+    if rushed(got):
+        return True
+    text = [bare(w[0]) for w in got]
+    return any(text[i : i + n] == text[i + n : i + 2 * n] == text[i + 2 * n : i + 3 * n] for n in range(2, 7) for i in range(len(text) - 3 * n + 1))
+
+
 def missing(words, segments, samples, hear):
     """Hears again the speech that has no words: [(words before it, the words found there)]."""
     segments = sorted(segments)
@@ -113,10 +130,10 @@ def missing(words, segments, samples, hear):
     for a, b, i, left in gaps(words, segments, 0.0, length):
         best = []
         for pad in PADS:
-            s = max(0.0, a - pad)
+            s = a - pad  # before the sound at a piece's start: silence there still makes it another cut
             heard = hear(sized(samples, s, min(length, b + pad) - s), s)
             got = fit(heard, a, b, words[max(0, i - 4) : i], words[i : i + 4])
-            if not got or sum(w[4] for w in got) / len(got) < SURE:
+            if not got or stuck(got) or sum(w[4] for w in got) / len(got) < SURE:
                 continue
             still = sum(g[3] for g in gaps(got, segments, a, b))
             if still < left:
@@ -161,7 +178,11 @@ def transcribe(pipe, samples, known=None):
         except Exception:  # noqa: BLE001 - a clip the engine refuses must not cost the piece it already heard
             return []
 
-    words = [w for w in words_of(dialog) if w[1] < length] if known is None else known
+    words = known
+    if known is None:
+        heard = [w for w in words_of(dialog) if w[1] < length]
+        made_up = rushed(heard)
+        words = [w for i, w in enumerate(heard) if i not in made_up]
     found = missing(words, segments, samples, hear)
     return (put_in(words, found) if known is None else known_voices(found, known, segments)), dialog.speakers
 

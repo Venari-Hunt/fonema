@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from worker import LENGTHS, SR, fit, gaps, known_voices, missing, put_in, sized
+from worker import LENGTHS, PADS, SR, fit, gaps, known_voices, missing, put_in, rushed, sized, stuck
 
 
 def said(text, at, sure=1.0, step=0.5):
@@ -58,12 +58,30 @@ class Missing(unittest.TestCase):
         self.assertEqual(missing(self.words, self.speech, self.sound, lambda part, at: said("a good idea", 3, sure=0.5)), [])
 
 
+class Stuck(unittest.TestCase):
+    def test_only_the_rushed_words_are_found(self):
+        words = said("a cloth", 0) + said("if not sure if not sure", 2, step=0.02) + said("it is", 5)
+        self.assertEqual(rushed(words), set(range(2, 8)))
+
+    def test_loops_are_thrown_away_and_real_repeats_are_not(self):
+        self.assertTrue(stuck(said("if not sure if not sure if not sure", 0)))
+        self.assertTrue(stuck(said("one two three four five six", 0, step=0.02)))
+        self.assertFalse(stuck(said("no no no it is not sure it is not sure", 0)))
+
+
 class Sized(unittest.TestCase):
     def test_the_engine_only_gets_its_few_lengths(self):
         sound = np.ones(100 * SR, dtype=np.float32)
         self.assertEqual({len(sized(sound, 0.0, n)) / SR for n in (1, 30, 31, 75, 100, 130, 1134.3)}, set(LENGTHS))
         end = sized(sound, 90.0, 10.0)
         self.assertEqual((end[: 10 * SR].min(), end[10 * SR :].max()), (1.0, 0.0))
+        early = sized(sound, -5.0, 20.0)
+        self.assertEqual((early[: 5 * SR].max(), early[5 * SR :].min(), len(early)), (0.0, 1.0, 30 * SR))
+
+    def test_a_gap_at_the_start_gets_other_cuts_too(self):
+        starts = set()
+        missing(said("ten", 10), [(0, 10.4, "A")], np.ones(int(10.4 * SR), dtype=np.float32), lambda part, at: starts.add(at) or [])
+        self.assertEqual(len(starts), len(PADS))
 
 
 class Voices(unittest.TestCase):
