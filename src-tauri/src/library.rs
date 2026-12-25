@@ -189,6 +189,8 @@ pub fn book_dir(books: &Path, id: &str) -> PathBuf {
 pub fn load_book(books: &Path, id: &str) -> Result<Book, String> {
     let s = while_held(|| std::fs::read_to_string(book_dir(books, id).join("book.json"))).map_err(|e| e.to_string())?;
     let mut b: Book = serde_json::from_str(&s).map_err(|e| e.to_string())?;
+    // a copied folder says inside that it is the first one: what is done to it would be done to the other
+    b.id = id.to_string();
     let old = std::mem::take(&mut b.bookmarks);
     marks::adopt(&mut b.marks, old);
     crate::place::apply(&book_dir(books, id), &mut b);
@@ -327,6 +329,20 @@ mod tests {
         assert_eq!(new_id(&dir, "Dom Casmurro: Parte 1"), "dom-casmurro-parte-1");
         assert_eq!(new_id(&dir, "???"), "book");
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_copied_folder_is_a_book_of_its_own() {
+        let books = std::env::temp_dir().join(format!("fonema-copied-{}", std::process::id()));
+        save_book(&books, &Book { id: "dune".into(), status: "ready".into(), ..Default::default() }).unwrap();
+        std::fs::create_dir_all(books.join("dune - Copy")).unwrap();
+        std::fs::copy(books.join("dune").join("book.json"), books.join("dune - Copy").join("book.json")).unwrap();
+        let mut ids: Vec<String> = list_books(&books).into_iter().map(|b| b.id).collect();
+        ids.sort();
+        assert_eq!(ids, ["dune", "dune - Copy"]);
+        mark_removed(&books, "dune - Copy").unwrap();
+        assert_eq!(list_books(&books).into_iter().map(|b| b.id).collect::<Vec<_>>(), ["dune"]);
+        std::fs::remove_dir_all(books).ok();
     }
 
     #[test]
