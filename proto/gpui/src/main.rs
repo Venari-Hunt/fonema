@@ -169,10 +169,10 @@ impl Render for Reader {
         if self.since.is_some() {
             window.request_animation_frame();
         }
-        if let Some(b) = &self.bench {
-            if b.borrow_mut().frame(&self.book.borrow()) {
-                cx.quit();
-            }
+        if let Some(b) = &self.bench
+            && b.borrow_mut().frame(&self.book.borrow())
+        {
+            cx.quit();
         }
         let (t, book, bench) = (self.t(), self.book.clone(), self.bench.clone());
         div()
@@ -240,8 +240,7 @@ fn page(book: &mut Book, t: f32, bounds: gpui::Bounds<Pixels>, window: &mut Wind
         let mut line = String::new();
         let mut runs = Vec::with_capacity((row.to - row.from) * 2);
         let mut glows = Vec::new();
-        for i in row.from..row.to {
-            let (word, _, end, s, kind) = &book.f.words[i];
+        for (i, (word, _, end, s, kind)) in book.f.words.iter().enumerate().take(row.to).skip(row.from) {
             if i > row.from {
                 line.push(' ');
                 runs.push(run(1, &mono, c.text));
