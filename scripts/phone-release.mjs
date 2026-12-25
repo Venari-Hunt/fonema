@@ -46,7 +46,7 @@ sh(`am start -n ${APP}/.MainActivity`);
 ok('asks for the books folder first', !!(await find(/Open the switch/)));
 sh('mkdir -p /sdcard/Fonema');
 adb('push', dir, '/sdcard/Fonema/');
-// only now: set right after an install, Android puts it back to "ask"
+// only now: set right after the install, it did not last (the app still asked)
 sh(`appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`);
 sh(`am force-stop ${APP}`);
 sh(`am start -n ${APP}/.MainActivity`);
