@@ -75,7 +75,8 @@ object Updates {
       if (http.responseCode == 404) return null
       if (http.responseCode != 200) throw IOException("${http.responseCode}")
       val json = JSONObject(http.inputStream.use { it.readBytes().decodeToString() })
-      val version = json.getString("version"), files = json.getJSONObject("files")
+      val version = json.getString("version")
+      val files = json.getJSONObject("files")
       val file = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { files.optJSONObject(it) } ?: return null
       return if (newer(version, BuildConfig.VERSION_NAME)) New(version, file.getString("url"), file.getString("sha256")) else null
     } catch (e: Exception) {
@@ -94,7 +95,8 @@ object Updates {
   @Synchronized
   fun get(c: Context, v: New): File {
     val dir = File(c.cacheDir, "update").apply { mkdirs() }
-    val file = File(dir, "${v.version}.apk"), part = File(dir, "part")
+    val file = File(dir, "${v.version}.apk")
+    val part = File(dir, "part")
     if (file.exists() && hash(file) == v.sha256) return file
     dir.listFiles()?.forEach { it.delete() }
     try {
@@ -109,7 +111,8 @@ object Updates {
 
   /** Hands it to Android, which closes the app and puts the new one in its place. UpdateTold hears how it went. */
   fun put(c: Context, v: New) {
-    val file = get(c, v), installer = c.packageManager.packageInstaller
+    val file = get(c, v)
+    val installer = c.packageManager.packageInstaller
     installer.mySessions.forEach { drop(c, it.sessionId) }
     val how = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
     how.setAppPackageName(c.packageName)
