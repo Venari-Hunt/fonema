@@ -297,7 +297,7 @@ export const pt: Text = {
     textAdded: 'Texto do livro adicionado. Nomes e grafia são corrigidos assim que ele combinar com a transcrição.',
     playWord: 'Tocar a partir desta palavra', playLine: 'Tocar a partir desta linha', copy: 'Copiar', copyLine: 'Copiar esta linha', markLine: 'Marcar esta linha',
     fixWords: 'Corrigir sincronia destas palavras…', fixSync: 'Corrigir sincronia aqui…', findIt: (q) => `Buscar “${q}”`, renameIt: (name) => `Mudar o nome ou a cor de ${name}…`, look: 'Aparência da leitura…',
-    find: 'Buscar no livro', found: 'Encontrado no livro', none: 'Nada encontrado no texto até agora.',
+    find: 'Buscar no livro', found: 'Encontrado no livro', none: 'Nada encontrado no texto até agora.', noneAll: 'Nada encontrado no livro.', foundN: (n: number, said: string) => `${said} ${n === 1 ? 'lugar' : 'lugares'}`, foundMore: (n: number) => `Mostrar mais ${n}`,
     text: 'Texto do livro', reader: 'Leitor', settings: 'Configurações',
     earlier: (at) => `Parte anterior · desde ${at}`, nextPart: (at) => `Próxima parte · desde ${at}`,
     getting: 'Pegando o áudio', whole: 'Transcrevendo o livro inteiro', first: 'Preparando os primeiros minutos',

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { save } from '@tauri-apps/plugin-dialog';
 import { api, fileUrl, on, type Book, type Now, type RawWord } from '../shared/api';
-import { clock, dec, hms, span, speedOf, textMatch, voiceName } from '../shared/format';
+import { clock, dec, hms, num, span, speedOf, textMatch, voiceName } from '../shared/format';
+import { Lit } from '../shared/Lit';
 import { rateOf, SPEEDS } from '../shared/rate';
+import { findWords, flatten, hitText } from './domain/findBook';
 import { percentAt, whereIn } from '../shared/where';
 import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
@@ -62,6 +64,8 @@ type Props = {
   onLibrary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
 };
 
+/** how many found places the search shows at a time */
+const HITS = 100;
 const PART = 1800;
 /** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
 const AHEAD = 15;
@@ -839,17 +843,12 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     setMenu({ x, y, items });
   };
 
-  const hits = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
-    const out: { t: number; text: string }[] = [];
-    for (const L of shaped.lines) {
-      const text = shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ');
-      if (text.toLowerCase().includes(q)) out.push({ t: L.t0, text });
-      if (out.length >= 50) break;
-    }
-    return out;
-  }, [query, shaped]);
+  const finding = query.trim().length >= 2;
+  const flat = useMemo(() => (finding ? flatten(shaped.words) : null), [finding, shaped]);
+  const places = useMemo(() => (flat ? findWords(flat, shaped.lines, query) : []), [flat, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [hitsShown, setHitsShown] = useState(HITS);
+  useEffect(() => setHitsShown(HITS), [query]);
+  const hits = useMemo(() => places.slice(0, hitsShown).map((p) => ({ t: shaped.lines[p.line].t0, text: hitText(shaped.words, shaped.lines, p) })), [places, hitsShown]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Goes to time t: in Listen the audio does, in Read mode its line comes to where your place is taken from. */
   const jump = (t: number) => {
     setPop('');
@@ -907,12 +906,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
 
   const edPart: [number, number] = lineFrom >= 0 && lineTo > lineFrom ? [shaped.lines[lineFrom].from, shaped.lines[lineTo - 1].to] : [0, 0];
 
-  const found = pop === 'find' && query.trim().length >= 2 && (
+  const found = pop === 'find' && finding && (
   <div className="sleep-pop look find" role="dialog" aria-label={T.read.found}>
       <div className="look-body">
         <div className="hits thin-scroll">
-          {!hits.length && <p className="muted hit-none">{T.read.none}</p>}
-          {hits.map((h, i) => <button key={i} className="hit" onClick={() => jump(h.t)}><span className="tnum muted">{say(h.t)}</span><span>{h.text}</span></button>)}
+          <p className="muted hit-none" role="status">{places.length ? T.read.foundN(places.length, num(places.length)) : book.status === 'ready' ? T.read.noneAll : T.read.none}</p>
+          {hits.map((h, i) => <button key={i} className="hit" onClick={() => jump(h.t)}><span className="tnum muted">{say(h.t)}</span><span><Lit s={h.text} find={query.replace(/\s+/g, ' ')} /></span></button>)}
+          {places.length > hitsShown && <button className="btn btn-sm hit-more" onClick={() => setHitsShown(hitsShown + HITS)}><Icon n="chevron-down" c="icon-sm" /> {T.read.foundMore(Math.min(HITS, places.length - hitsShown))}</button>}
         </div>
       </div>
     </div>
