@@ -15,6 +15,8 @@ export type Voice = { name: string; color: string; secs: number; sample: number;
 export type Status = 'downloading' | 'waiting' | 'transcribing' | 'ready' | 'failed';
 export type Book = {
   id: string; title: string; author: string; site: string; source: string; audio: string; textFile: string;
+  /** a book to read, with no audio: its times are made up, one length for every word, so no screen shows them (shared/where.ts) */
+  textOnly?: boolean;
   /** the files it was put together from (src-tauri/src/parts.rs); a book that is one file has none */
   parts?: Part[];
   duration: number; chapters: Chapter[]; language: string; findSpeakers: boolean; waitAll: boolean;
@@ -46,6 +48,8 @@ export type RawWord = [string, number, number, number];
 export type Guessed = { n: number; ranges: [number, number][]; paras?: number[]; runs?: Runs; pages?: [number, string][]; pagesEst?: boolean; look?: number; notes?: [number, number, string][] };
 export type SetupStatus = { gpu: string; ytdlp: boolean; ffmpeg: boolean; engine: boolean; models: boolean; running: boolean };
 export type Tool = { version: string; own: boolean };
+/** A book file on its own: what it would be added as. */
+export type FoundText = { title: string; author: string; words: number; chapters: number };
 /** show: the link is to a podcast show, whose episodes are to be picked from */
 export type Found = { title: string; author: string; site: string; duration: number; chapters: Chapter[]; show: Show | null };
 /** A podcast show and one episode of it (src-tauri/src/feed.rs). date: as the feed writes it, or ''; duration 0 = not told; ext: the audio's type. */
@@ -166,6 +170,9 @@ export const api = {
   /** gets every missing part; progress comes as 'setup' events */
   runSetup: () => invoke<SetupStatus>('run_setup'),
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
+  /** a book to read without audio (src-tauri/src/reading.rs): what a file holds, and the book made from it */
+  probeText: (path: string) => invoke<FoundText>('probe_text', { path }),
+  addTextBook: (path: string) => invoke<Book>('add_text_book', { path }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),
   /** Takes a merged voice back out with its words; the two are remembered as different. */

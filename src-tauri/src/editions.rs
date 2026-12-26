@@ -2,7 +2,7 @@
 //! its file and kept as `edition.json` in the book's folder; the reader pairs its sentences with the book's
 //! (src/reader/domain/editions.ts) and keeps what it found in `edition.pairs.json`.
 
-use crate::align::{book_text, BookText};
+use crate::align::BookText;
 use crate::library::{self, Book};
 use crate::{jobs, Shared};
 use std::path::{Path, PathBuf};
@@ -65,8 +65,7 @@ fn json(file: PathBuf) -> Response {
 
 /// Saves the words of the file into the book's folder; returns the edition's title.
 fn read(path: &Path, dir: &Path) -> Result<String, String> {
-    // these messages end for a book text that is matched to the audio
-    let text = book_text(path).map_err(|e| e.replace("; the transcript is kept.", "."))?;
+    let text = crate::reading::text_of(path)?;
     let name = path.file_stem().map(|n| n.to_string_lossy().trim().to_string()).unwrap_or_default();
     let title = if text.title.trim().is_empty() { name } else { text.title.trim().to_string() };
     let title: String = title.chars().take(200).collect();

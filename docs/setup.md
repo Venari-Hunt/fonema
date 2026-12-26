@@ -30,6 +30,6 @@ An old yt-dlp fails with "Requested format is not available" or the like (`stale
 
 ## Checking it
 
-- Quick fresh-PC check (seconds, no downloads): `npm run tauri dev` with `FONEMA_HOME` set to an empty folder. Fonema then uses that folder for settings, tools, engine and models, as on a new PC. Hide PATH tools by also setting `FONEMA_NO_PATH=1`.
+- Quick fresh-PC check (seconds, no downloads): `npm run tauri dev` with `FONEMA_HOME` set to an empty folder. Fonema then uses that folder for settings, tools, engine and models, as on a new PC. The books folder stays the real one unless `USERPROFILE` is an empty folder too. Hide PATH tools by also setting `FONEMA_NO_PATH=1`.
 - Full install check (about 7 GB on disk, about 2-3 min on a fast line; 136 s on 2026-12-22): `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored fresh_pc` runs the whole setup into a temp folder (or `FONEMA_FRESH_DIR`) with no PATH tools.
 - Before a release that touches setup: Windows Sandbox (a clean Windows, no NVIDIA GPU) runs the installer; setup must get yt-dlp and FFmpeg and say plainly that transcribing needs an NVIDIA card.

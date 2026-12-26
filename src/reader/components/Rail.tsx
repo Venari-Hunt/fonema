@@ -1,5 +1,5 @@
 import { api, type Book, type Now } from '../../shared/api';
-import { clock, mins, span, speedOf } from '../../shared/format';
+import { mins, span, speedOf } from '../../shared/format';
 import { plain } from '../../shared/errors';
 import { Retry } from '../../shared/FailNote';
 import { isPhone } from '../../shared/phone';
@@ -31,9 +31,11 @@ export function txLine(book: Book, now: Now, chaps: Chap[], ahead: Book | undefi
   return { title: T.rail.ahead, sub: T.rail.sub(chaps.length > 1 ? ci + 1 : 0, pct, span(left)), run: true };
 }
 
-/** `onClose`: on the phone it is a sheet over the text, with a button of its own. */
-export function Rail(p: { onClose?: () => void; book: Book; now: Now; chaps: Chap[]; cur: number; parts: Part[]; part: number; ahead?: Book; onChapter: (i: number) => void; onPart: (k: number) => void }) {
-  const { book, chaps, parts } = p;
+/** `onClose`: on the phone it is a sheet over the text, with a button of its own. `say`: a time in this book, as people name the
+ * place; `pages`: how many a stretch has, which is its length in a book without audio. */
+export function Rail(p: { say: (t: number) => string; pages?: (from: number, to: number) => number; onClose?: () => void; book: Book; now: Now; chaps: Chap[]; cur: number; parts: Part[]; part: number; ahead?: Book; onChapter: (i: number) => void; onPart: (k: number) => void }) {
+  const { book, chaps, parts, say } = p;
+  const long = (x: { start: number; end: number }) => (p.pages ? T.rail.pages(Math.max(1, p.pages(x.start, x.end))) : mins(x.end - x.start));
   // A book without chapters lists its timed parts instead, and a long chapter shows its parts under it (Dudu, 2026-12-22:
   // in long or chapterless books he lost his way and stopped listening)
   const timed = chaps.length === 1 && parts.length > 1;
@@ -70,8 +72,8 @@ export function Rail(p: { onClose?: () => void; book: Book; now: Now; chaps: Cha
             <li key={k}>
               <button className={`chap${k === p.part ? ' cur' : ''}${s === 'wait' ? ' later' : ''}`} aria-current={k === p.part ? 'true' : undefined} onClick={() => p.onPart(k)}>
                 <span className="num">{String(k + 1).padStart(2, '0')}</span>
-                <span className="chap-name tnum">{clock(x.start)} – {clock(x.end)}</span>
-                {s === 'done' ? <small className="chap-len tnum">{mins(x.end - x.start)}</small> : <Mark s={s} />}
+                <span className="chap-name tnum">{say(x.start)} – {say(x.end)}</span>
+                {s === 'done' ? <small className="chap-len tnum">{long(x)}</small> : <Mark s={s} />}
               </button>
             </li>
           );
@@ -82,9 +84,9 @@ export function Rail(p: { onClose?: () => void; book: Book; now: Now; chaps: Cha
             <li key={i}>
               <button className={`chap${i === p.cur ? ' cur' : ''}${s === 'wait' ? ' later' : ''}`} aria-current={i === p.cur ? 'true' : undefined} onClick={() => p.onChapter(i)}>
                 <span className="num">{String(i + 1).padStart(2, '0')}</span>
-                <span className="chap-name" title={T.rail.startsAt(clock(c.start))}>{c.title}</span>
+                <span className="chap-name" title={T.rail.startsAt(say(c.start))}>{c.title}</span>
                 {/* Transcribed is the normal state, so it shows the length, never a check (a check reads as "already heard"). */}
-                {s === 'done' ? <small className="chap-len tnum">{mins(c.end - c.start)}</small> : <Mark s={s} />}
+                {s === 'done' ? <small className="chap-len tnum">{long(c)}</small> : <Mark s={s} />}
               </button>
               {i === p.cur && sub(i).length > 0 && (
                 <ol className="chap-parts">
@@ -92,8 +94,8 @@ export function Rail(p: { onClose?: () => void; book: Book; now: Now; chaps: Cha
                     <li key={x.at}>
                       <button className={`chap part${x.at === p.part ? ' cur' : ''}${state(x) === 'wait' ? ' later' : ''}`} aria-current={x.at === p.part ? 'true' : undefined} onClick={() => p.onPart(x.at)}>
                         <span className="num"></span>
-                        <span className="chap-name">{T.rail.part(x.k + 1)} · <span className="tnum">{clock(x.start - c.start)}</span></span>
-                        <small className="chap-len tnum">{mins(x.end - x.start)}</small>
+                        <span className="chap-name">{T.rail.part(x.k + 1)} · <span className="tnum">{p.pages ? say(x.start) : say(x.start - c.start)}</span></span>
+                        <small className="chap-len tnum">{long(x)}</small>
                       </button>
                     </li>
                   ))}

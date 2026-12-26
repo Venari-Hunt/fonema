@@ -1,5 +1,4 @@
 import { Fragment, memo, type ReactNode } from 'react';
-import { clock } from '../../shared/format';
 import { Icon } from '../../shared/ui';
 import { toneOf } from '../../shared/labels';
 import type { LineMarks } from '../domain/marks';
@@ -10,6 +9,10 @@ import { T } from '../../text';
 
 type Props = {
   words: W[]; lines: Line[]; from: number; to: number;
+  /** a time in this book, as people name the place */
+  say: (t: number) => string;
+  /** each line has its time beside it, to play from */
+  times: boolean;
   /** the book has more than one voice: their words can take their colors */
   many: boolean;
   voice: (v: number) => [string, string]; showNames: 'change' | 'every' | 'never';
@@ -47,7 +50,7 @@ function grouped(lines: Line[], a: number, b: number): [number, number][] {
 export const SaidLabel = () => <><Icon n="volume-2" c="icon-sm" />{T.read.audioOnly}</>;
 const SaidIcon = () => <span className="said-i" role="img" aria-label={T.read.audioOnlyIs}><Icon n="volume-2" c="icon-sm" /></span>;
 
-export const Lines = memo(function Lines({ words, lines, from, to, many, voice, showNames, drawn, refs }: Props) {
+export const Lines = memo(function Lines({ words, lines, from, to, say, times, many, voice, showNames, drawn, refs }: Props) {
   const word = (i: number) => {
     const w = words[i], el = <span key={i} className={`w${w.nm ? ' nm' : ''}${w.neg ? ' neg' : ''}`} data-i={i}>{w.w}</span>, fn = refs?.get(i);
     // the number never starts a line without its word
@@ -76,7 +79,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, many, voice, 
                   </div>
                 ) : null}
                 <div className={`ln${many ? ' vc' : ''}`} data-l={li} data-t={L.t0} style={{ '--tone': `var(--color-${tone})`, '--ind': L.ind } as React.CSSProperties}>
-                  <button className="gut" tabIndex={-1} aria-label={T.read.playFrom(clock(L.t0))}>{clock(L.t0)}</button>
+                  {times ? <button className="gut" tabIndex={-1} aria-label={T.read.playFrom(say(L.t0))}>{say(L.t0)}</button> : <span className="gut" aria-hidden="true"></span>}
                   <p className={`txt${L.said === 'in' ? ' said-in' : ''}`} title={L.said && T.read.said}>
                     {L.said === 'in' && L.saidStart && <SaidIcon />}
                     {(mk?.runs.length ? mk.runs : [{ m: null, from: L.from, to: L.to, end: false }]).map((r) => (
@@ -89,7 +92,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, many, voice, 
                       </Fragment>
                     ))}
                   </p>
-                  {mk?.folds[0] && <button className="mk-fold" data-m={mk.folds[0].id} style={mkTone(mk.folds[0].label)} aria-label={T.marks.bookAt(clock(L.t0))} title={T.marks.bookTip}></button>}
+                  {mk?.folds[0] && <button className="mk-fold" data-m={mk.folds[0].id} style={mkTone(mk.folds[0].label)} aria-label={T.marks.bookAt(say(L.t0))} title={T.marks.bookTip}></button>}
                   {mk?.notes.map((n) => <MarkNote key={n.m.id} n={n} />)}
                 </div>
               </Fragment>
@@ -113,7 +116,7 @@ export const Lines = memo(function Lines({ words, lines, from, to, many, voice, 
 }, (a, b) => {
   // a landed piece hands new arrays but keeps every finished line the same object: skip the re-render when this part's
   // lines did not change (owner, 2026-12-22: each piece re-rendered the ~3k words on screen)
-  if (a.from !== b.from || a.to !== b.to || a.many !== b.many || a.voice !== b.voice || a.showNames !== b.showNames || a.drawn !== b.drawn || a.refs !== b.refs) return false;
+  if (a.from !== b.from || a.to !== b.to || a.many !== b.many || a.say !== b.say || a.times !== b.times || a.voice !== b.voice || a.showNames !== b.showNames || a.drawn !== b.drawn || a.refs !== b.refs) return false;
   if (a.words === b.words && a.lines === b.lines) return true;
   for (let l = a.from; l < a.to; l++) if (a.lines[l] !== b.lines[l]) return false;
   return true;

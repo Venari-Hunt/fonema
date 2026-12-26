@@ -5,6 +5,9 @@ use crate::xhtml::Node;
 use sha1::{Digest, Sha1};
 use std::collections::HashMap;
 
+const IDPF: &str = "http://www.idpf.org/2008/embedding";
+const ADOBE: &str = "http://ns.adobe.com/pdf/enc#RC";
+
 /// Which files are scrambled, and how.
 #[derive(Default)]
 pub struct Scrambled(HashMap<String, Key>);
@@ -32,8 +35,8 @@ impl Scrambled {
                 .into_iter()
                 .filter_map(|e| {
                     let key = match e.find("encryptionmethod")?.attr("algorithm")? {
-                        "http://www.idpf.org/2008/embedding" => idpf.clone()?,
-                        "http://ns.adobe.com/pdf/enc#RC" => adobe.clone()?,
+                        IDPF => idpf.clone()?,
+                        ADOBE => adobe.clone()?,
                         _ => return None,
                     };
                     Some((full_path(e.find("cipherreference")?.attr("uri")?), key))
@@ -50,6 +53,14 @@ impl Scrambled {
         }
         data
     }
+}
+
+/// The files a shop locked (DRM): mixed from start to end, in a way that is not one of the two for fonts.
+pub fn locked(encryption: &Node, full_path: impl Fn(&str) -> String) -> Vec<String> {
+    let mut found = vec![];
+    encryption.all("encrypteddata", &mut found);
+    let font = |e: &Node| e.find("encryptionmethod").and_then(|m| m.attr("algorithm")).is_some_and(|a| [IDPF, ADOBE].contains(&a));
+    found.into_iter().filter(|e| !font(e)).filter_map(|e| Some(full_path(e.find("cipherreference")?.attr("uri")?))).collect()
 }
 
 /// The book's ids, the one its package file calls unique first.

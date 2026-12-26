@@ -19,6 +19,7 @@ mod log;
 mod marks;
 mod notes;
 mod parts;
+mod reading;
 #[cfg(target_os = "android")]
 mod phone;
 mod place;
@@ -417,14 +418,7 @@ impl TextMeta {
 
 fn text_meta(dir: &std::path::Path, name: &str) -> TextMeta {
     let t = align::book_text(&dir.join(name)).unwrap_or_default();
-    let cover = match &t.cover {
-        Some((bytes, ext)) => {
-            let f = format!("cover.{ext}");
-            std::fs::write(dir.join(&f), bytes).map(|_| f).unwrap_or_default()
-        }
-        None => String::new(),
-    };
-    TextMeta { title: t.title, author: t.author, cover }
+    TextMeta { cover: reading::save_cover(dir, &t), title: t.title, author: t.author }
 }
 
 #[tauri::command]
@@ -442,10 +436,7 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         text_file = format!("book.{ext}");
         std::fs::copy(&src, dir.join(&text_file)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
     }
-    let all = library::list_books(&books);
-    let n = all.len();
-    // episodes added in one go come within a second, and the queue goes by this
-    let created_at = library::now().max(all.iter().map(|b| b.created_at).max().unwrap_or(0) + 1);
+    let (created_at, tone) = library::next_place(&books);
     let mut b = Book {
         id,
         title: book.title,
@@ -462,7 +453,7 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         find_speakers: book.find_speakers,
         wait_all: book.wait_all,
         created_at,
-        tone: library::tone_for(n),
+        tone,
         ..Default::default()
     };
     if !b.text_file.is_empty() {
@@ -706,7 +697,7 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
 /// What changes a book or its files. The phone reads the same folder through Syncthing, so doing any of it there would undo or
 /// delete things on the PC; its screens don't offer them, and this makes sure.
 const PC_ONLY: &[&str] = &[
-    "add_book", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
+    "add_book", "add_text_book", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
     "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action",
 ];
 
@@ -763,6 +754,8 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         run_setup,
         gpu_name,
         add_book,
+        reading::probe_text,
+        reading::add_text_book,
         update_book,
         merge_voices,
         split_voice,

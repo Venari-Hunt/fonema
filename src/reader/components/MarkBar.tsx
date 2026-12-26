@@ -3,7 +3,8 @@ import type { Mark } from '../../shared/api';
 import { useReturnFocus } from '../../shared/focus';
 import { nameOf, toneOf, useLabels } from '../../shared/labels';
 import { Icon } from '../../shared/ui';
-import { clock, short } from '../../shared/format';
+import { short } from '../../shared/format';
+import { whereIn } from '../../shared/where';
 import { keyOf, type End } from '../domain/links';
 import { T } from '../../text';
 
@@ -13,6 +14,8 @@ type Props = {
   at: () => Box;
   /** the mark being changed; none = the bar is over selected words and makes one */
   mark?: Mark;
+  /** no audio to play it from */
+  silent?: boolean;
   focusNote?: boolean;
   onLabel: (id: string) => void;
   /** a new label for these words, named in the Marks panel */
@@ -30,7 +33,7 @@ type Props = {
 };
 
 /** The bar over selected words, and over a mark being changed (approved mock: proto/mock-marks.src.html). */
-export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct, meaning, links = [], onOpen, onUnlink, held }: Props) {
+export function MarkBar({ at, mark, silent, focusNote, onLabel, onNew, onNote, onAct, meaning, links = [], onOpen, onUnlink, held }: Props) {
   const { list, last } = useLabels();
   const ref = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -87,7 +90,7 @@ export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct, me
       <div className="mk-acts">
         {mark ? (
           <>
-            <button className="btn btn-ghost btn-sm" onClick={() => act('play')}><Icon n="play" c="icon-sm" /> {T.marks.play}</button>
+            {!silent && <button className="btn btn-ghost btn-sm" onClick={() => act('play')}><Icon n="play" c="icon-sm" /> {T.marks.play}</button>}
             <button className="btn btn-ghost btn-sm" onClick={() => act('copy')}><Icon n="copy" c="icon-sm" /> {T.marks.copy}</button>
             <button className="btn btn-danger btn-sm" onClick={() => act('remove')}><Icon n="trash-2" c="icon-sm" /> {T.common.remove}</button>
           </>
@@ -105,7 +108,7 @@ export function MarkBar({ at, mark, focusNote, onLabel, onNew, onNote, onAct, me
           <ul className="thin-scroll" aria-label={T.links.list}>
             {links.map((l) => (
               <li key={keyOf(l)}>
-                <button className="mk-to-go" title={mark && T.links.go(l.book.title, clock(l.mark.t0))} onClick={() => onOpen?.(l)}><b>“{l.mark.text}”</b><small>{l.book.title} · {clock(l.mark.t0)}</small></button>
+                <button className="mk-to-go" title={mark && T.links.go(l.book.title, whereIn(l.book, l.mark.t0))} onClick={() => onOpen?.(l)}><b>“{l.mark.text}”</b><small>{l.book.title} · {whereIn(l.book, l.mark.t0)}</small></button>
                 <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.links.drop} title={T.links.drop} onClick={() => onUnlink?.(l)}><Icon n="x" c="icon-sm" /></button>
               </li>
             ))}

@@ -24,9 +24,11 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
   const { status } = useSetup();
   const src = useSource();
   const noCard = !!status && !status.gpu;
-  const last = noCard ? 2 : 3;
+  // a book file on its own has no use for the third screen, which is about giving the audio its text
+  const last = noCard || (step < 3 && src.reading) ? 2 : 3;
   const free = src.kind === 'link' ? FREE.find((f) => f.url === src.link.trim()) : undefined;
-  const title = src.found ? free?.title ?? src.found.title : '';
+  const title = src.reading ? src.read?.title ?? '' : src.found ? free?.title ?? src.found.title : '';
+  const can = !noCard || src.reading;
 
   // each screen starts on its title, so the keyboard and a screen reader start there too
   const main = useRef<HTMLElement>(null);
@@ -41,7 +43,7 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
   };
   // a show's episodes are ticked on the second screen; Next takes them first
   const picking = step === 2 && src.picking && src.picks.length > 0;
-  const next = () => { if (picking) src.takePicks(); else if (step < last) setStep(step + 1); else if (title && !noCard) add(); else onDone(); };
+  const next = () => { if (picking) src.takePicks(); else if (step < last) setStep(step + 1); else if (title && can) add(); else onDone(); };
   const primary = step === 1 ? tried.length > 0 : step === last || !!title || picking;
   const arrow = <Icon n="arrow-right" c="icon-sm" />;
 
@@ -53,7 +55,7 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
       </Top>
       <main className="in-step thin-scroll" key={step} ref={main}>
         {step === 1 && <TryReading tried={tried} onTry={(t) => setTried((all) => (all.includes(t) ? all : [...all, t]))} />}
-        {step === 2 && (noCard ? <NoCard err={err} onFolder={() => { api.openBooksFolder().then(() => setErr(''), (e) => setErr(plain(e).text)); }} /> : <FirstBook s={src} free={free} onAddAgain={add} />)}
+        {step === 2 && (noCard ? <NoCard s={src} err={err} onFolder={() => { api.openBooksFolder().then(() => setErr(''), (e) => setErr(plain(e).text)); }} /> : <FirstBook s={src} free={free} onAddAgain={add} />)}
         {step === 3 && <BookText s={src} title={title} ready={!!status && setupDone(status)} />}
       </main>
       <footer className="in-foot">
@@ -61,7 +63,7 @@ export function Intro({ startDefault, onDone }: { startDefault: Settings['startD
         <div className="in-go">
           {step > 1 && <button className="btn" onClick={() => setStep(step - 1)}><Icon n="arrow-left" c="icon-sm" /> {T.intro.back}</button>}
           <button className={`btn${primary ? ' btn-primary' : ''}${step < last ? ' icon-after' : ''}`} disabled={adding} onClick={next}>
-            {step === last ? (title && !noCard ? <><Icon n="sparkles" c="icon-sm" /> {T.add.go}</> : T.intro.openLibrary)
+            {step === last ? (title && can ? <><Icon n={src.reading ? 'book-open-text' : 'sparkles'} c="icon-sm" /> {src.reading ? T.library.add : T.add.go}</> : T.intro.openLibrary)
               : step === 2 ? <>{picking ? T.intro.use(pickLine(src.show!, src.picks).split(' · ')[0]) : title ? T.intro.addText : T.intro.notNow} {arrow}</>
                 : <>{noCard ? T.add.next : T.library.first} {arrow}</>}
           </button>

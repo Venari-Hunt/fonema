@@ -1,7 +1,7 @@
 import type { Book, Mark } from '../../shared/api';
 
 /** One end of a link: a mark, and the book it is in. */
-export type End = { book: Pick<Book, 'id' | 'title'>; mark: Mark };
+export type End = { book: Pick<Book, 'id' | 'title'> & Partial<Pick<Book, 'duration' | 'textOnly'>>; mark: Mark };
 type Marked = Pick<Book, 'id' | 'title' | 'marks'>;
 
 /** How a mark names another: neither id has a slash (src-tauri/src/marks.rs checks the shape). */

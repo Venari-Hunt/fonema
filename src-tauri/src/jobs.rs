@@ -304,7 +304,7 @@ fn hear_gaps(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) -> Resu
 /// the speech they stood on is searched from there. Found by looking, so a book without any costs nothing.
 fn take_loops_out(app: &AppHandle, s: &Shared) {
     let books = s.books_dir();
-    for b in library::list_books(&books).into_iter().filter(|b| b.status == "ready") {
+    for b in library::list_books(&books).into_iter().filter(|b| b.status == "ready" && !b.text_only) {
         let dir = library::book_dir(&books, &b.id);
         let heard_file = dir.join("words.heard.json");
         // with a book text the words shown were matched without them already; the heard ones hide the speech under them
@@ -345,7 +345,8 @@ fn take_loops_out(app: &AppHandle, s: &Shared) {
     }
 }
 
-/// Books matched by an older Fonema, whose match lacks something newer: matched again once, at start.
+/// Books matched by an older Fonema, whose match lacks something newer: matched again once, at start. A book without audio is
+/// laid out again the same way.
 fn match_old_books(app: &AppHandle, s: &Shared) {
     let books = s.books_dir();
     for b in library::list_books(&books) {
@@ -353,7 +354,7 @@ fn match_old_books(app: &AppHandle, s: &Shared) {
             let known: serde_json::Value = std::fs::read_to_string(library::book_dir(&books, &b.id).join("words.guessed.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             known["v"] != crate::align::MATCH_V || (b.text_file.ends_with(".epub") && known["look"] != crate::epub::LOOK_V)
         };
-        if b.status == "ready" && b.text_share > 0.0 && old() {
+        if b.status == "ready" && (b.text_share > 0.0 || b.text_only) && old() {
             match_book_text(app, s, &b.id);
         }
     }
@@ -365,6 +366,9 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
     let books = s.books_dir();
     let dir = library::book_dir(&books, id);
     let Ok(b) = library::load_book(&books, id) else { return };
+    if b.text_only {
+        return crate::reading::again(app, s, &b);
+    }
     let heard_file = dir.join("words.heard.json");
     let heard = if heard_file.exists() { library::read_kept::<Vec<library::Word>>(&heard_file) } else { library::load_words(&books, id) };
     let heard = match heard {

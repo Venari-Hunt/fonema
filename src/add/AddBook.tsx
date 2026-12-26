@@ -4,7 +4,7 @@ import { span, speedOf } from '../shared/format';
 import { useModal } from '../shared/focus';
 import { Icon, Radios, Segmented } from '../shared/ui';
 import { pickLine } from './domain/shows';
-import { SourceFields, TextField, useSource } from './Source';
+import { ReadCard, SourceFields, TextField, useSource } from './Source';
 import { T } from '../text';
 
 /** Add book: asks only what changes the transcription (owner, 2026-12-21). */
@@ -42,6 +42,8 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onCl
           <SourceFields s={src} autoFocus onAddAgain={add} />
           {!finding && <>
           {!many && <TextField s={src} />}
+          <ReadCard s={src} />
+          {!src.reading && <>
           <div className="two">
             <div className="field"><label htmlFor="lang">{T.add.language}</label><span className="select-wrap"><select id="lang" className="input" value={lang} onChange={(e) => setLang(e.target.value)}><option value="auto">{T.add.findIt}</option><option value="en">English</option><option value="pt">Português (Brasil)</option></select><Icon n="chevron-down" c="icon-sm" /></span></div>
             <div className="field"><label>{T.add.voices}</label><Segmented label={T.add.voices} value={voices} onChange={setVoices} options={[['find', <><Icon n="user" c="icon-sm" /> {T.add.findSpeakers}</>], ['one', T.add.one]]} /></div>
@@ -53,11 +55,13 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; onCl
             ]} />
           </div>
           </>}
+          </>}
         </div>
         <div className="dialog-foot">
           {src.picking && <span className="foot-say" role="status">{pickLine(src.show!, src.picks)}</span>}
           <button className="btn" onClick={p.onClose}>{T.common.cancel}</button>
           {src.picking ? <button className="btn btn-primary icon-after" disabled={!src.picks.length} onClick={src.takePicks}>{T.add.next} <Icon n="arrow-right" c="icon-sm" /></button>
+            : src.reading ? <button className="btn btn-primary" disabled={!src.read || adding} onClick={add}><Icon n="book-open-text" /> {T.library.add}</button>
             : !finding && <button className="btn btn-primary" disabled={!found || adding} onClick={add}><Icon n="sparkles" /> {many ? T.add.goMany(src.picks.length) : T.add.go}</button>}
         </div>
       </div>

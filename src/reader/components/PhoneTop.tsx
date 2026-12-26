@@ -7,6 +7,8 @@ import { T } from '../../text';
  * field has the row to itself.
  */
 export function PhoneTop(p: {
+  /** a book without audio: its title stands where the others have Listen and Read */
+  title?: string;
   mode: 'listen' | 'read'; onListen: () => void; onRead: () => void; onLibrary: () => void;
   finding: boolean; field: RefObject<HTMLInputElement | null>; query: string; onQuery: (q: string) => void; onFind: (on: boolean) => void; onFirst: () => void;
   look: boolean; onLook: () => void; onMore: (at: DOMRect) => void; children?: ReactNode;
@@ -27,11 +29,11 @@ export function PhoneTop(p: {
   return (
     <header className="s-top bar ph-top">
       <button className="btn btn-ghost btn-icon" aria-label={T.common.library} onClick={p.onLibrary}><Icon n="arrow-left" /></button>
-      <Nav label={T.read.mode} items={[
+      {p.title ? <b className="ph-title grow">{p.title}</b> : <><Nav label={T.read.mode} items={[
         { label: T.read.listen, on: p.mode === 'listen', onClick: p.onListen },
         { label: T.read.read, on: p.mode === 'read', onClick: p.onRead },
       ]} />
-      <span className="grow"></span>
+      <span className="grow"></span></>}
       <div className="bar-tools" onClick={(e) => e.stopPropagation()}>
         <button className="btn btn-ghost btn-icon" aria-label={T.read.find} onClick={() => p.onFind(true)}><Icon n="search" /></button>
         <button className="btn btn-ghost btn-icon" aria-label={T.panel.h} aria-expanded={p.look} onClick={p.onLook}><Icon n="sliders-horizontal" /></button>

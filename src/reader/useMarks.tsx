@@ -3,7 +3,7 @@ import { api, type Book, type Mark, type RawWord } from '../shared/api';
 import { addLabel, getLabels, labelVars, nameOf, removeLabel, setLast, toneOf, useLabels, type Label } from '../shared/labels';
 import { setLook, type Look } from '../shared/look';
 import type { MenuItem } from '../shared/Menu';
-import { clock, short } from '../shared/format';
+import { short } from '../shared/format';
 import { hold, useHeld } from '../shared/linking';
 import { isPhone } from '../shared/phone';
 import type { Engine } from './engine';
@@ -20,7 +20,10 @@ import { T } from '../text';
 
 type Open = { id: string; note: boolean; at?: Box } | { from: number; to: number; at: Box };
 type P = {
-  book: Book; raw: RawWord[]; shaped: Shaped; lineFrom: number; lineTo: number; mode: 'listen' | 'read'; look: Look;
+  book: Book; raw: RawWord[];
+  /** a time in this book, as people name the place */
+  say: (t: number) => string;
+  shaped: Shaped; lineFrom: number; lineTo: number; mode: 'listen' | 'read'; look: Look;
   page: RefObject<HTMLElement | null>; eng: RefObject<Engine | null>;
   /** plays from a time (the bar's Play) */
   play: (t: number) => void;
@@ -38,7 +41,7 @@ const same = (a: Mark | undefined, b: Mark | null) => (!a || !b ? !a && !b : a.l
 const labelOf = (id: string) => getLabels().list.find((l) => l.id === id);
 
 /** Marks in the reader: drawn on the page, made from selected words, the H key or the MARK key, changed in a bar. */
-export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page, eng, play, books, openEnd, meaning }: P) {
+export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mode, look, page, eng, play, books, openEnd, meaning }: P) {
   const { words, lines } = shaped;
   const labels = useLabels();
   // by content: every saved place sends a new book object, and new marks would draw the part again
@@ -57,7 +60,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const endOf = (mark: Mark): End => ({ book, mark });
   const linksOf = (m: Mark) => linked.get(keyOf(endOf(m))) ?? [];
   // by content too: any book's saved place makes the list anew
-  const beside = JSON.stringify(marks.map((m) => [m.id, [...new Set(linksOf(m).map((l) => (l.book.id === book.id ? clock(l.mark.t0) : l.book.title)))]]).filter(([, l]) => l.length));
+  const beside = JSON.stringify(marks.map((m) => [m.id, [...new Set(linksOf(m).map((l) => (l.book.id === book.id ? whereAt(l.mark.t0) : l.book.title)))]]).filter(([, l]) => l.length));
   const was = useRef<{ sig: string; out: Map<number, LineMarks> }>({ sig: '', out: new Map() });
   const drawn = useMemo(() => {
     const names = new Map<string, string[]>(JSON.parse(beside));
@@ -359,7 +362,7 @@ export function useMarks({ book, raw, shaped, lineFrom, lineTo, mode, look, page
   const layer = (
     <>
       {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} meaning={asked?.text} held={inHand ? { text: inHand.mark.text, own: false } : undefined} />}
-      {open && 'id' in open && current && <MarkBar key={open.id} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act} meaning={asked?.text}
+      {open && 'id' in open && current && <MarkBar key={open.id} silent={!!book.textOnly} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act} meaning={asked?.text}
         links={linksOf(current)} onOpen={(l) => { shut(); openEnd(l); }} onUnlink={(l) => unlink(current, l)} held={inHand ? { text: inHand.mark.text, own: inHand.book.id === book.id && inHand.mark.id === current.id } : undefined} />}
       {news && <MarkToast news={news} onClose={closeNews} />}
     </>

@@ -11,6 +11,7 @@
  * ?edition has the other edition of each book that has an edition.json,
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
  * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC),
+ * ?text=<error> is what a book file on its own answers, instead of a book to read,
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
@@ -120,7 +121,7 @@ mockIPC(async (cmd, args) => {
     case 'data_info': return { books: books.length, bookBytes: 1.4e9, booksDir: 'C:\\Users\\you\\Fonema', settingsDir: 'C:\\Users\\you\\AppData\\Roaming\\com.venari.fonema', engineDir: 'C:\\Users\\you\\AppData\\Local\\com.venari.fonema' };
     // the exported file stays in this page, so Import… gives back what Export… wrote; ?badfile imports something else
     case 'plugin:dialog|save': return `C:\\mock\\${(a.options as { defaultPath?: string })?.defaultPath ?? 'file'}`;
-    case 'plugin:dialog|open': return 'C:\\mock\\fonema-settings.json';
+    case 'plugin:dialog|open': return (a.options as { filters?: { extensions: string[] }[] })?.filters?.[0].extensions.includes('epub') ? 'C:\\mock\\Dom Casmurro.epub' : 'C:\\mock\\fonema-settings.json';
     case 'save_text': exported = a.text as string; return null;
     case 'import_settings': return q.has('badfile') ? '{"hello":1}' : exported;
     case 'delete_all_data': books.length = 0; settings = { ...settings, look: {} }; localStorage.removeItem('fonema-mock-look'); return settings;
@@ -138,6 +139,8 @@ mockIPC(async (cmd, args) => {
     case 'find_shows': return /nothing/i.test(a.name as string) ? [] : ['Planet Money', 'The Indicator from Planet Money', 'Planet Money Summer School'].map((title, i) => ({ title, author: 'NPR', count: [355, 1179, 1][i], art: '', url: `https://a.example/feed${i}` }));
     case 'show_picture': return '';
     case 'add_book': if (q.has('adds')) { const w = window as unknown as { mockAdded: unknown; mockAll?: unknown[] }; w.mockAdded = a.book; (w.mockAll ??= []).push(a.book); if (w.mockAll.length !== +(q.get('adds') || 0)) return null; } throw 'Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)';
+    case 'probe_text': if (q.get('text')) throw q.get('text'); return { title: 'Dom Casmurro', author: 'Machado de Assis', words: 66412, chapters: 148 };
+    case 'add_text_book': (window as unknown as { mockAdded: unknown }).mockAdded = a.path; return null;
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
     case 'get_guessed': return fetch(`/mock-books/${encodeURIComponent(a.id as string)}/words.guessed.json`).then((r) => r.json()).catch(() => null);
     case 'get_book_page': return fetch(`/mock-books/${encodeURIComponent(a.id as string)}/page/doc.json`).then((r) => (r.ok ? r.json() : null));
