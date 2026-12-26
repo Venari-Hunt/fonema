@@ -298,7 +298,7 @@ export const en = {
     textAdded: 'Book text added. Names and spelling are fixed as soon as it is matched to the transcript.',
     playWord: 'Play from this word', playLine: 'Play from this line', copy: 'Copy', copyLine: 'Copy this line', markLine: 'Bookmark this line',
     fixWords: 'Fix sync of these words…', fixSync: 'Fix sync here…', findIt: (q: string) => `Find “${q}”`, renameIt: (name: string) => `Rename or recolor ${name}…`, look: 'Reading look…',
-    find: 'Find in book', found: 'Found in book', none: 'Nothing found in the text so far.',
+    find: 'Find in book', found: 'Found in book', none: 'Nothing found in the text so far.', noneAll: 'Nothing found in the book.', foundN: (n: number, said: string) => `${said} place${s(n)}`, foundMore: (n: number) => `Show ${n} more`,
     text: 'Book text', reader: 'Reader', settings: 'Settings',
     earlier: (at: string) => `Earlier part · from ${at}`, nextPart: (at: string) => `Next part · from ${at}`,
     getting: 'Getting the audio', whole: 'Transcribing the whole book', first: 'Getting the first minutes ready',

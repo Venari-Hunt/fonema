@@ -48,6 +48,8 @@ html[data-layout="book"] .lines .txt { display: inline; padding: 0; border: 0; }
 .hit:hover { background: color-mix(in srgb, var(--color-text) 8%, transparent); }
 .hit span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.hit mark { background: color-mix(in srgb, var(--color-accent) 32%, transparent); color: inherit; }
+.hit-more { align-self: flex-start; margin: var(--space-xs) var(--space-md) var(--space-sm); flex: none; }
 .hit-none { margin: var(--space-sm) var(--space-md); font-size: var(--type-caption-size); }
 .add-mark { align-self: flex-start; }
 

@@ -1,4 +1,6 @@
-const plainText = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const ASCII = /^[\x20-\x7e]*$/;
+/** Without capitals and accents, and with the quotes and apostrophes of a keyboard. */
+export const plainText = (s: string) => (ASCII.test(s) ? s : s.normalize('NFD').replace(/[\p{M}\u00ad]/gu, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')).toLowerCase();
 
 /** Where `find` stands in `s`, as [from, to), ignoring capitals and accents; null when it doesn't. */
 export function foundAt(s: string, find: string): [number, number] | null {
