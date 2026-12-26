@@ -72,6 +72,9 @@ pub struct Book {
     /// Until 2026-12-23: read once, turned into marks, never written again.
     #[serde(skip_serializing)]
     pub bookmarks: Vec<OldBookmark>,
+    /// What was changed by hand of "title", "author" and "cover": a book text matched later leaves it (details.rs).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub edited: Vec<String>,
     /// The collection it is kept in, by name; empty = none. A collection is nothing but its books' names for it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub collection: String,
@@ -138,6 +141,7 @@ impl Default for Book {
             text_share: 0.0,
             text_note: String::new(),
             speed: 0.0,
+            edited: vec![],
             collection: String::new(),
             edition: String::new(),
             cover: String::new(),

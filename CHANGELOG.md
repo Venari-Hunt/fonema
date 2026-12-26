@@ -5,6 +5,7 @@ Newest first.
 ## 2026-12-26
 
 - Books without audio: Add book opens an EPUB, PDF or TXT on its own, ready to read in seconds. It needs no graphics card, no internet and none of the setup. Your place, search, highlights, notes, drawings, links and all the page's looks work as in the other books; pages and percentages stand where the times would be. To listen too, add the audio together with the book, as before.
+- Edit a book: right-click it in the library and pick Edit title, author and cover. The cover can be any JPG, PNG or WebP, and one click brings the book’s own back. A book text added later leaves what you changed.
 - Reading speed: each book keeps its own, on the PC and the phone; before, every book opened at 1×. A new book starts at the speed of the last one you opened.
 - Fixed: Find in book missed matches. It now ignores accents and curly quotes (“voce” finds “você”), finds words that go over the end of a line, says how many places there are instead of stopping at 50, and marks what it found.
 - Internal: a test copy started with `FONEMA_HOME` keeps its books in that folder; it opened the real library.

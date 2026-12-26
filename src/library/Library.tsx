@@ -14,6 +14,7 @@ import { Lit } from '../shared/Lit';
 import { findMarks, kindOf } from '../reader/domain/markList';
 import { collect, type Collection } from './domain/collections';
 import { CollectionDialog } from './CollectionDialog';
+import { EditDialog } from './EditDialog';
 import { T } from '../text';
 
 /** Marks listed at once under the found books. */
@@ -131,6 +132,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
   const [removing, setRemoving] = useState<Book | null>(null);
   const [placing, setPlacing] = useState<{ book?: Book; rename?: string } | null>(null);
+  const [editing, setEditing] = useState<Book | null>(null);
   const [groupMenu, setGroupMenu] = useState<{ group: Collection<Book>; x: number; y: number; right: boolean } | null>(null);
   const closeGroupMenu = useCallback(() => setGroupMenu(null), []);
   const [folded, setFolded] = useState(readFolded);
@@ -164,6 +166,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
       const f = await pickBookText();
       if (f) api.setBookText(b.id, f).then(() => setNote(T.library.textAdded(b.title)), (e) => setNote(plain(e).text));
     } } as MenuItem]),
+    { icon: 'pencil', label: T.details.menu, onClick: () => setEditing(b) },
     { icon: 'folder', label: b.collection ? T.collections.move : T.collections.put, onClick: () => setPlacing({ book: b }) },
     ...(b.collection ? [{ icon: 'x', label: T.collections.out(b.collection), onClick: () => { api.updateBook(b.id, { collection: '' }).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     'sep',
@@ -300,6 +303,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
       {menu && <Menu x={menu.x} y={menu.y} alignRight={menu.right} label={menu.book.title} onClose={closeMenu} items={bookItems(menu.book)} />}
       {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {groupMenu && <Menu x={groupMenu.x} y={groupMenu.y} alignRight={groupMenu.right} label={groupMenu.group.name} onClose={closeGroupMenu} items={groupItems(groupMenu.group)} />}
+      {editing && <EditDialog book={editing} dir={p.booksDir} onClose={() => setEditing(null)} />}
       {placing && <CollectionDialog books={books} {...placing} onClose={() => setPlacing(null)} />}
       {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
     </div>

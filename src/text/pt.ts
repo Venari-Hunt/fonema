@@ -346,6 +346,10 @@ export const pt: Text = {
     labelsSub: 'Dê a cada cor o significado que quiser. Remover uma etiqueta mantém as marcas dela, sem etiqueta.',
     colorOf: (l) => `Cor de ${l}`, noName: (l) => `${l}, ainda sem nome`, nameOf: (l) => `Nome de ${l}`, remove: (l) => `Remover ${l}`,
   },
+  details: {
+    menu: 'Editar título, autor e capa…', h: 'Editar detalhes', title: 'Título', author: 'Autor', pick: 'Escolher uma imagem', pictures: 'Imagens',
+    back: 'Usar a do livro', backSub: 'A capa do próprio livro volta quando você salvar.', badPicture: 'Não dá para usar esta imagem. Escolha um JPG, PNG ou WebP.',
+  },
   collections: {
     h: 'Coleções', put: 'Pôr numa coleção…', move: 'Mudar para outra coleção…', out: (c) => `Tirar de ${c}`, rename: 'Renomear coleção', renameIt: 'Renomear…', ungroup: 'Desagrupar os livros',
     fresh: 'Nova coleção', name: 'Nome da coleção', example: 'Uma série, um autor, um assunto', more: (c) => `Mais opções de ${c}`, rest: 'Outros livros', mates: (c) => `Mais em ${c}`,

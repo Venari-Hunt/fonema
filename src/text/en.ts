@@ -348,6 +348,10 @@ export const en = {
     labelsSub: 'Give a color your own meaning. Removing a label keeps its marks, without a label.',
     colorOf: (l: string) => `Color of ${l}`, noName: (l: string) => `${l}, no name yet`, nameOf: (l: string) => `Name of ${l}`, remove: (l: string) => `Remove ${l}`,
   },
+  details: {
+    menu: 'Edit title, author and cover…', h: 'Edit details', title: 'Title', author: 'Author', pick: 'Choose a picture', pictures: 'Pictures',
+    back: 'Use the book’s own', backSub: 'The book’s own cover comes back when you save.', badPicture: 'This picture can’t be used. Pick a JPG, PNG or WebP.',
+  },
   collections: {
     h: 'Collections', put: 'Put in a collection…', move: 'Move to another collection…', out: (c: string) => `Take out of ${c}`, rename: 'Rename collection', renameIt: 'Rename…', ungroup: 'Ungroup its books',
     fresh: 'New collection', name: 'Name of the collection', example: 'A series, an author, a subject', more: (c: string) => `More for ${c}`, rest: 'Other books', mates: (c: string) => `More in ${c}`,
