@@ -3,7 +3,7 @@ import { getVersion, onBackButtonPress } from '@tauri-apps/api/app';
 import { ReadyToast } from './shared/ReadyToast';
 import { UpdateToast, UpdatedToast } from './shared/UpdateToast';
 import { setScreenSource, type ReaderPlace, type Restore } from './shared/updates';
-import { clock } from './shared/format';
+import { whereIn } from './shared/where';
 import { api, on, type Book, type Now, type Settings as S } from './shared/api';
 import { initLook, useLang } from './shared/look';
 import { initLabels } from './shared/labels';
@@ -109,7 +109,7 @@ function Screens() {
       if (r.from === 'mock') return; // mock mode's ?open= jump (src/dev/mock.ts) is no update
       const bk = place ? all.find((b) => b.id === place.book) : undefined;
       const version = await getVersion().catch(() => '');
-      setUpdated({ version, where: bk ? T.app.backAt(bk.title, clock(place!.position), place!.playing) : T.app.asLeft });
+      setUpdated({ version, where: bk ? T.app.backAt(bk.title, whereIn(bk, place!.position), place!.playing) : T.app.asLeft });
     })();
     api.now().then(setNow);
     const un = [

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { api, type Episode, type Found, type NewBook, type Show, type ShowHit } from '../shared/api';
-import { initials, span } from '../shared/format';
+import { api, type Episode, type Found, type FoundText, type NewBook, type Show, type ShowHit } from '../shared/api';
+import { initials, num, span } from '../shared/format';
 import { plain } from '../shared/errors';
 import { Arc, Icon, Segmented } from '../shared/ui';
 import { isYtdlpMissing, useYtdlp } from '../shared/ytdlp';
@@ -27,6 +27,18 @@ export function useSource(first = '') {
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
+  // a book file and no audio to go with it: a book to read, looked into as soon as it is picked
+  const [read, setRead] = useState<FoundText | null>(null);
+  const [readErr, setReadErr] = useState('');
+  const reading = !!text && !(kind === 'link' ? link.trim() : file);
+  useEffect(() => {
+    setRead(null);
+    setReadErr('');
+    if (!reading) return;
+    let live = true;
+    api.probeText(text).then((f) => { if (live) setRead(f); }, (e) => { if (live) setReadErr(String(e)); });
+    return () => { live = false; };
+  }, [text, reading]);
   const seq = useRef(0);
   // podcasts: what a name found, the show that is open, and its ticked episodes. found stays null until they are taken.
   const [hits, setHits] = useState<ShowHit[] | null>(null);
@@ -109,8 +121,9 @@ export function useSource(first = '') {
   };
 
   const pickAudio = async () => {
-    const f = await open({ multiple: false, filters: [{ name: T.add.audio, extensions: AUDIO }] });
-    if (typeof f === 'string') takeFile(f);
+    const f = await open({ multiple: false, filters: [{ name: T.add.either, extensions: [...AUDIO, ...TEXT] }] });
+    if (typeof f !== 'string') return;
+    if (TEXT.includes(ext(f))) setText(f); else takeFile(f);
   };
   const pickText = async () => {
     const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: TEXT }] });
@@ -140,9 +153,12 @@ export function useSource(first = '') {
 
   /** Adds the book; false when it couldn't (the reason shows in SourceFields or AddError). named: a title and author known better than the file's tags. */
   const add = async (how: Pick<NewBook, 'language' | 'findSpeakers' | 'waitAll'>, named: Partial<Pick<Found, 'title' | 'author'>> = {}) => {
-    if (!found) return false;
+    if (!found && !read) return false;
     setErr('');
     setAddFailed(false);
+    if (!found) {
+      try { await api.addTextBook(text); return true; } catch (e) { setErr(String(e)); setAddFailed(true); return false; }
+    }
     // one that couldn't be added stops the rest; Try again goes on with the ones still ticked
     let left = picks;
     try {
@@ -181,7 +197,7 @@ export function useSource(first = '') {
   const picking = !!show && !found;
   /** a podcast is being looked for by its name: there is no audio yet to set anything for */
   const searching = !!name && !show;
-  return { kind, pick, link, setLink, file, found, err, why, addFailed, busy, slow, text, setText, pickAudio, pickText, pickInstead, again, add,
+  return { reading, read, readErr, kind, pick, link, setLink, file, found, err, why, addFailed, busy, slow, text, setText, pickAudio, pickText, pickInstead, again, add,
     name, hits, findShows, openShow, closeShow, show, find, setFind, picks, tick, takePicks, whole, takeWhole, unfold, picking, searching };
 }
 export type Source = ReturnType<typeof useSource>;
@@ -230,15 +246,32 @@ export function SourceFields({ s, autoFocus, onAddAgain, named }: { s: Source; a
   );
 }
 
-/** The book's text, optional: what fixes misheard words and names. */
-export function TextField({ s, later }: { s: Source; later?: string }) {
+/** What a book file on its own opens as: a book to read, without audio. */
+export function ReadCard({ s }: { s: Source }) {
+  const { reading, read, readErr } = s;
+  if (!reading) return null;
+  if (readErr) return (
+    <div className="alert" role="alert" style={{ '--tone': 'var(--color-negative)', '--tone-soft': 'var(--color-negative-soft)' } as React.CSSProperties}>
+      <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{T.add.failFile}</p><p className="alert-body">{plain(readErr).text}</p></div>
+    </div>
+  );
+  if (!read) return <div className="found alone" role="status"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">{T.read.opening}</span><span className="list-sub">{base(s.text)}</span></span></div>;
+  return (
+    <div className="found alone" role="status"><span className="cover" style={{ '--tone': 'var(--color-violet)' } as React.CSSProperties}>{initials(read.title)}</span>
+      <span className="fd-main"><span className="list-title">{read.title}</span><span className="list-sub">{[read.author, T.add.wordsFound(num(read.words)), read.chapters > 1 ? T.library.chapters(read.chapters) : ''].filter(Boolean).join(' · ')}</span></span>
+    </div>
+  );
+}
+
+/** The book's text, optional: what fixes misheard words and names, or what is read when there is no audio. alone: audio is not on offer. */
+export function TextField({ s, later, alone }: { s: Source; later?: string; alone?: boolean }) {
   const { text, setText, pickText } = s;
   return (
-      <div className="field"><label>{T.library.bookText} <span className="muted opt">{T.add.optional}</span></label>
+      <div className="field"><label>{alone ? T.intro.toRead : <>{T.library.bookText} <span className="muted opt">{T.add.optional}</span></>}</label>
         {text ? (
-          <div className="drop has"><Icon n="file-text" /><span className="fd-main"><span className="list-title">{base(text)}</span><span className="list-sub">{T.add.textHas}</span></span><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.add.textRemove} onClick={() => setText('')}><Icon n="x" /></button></div>
+          <div className="drop has"><Icon n="file-text" /><span className="fd-main"><span className="list-title">{base(text)}</span>{!(s.reading && s.readErr) && <span className="list-sub">{alone ? T.intro.toReadSub : s.reading ? T.add.textAlone : T.add.textHas}</span>}</span><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.add.textRemove} onClick={() => setText('')}><Icon n="x" /></button></div>
         ) : (
-          <button className="drop" onClick={pickText}><Icon n="upload" /><span className="fd-main"><span className="list-title">{T.add.textDrop}</span><span className="list-sub">{later ?? T.add.textSub}</span></span></button>
+          <button className="drop" onClick={pickText}><Icon n="upload" /><span className="fd-main"><span className="list-title">{T.add.textDrop}</span><span className="list-sub">{alone ? T.intro.toReadSub : later ?? T.add.textSub}</span></span></button>
         )}
       </div>
   );

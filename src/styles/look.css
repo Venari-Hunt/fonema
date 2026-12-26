@@ -9,7 +9,7 @@
 .look-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg); }
 .look-head h3 { padding: 0; }
 
-.look-layouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); padding: 0 var(--space-lg) var(--space-md); }
+.look-layouts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-sm); padding: 0 var(--space-lg) var(--space-md); }
 .look-layout { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-xs); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: none; color: var(--color-text-muted); font: 600 var(--type-caption-size) / var(--type-caption-line) var(--font-family); cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out); }
 .look-layout svg { width: 48px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .look-layout svg path:not(.on) { opacity: 0.6; }

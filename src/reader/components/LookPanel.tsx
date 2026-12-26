@@ -6,6 +6,7 @@ import { T } from '../../text';
 
 type Tab = 'text' | 'glow' | 'voices' | 'word' | 'around' | 'focus';
 const TEXT_TABS = (): [Tab, string][] => [['text', T.panel.tabs.text], ['glow', T.panel.tabs.glow], ['voices', T.panel.tabs.voices], ['focus', T.panel.tabs.focus]];
+const READ_TABS = (): [Tab, string][] => [['text', T.panel.tabs.text], ['voices', T.panel.tabs.marks]];
 const WORD_TABS = (): [Tab, string][] => [['word', T.panel.tabs.word], ['around', T.panel.tabs.around], ['focus', T.panel.tabs.focusWord]];
 
 /** What each layout looks like, drawn small: [x, y, width] of its strokes in a 48 × 28 box; `on` is the spoken word. */
@@ -35,14 +36,15 @@ const Around = ({ label, on, n, set }: { label: string; on: boolean; n: number; 
 
 /**
  * Reading look: the settings of Settings › Reading that change the layout on screen, live while playing.
- * `noPage`: why this book has no Book page. `many`: it has more than one voice. `reading`: Read mode, which has no One word.
+ * `noPage`: why this book has no Book page. `many`: it has more than one voice. `reading`: Read mode, which has no One word. `textOnly`: a book without audio, which
+ * has no spoken word, no voices and nothing to keep the eye on either.
  */
-export function LookPanel({ noPage, many, reading, onClose }: { noPage: '' | 'epub' | 'match'; many: boolean; reading: boolean; onClose: () => void }) {
+export function LookPanel({ noPage, many, reading, textOnly, onClose }: { noPage: '' | 'epub' | 'match'; many: boolean; reading: boolean; textOnly: boolean; onClose: () => void }) {
   const l = useLook();
   // on the Book page the book's own font and spacing are the start, and nothing is added to its words
   const book = l.layout === 'page' && !noPage;
   const word = l.layout === 'word' && !reading;
-  const tabs = word ? WORD_TABS() : TEXT_TABS();
+  const tabs = textOnly ? READ_TABS() : word ? WORD_TABS() : TEXT_TABS();
   const [picked, setPicked] = useState<Tab>(tabs[0][0]);
   const tab = tabs.some(([k]) => k === picked) ? picked : tabs[0][0];
   const arrows = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -69,10 +71,10 @@ export function LookPanel({ noPage, many, reading, onClose }: { noPage: '' | 'ep
         <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.panel.close} onClick={onClose}><Icon n="x" /></button>
       </div>
       <div className="look-layouts" role="group" aria-label={T.panel.layout}>
-        {LAYOUTS().map(([k, n]) => <button key={k} className="look-layout" aria-pressed={l.layout === k} onClick={() => setLook('layout', k)}><Picture k={k} />{n}</button>)}
+        {LAYOUTS().filter(([k]) => !textOnly || k !== 'word').map(([k, n]) => <button key={k} className="look-layout" aria-pressed={(textOnly && l.layout === 'word' ? 'lines' : l.layout) === k} onClick={() => setLook('layout', k)}><Picture k={k} />{n}</button>)}
       </div>
-      {l.layout === 'page' && noPage && <p className="look-note">{noPage === 'epub' ? (isPhone ? T.phone.noEpub : T.panel.noEpub) : T.panel.noMatch}</p>}
-      {l.layout === 'word' && reading && <p className="look-note">{T.panel.noVoice}</p>}
+      {l.layout === 'page' && noPage && <p className="look-note">{textOnly ? T.panel.noPages : noPage === 'epub' ? (isPhone ? T.phone.noEpub : T.panel.noEpub) : T.panel.noMatch}</p>}
+      {l.layout === 'word' && reading && !textOnly && <p className="look-note">{T.panel.noVoice}</p>}
       <div className="tabs" role="tablist" aria-label={T.panel.settings} onKeyDown={arrows}>
         {tabs.map(([k, n]) => <button key={k} id={`look-tab-${k}`} className="tab" role="tab" aria-selected={k === tab} aria-controls="look-pane" tabIndex={k === tab ? 0 : -1} onClick={() => setPicked(k)}>{n}</button>)}
       </div>
@@ -94,13 +96,13 @@ export function LookPanel({ noPage, many, reading, onClose }: { noPage: '' | 'ep
           {timing}
         </>}
         {tab === 'voices' && <>
-          {!book && <R label={T.panel.names}><Toggle label={T.panel.names} on={l.voices} onChange={(v) => setLook('voices', v)} /></R>}
+          {!book && !textOnly && <R label={T.panel.names}><Toggle label={T.panel.names} on={l.voices} onChange={(v) => setLook('voices', v)} /></R>}
           {colored}
-          {characters}
+          {!textOnly && characters}
           <R label={T.set.marks[0]}><Segmented label={T.set.marks[0]} value={l.mkStyle} options={[['tint', T.set.tint], ['line', T.set.underline]]} onChange={(v) => setLook('mkStyle', v)} /></R>
           <R label={T.set.notes[0]}><Toggle label={T.set.notes[0]} on={l.mkNotes} onChange={(v) => setLook('mkNotes', v)} /></R>
           <R label={T.set.ink[0]}><Toggle label={T.set.ink[0]} on={l.mkInk} onChange={(v) => setLook('mkInk', v)} /></R>
-          {!book && <R label={T.panel.flag}><Toggle label={T.set.neg[0]} on={l.neg} onChange={(v) => setLook('neg', v)} /></R>}
+          {!book && !textOnly && <R label={T.panel.flag}><Toggle label={T.set.neg[0]} on={l.neg} onChange={(v) => setLook('neg', v)} /></R>}
         </>}
         {tab === 'word' && <>
           <R label={l.bed ? T.set.bedWsize[0] : T.set.wsize[0]}><Range label={l.bed ? T.set.bedWsize[0] : T.set.wsize[0]} min={WORD[0]} max={WORD[1]} value={l[wordKey(l)]} show={SHOW.wsize} onChange={(v) => setLook(wordKey(l), v)} /></R>

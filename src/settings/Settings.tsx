@@ -130,7 +130,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           {!isPhone && <Row title={T.set.resume[0]} sub={T.set.resume[1]}><Range label={T.set.resume[2]} min={1} max={10} value={l.resume} show={SHOW.resume} onChange={(v) => setLook('resume', v)} /></Row>}
         </div>
         {!isPhone && <>
-        {p.book && <Speakers book={p.book} />}
+        {p.book && !p.book.textOnly && <Speakers book={p.book} />}
         {head('transcribing', T.set.h.transcribing)}
         <div className="list">
           <Row title={T.set.when[0]} sub={T.set.when[1]}><Segmented label={T.set.when[0]} value={p.settings.startDefault} options={[['stream', T.set.stream], ['all', T.set.waitAll]]} onChange={(v) => set({ startDefault: v })} /></Row>

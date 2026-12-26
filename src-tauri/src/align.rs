@@ -13,7 +13,7 @@ pub const MATCH_V: u32 = 1;
 /// What the match found, for the library badge.
 pub struct Matched {
     pub words: Vec<Word>,
-    /// Share of the book's words in the spoken stretch that the transcript heard (0 to 1).
+    /// Share of the book's words in the spoken stretch that the transcript heard (0 to 1); 0 in a book without audio.
     pub share: f64,
     /// The book's own chapters, timed where their first words are heard.
     pub chapters: Vec<Chapter>,
@@ -624,6 +624,56 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)], starts:
     Some(Matched { words, share, chapters, guessed, paras, runs })
 }
 
+/// A book without audio (reading.rs): every word of the text but its notes, word `i` taking the seconds `secs(i)` to `secs(i + 1)`.
+pub fn lay_out(book: &BookText, secs: impl Fn(usize) -> f64) -> Matched {
+    let text = without(book.words.len(), &book.notes);
+    let mut out = Out { heard: &[], book: &book.words, starts: &book.paras, words: Vec::with_capacity(text.len()), guessed: vec![], paras: vec![], runs: vec![], open: None, cut: false };
+    for (i, &y) in text.iter().enumerate() {
+        out.put(y, secs(i), secs(i + 1), 0);
+    }
+    let chapters = contents(&text, &book.marks, &book.title).into_iter().map(|(i, title)| Chapter { title, start: secs(i) }).collect();
+    let Out { words, guessed, paras, runs, .. } = out;
+    Matched { words, share: 0.0, chapters, guessed, paras, runs }
+}
+
+/// The table of contents of a book without audio: the word each chapter starts at, counted without the notes. A cover without a
+/// word is left out, and entries that start together ("Part One", then "Chapter 1") make one chapter, which front pages don't
+/// name when another can. What comes before the first entry goes by the book's own title.
+fn contents(text: &[usize], marks: &[(usize, String)], title: &str) -> Vec<(usize, String)> {
+    const CLOSE: usize = 50;
+    let mut out: Vec<(usize, String)> = vec![];
+    for (k, (at, name)) in marks.iter().enumerate() {
+        let i = text.partition_point(|y| y < at);
+        let next = marks[k + 1..].iter().map(|m| m.0).find(|n| n > at).unwrap_or(usize::MAX);
+        // nothing of it is in the text: it holds only notes, or stands after the last word
+        if text.get(i).is_none_or(|&y| y >= next) {
+            continue;
+        }
+        match out.last_mut().filter(|l| i < l.0 + CLOSE) {
+            Some(l) if front(&l.1) && (!front(name) || l.0 == i) => l.1 = name.clone(),
+            Some(_) if front(name) => {}
+            Some(l) => l.1 = format!("{} · {name}", l.1),
+            None => out.push((i, name.clone())),
+        }
+    }
+    match out.first_mut() {
+        Some(f) if f.0 < CLOSE || f.1 == title => f.0 = 0,
+        Some(f) => {
+            let title = if title.is_empty() { f.1.clone() } else { title.to_string() };
+            out.insert(0, (0, title));
+        }
+        None => {}
+    }
+    if out.len() < 2 { vec![] } else { out }
+}
+
+/// Whether a table-of-contents entry is one of the pages around the story.
+fn front(title: &str) -> bool {
+    const PAGES: [&str; 13] = ["cover", "title page", "copyright", "dedication", "contents", "table of contents", "also by", "about the author", "praise", "acknowledg", "next reads", "newsletter", "epigraph"];
+    let low = title.to_lowercase();
+    PAGES.iter().any(|x| low.starts_with(x))
+}
+
 /// "in your [jaw? He touched Leto's] jaw?" and "in your jaw? [He touched Leto's jaw?]" match equally well: what only the
 /// audio says starts after a sentence where it can.
 fn whole_sentences(heard: &[Word], a: &[String], b: &[String], pairs: &mut [(usize, usize)]) {
@@ -651,11 +701,12 @@ fn without(n: usize, notes: &[(usize, usize)]) -> Vec<usize> {
 
 /// What the reader needs to know about the match besides the words, saved as words.guessed.json: the word count it
 /// belongs to (the reader drops it when words.json changed since), the guessed timing, the book's paragraphs, which words
-/// are the book's, and the printed page each word is on: the EPUB's own, or an estimate (`pagesEst`).
+/// are the book's, and the printed page each word is on: the EPUB's own, or an estimate (`pagesEst`). A book without audio
+/// always has one or the other: a page is the only place it can name.
 pub fn known(m: &Matched, book: &BookText) -> serde_json::Value {
     // words a printed novel's page holds, about
     const EST: usize = 300;
-    let est = book.prints.is_empty() && book.look.is_some();
+    let est = book.prints.is_empty() && (book.look.is_some() || m.share == 0.0);
     let prints: Vec<(usize, String)> = if est { (0..book.words.len().div_ceil(EST)).map(|k| (k * EST, (k + 1).to_string())).collect() } else { book.prints.clone() };
     // a page starts at its first heard word; of pages that start at the same one, only the last is being read
     let mut pages: Vec<(usize, String)> = vec![];
@@ -746,11 +797,9 @@ fn edits(a: &[char], b: &[char]) -> usize {
 /// are left out; entries heard within 20 s of each other ("Book One", then "Chapter 1") make one chapter; what comes before
 /// the first one (the audiobook's opening) becomes "Intro".
 fn chapters_at(heard: &[Word], pairs: &[(usize, usize)], marks: &[(usize, String)]) -> Vec<Chapter> {
-    const SKIP: [&str; 13] = ["cover", "title page", "copyright", "dedication", "contents", "table of contents", "also by", "about the author", "praise", "acknowledg", "next reads", "newsletter", "epigraph"];
     let mut out: Vec<Chapter> = vec![];
     for (k, (at, title)) in marks.iter().enumerate() {
-        let low = title.to_lowercase();
-        if SKIP.iter().any(|x| low.starts_with(x)) {
+        if front(title) {
             continue;
         }
         let next = marks.get(k + 1).map(|m| m.0).unwrap_or(usize::MAX);

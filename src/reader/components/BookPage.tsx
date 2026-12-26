@@ -1,5 +1,4 @@
 import { createElement, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { clock } from '../../shared/format';
 import { toneOf } from '../../shared/labels';
 import { useLook } from '../../shared/look';
 import { Icon } from '../../shared/ui';
@@ -16,6 +15,8 @@ import { T } from '../../text';
 
 type Props = {
   sections: DrawSection[]; css: BookCss; words: W[]; lines: Line[]; drawn: Map<number, LineMarks>;
+  /** a time in this book, as people name the place */
+  say: (t: number) => string;
   /** the book has more than one voice: their words can take their colors */
   many: boolean; voice: (v: number) => [string, string];
   /** address of a picture of the book, '' when the EPUB doesn't have it */
@@ -27,7 +28,7 @@ const textOf = (d: Draw): string => (d.k === 'text' ? d.pieces.map((p) => p.text
 const mkTone = (label: string) => ({ '--mk': toneOf(label) }) as React.CSSProperties;
 
 /** The Book page: the EPUB's own elements and styles, with every heard word in an element of its own (data-i) for the glow. */
-export const BookPage = memo(function BookPage({ sections, css, words, lines, drawn, many, voice, picture, onSettled }: Props) {
+export const BookPage = memo(function BookPage({ sections, css, words, lines, drawn, say, many, voice, picture, onSettled }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const look = useLook();
 
@@ -60,7 +61,7 @@ export const BookPage = memo(function BookPage({ sections, css, words, lines, dr
     const L = lines[words[p.word].line], fold = at.folds[0];
     return (
       <span key={`${key}m`} className="mk-at">
-        {fold && <button className="mk-fold" data-m={fold.id} style={mkTone(fold.label)} aria-label={T.marks.bookAt(clock(L.t0))} title={T.marks.bookTip}></button>}
+        {fold && <button className="mk-fold" data-m={fold.id} style={mkTone(fold.label)} aria-label={T.marks.bookAt(say(L.t0))} title={T.marks.bookTip}></button>}
         {at.notes.map((n) => <MarkNote key={n.m.id} n={n} />)}
       </span>
     );

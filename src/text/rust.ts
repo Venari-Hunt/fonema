@@ -20,6 +20,7 @@ const SAY: Record<string, string> = {
   'This EPUB has no package file.': 'Este EPUB está incompleto (falta o arquivo do pacote).',
   'This EPUB’s package file is missing.': 'Este EPUB está incompleto (o arquivo do pacote sumiu).',
   'No text was found in this EPUB.': 'Nenhum texto foi encontrado neste EPUB.',
+  'This EPUB is copy-protected (DRM): only the shop’s own app can open it.': 'Este EPUB tem proteção contra cópia (DRM): só o aplicativo da loja consegue abri-lo.',
   'Couldn’t save the book’s pages: {e}': 'Não deu para salvar as páginas do livro: {e}',
   // files and folders (data.rs, jobs.rs, lib.rs, library.rs, marks.rs)
   'Couldn’t open the books folder. Check it in Settings › Sync.': 'Não deu para abrir a pasta dos livros. Confira em Configurações › Sincronização.',

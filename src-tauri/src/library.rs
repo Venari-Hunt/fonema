@@ -38,6 +38,10 @@ pub struct Book {
     pub parts: Vec<crate::parts::Part>,
     pub audio: String,
     pub text_file: String,
+    /// A book to read, with no audio (reading.rs): its words are the text file's, on a made-up clock. Said outright, never
+    /// guessed from an empty `audio`, which a book has while it downloads too.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub text_only: bool,
     pub duration: f64,
     pub chapters: Vec<Chapter>,
     pub language: String,
@@ -100,6 +104,7 @@ impl Default for Book {
             parts: vec![],
             audio: String::new(),
             text_file: String::new(),
+            text_only: false,
             duration: 0.0,
             chapters: vec![],
             language: "auto".into(),
@@ -284,6 +289,13 @@ pub fn load_words(books: &Path, id: &str) -> Result<Vec<Word>, String> {
 pub fn save_words(books: &Path, id: &str, words: &[Word]) -> Result<(), String> {
     let json = serde_json::to_string(words).map_err(|e| e.to_string())?;
     write_atomic(&book_dir(books, id).join("words.json"), &json)
+}
+
+/// When a new book was added and its tone, after the books there already. Episodes added in one go come within a second, and the
+/// queue goes by this.
+pub fn next_place(books: &Path) -> (u64, String) {
+    let all = list_books(books);
+    (now().max(all.iter().map(|b| b.created_at).max().unwrap_or(0) + 1), tone_for(all.len()))
 }
 
 /// A folder-safe id from the title, unique in the books folder.

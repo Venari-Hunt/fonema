@@ -57,6 +57,7 @@ html[data-phone] .ph-start .empty-lib { margin-top: auto; margin-bottom: 24px; }
 html[data-phone] .stark .ph-top { padding: 0 4px; }
 html[data-phone] .ph-top .s-nav button { padding: 0 10px; }
 html[data-phone] .ph-top .bar-tools { gap: 0; }
+.ph-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 html[data-phone] .stark .ph-find { gap: 4px; padding-left: 16px; position: relative; z-index: 45; }
 html[data-phone] .ph-find .s-find { flex: 1; width: auto; min-height: 44px; box-sizing: border-box; font-size: 16px; }
 html[data-phone] .stark .work.work { grid-template-columns: minmax(0, 1fr); --rail-w: -8px; }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Mark } from '../../shared/api';
 import { useReturnFocus } from '../../shared/focus';
-import { clock } from '../../shared/format';
+import { whereIn } from '../../shared/where';
 import { addLabel, editLabel, nameOf, toneOf, useLabels, type Label } from '../../shared/labels';
 import { hexOf } from '../../shared/palette';
 import { Lit } from '../../shared/Lit';
@@ -18,6 +18,8 @@ const tone = (id: string) => ({ '--mk': toneOf(id) }) as React.CSSProperties;
 
 type Props = {
   marks: Mark[];
+  /** a time in this book, as people name the place */
+  say: (t: number) => string;
   linksOf: (m: Mark) => End[];
   onOpen: (to: End) => void;
   sections: { title: string; start: number }[];
@@ -51,7 +53,7 @@ export function MarksPanel(p: Props) {
   );
 }
 
-function MarkList({ marks, linksOf, onOpen, sections, onLabels, onGo, onEdit, onBookmark, onExport, onClose, f, setF }: Props & { f: Filter; setF: (f: Filter) => void }) {
+function MarkList({ marks, say, linksOf, onOpen, sections, onLabels, onGo, onEdit, onBookmark, onExport, onClose, f, setF }: Props & { f: Filter; setF: (f: Filter) => void }) {
   const { list } = useLabels();
   const field = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -107,10 +109,10 @@ function MarkList({ marks, linksOf, onOpen, sections, onLabels, onGo, onEdit, on
                 <button className="mk-go" onClick={() => onGo(m)}>
                   <span className="mk-q"><Lit s={m.text} find={f.find} /></span>
                   {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={f.find} /></span></span>}
-                  <span className="mk-m">{clock(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={name(m)} find={f.find} /></span>
+                  <span className="mk-m">{say(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={name(m)} find={f.find} /></span>
                 </button>
                 {!isPhone && <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : m.kind === 'ink' ? T.marks.inkTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>}
-                {linksOf(m).map((l) => <button key={keyOf(l)} className="mk-l" title={T.links.go(l.book.title, clock(l.mark.t0))} onClick={() => onOpen(l)}><Icon n="link" /><span>{l.book.title} · “{l.mark.text}”</span></button>)}
+                {linksOf(m).map((l) => <button key={keyOf(l)} className="mk-l" title={T.links.go(l.book.title, whereIn(l.book, l.mark.t0))} onClick={() => onOpen(l)}><Icon n="link" /><span>{l.book.title} · “{l.mark.text}”</span></button>)}
               </div>
             ))}
           </section>

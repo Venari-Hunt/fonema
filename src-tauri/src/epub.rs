@@ -40,7 +40,9 @@ pub fn read(path: &Path) -> Result<BookText, String> {
     let container = parse(&read("META-INF/container.xml").ok_or("This EPUB has no container.")?);
     let opf_path = container.find("rootfile").and_then(|r| r.attr("full-path")).ok_or("This EPUB has no package file.")?.to_string();
     let opf = parse(&read(&opf_path).ok_or("This EPUB’s package file is missing.")?);
-    let scrambled = read("META-INF/encryption.xml").map(|t| Scrambled::of(&parse(&t), &opf, |f| resolve("", f))).unwrap_or_default();
+    let encryption = read("META-INF/encryption.xml").map(|t| parse(&t));
+    let scrambled = encryption.as_ref().map(|e| Scrambled::of(e, &opf, |f| resolve("", f))).unwrap_or_default();
+    let locked = encryption.map(|e| crate::scrambled::locked(&e, |f| resolve("", f))).unwrap_or_default();
     let base = dir_of(&opf_path);
     // manifest: id -> (full path, properties)
     let mut found = vec![];
@@ -55,6 +57,9 @@ pub fn read(path: &Path) -> Result<BookText, String> {
     opf.all("itemref", &mut spine);
     for tag in spine {
         let Some((full, _)) = tag.attr("idref").and_then(|id| items.get(id)) else { continue };
+        if locked.contains(full) {
+            return Err("This EPUB is copy-protected (DRM): only the shop’s own app can open it.".into());
+        }
         let Some(text) = read(full) else { continue };
         trees.push((full.clone(), parse(&text)));
     }
@@ -640,7 +645,7 @@ pub mod tests {
     use std::io::Write;
 
     /// A small EPUB with these files, in a temp folder.
-    fn epub(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+    pub fn epub(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("fonema-test-{name}-{}.epub", std::process::id()));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
         for (f, t) in files {
@@ -652,6 +657,20 @@ pub mod tests {
     }
 
     const BOX: (&str, &str) = ("META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"O/b.opf\"/></rootfiles></container>");
+
+    #[test]
+    fn a_shops_lock_is_said_and_a_fonts_is_not() {
+        let opf = ("O/b.opf", "<package><manifest><item id='a' href='a.xhtml'/></manifest><spine><itemref idref='a'/></spine></package>");
+        let read_with = |name: &str, how: &str, file: &str| {
+            let xml = format!("<encryption><EncryptedData><EncryptionMethod Algorithm=\"{how}\"/><CipherData><CipherReference URI=\"{file}\"/></CipherData></EncryptedData></encryption>");
+            let p = epub(name, &[BOX, opf, ("O/a.xhtml", "<body><p>Call me Ishmael.</p></body>"), ("META-INF/encryption.xml", &xml)]);
+            let b = read(&p).map(|b| b.words.len());
+            let _ = std::fs::remove_file(p);
+            b
+        };
+        assert!(read_with("locked", "http://www.w3.org/2001/04/xmlenc#aes128-cbc", "O/a.xhtml").unwrap_err().contains("copy-protected"));
+        assert_eq!(read_with("fonts", "http://www.idpf.org/2008/embedding", "O/f.otf"), Ok(3));
+    }
 
     fn one(body: &str) -> BookText {
         let name: usize = body.bytes().map(usize::from).sum();

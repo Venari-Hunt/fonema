@@ -40,9 +40,9 @@ export function listMarks(marks: Mark[], labels: Label[], sections: { title: str
   return { groups, shown: show.length, chips };
 }
 
-/** Chapters, or in a book without them its timed parts, as the chapter list on the left names them. */
-export const sectionsOf = (chaps: { title: string; start: number }[], parts: { start: number; end: number }[]) =>
-  chaps.length > 1 ? chaps : parts.map((p) => ({ title: `${clock(p.start)} – ${clock(p.end)}`, start: p.start }));
+/** Chapters, or in a book without them its parts, as the chapter list on the left names them. */
+export const sectionsOf = (chaps: { title: string; start: number }[], parts: { start: number; end: number }[], say: (t: number) => string = clock) =>
+  chaps.length > 1 ? chaps : parts.map((p) => ({ title: `${say(p.start)} – ${say(p.end)}`, start: p.start }));
 
 /** Marks of every book that hold `find` (the library's find box), book by book as given, each in book order. */
 export function findMarks<B extends Pick<Book, 'marks'>>(books: B[], labels: Label[], find: string): { book: B; mark: Mark }[] {

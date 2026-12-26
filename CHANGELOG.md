@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-26
+
+- Books without audio: Add book opens an EPUB, PDF or TXT on its own, ready to read in seconds. It needs no graphics card, no internet and none of the setup. Your place, search, highlights, notes, drawings, links and all the page's looks work as in the other books; pages and percentages stand where the times would be. To listen too, add the audio together with the book, as before.
+- A copy-protected EPUB (DRM) now says so, instead of failing without a reason.
+
 ## 2026-12-25
 
 - Fonema for Android, first trial: plays and reads the books your PC made, also with the screen off, with the lock-screen controls and the sleep timer. The books come through a folder that Syncthing keeps the same on both (docs/phone.md). It is not in a store yet.

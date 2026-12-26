@@ -1,4 +1,4 @@
-import { SourceFields, type Source } from '../../add/Source';
+import { ReadCard, SourceFields, TextField, type Source } from '../../add/Source';
 import { clock } from '../../shared/format';
 import { Icon } from '../../shared/ui';
 import { FREE, type FreeBook } from '../domain/sample';
@@ -14,7 +14,8 @@ export function FirstBook({ s, free, onAddAgain }: { s: Source; free?: FreeBook;
       </div>
       <div className="in-stage in-form">
         <SourceFields s={s} named={free} onAddAgain={onAddAgain} />
-        {s.kind === 'link' && !s.show && !s.hits && (
+        {s.reading && <><TextField s={s} /><ReadCard s={s} /></>}
+        {s.kind === 'link' && !s.reading && !s.show && !s.hits && (
           <div>
             <div className="s-hd s-k"><span>{T.intro.free}</span><span>LibriVox</span></div>
             {FREE.map((f) => (
@@ -30,8 +31,8 @@ export function FirstBook({ s, free, onAddAgain }: { s: Source; free?: FreeBook;
   );
 }
 
-/** The same screen on a PC without an NVIDIA card, which can only open books made on another one. */
-export function NoCard({ onFolder, err }: { onFolder: () => void; err: string }) {
+/** The same screen on a PC without an NVIDIA card, which reads book files and opens books made on another PC. */
+export function NoCard({ s, onFolder, err }: { s: Source; onFolder: () => void; err: string }) {
   return (
     <>
       <div>
@@ -39,6 +40,9 @@ export function NoCard({ onFolder, err }: { onFolder: () => void; err: string })
         <p className="in-lead">{T.library.cannotSub}</p>
       </div>
       <div className="in-stage in-form">
+        <TextField s={s} alone />
+        <ReadCard s={s} />
+        {s.addFailed && <p className="set-err" role="alert">{s.why.text}</p>}
         <div className="field"><label>{T.intro.other}</label>
           <button className="drop" onClick={onFolder}><Icon n="folder" /><span className="fd-main"><span className="list-title">{T.intro.folder[0]}</span><span className="list-sub">{T.intro.folder[1]}</span></span></button>
         </div>

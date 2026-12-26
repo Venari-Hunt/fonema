@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Book, type Now } from '../shared/api';
-import { clock, gpuShort, hms } from '../shared/format';
+import { clock, gpuShort, hms, num } from '../shared/format';
+import { percentAt, whereIn } from '../shared/where';
 import { Cover, useBookColor } from '../shared/cover';
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { Arc, Icon, TitleBar, Top } from '../shared/ui';
@@ -42,6 +43,8 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
 }
 
 const liveVoices = (b: Book) => b.voices.filter((v) => v.mergedInto == null && v.secs > 0).length;
+/** the words of a book without audio, whose clock gives every word 0.4 s (src-tauri/src/reading.rs) */
+const wordsOf = (b: Book) => Math.round((b.duration * 5) / 2);
 const pad = (n: number) => String(n).padStart(2, '0');
 const chapIndex = (b: Book) => Math.max(0, b.chapters.findLastIndex((c) => c.start <= b.position + 0.01));
 /** the chapter's own name ("Chapter 01"), since an Intro makes its number and its index differ */
@@ -63,16 +66,16 @@ export function engineState(now: Now, books: Book[]): { text: string; tone: 'ok'
   }
 }
 
-/** Chapter ruler: one tick per chapter, sized by its length; books without chapters get a tick every 10 minutes. */
+/** Chapter ruler: one tick per chapter, sized by its length; books without chapters get a tick every 10 minutes, or every 5% of a text. */
 function Ruler({ b }: { b: Book }) {
   const d = b.duration || 1;
   const byChap = b.chapters.length > 1;
-  const starts = byChap ? b.chapters.map((c) => c.start) : Array.from({ length: Math.max(1, Math.ceil(d / 600)) }, (_, i) => i * 600);
-  const every = byChap ? 10 : 6;
+  const starts = byChap ? b.chapters.map((c) => c.start) : b.textOnly ? Array.from({ length: 20 }, (_, i) => (i * d) / 20) : Array.from({ length: Math.max(1, Math.ceil(d / 600)) }, (_, i) => i * 600);
+  const every = byChap ? 10 : b.textOnly ? 5 : 6;
   const at = (b.position / d) * 100 + '%';
-  const marks: string[] = ['0:00'];
-  for (let i = every; i < starts.length; i += every) marks.push(byChap ? T.library.ch(i) : `${i / 6} H`);
-  marks.push(hms(d));
+  const marks: string[] = [b.textOnly ? '0%' : '0:00'];
+  for (let i = every; i < starts.length; i += every) marks.push(byChap ? T.library.ch(i) : b.textOnly ? `${i * 5}%` : `${i / 6} H`);
+  marks.push(b.textOnly ? '100%' : hms(d));
   return (
     <div className="s-ruler-wrap">
       <div className="s-ruler" aria-hidden="true">
@@ -97,16 +100,19 @@ function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]
       <div className="s-meta s-k">{meta.filter(Boolean).map((m, i) => <span key={i}>{m}</span>)}</div>
       <h1 className="s-title" style={{ '--scale': scale } as React.CSSProperties}>{b.title}</h1>
       <div className="s-by">{[b.author || b.site, n > 1 ? T.library.voices(n) : '', b.textShare > 0 ? T.library.matched : ''].filter(Boolean).join(' · ')}</div>
-      <div className="s-read">
+      {b.textOnly ? <div className="s-read">
+        <span className="s-k">{T.library.readK}</span><span className="s-k">{T.library.chapterK}</span><span className="s-k">{T.read.words}</span><span className="s-k">{T.library.fileK}</span>
+        <b>{percentAt(b, b.position)}<small>%</small></b><b>{b.chapters.length > 1 ? <>{chapIndex(b) + 1}<small> / {b.chapters.length}</small></> : '—'}</b><b>{num(wordsOf(b))}</b><b>{b.textFile.split('.').pop()?.toUpperCase()}</b>
+      </div> : <div className="s-read">
         <span className="s-k">{T.library.heard}</span><span className="s-k">{T.library.left}</span><span className="s-k">{T.library.voicesK}</span><span className="s-k">{T.library.matchedK}</span>
         <b>{hms(b.position)}</b><b>{hms(Math.max(0, b.duration - b.position))}</b><b>{n || '—'}</b>
         <b>{b.textShare > 0 ? <>{Math.round(b.textShare * 100)}<small>%</small></> : '—'}</b>
-      </div>
+      </div>}
       <Ruler b={b} />
       {s.kind === 'fail' && !isPhone && <FailNote b={b} />}
       <div className="s-go">
         <button className="s-resume" onClick={() => onOpen(b.id, true)}>
-          <span className="dot"><Icon n="play" /></span>
+          <span className="dot"><Icon n={b.textOnly ? 'book-open-text' : 'play'} /></span>
           <span>{b.position > 30 ? T.library.resume : T.library.start}{b.chapters.length > 1 ? ` ${chapName(b)}` : ''}</span>
         </button>
         {b.chapters.length > 1 && <button className="s-alt" onClick={() => onOpen(b.id)}>{T.library.pick}</button>}
@@ -144,18 +150,20 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const shown = q ? books.filter((b) => [b.title, b.author, b.site, b.collection ?? ''].some((x) => x.toLowerCase().includes(q))) : books;
   const { list: labels } = useLabels();
   const found = useMemo(() => findMarks(books, labels, q), [books, labels, q]);
-  const heardAll = books.reduce((s, b) => s + Math.min(b.position, b.duration), 0);
-  const totalAll = books.reduce((s, b) => s + b.duration, 0);
+  // a book without audio has no hours to hear
+  const toHear = books.filter((b) => !b.textOnly);
+  const heardAll = toHear.reduce((s, b) => s + Math.min(b.position, b.duration), 0);
+  const totalAll = toHear.reduce((s, b) => s + b.duration, 0);
   const lit = totalAll ? Math.round((heardAll / totalAll) * 120) : 0;
   const eng = engineState(now, books);
   const queued = books.filter((b) => b.status !== 'ready' && b.status !== 'failed').length;
   const bookItems = (b: Book): MenuItem[] => [
     { icon: 'file-text', label: T.common.open, onClick: () => p.onOpen(b.id) },
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
-    { icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
+    ...(b.textOnly ? [] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
       const f = await pickBookText();
       if (f) api.setBookText(b.id, f).then(() => setNote(T.library.textAdded(b.title)), (e) => setNote(plain(e).text));
-    } },
+    } } as MenuItem]),
     { icon: 'folder', label: b.collection ? T.collections.move : T.collections.put, onClick: () => setPlacing({ book: b }) },
     ...(b.collection ? [{ icon: 'x', label: T.collections.out(b.collection), onClick: () => { api.updateBook(b.id, { collection: '' }).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     'sep',
@@ -171,7 +179,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
     const s = statusOf(b, now, books);
     const ready = s.kind === 'done';
     const fresh = ready && !b.openedAt;
-    const heard = b.duration ? Math.floor((b.position / b.duration) * 100) : 0;
+    const heard = percentAt(b, b.position);
     const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
     const n = liveVoices(b);
     return (
@@ -180,12 +188,12 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
           onContextMenu={(e) => { e.preventDefault(); if (!isPhone) setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
           <Cover b={b} dir={p.booksDir} />
           <b>{b.title}</b>
-          <span className="m">{b.duration ? hms(b.duration) : '—'}</span>
+          <span className="m">{b.textOnly ? T.library.textK : b.duration ? hms(b.duration) : '—'}</span>
           <small>{[b.author || b.site, n > 1 ? T.library.voices(n) : ''].filter(Boolean).join(' · ')}</small>
           {s.kind === 'fail' ? <span className="m bad">{T.library.failed}</span>
             : s.kind === 'run' ? <span className="m y"><Arc sm /> {b.status === 'downloading' ? Math.floor(b.progress * 100) : pct}%</span>
               : s.kind === 'wait' ? <span className="m">{now.phase === 'paused' || now.phase === 'game' ? T.library.pausedK : T.library.queued}</span>
-                : fresh ? <span className="m y" title={T.library.newLong}>{T.library.new}</span>
+                : fresh ? <span className="m y" title={b.textOnly ? T.library.newText : T.library.newLong}>{T.library.new}</span>
                   : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
         </button>
         {s.kind === 'fail' && b !== hero && !isPhone && <FailNote b={b} row />}
@@ -259,7 +267,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
                     <button className="mk-go" onClick={() => p.onOpen(b.id, false, m.t0)}>
                       <span className="mk-q"><Lit s={m.text} find={q} /></span>
                       {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={q} /></span></span>}
-                      <span className="mk-m">{b.title} · {clock(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={nameOf(labels.find((l) => l.id === m.label))} find={q} /></span>
+                      <span className="mk-m">{b.title} · {whereIn(b, m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={nameOf(labels.find((l) => l.id === m.label))} find={q} /></span>
                     </button>
                   </div>
                 ))}
@@ -267,7 +275,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
               </section>
             )}
           </div>
-          {books.length > 0 && (
+          {toHear.length > 0 && (
             <div className="s-dots-wrap">
               <div className="row s-k"><span>{T.library.libraryHeard}</span><span>{hms(heardAll)} / {hms(totalAll)}</span></div>
               <div className="s-dots" aria-hidden="true">{Array.from({ length: 120 }, (_, i) => <i key={i} className={i < lit ? 'on' : ''}></i>)}</div>
@@ -278,10 +286,10 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
       {/* the phone resumes from the book itself, and has no engine to tell about */}
       {!isPhone && <footer className="s-player player">
         <div className="who">
-          {hero ? <><b>{hero.title}</b><span className="s-k">{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hms(hero.position)}</span></> : <span className="s-k">{T.library.nothing}</span>}
+          {hero ? <><b>{hero.title}</b><span className="s-k">{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hero.textOnly ? whereIn(hero, hero.position) : hms(hero.position)}</span></> : <span className="s-k">{T.library.nothing}</span>}
         </div>
         <div className="s-keys">
-          <button className="s-key go" disabled={!hero} aria-label={hero ? T.library.resumeBook(hero.title) : T.library.resume} onClick={() => hero && p.onOpen(hero.id, true)}><Icon n="play" /><small>{T.library.play}</small></button>
+          <button className="s-key go" disabled={!hero} aria-label={hero ? T.library.resumeBook(hero.title) : T.library.resume} onClick={() => hero && p.onOpen(hero.id, true)}><Icon n={hero?.textOnly ? 'book-open-text' : 'play'} /><small>{hero?.textOnly ? T.library.readKey : T.library.play}</small></button>
         </div>
         <div className="s-r">
           <span title={eng.title}><span className="s-k">{T.library.engine}</span><b className={eng.tone}>● {eng.text}</b></span>
