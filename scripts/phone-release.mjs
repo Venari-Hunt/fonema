@@ -71,6 +71,8 @@ let place = null;
 try { place = JSON.parse(sh(`cat /sdcard/Fonema/${BOOK}/place.phone-*.player.json`)); } catch { /* none */ }
 ok('a pause writes the place', place?.position > 1, JSON.stringify(place));
 const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
-ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');
+// Android's own tool that reads the screen (find) can crash too, as it ends: only ours counts
+const ours = crash.split(/(?=^.*FATAL EXCEPTION)/m).find((c) => /FATAL EXCEPTION/.test(c) && c.includes(`Process: ${APP}`));
+ok('Fonema did not crash', !ours, ours?.slice(0, 1500));
 console.log(failed ? `${failed} failed` : 'all ok');
 process.exit(failed ? 1 : 0);
