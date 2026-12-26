@@ -41,6 +41,9 @@ class PlaybackService : MediaSessionService() {
     // each writing is one more file for Syncthing to send; a pause writes at once
     private const val WRITE = 30_000L
 
+    /** The voice goes on right now. */
+    @Volatile var playing = false
+
     @Volatile private var running: PlaybackService? = null
 
     /** The window is about to go, and the process may go with it: the place is written now. */
@@ -107,7 +110,7 @@ class PlaybackService : MediaSessionService() {
       .setSeekForwardIncrementMs(15_000)
       .build()
     player.addListener(object : Player.Listener {
-      override fun onIsPlayingChanged(isPlaying: Boolean) { if (!isPlaying) note(player) }
+      override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying; if (!isPlaying) note(player) }
       // moved from the lock screen during a pause: the page sleeps and can't write it
       override fun onPositionDiscontinuity(from: Player.PositionInfo, to: Player.PositionInfo, reason: Int) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK && !player.isPlaying) note(player)
@@ -144,6 +147,7 @@ class PlaybackService : MediaSessionService() {
 
   override fun onDestroy() {
     running = null
+    playing = false
     main.removeCallbacksAndMessages(null)
     session?.run { player.release(); release() }
     session = null

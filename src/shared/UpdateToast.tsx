@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { dismissFailed, installUpdate, later, useUpdates } from './updates';
+import { isPhone } from './phone';
 import { Icon } from './ui';
 import { T } from '../text';
 
@@ -26,7 +27,7 @@ export function UpdateToast() {
     return (
       <div className="toast flat ready-toast lib-toast" role="status">
         <Icon n="download" />
-        <div className="toast-body"><p className="toast-title">{u.note || T.update.installing}</p><p>{T.update.opensAgain}</p></div>
+        <div className="toast-body"><p className="toast-title">{u.note || T.update.installing}</p><p>{isPhone ? T.phone.update.opensAgain : T.update.opensAgain}</p></div>
       </div>
     );
   }
@@ -45,7 +46,7 @@ export function UpdateToast() {
       <Icon n="download" />
       <div className="toast-body">
         <p className="toast-title">{counting ? (held ? T.update.waits(u.version) : T.update.soon(u.version)) : T.update.ready(u.version)}</p>
-        <p>{T.update.seconds}</p>
+        <p>{!isPhone ? T.update.seconds : u.ask ? T.phone.update.ask : T.phone.update.seconds}</p>
       </div>
       <div className="toast-side">
         <button className="btn btn-sm btn-primary" onClick={installUpdate}>{T.update.now}</button>

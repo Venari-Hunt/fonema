@@ -32,6 +32,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
+import kotlin.concurrent.thread
 
 @InvokeArg class LoadArgs { lateinit var path: String; var title = ""; var author = ""; var cover = ""; var position = 0.0; var speed = 1f; var volume = 1f; var placeFile = ""; var after = 0L }
 @InvokeArg class SeekArgs { var to = 0.0 }
@@ -40,6 +41,7 @@ import java.io.File
 @InvokeArg class OnArgs { var on = false }
 @InvokeArg class BarsArgs { var light = false; var color = "#000000" }
 @InvokeArg class BrowseArgs { lateinit var url: String }
+@InvokeArg class LookArgs { var byHand = false; var from = "" }
 /** Times in seconds; -1 = not that way. */
 @InvokeArg class SleepArgs { var after = -1.0; var place = -1.0; var fade = true }
 
@@ -199,6 +201,48 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     if (url.scheme != "https") { invoke.reject("That isn’t a web link."); return }
     try { activity.startActivity(Intent(Intent.ACTION_VIEW, url)); invoke.resolve() } catch (_: Exception) { invoke.reject("Couldn’t open your browser.") }
   }
+
+  // ---- new versions (Updates.kt)
+
+  private fun apart(invoke: Invoke, f: () -> Unit) = thread {
+    try { f() } catch (e: Exception) { invoke.reject(if (e is Said) e.message else "Android didn’t install the new version.") }
+  }
+
+  /** By itself it looks only where downloading costs nothing. `from`: see Updates.trial. */
+  @Command
+  fun updateLook(invoke: Invoke) {
+    val a = invoke.parseArgs(LookArgs::class.java)
+    apart(invoke) {
+      if (!a.byHand && Updates.metered(activity)) { invoke.resolve(JSObject().put("later", true)); return@apart }
+      val v = Updates.look(a.from)
+      Updates.found = v
+      invoke.resolve(JSObject().put("version", v?.version ?: "").put("alone", Updates.alone(activity)))
+    }
+  }
+
+  @Command
+  fun updateGet(invoke: Invoke) { apart(invoke) { Updates.found?.let { Updates.get(activity, it) }; invoke.resolve() } }
+
+  /** Only answers when it goes wrong: otherwise the app is closed by it. */
+  @Command
+  fun updatePut(invoke: Invoke) {
+    Updates.page = { ask, error ->
+      if (ask != null) activity.runOnUiThread { activity.startActivity(ask) } else { Updates.page = null; invoke.reject(error) }
+    }
+    apart(invoke) { Updates.put(activity, Updates.found ?: throw Said("Android didn’t install the new version.")) }
+  }
+
+  @Command fun updateMay(invoke: Invoke) = invoke.resolve(JSObject().put("ok", Updates.allowed(activity)))
+
+  /** Android's own switch for it; the page looks again when it comes back (the "back" event). */
+  @Command
+  fun updateAsk(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
+    invoke.resolve()
+  }
+
+  @Command
+  fun updateAlone(invoke: Invoke) { Updates.byItself(activity, invoke.parseArgs(OnArgs::class.java).on); invoke.resolve() }
 
   override fun load(webView: WebView) {
     // the page follows its own text size (Reading look), not the phone's twice over

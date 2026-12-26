@@ -50,6 +50,12 @@ const SAY: Record<string, string> = {
   'There is no log yet.': 'Ainda não há registro.',
   'Couldn’t read the log.': 'Não deu para ler o registro.',
   'Couldn’t open the logs folder.': 'Não deu para abrir a pasta do registro.',
+  // new versions on the phone (Updates.kt)
+  'Couldn’t look for a new version. Check the internet connection.': 'Não deu para procurar uma versão nova. Confira a internet.',
+  'Couldn’t download the new version. Check the internet connection.': 'Não deu para baixar a versão nova. Confira a internet.',
+  'The phone has no room for the new version.': 'O celular não tem espaço para a versão nova.',
+  'Android blocked the new version.': 'O Android bloqueou a versão nova.',
+  'Android didn’t install the new version.': 'O Android não instalou a versão nova.',
   'That isn’t a web link.': 'Isso não é um link da internet.',
   'Couldn’t open your browser.': 'Não deu para abrir seu navegador.',
   // sync and voices (lib.rs, voices.rs)

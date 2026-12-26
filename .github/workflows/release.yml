@@ -1,7 +1,8 @@
 name: Release
 
-# Every push to master builds a signed installer and publishes it as the latest release;
-# installed apps find it through latest.json (docs/updates.md).
+# Every push to master builds a signed installer and publishes it as the latest release; installed apps find it through
+# latest.json (docs/updates.md). The phone's package joins the same release some minutes later, with phone.json.
+# Run by hand on a branch it publishes nothing: it only builds and tries the phone's package.
 on:
   push:
     branches: [master]
@@ -12,11 +13,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/master'
     runs-on: windows-latest
     defaults:
       run:
@@ -65,3 +67,135 @@ jobs:
           ' "$VERSION" "$url" "$dir/$exe.sig"
           subject=$(git log -1 --format=%s)
           gh release create "v$VERSION" "$dir/$exe" latest.json --target "$GITHUB_SHA" --title "v$VERSION — $subject" --generate-notes
+
+  # the phone's package: small and fast, signed with our own key (docs/updates.md)
+  phone:
+    runs-on: ubuntu-latest
+    env:
+      # the certificate's SHA-256: a phone takes updates only from this one
+      SIGNED_BY: 5f83c34cd8516383d2c92f1fb43fd922590ab0bd74993ac6b91362dd43c81ede
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,x86_64-linux-android" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri, key: phone }
+      - run: npm ci
+      - run: |
+          echo "{ \"version\": \"0.1.$(git rev-list --count HEAD)\" }" > version.json
+          export NDK_HOME=$ANDROID_NDK_LATEST_HOME
+          npx tauri android build --ci --apk --split-per-abi --target aarch64 x86_64 --config version.json
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/fonema.p12"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEYSTORE" | base64 -d > "$key"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir phone
+          for abi in arm64 x86_64; do
+            to="phone/Fonema-android$([ $abi = arm64 ] || echo "-$abi").apk"
+            "$tools/zipalign" -f -P 16 4 "$(find src-tauri/gen/android/app/build/outputs/apk -name "*$abi*.apk" | head -1)" aligned.apk
+            "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias fonema --ks-pass env:PASSWORD --out "$to" aligned.apk
+            "$tools/apksigner" verify --print-certs "$to" | grep -q "SHA-256 digest: $SIGNED_BY"
+          done
+          rm -f phone/*.idsig
+          ls -la phone
+      - uses: actions/upload-artifact@v4
+        with: { name: phone, path: phone, if-no-files-found: error }
+
+  # it is shrunk, which can break what the debug build of phone.yml does well: its twin for the emulator is tried first
+  phone-try:
+    needs: phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: phone, path: phone }
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            node scripts/phone-release.mjs phone/Fonema-android-x86_64.apk pictures || (adb logcat -d > pictures/log.txt; exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-release, path: pictures }
+
+  phone-publish:
+    needs: [release, phone-try]
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: phone, path: phone }
+      - id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="0.1.$(git rev-list --count HEAD)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          VERSION=$version node -e '
+            const fs = require("fs"), { createHash } = require("crypto"), v = process.env.VERSION;
+            const file = (name) => ({ url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/v${v}/${name}`, sha256: createHash("sha256").update(fs.readFileSync(`phone/${name}`)).digest("hex") });
+            fs.writeFileSync("phone.json", JSON.stringify({ version: v, files: { "arm64-v8a": file("Fonema-android.apk"), x86_64: file("Fonema-android-x86_64.apk") } }, null, 2));
+          '
+          cat phone.json
+          gh release upload "v$version" phone/*.apk
+          # last: phones look at this one, and what it names has to be there
+          gh release upload "v$version" phone.json
+
+  # the version before, in an emulator, takes this one from the release itself: a broken updater would leave phones behind
+  phone-update:
+    needs: phone-publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: before
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '[.[] | select(.tag_name != "v${{ needs.phone-publish.outputs.version }}" and any(.assets[]; .name == "Fonema-android-x86_64.apk")) | .tag_name][0] // ""')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          [ -z "$tag" ] || gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern Fonema-android-x86_64.apk --dir before
+      - if: steps.before.outputs.tag != ''
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - if: steps.before.outputs.tag != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: node scripts/phone-update.mjs before/Fonema-android-x86_64.apk ${{ needs.phone-publish.outputs.version }}

@@ -114,6 +114,11 @@ html[data-phone] .menu.floating :is(.menu-item, [role="menuitem"]) { min-height:
 html[data-phone] .toast.lib-toast { left: 16px; right: 16px; bottom: 164px; translate: none; width: auto; max-width: none; padding-left: 16px; }
 html[data-phone] :is(.s-lib-app, .s-set-app) .toast.lib-toast, html[data-phone] [data-screen="read"] .toast.lib-toast { bottom: 80px; }
 html[data-phone] .toast-close { width: 48px; height: 48px; }
+/* two keys leave no room for words beside them: they stand below, as wide as a thumb likes */
+html[data-phone] .toast.lib-toast:has(.toast-side .btn + .btn) { flex-wrap: wrap; }
+html[data-phone] .toast.lib-toast:has(.toast-side .btn + .btn) .toast-body { flex-basis: calc(100% - 64px); }
+html[data-phone] .toast.lib-toast .toast-side:has(.btn + .btn) { flex: 1 0 100%; }
+html[data-phone] .toast.lib-toast .toast-side:has(.btn + .btn) .btn { flex: 1; }
 
 /* player: where you are, speed and what is left in one row, the keys under it, big enough for a half-asleep thumb */
 html[data-phone] .stark .s-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 16px 28px; }

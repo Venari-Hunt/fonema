@@ -3,6 +3,8 @@
 // goes on with an emulator.
 // node scripts/phone.mjs <app.apk> [folder for screenshots]   (about 3 min, adb and FFmpeg on the PATH)
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -311,6 +313,54 @@ for (const wait of [1200, 2200]) {
   await until('the library again', 'document.querySelector(".s-bk")');
   await openBook('A long test book');
 }
+
+// ---- a new version (Updates.kt): this same package, offered as 9.9.9 from here, so what changes is when it was installed
+const pkg = readFileSync(apk), sha256 = createHash('sha256').update(pkg).digest('hex');
+const server = createServer((q, r) => {
+  const file = (sum) => JSON.stringify({ version: '9.9.9', files: { x86_64: { url: 'http://10.0.2.2:8123/new.apk', sha256: sum } } });
+  r.end(q.url === '/new.apk' ? pkg : file(q.url === '/bad.json' ? '0'.repeat(64) : sha256));
+});
+await new Promise((r) => server.listen(8123, r));
+const installed = () => { const s = sh(`dumpsys package ${APP}`); return { at: s.match(/lastUpdateTime=(.+)/)?.[1].trim(), by: s.match(/installerPackageName=(\S+)/)?.[1] }; };
+const changed = async (was, ms = 60_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) if (installed().at !== was) return true; return false; };
+const ask = (cmd, args = {}) => run(`window.__TAURI_INTERNALS__.invoke('plugin:phone|${cmd}', ${JSON.stringify(args)}).then((x) => x ?? 'done', (e) => 'no: ' + e)`);
+const button = (text) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '${text}')`;
+await back();
+ok('it looks for new versions by itself', /JOB #u0a\d+\/1\b/.test(sh(`dumpsys jobscheduler ${APP}`)));
+await ask('update_look', { byHand: true, from: 'http://10.0.2.2:8123/bad.json' });
+ok('a broken download is refused', /damaged/.test(await ask('update_get')));
+const look = await ask('update_look', { byHand: true, from: 'http://10.0.2.2:8123/phone.json' });
+ok('a newer version is found', look.version === '9.9.9' && !look.alone, look);
+await run(`${button('Settings')}.click()`);
+await until('Settings', button('Check now'));
+await run(`${button('Check now')}.click()`);
+await until('the new version is offered', `document.querySelector('.lib-toast')?.textContent.includes('9.9.9')`);
+await run(`${button('Update now')}.scrollIntoView({ block: 'center' })`);
+await picture('10-new-version');
+let was = installed();
+await run(`document.querySelector('.lib-toast .btn-primary').click()`);
+await sleep(2500);
+ok('Android’s own switch opens', /topResumedActivity[^\n]*settings/i.test(sh('dumpsys activity activities')));
+await picture('11-switch');
+sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`);
+sh('input keyevent 4');
+const byHand = await changed(was.at);
+ok('back from it, the new version installs without a question', byHand, installed());
+if (!byHand) await picture('missing-update');
+await sleep(2000);
+start();
+await connect();
+await until('it says so after', `document.querySelector('.lib-toast')?.textContent.includes('Updated to')`);
+ok('and is where it was', await run('!!document.querySelector(".s-set-app")'));
+await picture('12-updated');
+// the night: nobody uses it, and Android runs the job. Two installs within 30 s would bring Android's question
+await ask('update_look', { byHand: true, from: 'http://10.0.2.2:8123/phone.json' });
+sh('input keyevent 3');
+await sleep(35_000);
+was = installed();
+sh(`cmd jobscheduler run -f ${APP} 1`);
+ok('while the phone rests it updates by itself', await changed(was.at), installed());
+server.close();
 
 const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
 ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');
