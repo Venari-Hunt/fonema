@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { save } from '@tauri-apps/plugin-dialog';
 import { api, fileUrl, on, type Book, type Now, type RawWord } from '../shared/api';
 import { clock, dec, hms, span, speedOf, textMatch, voiceName } from '../shared/format';
+import { rateOf, SPEEDS } from '../shared/rate';
 import { percentAt, whereIn } from '../shared/where';
 import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
@@ -61,7 +62,6 @@ type Props = {
   onLibrary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
 };
 
-const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const PART = 1800;
 /** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
 const AHEAD = 15;
@@ -80,7 +80,10 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const [chapters, setChapters] = useState(false);
   const [left, setLeft] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(resume?.speed ?? 1);
+  const [speed, setSpeed] = useState(() => resume?.speed ?? rateOf(book, books));
+  // the speed is the book's own from its first opening on, so another book's new speed does not change it later
+  const pickSpeed = (s: number) => { setSpeed(s); api.updateBook(book.id, { rate: s }).catch(() => {}); };
+  useEffect(() => { if (!textOnly && !book.rate) api.updateBook(book.id, { rate: speed }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [vol, setVol] = useState(resume?.vol ?? (isPhone ? 100 : 70));
   const [savedAgo, setSavedAgo] = useState<number | null>(null);
   const [query, setQuery] = useState('');
@@ -1089,7 +1092,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
             <button className={`s-key led${look.bed ? ' on' : ''}`} {...bedKey}><Icon n="bed" /><small>{T.read.BED}</small></button>
           </div>
           <div className="s-r">
-            <button className="s-read-btn" aria-label={T.read.speed} title={T.read.speedLong} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}><span className="s-k">{T.read.speed}</span><b>{dec(speed.toFixed(speed % 0.5 ? 2 : 1))}×</b></button>
+            <button className="s-read-btn" aria-label={T.read.speed} title={T.read.speedLong} onClick={() => pickSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}><span className="s-k">{T.read.speed}</span><b>{dec(speed.toFixed(speed % 0.5 ? 2 : 1))}×</b></button>
             <span><span className="s-k">{T.read.left}</span><b className="tnum" data-rest>{hms(Math.max(0, book.duration - book.position))}</b></span>
             <span className="vol"><span className="s-k">{T.read.volume}</span><input className="range" type="range" min={0} max={100} value={vol} aria-label={T.read.volume} onChange={(e) => setVol(+e.target.value)} /></span>
             <Saved ago={savedAgo} />

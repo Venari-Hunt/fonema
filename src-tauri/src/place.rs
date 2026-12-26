@@ -26,6 +26,11 @@ struct Place {
     read_at: Option<f64>,
     /// when `read_at` was written, in ms
     read_made: u64,
+    /// the reading speed, 1.25 = a quarter faster
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rate: Option<f64>,
+    /// when `rate` was written, in ms
+    rate_made: u64,
     /// in seconds, as in book.json
     opened_at: u64,
 }
@@ -91,16 +96,25 @@ pub fn apply(dir: &Path, b: &mut Book) {
     if let Some(x) = places.iter().filter(|(_, p)| p.read_at.is_some()).max_by_key(|(_, p)| p.read_made).and_then(|(_, p)| p.read_at) {
         b.read_at = x;
     }
+    if let Some(x) = places.iter().filter(|(_, p)| p.rate.is_some_and(is_rate)).max_by_key(|(_, p)| p.rate_made).and_then(|(_, p)| p.rate) {
+        b.rate = x;
+    }
     b.opened_at = places.iter().map(|(_, p)| p.opened_at).max().unwrap_or(0).max(b.opened_at);
 }
 
-/// Writes down this device's place. What is written now is the newest even when another device's clock runs ahead.
-pub fn note(dir: &Path, position: Option<f64>, read_at: Option<f64>, opened: bool) -> Result<(), String> {
-    note_as(dir, device(), position, read_at, opened)
+/// A speed the player can play at.
+fn is_rate(x: f64) -> bool {
+    (0.25..=4.0).contains(&x)
 }
 
-fn note_as(dir: &Path, who: &str, position: Option<f64>, read_at: Option<f64>, opened: bool) -> Result<(), String> {
-    if position.is_none() && read_at.is_none() && !opened {
+/// Writes down this device's place, and the speed it reads at. What is written now is the newest even when another device's clock runs ahead.
+pub fn note(dir: &Path, position: Option<f64>, read_at: Option<f64>, rate: Option<f64>, opened: bool) -> Result<(), String> {
+    note_as(dir, device(), position, read_at, rate, opened)
+}
+
+fn note_as(dir: &Path, who: &str, position: Option<f64>, read_at: Option<f64>, rate: Option<f64>, opened: bool) -> Result<(), String> {
+    let rate = rate.filter(|x| is_rate(*x));
+    if position.is_none() && read_at.is_none() && rate.is_none() && !opened {
         return Ok(());
     }
     let file = dir.join(format!("place.{who}.json"));
@@ -114,6 +128,10 @@ fn note_as(dir: &Path, who: &str, position: Option<f64>, read_at: Option<f64>, o
     if read_at.is_some() {
         mine.read_at = read_at;
         mine.read_made = now_ms().max(places.iter().map(|(_, p)| p.read_made).max().unwrap_or(0) + 1);
+    }
+    if rate.is_some() {
+        mine.rate = rate;
+        mine.rate_made = now_ms().max(places.iter().map(|(_, p)| p.rate_made).max().unwrap_or(0) + 1);
     }
     if opened {
         mine.opened_at = library::now();
@@ -158,16 +176,32 @@ mod tests {
         let mut b = Book { position: 10.0, read_at: 5.0, ..Default::default() };
         apply(&dir, &mut b);
         assert_eq!((b.position, b.read_at), (10.0, 5.0));
-        note_as(&dir, "pc-1", Some(100.0), None, true).unwrap();
-        note_as(&dir, "phone-2", Some(200.0), None, false).unwrap();
+        note_as(&dir, "pc-1", Some(100.0), None, None, true).unwrap();
+        note_as(&dir, "phone-2", Some(200.0), None, None, false).unwrap();
         apply(&dir, &mut b);
         // no one wrote where they read to, so book.json's stands
         assert_eq!((b.position, b.read_at), (200.0, 5.0));
         assert!(b.opened_at > 0);
-        note_as(&dir, "pc-1", None, Some(300.0), false).unwrap();
+        note_as(&dir, "pc-1", None, Some(300.0), None, false).unwrap();
         apply(&dir, &mut b);
         assert_eq!((b.position, b.read_at), (200.0, 300.0));
         assert!(dir.join("place.pc-1.json").exists() && dir.join("place.phone-2.json").exists());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_newest_speed_wins_and_leaves_the_place_alone() {
+        let dir = folder("rate");
+        let mut b = Book::default();
+        note_as(&dir, "pc-1", Some(100.0), None, Some(1.25), false).unwrap();
+        note_as(&dir, "phone-2", None, None, Some(1.5), false).unwrap();
+        apply(&dir, &mut b);
+        assert_eq!((b.position, b.rate), (100.0, 1.5));
+        // a place alone keeps the speed; a speed that cannot be played is none
+        note_as(&dir, "pc-1", Some(120.0), None, None, false).unwrap();
+        note_as(&dir, "pc-1", None, None, Some(0.0), false).unwrap();
+        apply(&dir, &mut b);
+        assert_eq!((b.position, b.rate), (120.0, 1.5));
         std::fs::remove_dir_all(dir).ok();
     }
 
@@ -176,7 +210,7 @@ mod tests {
         let dir = folder("clock");
         let ahead = now_ms() + 3_600_000;
         std::fs::write(dir.join("place.phone-2.player.json"), format!(r#"{{"position":50,"at":{ahead}}}"#)).unwrap();
-        note_as(&dir, "pc-1", Some(60.0), None, false).unwrap();
+        note_as(&dir, "pc-1", Some(60.0), None, None, false).unwrap();
         let mut b = Book::default();
         apply(&dir, &mut b);
         assert_eq!(b.position, 60.0);
@@ -188,7 +222,7 @@ mod tests {
     fn elsewhere_is_only_another_device() {
         let dir = folder("elsewhere");
         assert_eq!(elsewhere_from(&dir, "pc-1"), None);
-        note_as(&dir, "pc-1", Some(1.0), None, false).unwrap();
+        note_as(&dir, "pc-1", Some(1.0), None, None, false).unwrap();
         assert_eq!(elsewhere_from(&dir, "pc-1"), None);
         std::fs::write(dir.join("place.phone-2.player.json"), format!(r#"{{"position":50.5,"at":{}}}"#, now_ms() + 5)).unwrap();
         let e = elsewhere_from(&dir, "pc-1").unwrap();

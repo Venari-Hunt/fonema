@@ -476,6 +476,7 @@ struct BookPatch {
     start_at: Option<f64>,
     position: Option<f64>,
     read_at: Option<f64>,
+    rate: Option<f64>,
     /// one mark to add or change, and the id of one to remove
     mark: Option<marks::Mark>,
     unmark: Option<String>,
@@ -486,7 +487,7 @@ struct BookPatch {
 }
 
 impl BookPatch {
-    /// Only where the reader is, which every device may say.
+    /// Only where the reader is and how fast, which every device may say.
     fn only_place(&self) -> bool {
         self.voices.is_none()
             && self.show_names.is_none()
@@ -511,7 +512,7 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
             return Err("This can be changed on the PC only.".into());
         }
         if dir.join("book.json").exists() {
-            place::note(&dir, patch.position, patch.read_at, opened)?;
+            place::note(&dir, patch.position, patch.read_at, patch.rate, opened)?;
         }
         if place::PHONE {
             let b = library::load_book(&books, &id)?;

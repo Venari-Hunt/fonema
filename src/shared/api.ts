@@ -24,6 +24,8 @@ export type Book = {
   showNames: 'change' | 'every' | 'never'; layout: string; firstOpened: boolean; startAt: number; position: number;
   /** where Read mode left off (the place line's start, seconds); 0 = none */
   readAt: number;
+  /** the speed it is read at; none until it was opened once (`speed` is the transcription's) */
+  rate?: number;
   /** bookmarks, highlights and drawings, in book order */
   marks: Mark[]; openedAt: number; createdAt: number; tone: string;
   /** the collection it is kept in, by name (library/domain/collections.ts) */
@@ -84,7 +86,7 @@ export type NewBook = {
   parts?: Part[];
 };
 export type BookPatch = Partial<{
-  voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number;
+  voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number; rate: number;
   /** one mark to add or change, and the id of one to remove */
   mark: Mark; unmark: string; opened: boolean; retry: boolean;
   /** '' takes it out of its collection */
