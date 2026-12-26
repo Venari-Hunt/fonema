@@ -16,7 +16,12 @@ export type Sound = {
 export type PhoneState = { position: number; duration: number; playing: boolean; moving: boolean; ready: boolean; ended: boolean; speed: number; sleeping: boolean; jumped?: boolean; error?: string };
 export type PhoneLoad = { path: string; title: string; author: string; cover: string; position: number; speed: number; volume: number; placeFile: string; after: number };
 
-const call = <R = void>(command: string, args: Record<string, unknown> = {}) => invoke<R>(`plugin:phone|${command}`, args);
+/** `alone`: the next night installs it, with nothing to tap */
+export type NewVersion = { version: string; alone: boolean; download(): Promise<void>; install(): Promise<void> };
+
+// what Kotlin says of a failure comes wrapped ({ message }); everything else here, and Rust, says it as plain words
+const call = <R = void>(command: string, args: Record<string, unknown> = {}) => invoke<R>(`plugin:phone|${command}`, args)
+  .catch((e) => { throw (e as { message?: string } | null)?.message ?? e; });
 
 export const phone = {
   keepScreen: (on: boolean) => call('keep_screen', { on }),
@@ -29,6 +34,17 @@ export const phone = {
   /** opens Android's own switch for it */
   askFiles: () => call('ask_files'),
   browse: (url: string) => call('browse', { url }),
+  /** a newer version of the app (Updates.kt), or null; 'later' = it didn't look, on a network paid by the megabyte */
+  newVersion: async (byHand: boolean): Promise<NewVersion | null | 'later'> => {
+    const v = await call<{ version: string; alone: boolean; later: boolean }>('update_look', { byHand });
+    if (v.later) return 'later';
+    return v.version ? { ...v, download: () => call('update_get'), install: () => call('update_put') } : null;
+  },
+  /** whether Android lets Fonema install it, and Android's own switch for that */
+  mayInstall: () => call<{ ok: boolean }>('update_may').then((x) => x.ok),
+  askInstall: () => call('update_ask'),
+  /** new versions install while the phone rests */
+  updateAlone: (on: boolean) => call('update_alone', { on }),
   /** seconds from now, or a place in the book; neither = off */
   sleep: (at: { after?: number; place?: number; fade: boolean } | null) => call('sleep', at ?? {}),
   /** the app is on screen again */

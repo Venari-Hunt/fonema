@@ -190,6 +190,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         <Privacy settings={p.settings} set={set} onDeleted={p.onDeleted} />
         </>}
         {isPhone && <>
+          <Updates head={<h3 className="sec-h">{T.set.h.updates}</h3>} auto={p.settings.autoUpdate} onAuto={(v) => set({ autoUpdate: v })} />
           <h3 className="sec-h">{T.set.data.h}</h3>
           <div className="list"><div className="set-prose">
             <p><b>{T.phone.here[0]}</b>{T.phone.here[1]}<span className="path">{p.settings.booksDir}</span>{T.phone.here[2]}</p>

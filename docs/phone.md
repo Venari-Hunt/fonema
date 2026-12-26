@@ -1,6 +1,6 @@
 # The Android app
 
-The same app as the PC's, in Tauri's Android shell: it plays and reads books the PC made, and never transcribes. State 2026-12-25: tried in an emulator and, as a trial, on one real phone; no store.
+The same app as the PC's, in Tauri's Android shell: it plays and reads books the PC made, and never transcribes. State 2026-12-25: tried in an emulator and, as a trial, on one real phone; no store, the package is on the releases page.
 
 ## Books come through a shared folder
 
@@ -23,7 +23,7 @@ The app ends when it is swiped away from the recent apps, and Back on the librar
 ## How it is checked
 
 - `npm run mock` with `?phone` and a phone's window (`docs/mock.md`): every screen, with a page's `<audio>` for the service.
-- The workflow "Phone" (`.github/workflows/phone.yml`) builds the app on every push to the branch and runs `scripts/phone.mjs` in an emulator: a book of 100,000 words, the glow against the player's own time, a jump, the screen off, the place files both ways, the sleep timer, Back, a real long press, swiped away, a book before its audio. Its pictures are an artifact of the run.
-- The same workflow leaves the package for a real phone (artifact `fonema-trial`, signed with a key made for that run: a newer one asks to remove the older first). It is shrunk, which can break what a debug build does well, so its twin for the emulator is tried as a hand would (`scripts/phone-release.mjs`).
+- The workflow "Phone" (`.github/workflows/phone.yml`) builds the app on every pull request that touches it and runs `scripts/phone.mjs` in an emulator: a book of 100,000 words, the glow against the player's own time, a jump, the screen off, the place files both ways, the sleep timer, Back, a real long press, swiped away, a book before its audio, a new version by hand and at night. Its pictures are an artifact of the run.
+- The package for a real phone comes with every release, signed with our own key, and updates itself (`docs/updates.md`, "The phone"). It is shrunk, which can break what a debug build does well, so its twin for the emulator is tried as a hand would before it goes out (`scripts/phone-release.mjs`). To have it from a branch, run the workflow "Release" by hand on it: it publishes nothing and leaves the package as the artifact `phone`.
 - This PC has no Android tools. `src-tauri/gen/android` was made on GitHub and is kept in the repo with our changes: never run `tauri android init` over it.
 - An emulator says nothing about smoothness, Bluetooth delay, battery or how it feels in a hand: that is the owner's phone, and only after asking.

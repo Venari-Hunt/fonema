@@ -33,6 +33,9 @@ const find = async (what, ms = 40_000) => {
     let xml = '';
     try { sh('uiautomator dump /sdcard/ui.xml'); xml = sh('cat /sdcard/ui.xml'); } catch { continue; }
     seen = [...xml.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
+    // hidden or not, Android's window about its own launcher can lie over the app already: Wait, as a hand would
+    const wait = !/Fonema isn/.test(xml) && /isn(’|'|&apos;|&#39;)t responding/.test(xml) && xml.match(/ text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number);
+    if (wait) { sh(`input tap ${(wait[0] + wait[2]) >> 1} ${(wait[1] + wait[3]) >> 1}`); continue; }
     for (const [node] of xml.matchAll(/<node [^>]*>/g)) {
       const says = [node.match(/ text="([^"]*)"/)?.[1], node.match(/ content-desc="([^"]*)"/)?.[1]];
       const box = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number);
@@ -68,6 +71,8 @@ let place = null;
 try { place = JSON.parse(sh(`cat /sdcard/Fonema/${BOOK}/place.phone-*.player.json`)); } catch { /* none */ }
 ok('a pause writes the place', place?.position > 1, JSON.stringify(place));
 const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
-ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');
+// Android's own tool that reads the screen (find) can crash too, as it ends: only ours counts
+const ours = crash.split(/(?=^.*FATAL EXCEPTION)/m).find((c) => /FATAL EXCEPTION/.test(c) && c.includes(`Process: ${APP}`));
+ok('Fonema did not crash', !ours, ours?.slice(0, 1500));
 console.log(failed ? `${failed} failed` : 'all ok');
 process.exit(failed ? 1 : 0);

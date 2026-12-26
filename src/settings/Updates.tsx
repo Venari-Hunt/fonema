@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
+import { isPhone } from '../shared/phone';
 import { Row, Toggle } from '../shared/ui';
 import { checkForUpdate, installUpdate, useUpdates } from '../shared/updates';
 import { LANG, T } from '../text';
@@ -17,8 +18,8 @@ export function Updates(p: { head: ReactNode; auto: boolean; onAuto: (on: boolea
     idle: [u.note || T.set.up.notYet, checked],
     checking: [T.set.up.checking, ''],
     downloading: [T.set.up.downloading(u.version), ''],
-    ready: [T.update.ready(u.version), T.set.up.readySub],
-    installing: [u.note || T.update.installing, T.set.up.installSub],
+    ready: [T.update.ready(u.version), !isPhone ? T.set.up.readySub : u.ask ? T.phone.update.ask : T.phone.update.seconds],
+    installing: [u.note || T.update.installing, isPhone ? T.phone.update.opensAgain : T.set.up.installSub],
     failed: [T.update.failed, T.set.up.failedSub + u.note],
   };
   const [title, sub] = status[u.phase];
@@ -29,7 +30,7 @@ export function Updates(p: { head: ReactNode; auto: boolean; onAuto: (on: boolea
       {p.head}
       <div className="list">
         <Row title={T.set.up.version} sub={<span className="path">{version}</span>} />
-        <Row title={T.set.up.auto[0]} sub={T.set.up.auto[1]}>
+        <Row title={T.set.up.auto[0]} sub={isPhone ? T.phone.update.auto : T.set.up.auto[1]}>
           <Toggle label={T.set.up.auto[0]} on={p.auto} onChange={p.onAuto} />
         </Row>
         <Row title={title} sub={sub}>

@@ -17,7 +17,7 @@ English and Brazilian Portuguese are tested.
 
 ## Status
 
-Early and in daily use by its author. Every push to `master` builds a signed Windows installer on the [Releases](https://github.com/Venari-Hunt/fonema/releases) page, and the app updates itself from there.
+Early and in daily use by its author. Every push to `master` builds a signed Windows installer on the [Releases](https://github.com/Venari-Hunt/fonema/releases) page, and the app updates itself from there. The Android app (it plays and reads the books your PC made) is there too: `Fonema-android.apk`.
 
 Transcribing needs an NVIDIA GPU (CUDA). On first start Fonema downloads what it needs into its own folder (yt-dlp, FFmpeg, its transcription engine and the voice models, about 7 GB); nothing to install by hand. See [docs/setup.md](docs/setup.md).
 

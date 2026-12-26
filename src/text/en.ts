@@ -427,7 +427,13 @@ export const en = {
     },
     /** the books folder goes between the parts */
     here: ['On this phone.', ' Your books and your place in each are in ', ', which your PC and this phone share. Your look and choices stay in the app.'],
-    online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. On the phone it goes online only for a dictionary, when you ask for one (GitHub). Words you look up stay on this phone.'],
+    online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. On the phone it goes online only for new versions of Fonema (GitHub) and for a dictionary, when you ask for one (GitHub). Words you look up stay on this phone.'],
+    update: {
+      auto: 'New versions install while the phone rests: on Wi‑Fi, with nobody using it and nothing playing. It takes Android 12 or newer; before that, Fonema offers them',
+      seconds: 'Fonema closes for a few seconds. Open it again and you are right where you were.',
+      ask: 'Android asks once: turn on “Allow from this source” for Fonema, then come back here.',
+      opensAgain: 'Fonema closes now. Open it again in a few seconds: you will be right where you were.',
+    },
     dict: (mb: number) => `On this phone, ${mb} MB`,
     noAudio: 'This book’s audio isn’t on the phone yet. Once the folder is in step with your PC, press Play.',
     noText: ['The text isn’t on the phone yet', 'It comes through the folder you share with your PC. Come back here once that is in step.'],

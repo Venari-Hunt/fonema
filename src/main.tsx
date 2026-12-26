@@ -36,5 +36,6 @@ window.addEventListener('unhandledrejection', (e) => crash(e.reason));
 document.body.insertAdjacentHTML('afterbegin', sprite.replace(/ style="[^"]*"/, ''));
 if (isPhone) document.documentElement.dataset.phone = 'on';
 createRoot(document.getElementById('root')!).render(<App />);
-// the phone has one window, always full, and gets new versions from a file
-if (!isPhone) { startUpdates(); initFullscreen(); }
+startUpdates();
+// the phone has one window, always full
+if (!isPhone) initFullscreen();

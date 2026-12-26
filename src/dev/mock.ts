@@ -10,7 +10,7 @@
  * ?show finds a podcast show behind every link (?show=long a very long one, =book a LibriVox book, =slow answers after 2 s), and every name finds shows but "nothing",
  * ?edition has the other edition of each book that has an edition.json,
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
- * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC),
+ * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC, ?new a newer version),
  * ?text=<error> is what a book file on its own answers, instead of a book to read,
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
@@ -76,7 +76,7 @@ const setupMock = () => {
 // Back, window.mockPhone counts what the page asked for; ?nofiles starts without the books folder, ?from=<seconds> has a newer place from the PC.
 const events: Record<string, (x: unknown) => void> = {};
 const asked: Record<string, unknown> = {};
-let files = !q.has('nofiles'), sounding: HTMLAudioElement | null = null, sleepAt = 0;
+let files = !q.has('nofiles'), sounding: HTMLAudioElement | null = null, sleepAt = 0, may = false;
 const playerState = (more = {}) => ({ position: sounding?.currentTime ?? 0, duration: sounding?.duration || 0, playing: !!sounding && !sounding.paused, moving: !!sounding && !sounding.paused && sounding.readyState > 2, ready: !!sounding, ended: !!sounding?.ended, speed: sounding?.playbackRate ?? 1, sleeping: sleepAt > 0, ...more });
 const onPhone = async (cmd: string, a: Record<string, unknown>) => {
   asked[cmd] = a;
@@ -100,6 +100,11 @@ const onPhone = async (cmd: string, a: Record<string, unknown>) => {
     case 'sleep': clearTimeout(sleepAt); sleepAt = a.after ? +setTimeout(() => { sleepAt = 0; sounding?.pause(); }, (a.after as number) * 1000) : 0; return null;
     case 'close': sounding?.pause(); sounding = null; return null;
     case 'state': return playerState();
+    // ?new = a newer version that Android was not asked about yet, ?new=refused|cancelled how installing it ends
+    case 'update_look': return { version: q.has('new') ? '0.1.999' : '', alone: false };
+    case 'update_may': return { ok: may };
+    case 'update_ask': may = true; setTimeout(() => events.back?.({ files }), 300); return null;
+    case 'update_put': await new Promise((r) => setTimeout(r, 1200)); if (q.get('new')) throw q.get('new') === 'cancelled' ? 'cancelled' : 'Android blocked the new version.'; return new Promise(() => {});
     default: return null;
   }
 };
@@ -109,7 +114,7 @@ mockWindows('main');
 let full = false;
 mockIPC(async (cmd, args) => {
   const a = (args ?? {}) as Record<string, unknown>;
-  if (/^plugin:(phone|app)\|register_listener$/.test(cmd)) { events[a.event as string] = (a.handler as { onmessage: (x: unknown) => void }).onmessage; return null; }
+  if (/^plugin:(phone|app)\|register_listener$/.test(cmd)) { const e = a.event as string, was = events[e], f = (a.handler as { onmessage: (x: unknown) => void }).onmessage; events[e] = e === 'back' && was ? (x) => { was(x); f(x); } : f; return null; }
   if (cmd.startsWith('plugin:phone|')) return onPhone(cmd.slice(13), a);
   switch (cmd) {
     case 'player_file': return ['', 0];

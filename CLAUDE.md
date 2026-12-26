@@ -19,6 +19,6 @@ Conventions and build/run: `CONTRIBUTING.md`. App checklist (Must rows: first ru
 - `docs/dictionary.md` — the offline dictionaries: how they are built on GitHub, downloaded and looked up.
 - `docs/editions.md` — another edition (a translation, the original) beside the text: how passages are paired without a model.
 - `docs/phone.md` — the Android app: shared books folder and place files, the player service, its screens, the emulator check.
-- `docs/updates.md` — releases from CI on every master push, the in-app updater, the signing key.
+- `docs/updates.md` — releases from CI on every master push, the in-app updater, the signing keys, the phone's own updates.
 
 Inbox: C:\Claude\Vault Claude\02 - Projetos\Fonema\Notas para Claude.md ("the file"); Board.md + History.md in the same folder.
