@@ -33,6 +33,9 @@ const find = async (what, ms = 40_000) => {
     let xml = '';
     try { sh('uiautomator dump /sdcard/ui.xml'); xml = sh('cat /sdcard/ui.xml'); } catch { continue; }
     seen = [...xml.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
+    // hidden or not, Android's window about its own launcher can lie over the app already: Wait, as a hand would
+    const wait = !/Fonema isn/.test(xml) && /isn(’|'|&apos;|&#39;)t responding/.test(xml) && xml.match(/ text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number);
+    if (wait) { sh(`input tap ${(wait[0] + wait[2]) >> 1} ${(wait[1] + wait[3]) >> 1}`); continue; }
     for (const [node] of xml.matchAll(/<node [^>]*>/g)) {
       const says = [node.match(/ text="([^"]*)"/)?.[1], node.match(/ content-desc="([^"]*)"/)?.[1]];
       const box = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number);

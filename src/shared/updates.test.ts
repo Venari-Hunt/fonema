@@ -91,10 +91,10 @@ test('No to Android’s question is Later; a refusal says why and plays on', asy
   const { u, see } = await open();
   u.setReader({ take: async () => ({ book: 'a', position: 5, playing: true, mode: 'listen', speed: 1, vol: 100 }), resume });
   await u.checkForUpdate();
-  install = async () => { throw 'cancelled'; };
+  install = async () => { throw { message: 'cancelled' }; };
   await u.installUpdate();
   expect(see()).toMatchObject({ phase: 'ready', offer: false });
-  install = async () => { throw 'Android blocked the new version.'; };
+  install = async () => { throw { message: 'Android blocked the new version.' }; };
   await u.installUpdate();
   expect(see()).toMatchObject({ phase: 'failed', note: 'Android blocked the new version.' });
   expect(resume).toHaveBeenCalledTimes(2);

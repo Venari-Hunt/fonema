@@ -19,7 +19,9 @@ export type PhoneLoad = { path: string; title: string; author: string; cover: st
 /** `alone`: the next night installs it, with nothing to tap */
 export type NewVersion = { version: string; alone: boolean; download(): Promise<void>; install(): Promise<void> };
 
-const call = <R = void>(command: string, args: Record<string, unknown> = {}) => invoke<R>(`plugin:phone|${command}`, args);
+// what Kotlin says of a failure comes wrapped ({ message }); everything else here, and Rust, says it as plain words
+const call = <R = void>(command: string, args: Record<string, unknown> = {}) => invoke<R>(`plugin:phone|${command}`, args)
+  .catch((e) => { throw (e as { message?: string } | null)?.message ?? e; });
 
 export const phone = {
   keepScreen: (on: boolean) => call('keep_screen', { on }),

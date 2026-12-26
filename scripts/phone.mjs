@@ -323,12 +323,12 @@ const server = createServer((q, r) => {
 await new Promise((r) => server.listen(8123, r));
 const installed = () => { const s = sh(`dumpsys package ${APP}`); return { at: s.match(/lastUpdateTime=(.+)/)?.[1].trim(), by: s.match(/installerPackageName=(\S+)/)?.[1] }; };
 const changed = async (was, ms = 60_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) if (installed().at !== was) return true; return false; };
-const ask = (cmd, args = {}) => run(`window.__TAURI_INTERNALS__.invoke('plugin:phone|${cmd}', ${JSON.stringify(args)}).then((x) => x ?? 'done', (e) => 'no: ' + e)`);
+const ask = (cmd, args = {}) => run(`window.__TAURI_INTERNALS__.invoke('plugin:phone|${cmd}', ${JSON.stringify(args)}).then((x) => x ?? 'done', (e) => 'no: ' + (e?.message ?? e))`);
 const button = (text) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '${text}')`;
 await back();
 ok('it looks for new versions by itself', /JOB #u0a\d+\/1\b/.test(sh(`dumpsys jobscheduler ${APP}`)));
 await ask('update_look', { byHand: true, from: 'http://10.0.2.2:8123/bad.json' });
-ok('a broken download is refused', /damaged/.test(await ask('update_get')));
+{ const said = await ask('update_get'); ok('a broken download is refused', /damaged/.test(said), said); }
 const look = await ask('update_look', { byHand: true, from: 'http://10.0.2.2:8123/phone.json' });
 ok('a newer version is found', look.version === '9.9.9' && !look.alone, look);
 await run(`${button('Settings')}.click()`);
