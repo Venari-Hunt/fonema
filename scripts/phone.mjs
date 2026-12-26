@@ -47,13 +47,13 @@ const make = () => {
 // ---- the page, over DevTools
 let ws, id = 0;
 const pending = new Map();
-const send = (method, params = {}) => new Promise((done, fail) => {
+const send = (method, params = {}, ms = 20_000) => new Promise((done, fail) => {
   const n = ++id;
-  const late = setTimeout(() => { pending.delete(n); fail(new Error(`${method}: no answer`)); }, 20_000);
+  const late = setTimeout(() => { pending.delete(n); fail(new Error(`${method}: no answer`)); }, ms);
   pending.set(n, (d) => { clearTimeout(late); done(d); });
   ws.send(JSON.stringify({ id: n, method, params }));
 });
-const run = async (js) => { const r = await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'error in the page'); return r.result?.result?.value; };
+const run = async (js, ms) => { const r = await send('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true }, ms); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'error in the page'); return r.result?.result?.value; };
 const until = async (what, js, ms = 15_000) => {
   const t = Date.now();
   for (;;) {
@@ -323,7 +323,9 @@ const server = createServer((q, r) => {
 await new Promise((r) => server.listen(8123, r));
 const installed = () => { const s = sh(`dumpsys package ${APP}`); return { at: s.match(/lastUpdateTime=(.+)/)?.[1].trim(), by: s.match(/installerPackageName=(\S+)/)?.[1] }; };
 const changed = async (was, ms = 60_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) if (installed().at !== was) return true; return false; };
-const ask = (cmd, args = {}) => run(`window.__TAURI_INTERNALS__.invoke('plugin:phone|${cmd}', ${JSON.stringify(args)}).then((x) => x ?? 'done', (e) => 'no: ' + (e?.message ?? e))`);
+// a debug package is many times a release's size, and the emulator can take half a minute to get it
+const GET = 90_000;
+const ask = (cmd, args = {}) => run(`window.__TAURI_INTERNALS__.invoke('plugin:phone|${cmd}', ${JSON.stringify(args)}).then((x) => x ?? 'done', (e) => 'no: ' + (e?.message ?? e))`, GET);
 const button = (text) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '${text}')`;
 await back();
 ok('it looks for new versions by itself', /JOB #u0a\d+\/1\b/.test(sh(`dumpsys jobscheduler ${APP}`)));
@@ -334,7 +336,7 @@ ok('a newer version is found', look.version === '9.9.9' && !look.alone, look);
 await run(`${button('Settings')}.click()`);
 await until('Settings', button('Check now'));
 await run(`${button('Check now')}.click()`);
-await until('the new version is offered', `document.querySelector('.lib-toast')?.textContent.includes('9.9.9')`);
+await until('the new version is offered', `document.querySelector('.lib-toast')?.textContent.includes('9.9.9')`, GET);
 await run(`${button('Update now')}.scrollIntoView({ block: 'center' })`);
 await picture('10-new-version');
 let was = installed();
