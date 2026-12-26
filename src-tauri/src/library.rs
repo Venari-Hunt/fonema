@@ -64,6 +64,9 @@ pub struct Book {
     pub position: f64,
     /// Where Read mode left off (the place line's start, seconds); 0 = none. Listen offers to go on from it when it is ahead.
     pub read_at: f64,
+    /// The speed it is read at, 1.25 = a quarter faster; 0 = none yet (`speed` is the transcription's).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub rate: f64,
     /// Bookmarks and highlights, in book order (marks.rs).
     pub marks: Vec<Mark>,
     /// Until 2026-12-23: read once, turned into marks, never written again.
@@ -89,6 +92,10 @@ pub struct Book {
     pub compressed: bool,
     /// Bytes the smaller audio saved (shown in Settings › Storage).
     pub audio_saved: u64,
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 impl Default for Book {
@@ -123,6 +130,7 @@ impl Default for Book {
             start_at: 0.0,
             position: 0.0,
             read_at: 0.0,
+            rate: 0.0,
             marks: vec![],
             bookmarks: vec![],
             opened_at: 0,
