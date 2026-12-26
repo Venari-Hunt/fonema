@@ -6,6 +6,9 @@
 import { LANG } from '.';
 
 const SAY: Record<string, string> = {
+  // a book's details (details.rs)
+  'This picture can’t be used. Pick a JPG, PNG or WebP.': 'Não dá para usar esta imagem. Escolha um JPG, PNG ou WebP.',
+  'A book needs a title.': 'O livro precisa de um título.',
   // the book text (align.rs, epub.rs, jobs.rs, lib.rs)
   'Couldn’t read the book text: {e}': 'Não deu para ler o texto do livro: {e}',
   'This book text format isn’t supported.': 'Este formato de texto não funciona aqui.',

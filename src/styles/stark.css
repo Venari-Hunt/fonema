@@ -117,6 +117,14 @@ html[data-covers="off"] :is(.s-meta, .s-title, .s-by) { max-width: none; }
 /* the room at its sides is the focus ring's: a list that scrolls cuts what sticks out */
 .col-names { display: flex; flex-direction: column; max-height: 240px; margin: 12px -4px 0; padding: 0 4px; overflow: auto; }
 .col-names .check span { min-width: 0; overflow-wrap: anywhere; }
+.det-dlg { width: min(560px, calc(100vw - 48px)); }
+.det-body { display: flex; gap: var(--space-lg); align-items: flex-start; }
+.det-body .det-cover { flex: none; width: 120px; height: 176px; }
+.det-body img.det-cover { height: auto; max-height: 176px; object-fit: contain; border-radius: 3px; }
+.det-body .det-cover.gen { padding: 12px; font-size: 12px; }
+.det-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-md); }
+.det-pick { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.det-say { font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .col-dlg .input { width: 100%; box-sizing: border-box; margin-top: 12px; }
 .s-bk { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 15px 0; border: 0; border-bottom: 1px solid var(--color-rule); background: none; text-align: left; cursor: pointer; transition: background var(--motion-fast) var(--motion-ease-out); }
 .s-bk:hover { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 5%, transparent)); }

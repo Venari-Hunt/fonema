@@ -7,6 +7,7 @@ mod sync;
 mod busy;
 mod compress;
 mod data;
+mod details;
 mod dictionary;
 mod direct;
 mod editions;
@@ -404,15 +405,7 @@ struct TextMeta {
 
 impl TextMeta {
     fn apply(&self, b: &mut Book) {
-        if !self.title.is_empty() {
-            b.title = self.title.clone();
-        }
-        if !self.author.is_empty() {
-            b.author = self.author.clone();
-        }
-        if !self.cover.is_empty() {
-            b.cover = self.cover.clone();
-        }
+        details::from_text(b, &self.title, &self.author, &self.cover);
     }
 }
 
@@ -698,7 +691,7 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
 /// What changes a book or its files. The phone reads the same folder through Syncthing, so doing any of it there would undo or
 /// delete things on the PC; its screens don't offer them, and this makes sure.
 const PC_ONLY: &[&str] = &[
-    "add_book", "add_text_book", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
+    "add_book", "add_text_book", "edit_details", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
     "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action",
 ];
 
@@ -757,6 +750,7 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         add_book,
         reading::probe_text,
         reading::add_text_book,
+        details::edit_details,
         update_book,
         merge_voices,
         split_voice,

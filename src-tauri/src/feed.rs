@@ -331,6 +331,16 @@ pub fn thumb(url: &str) -> String {
     format!("data:image/{};base64,{}", kind(&p).unwrap_or("jpeg"), base64(&p))
 }
 
+/// A picture from the reader's own files as a cover, and its file ending: a big one is made smaller. None for what is no picture.
+pub fn as_cover(picture: Vec<u8>) -> Option<(Vec<u8>, &'static str)> {
+    let k = kind(&picture)?;
+    let small = if picture.len() > 500_000 { smaller(&picture, 1200) } else { None };
+    Some(match small {
+        Some(p) => (p, "jpg"),
+        None => (picture, if k == "jpeg" { "jpg" } else { k }),
+    })
+}
+
 /// The picture as the book's cover; the file's name, or None (a book without a cover draws its own).
 pub fn save_cover(url: &str, dir: &Path) -> Option<String> {
     let p = picture(url, 800)?;

@@ -32,6 +32,8 @@ Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder 
 
 Removing a book puts an empty file named after it in `.removed\` (in the books folder), which hides the book at once; its folder then goes to the Recycle Bin and the mark goes away. Nothing in the book's folder changes, so a restored folder is a normal book again at the next start.
 
+Title, author and cover can be changed by hand (`details.rs`, `library/EditDialog.tsx`). `edited` in `book.json` names what was, and a book text matched later leaves it. An own picture is `cover-own-<time>.<ext>`, made smaller when it is over 500 KB; the book's own `cover.<ext>` stays beside it to go back to.
+
 A collection is only a name its books carry (`library/domain/collections.ts`): no list of its own to keep in step, and with its last book it is gone. Which ones are folded is this PC's (`localStorage` `fonema-folded`).
 
 Every write to `book.json` goes through `jobs::update_book` (one lock, read fresh, write atomically, emit a `book` event), so the queue and the UI never overwrite each other.

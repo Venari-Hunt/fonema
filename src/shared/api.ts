@@ -28,6 +28,8 @@ export type Book = {
   rate?: number;
   /** bookmarks, highlights and drawings, in book order */
   marks: Mark[]; openedAt: number; createdAt: number; tone: string;
+  /** what was changed by hand: a book text matched later leaves it (src-tauri/src/details.rs) */
+  edited?: ('title' | 'author' | 'cover')[];
   /** the collection it is kept in, by name (library/domain/collections.ts) */
   collection?: string;
   /** the title of the other edition read beside it (reader/components/EditionPanel.tsx) */
@@ -176,6 +178,8 @@ export const api = {
   probeText: (path: string) => invoke<FoundText>('probe_text', { path }),
   addTextBook: (path: string) => invoke<Book>('add_text_book', { path }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
+  /** cover: undefined leaves it, '' goes back to the book's own, else a picture file. */
+  editDetails: (id: string, title: string, author: string, cover?: string) => invoke<Book>('edit_details', { id, title, author, cover }),
   mergeVoices: (id: string, from: number, into: number) => invoke<Book>('merge_voices', { id, from, into }),
   /** Takes a merged voice back out with its words; the two are remembered as different. */
   splitVoice: (id: string, v: number) => invoke<Book>("split_voice", { id, v }),
