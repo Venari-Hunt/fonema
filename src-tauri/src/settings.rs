@@ -32,10 +32,15 @@ pub struct Settings {
     pub labels: serde_json::Value,
 }
 
+/// Where the books folder is made. A check with FONEMA_HOME (docs/setup.md) must never open the real library.
+fn home_of(test: Option<String>, user: Option<String>) -> String {
+    test.filter(|h| !h.is_empty()).or(user).unwrap_or_else(|| ".".into())
+}
+
 impl Default for Settings {
     fn default() -> Self {
         // on the phone, the folder other apps see too: Syncthing keeps it in step with the PC's
-        let home = if cfg!(target_os = "android") { "/storage/emulated/0".into() } else { std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into()) };
+        let home = if cfg!(target_os = "android") { "/storage/emulated/0".into() } else { home_of(std::env::var("FONEMA_HOME").ok(), std::env::var("USERPROFILE").ok()) };
         Settings {
             books_dir: PathBuf::from(home).join("Fonema").to_string_lossy().into_owned(),
             python: String::new(),
@@ -121,6 +126,14 @@ pub fn with_shared_labels(mut s: Settings) -> Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_home_keeps_the_real_books_out() {
+        let s = |t: &str| Some(t.to_string());
+        assert_eq!(home_of(s("E:/test"), s("C:/Users/me")), "E:/test");
+        assert_eq!(home_of(None, s("C:/Users/me")), "C:/Users/me");
+        assert_eq!(home_of(s(""), None), ".");
+    }
 
     #[test]
     fn cleared_keeps_only_the_folders() {
