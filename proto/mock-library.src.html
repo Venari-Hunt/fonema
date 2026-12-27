@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- Library order: sort, Finished, tags. Mock (Board), built by `node proto/build.mjs library` into mock-library.html, on the app's own CSS and
+     the library's real markup. Books are public domain, their numbers made up.
+     URL: ?v=A|B  &books=many|few  &open=sort|menu|tags  &show=all|reading|finished  &tag=<name>  &size is the window's -->
+<html lang="en" data-iconset="solid" data-density="comfortable" data-covers="on" data-leds="on" data-dots="on" data-ruler="on" data-keylabels="on" data-accent="yellow" data-page="black" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema library order (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+/* everything from here to "mock only" goes to the app (styles/stark.css) */
+/* what the list shows, and in which order */
+.s-hd.has-sort { align-items: center; padding-bottom: 4px; }
+.s-hd.has-sort > span { white-space: nowrap; }
+.s-hd.has-sort > span b { margin-left: 8px; font-weight: 400; color: var(--color-text); }
+.stark .s-sort { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-right: -8px; padding: 0 8px; border: 0; border-radius: var(--btn-r); background: none; color: var(--color-text-muted); font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+.stark .s-sort:hover, .stark .s-sort[aria-expanded="true"] { background: var(--btn-fill); color: var(--color-text); }
+.stark .s-sort:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 0; }
+.stark .s-sort .icon { width: 14px; height: 14px; }
+.s-show { padding: 4px 0 12px; border-bottom: 1px solid var(--color-rule); }
+.s-show .segmented { box-sizing: border-box; }
+.s-show .segmented button { min-height: 28px; font-size: 13px; line-height: 20px; }
+/* what is left out of the list says so, with the way back */
+.s-only { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--color-rule); font-size: 13px; line-height: 20px; }
+.s-only > .btn { margin-right: -8px; }
+.s-only > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-bk .m .icon { width: 12px; height: 12px; }
+.menu .menu-item[aria-checked="false"] > .icon { visibility: hidden; }
+.menu .menu-item[aria-checked="true"] > .icon { color: var(--color-accent-ink); }
+.tag-list { display: flex; flex-direction: column; max-height: 240px; margin: 12px -4px 0; padding: 0 4px; overflow: auto; }
+.tag-dlg .input { width: 100%; box-sizing: border-box; margin-top: 12px; }
+/* mock only */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; } body > svg { position: absolute; width: 0; height: 0; }
+.lo-mock { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); white-space: nowrap; }
+.lo-mock select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; height: 24px; }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div id="app"></div><div id="over"></div>
+<script>
+const q = new URLSearchParams(location.search), $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const ic = (n, c = '') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const pad = (n) => String(n).padStart(2, '0');
+// title, author, right side, % read, opened (days ago, 0 = never), added (days ago), collection, tags, color, finished
+const B = [
+  ['Dom Casmurro', 'Machado de Assis', '8:41:10', 38, 0.1, 12, '', ['Portuguese', 'classics'], 'violet'],
+  ['A Study in Scarlet', 'Arthur Conan Doyle · 6 voices', '4:49:02', 100, 3, 40, 'Sherlock Holmes', ['detective'], 'info', 1],
+  ['The Sign of the Four', 'Arthur Conan Doyle · 7 voices', '4:32:47', 100, 9, 39, 'Sherlock Holmes', ['detective'], 'positive', 1],
+  ['The Hound of the Baskervilles', 'Arthur Conan Doyle · 9 voices', '6:20:55', 12, 1, 30, 'Sherlock Holmes', ['detective', 'to sleep'], 'negative'],
+  ['Memórias Póstumas de Brás Cubas', 'Machado de Assis', 'TEXT', 71, 2, 21, '', ['Portuguese', 'classics'], 'warning'],
+  ['Alice’s Adventures in Wonderland', 'Lewis Carroll · 12 voices', '2:46:31', 100, 15, 60, '', ['classics', 'to sleep'], 'info', 1],
+  ['Pride and Prejudice', 'Jane Austen · 14 voices', '11:35:09', 5, 5, 6, '', ['classics'], 'negative'],
+  ['The Time Machine', 'H. G. Wells', '3:20:44', 0, 0, 1, '', ['science fiction'], 'violet'],
+  ['The War of the Worlds', 'H. G. Wells', '6:01:13', 0, 0, 1, '', ['science fiction'], 'positive'],
+  ['The Voyage of the Beagle', 'Charles Darwin', 'TEXT', 24, 7, 25, '', ['nonfiction'], 'warning'],
+  ['Frankenstein', 'Mary Shelley · 5 voices', '8:26:40', 100, 28, 80, '', ['classics', 'science fiction'], 'positive', 1],
+  ['The Prince', 'Niccolò Machiavelli', 'TEXT', 0, 0, 4, '', ['nonfiction'], 'info'],
+].map(([title, by, len, at, opened, added, col, tags, tone, done], id) => ({ id, title, by, len, at, opened: opened ? 1000 - opened : 0, added: 1000 - added, col, tags, tone, done: !!done }));
+const s = { v: q.get('v') ?? 'A', books: q.get('books') ?? 'many', show: q.get('show') ?? 'all', tag: q.get('tag') ?? '', sort: 'opened', folded: [] };
+const SORT = { opened: 'Last opened', added: 'Newest', title: 'Title', author: 'Author' }, SHOW = { all: 'All', reading: 'Reading', finished: 'Finished' };
+const by = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+// "The Prince" stands under P
+const plain = (t) => t.replace(/^(the|an?|o|os|as)\s+/i, '');
+const last = (b) => b.by.split(' · ')[0].split(' ').pop();
+const ORDER = { opened: (a, b) => b.opened - a.opened || b.added - a.added, added: (a, b) => b.added - a.added || a.id - b.id, title: (a, b) => by(plain(a.title), plain(b.title)), author: (a, b) => by(last(a), last(b)) || by(plain(a.title), plain(b.title)) };
+const have = () => (s.books === 'few' ? B.slice(0, 1).concat(B.slice(6, 9)) : B);
+const cover = (b, c = '') => `<span class="gen ${c}" style="--tone: var(--color-${b.tone})" aria-hidden="true"><i></i><span>${esc(b.title)}</span><span>${esc(last(b))}</span></span>`;
+const row = (b, cur) => `<button class="s-bk${b === cur ? ' cur' : ''}" data-id="${b.id}">${cover(b)}<b>${esc(b.title)}</b><span class="m">${b.len}</span><small>${esc(b.by)}</small>${b.done ? `<span class="m">${ic('check')} ${b.at < 95 ? `${b.at}%` : 'Finished'}</span>` : b.opened ? `<span class="m y">${b.at}%</span>` : '<span class="m y">New</span>'}</button>`;
+
+const onlyRow = (what) => `<div class="s-only"><span>Only ${esc(what)}</span><button class="btn btn-ghost btn-sm" data-clear>${ic('x', 'icon-sm')} Show all</button></div>`;
+
+function draw() {
+  const books = have(), hero = [...books].sort(ORDER.opened)[0];
+  // a handful of books needs no tools
+  const tools = books.length >= 6;
+  const shown = books.filter((b) => (s.show === 'all' || (s.show === 'finished' ? b.done : b.opened && !b.done)) && (!s.tag || b.tags.includes(s.tag))).sort(ORDER[s.sort]);
+  const only = s.show !== 'all' || s.tag;
+  const cols = only ? [] : [...new Set(shown.map((b) => b.col).filter(Boolean))].sort(by), loose = only ? shown : shown.filter((b) => !b.col);
+  const name = only ? [s.show === 'all' ? '' : SHOW[s.show], s.tag && `#${s.tag}`].filter(Boolean).join(' · ') : 'All books';
+  const head = !tools ? `<div class="s-hd s-k"><span>All books</span><span>${pad(books.length)}</span></div>`
+    : s.v === 'A' ? `<div class="s-hd s-k has-sort" style="border-bottom:0"><span>${s.show === "all" ? "All books" : SHOW[s.show]} <b>${pad(shown.length)}</b></span><button class="s-sort" aria-haspopup="menu" title="Order and tags">${SORT[s.sort]} ${ic('chevron-down')}</button></div>
+      <div class="s-show"><div class="segmented block" role="group" aria-label="Books shown">${Object.entries(SHOW).map(([k, n]) => `<button data-show="${k}" aria-pressed="${s.show === k}">${n}</button>`).join('')}</div></div>${s.tag ? onlyRow(`#${s.tag}`) : ''}`
+    : `<div class="s-hd s-k has-sort"><span>All books <b>${pad(shown.length)}</b></span><button class="s-sort" aria-haspopup="menu" title="Order, Finished and tags">${SORT[s.sort]} ${ic('sliders-horizontal')}</button></div>
+      ${only ? onlyRow(name) : ''}`;
+  const empty = shown.length ? '' : `<p class="muted s-none">${s.show === 'finished' ? 'No finished books here. A book gets here by itself at its end, or by right-click › Mark as finished.' : 'No books here.'}</p>`;
+  $('#app').innerHTML = `<div class="app stark s-lib-app" style="--book: var(--color-${hero.tone})">
+    <div class="title-bar"><div class="title-bar-start">${ic('file-text', 'title-bar-icon')}<span class="title-bar-name">Fonema</span></div>
+      <div class="lo-mock">MOCK <label>version <select name="v"><option value="A">A · in sight (suggested)<option value="B">B · behind one button</select></label><label>library <select name="books"><option value="many">12 books<option value="few">4 books</select></label></div><div class="title-bar-end"></div></div>
+    <header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span><nav class="s-nav"><button class="on"><span class="s-nav-t">Library</span></button><button><span class="s-nav-t">Settings</span></button><button><span class="s-nav-t">Help</span></button></nav><span class="grow"></span>
+      <label class="s-find">${ic('search', 'icon-sm')}<input placeholder="Find, or paste a link"><kbd>CTRL K</kbd></label><button class="s-add">${ic('plus', 'icon-sm')} Add book</button></header>
+    <div class="s-lib"><div class="s-main thin-scroll"><section class="s-hero">${cover(hero, 's-big')}<div class="s-meta s-k"><span>${hero.done ? 'Finished' : 'Now reading'}</span><span>Chapter 57 · 148 chapters</span></div>
+      <h1 class="s-title" style="--scale: 0.72">${esc(hero.title)}</h1><div class="s-by">${esc(hero.by)} · matched to the book</div>
+      <div class="s-read"><span class="s-k">Heard</span><span class="s-k">Left</span><span class="s-k">Voices</span><span class="s-k">Matched</span><b>3:18:03</b><b>5:23:07</b><b>1</b><b>97<small>%</small></b></div>
+      <div class="s-ruler-wrap"><div class="s-ruler" aria-hidden="true">${Array.from({ length: 74 }, (_, i) => `<i class="${i % 10 ? '' : 'tall'}"></i>`).join('')}<span class="heard" style="width:38%"></span><span class="head" style="left:38%"></span></div></div>
+      <div class="s-go"><button class="s-resume"><span class="dot">${ic('play')}</span><span>Resume Chapter 57</span></button><button class="s-alt">or pick a chapter</button></div></section></div>
+    <aside class="s-books">${head}<div class="s-list thin-scroll">${cols.map((c) => {
+      const mine = shown.filter((b) => b.col === c), shut = s.folded.includes(c);
+      return `<section class="s-col"><div class="s-col-h"><button class="s-col-t" data-fold="${esc(c)}" aria-expanded="${!shut}">${ic(shut ? 'chevron-right' : 'chevron-down', 'icon-sm')}<b>${esc(c)}</b><span class="m">${pad(mine.length)}</span></button><button class="btn btn-ghost btn-sm btn-icon" aria-label="More">${ic('ellipsis')}</button></div>${shut ? '' : `<div class="s-col-b">${mine.map((b) => row(b, hero)).join('')}</div>`}</section>`;
+    }).join('')}${cols.length && loose.length ? '<div class="s-col-rest s-k">Other books</div>' : ''}${loose.map((b) => row(b, hero)).join('')}${empty}</div>
+      <div class="s-dots-wrap"><div class="row s-k"><span>Library heard</span><span>29:05:12 / 56:35:21</span></div><div class="s-dots" aria-hidden="true">${Array.from({ length: 120 }, (_, i) => `<i class="${i < 62 ? 'on' : ''}"></i>`).join('')}</div></div></aside></div>
+    <footer class="s-player player"><div class="who"><b>${esc(hero.title)}</b><span class="s-k">Chapter 57 · 3:18:03</span></div><div class="s-keys"><button class="s-key go">${ic('play')}<small>PLAY</small></button></div><div class="s-r"><span><span class="s-k">Engine</span><b class="ok">● Idle</b></span><span><span class="s-k">GPU</span><b>RTX 4060 Ti</b></span></div></footer></div>`;
+  for (const k of ['v', 'books']) { const e = $(`[name=${k}]`); e.value = s[k]; e.onchange = () => { s[k] = e.value; s.show = 'all'; s.tag = ''; draw(); }; }
+  $$('[data-show]').forEach((e) => { e.onclick = () => { s.show = e.dataset.show; draw(); $(`[data-show="${s.show}"]`).focus(); }; });
+  $$('[data-fold]').forEach((e) => { e.onclick = () => { const c = e.dataset.fold; s.folded = s.folded.includes(c) ? s.folded.filter((x) => x !== c) : [...s.folded, c]; draw(); }; });
+  const clear = $('[data-clear]'); if (clear) clear.onclick = () => { s.show = 'all'; s.tag = ''; draw(); };
+  const sort = $('.s-sort'); if (sort) sort.onclick = sortMenu;
+  $$('.s-bk').forEach((e) => { e.oncontextmenu = (x) => { x.preventDefault(); bookMenu(B[+e.dataset.id], x.clientX, x.clientY); }; });
+}
+
+function menu(items, x, y, right) {
+  $('#over').innerHTML = `<div class="menu floating" role="menu">${items.map((i, n) => i === 'sep' ? '<hr>' : i.group ? `<p class="menu-group">${i.group}</p>` : `<button class="menu-item${i.danger ? ' danger' : ''}" ${i.on === undefined ? 'role="menuitem"' : `role="menuitemradio" aria-checked="${i.on}"`} data-n="${n}">${ic(i.icon ?? 'check', 'icon-sm')}<span class="menu-label">${esc(i.label)}</span></button>`).join('')}</div>`;
+  const m = $('.menu'); m.style.left = `${Math.max(8, Math.min(right ? x - m.offsetWidth : x, innerWidth - m.offsetWidth - 8))}px`; m.style.top = `${Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8))}px`;
+  $$('.menu-item').forEach((e) => { e.onclick = () => { $('#over').innerHTML = ''; items[+e.dataset.n].go?.(); }; });
+  $('.menu-item').focus();
+}
+function sortMenu() {
+  const r = $('.s-sort').getBoundingClientRect(), set = (k, v) => () => { s[k] = v; draw(); };
+  const order = Object.entries(SORT).map(([k, n]) => ({ label: n, on: s.sort === k, go: set('sort', k) }));
+  const tags = [...new Set(have().flatMap((b) => b.tags))].sort(by);
+  const show = [{ group: 'Show' }, ...Object.entries(SHOW).map(([k, n]) => ({ label: n, on: s.show === k, go: set('show', k) })), 'sep'];
+  menu([{ group: 'Order' }, ...order, 'sep', ...(s.v === 'A' ? [] : show), { group: 'Tags' }, ...tags.map((t) => ({ label: `#${t}`,on: s.tag === t, go: set('tag', s.tag === t ? '' : t) }))], r.right, r.bottom + 4, true);
+}
+const bookMenu = (b, x, y) => menu([{ icon: 'file-text', label: 'Open' }, b.done ? { icon: 'undo-2', label: 'Not finished', go: () => { b.done = false; draw(); } } : { icon: 'circle-check', label: 'Mark as finished', go: () => { b.done = true; draw(); } }, { icon: 'upload', label: 'Change book text…' }, { icon: 'pencil', label: 'Edit title, author and cover…' }, { icon: 'tag', label: 'Tags…', go: () => tagDialog(b) }, { icon: 'folder', label: b.col ? 'Move to another collection…' : 'Put in a collection…' }, 'sep', { icon: 'trash-2', label: 'Remove book…', danger: true }], x, y);
+function tagDialog(b) {
+  const all = [...new Set(B.flatMap((x) => x.tags))].sort(by);
+  $('#over').innerHTML = `<dialog class="dialog tag-dlg" aria-labelledby="tg"><form method="dialog"><div class="dialog-head"><h2 id="tg">Tags</h2></div><div class="dialog-body"><p class="muted">${esc(b.title)}</p>
+    <div class="tag-list thin-scroll">${all.map((t) => `<label class="check"><input type="checkbox" value="${esc(t)}" ${b.tags.includes(t) ? 'checked' : ''}> <span>${esc(t)}</span></label>`).join('')}</div>
+    <input class="input" placeholder="New tag" aria-label="New tag" maxlength="40"></div><div class="dialog-foot"><button type="button" class="btn">Cancel</button><button class="btn btn-primary">Save</button></div></form></dialog>`;
+  const d = $('dialog'); d.showModal(); $('.btn[type=button]', d).onclick = () => d.close();
+  $('form', d).onsubmit = () => { const fresh = $('.input', d).value.trim(); b.tags = [...$$('input:checked', d).map((e) => e.value), ...(fresh ? [fresh] : [])]; draw(); };
+}
+document.addEventListener('pointerdown', (e) => { if ($('.menu') && !e.target.closest('.menu')) $('#over').innerHTML = ''; });
+document.addEventListener('keydown', (e) => { if (!$('.menu')) return; if (e.key === 'Escape') $('#over').innerHTML = ''; if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const l = $$('.menu-item'); l[(l.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); } });
+draw();
+if (q.get('open') === 'sort') sortMenu();
+if (q.get('open') === 'menu') { const r = $$('.s-bk').at(-3).getBoundingClientRect(); bookMenu(B[6], r.left + 60, r.top - 120); }
+if (q.get('open') === 'tags') tagDialog(B[0]);
+</script>
+</body>
+</html>
