@@ -55,7 +55,10 @@ pub fn get(dir: &Path, parts: &[Part], i: usize, on_progress: &mut dyn FnMut(f64
     if !parts[i].url.starts_with("http://") && !parts[i].url.starts_with("https://") {
         fs::create_dir_all(folder(dir)).map_err(|e| format!("Couldn’t save the audio: {e}"))?;
         on_progress(progress(parts, i, 0.0));
-        return own_sound(Path::new(&parts[0].url)).and_then(|s| even(Path::new(&parts[i].url), &file(dir, i), s)).map_err(which);
+        let from = Path::new(&parts[i].url);
+        // looked at first: "try again to get it anew" is for downloads
+        let made = probe(from).and_then(|_| own_sound(Path::new(&parts[0].url))).and_then(|s| even(from, &file(dir, i), s));
+        return made.map_err(which);
     }
     fs::create_dir_all(&own).map_err(|e| format!("Couldn’t save the audio: {e}"))?;
     let opts = Opts { ext: parts[i].ext.clone(), ..Default::default() };
@@ -265,7 +268,7 @@ mod tests {
         assert_eq!(probe(&d.0.join(name)).unwrap().channels(), 2);
         assert!(d.0.join("one.mp3").exists() && d.0.join("two.ogg").exists());
         let gone = [parts[0].clone(), Part { url: d.0.join("gone.mp3").to_string_lossy().into_owned(), ..Default::default() }];
-        assert!(get(&d.0, &gone, 1, &mut |_| {}).unwrap_err().starts_with("Part 2 of 2"));
+        assert!(get(&d.0, &gone, 1, &mut |_| {}).unwrap_err().ends_with("no audio Fonema can read."));
     }
 
     /// A whole book from LibriVox, parts through the join. FONEMA_FEED picks another one.

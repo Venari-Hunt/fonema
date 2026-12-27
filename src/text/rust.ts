@@ -104,6 +104,7 @@ const SAY: Record<string, string> = {
   'This file has no audio Fonema can read.': 'Este arquivo não tem áudio que o Fonema consiga ler.',
   'This can be changed on the PC only.': 'Isso só pode ser mudado no PC.',
   'FFmpeg could not read this audio.': 'O FFmpeg não conseguiu ler este áudio.',
+  'These are more than {MOST} files. Pick fewer, or a folder with only your books.': 'São mais de {MOST} arquivos. Escolha menos, ou uma pasta só com os seus livros.',
   'the audio can’t be read. Try again to get it anew.': 'Não dá para ler o áudio. Tente de novo para baixar outra vez.',
   'Part {} of {n} is damaged. Try again to get it anew.': 'A parte {} de {n} está danificada. Tente de novo para baixar outra vez.',
   'Fonema couldn’t put the parts together. Check that the disk has free space, then try again.': 'O Fonema não conseguiu juntar as partes. Veja se há espaço livre no disco e tente de novo.',
