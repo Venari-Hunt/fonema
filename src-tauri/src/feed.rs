@@ -128,7 +128,7 @@ pub fn show(url: &str) -> Result<Option<Show>, String> {
         if !g.whole {
             return Err(if g.body.len() > MAX_FEED { BROKEN.into() } else { no_answer_words(&g.raw) });
         }
-        let s = Show { url: url.trim().into(), ..read(&crate::align::decode_text(&g.body)) };
+        let s = Show { url: url.trim().into(), ..read(&crate::formats::decode(&g.body, crate::formats::named_encoding(&g.body).as_deref())) };
         return if s.episodes.is_empty() { Err(BROKEN.into()) } else { Ok(Some(s)) };
     }
     // a site may refuse curl and still work with yt-dlp, so only an address that says "feed" ends here

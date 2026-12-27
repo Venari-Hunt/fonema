@@ -164,6 +164,8 @@ struct Lists {
     /// Each kind's levels: how it counts, its first number, what is written ("Chapter %1.").
     levels: HashMap<String, Vec<(String, i64, String)>>,
     counts: HashMap<String, Vec<Option<i64>>>,
+    /// "Restart at 1": the number a list begins with at a level, though others of its kind came before.
+    restarts: HashMap<(String, usize), i64>,
 }
 
 impl Lists {
@@ -176,6 +178,9 @@ impl Lists {
             kind: nums.iter().filter_map(|x| Some((at(x, "numid")?.to_string(), val(x, "abstractnumid")?.to_string()))).collect(),
             levels: kinds.iter().filter_map(|x| Some((at(x, "abstractnumid")?.to_string(), x.kids().iter().filter(|k| k.tag() == "lvl").map(level).collect()))).collect(),
             counts: HashMap::new(),
+            restarts: nums.iter().flat_map(|x| x.kids().iter().filter(|k| k.tag() == "lvloverride").filter_map(|o| {
+                Some(((at(x, "numid")?.to_string(), at(o, "ilvl")?.parse().ok()?), val(o, "startoverride")?.parse().ok()?))
+            })).collect(),
         }
     }
 
@@ -186,7 +191,7 @@ impl Lists {
         let (how, start, text) = levels.get(deep)?;
         let counts = self.counts.entry(kind.clone()).or_default();
         counts.resize(levels.len().max(deep + 1), None);
-        let n = counts[deep].map_or(*start, |n| n + 1);
+        let n = self.restarts.remove(&(id.to_string(), deep)).unwrap_or_else(|| counts[deep].map_or(*start, |n| n + 1));
         counts[deep] = Some(n);
         counts[deep + 1..].fill(None);
         if how == "bullet" || how == "none" {
@@ -463,6 +468,15 @@ mod tests {
         let body = [p("<w:del/>", "One"), p("", "word"), p("<w:del/>", "Last")].concat();
         let m = read(&docx(&[("word/document.xml", &format!("<w:document><w:body>{body}</w:body></w:document>"))])).unwrap();
         assert_eq!(m.body, "<p>Oneword</p><p>Last</p>");
+    }
+
+    #[test]
+    fn a_list_restarted_in_word_counts_from_one_again() {
+        let p = |list: u8, t: &str| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val='0'/><w:numId w:val='{list}'/></w:numPr></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+        let body = [p(1, "a"), p(1, "b"), p(2, "c"), p(2, "d"), "<w:p><w:r><w:t>Between</w:t></w:r></w:p>".into(), p(2, "e")].concat();
+        let numbers = "<w:numbering><w:abstractNum w:abstractNumId='0'><w:lvl w:ilvl='0'><w:start w:val='1'/><w:numFmt w:val='decimal'/><w:lvlText w:val='%1.'/></w:lvl></w:abstractNum><w:num w:numId='1'><w:abstractNumId w:val='0'/></w:num><w:num w:numId='2'><w:abstractNumId w:val='0'/><w:lvlOverride w:ilvl='0'><w:startOverride w:val='1'/></w:lvlOverride></w:num></w:numbering>";
+        let m = read(&docx(&[("word/document.xml", &format!("<w:document><w:body>{body}</w:body></w:document>")), ("word/_rels/document.xml.rels", RELS), ("word/numbering.xml", numbers)])).unwrap();
+        assert_eq!(m.body, "<ol><li>a</li><li>b</li></ol><ol><li>c</li><li>d</li></ol><p>Between</p><ol start=\"3\"><li>e</li></ol>");
     }
 
     #[test]

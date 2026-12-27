@@ -39,7 +39,7 @@ pub fn read_from(f: impl Read + Seek) -> Result<BookText, String> {
         zip.by_name(name).ok()?.read_to_end(&mut v).ok()?;
         Some(v)
     };
-    let mut read = |name: &str| bytes(name).map(|v| String::from_utf8_lossy(&v).trim_start_matches('\u{feff}').to_string());
+    let mut read = |name: &str| bytes(name).map(|v| crate::formats::decode(&v, crate::formats::named_encoding(&v).as_deref()));
     let container = parse(&read("META-INF/container.xml").ok_or("This EPUB has no container.")?);
     let opf_path = container.find("rootfile").and_then(|r| r.attr("full-path")).ok_or("This EPUB has no package file.")?.to_string();
     let opf = parse(&read(&opf_path).ok_or("This EPUB’s package file is missing.")?);
@@ -673,6 +673,18 @@ pub mod tests {
         };
         assert!(read_with("locked", "http://www.w3.org/2001/04/xmlenc#aes128-cbc", "O/a.xhtml").unwrap_err().contains("copy-protected"));
         assert_eq!(read_with("fonts", "http://www.idpf.org/2008/embedding", "O/f.otf"), Ok(3));
+    }
+
+    #[test]
+    fn a_page_in_an_older_encoding_keeps_its_accents() {
+        let page = encoding_rs::WINDOWS_1252.encode("<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><html><body><p>“Não”, só você.</p></body></html>").0.into_owned();
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        let opf = b"<package><manifest><item id='a' href='a.xhtml'/></manifest><spine><itemref idref='a'/></spine></package>";
+        for (f, t) in [(BOX.0, BOX.1.as_bytes()), ("O/b.opf", &opf[..]), ("O/a.xhtml", &page)] {
+            z.start_file(f, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(t).unwrap();
+        }
+        assert_eq!(read_from(z.finish().unwrap()).unwrap().words, ["“Não”,", "só", "você."]);
     }
 
     fn one(body: &str) -> BookText {
