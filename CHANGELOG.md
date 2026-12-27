@@ -4,6 +4,7 @@ Newest first.
 
 ## 2026-12-27
 
+- When the drive with your books is unplugged, the library now says it can't reach them and brings them back by itself once the drive is there. It used to say “No books yet”.
 - Many books at once: drop a folder or many files on the library, or pick them in Add book. Fonema puts the parts of a book in order, pairs the audio with its EPUB, spots the books you already have, and shows the list before adding anything. What it isn't sure of, it asks; you can also join, split or untick. Files it can't open are named, with why.
 - Library in order: sort your books by last opened, newest, title or author, and show all of them, the ones you are reading or the ones you finished. A book is finished by itself when you get to its end, on the PC or the phone; right-click › Mark as finished does it by hand. The tools show up once you have six books.
 - Tags: right-click a book › Tags. Pick one in the menu over the list to see only its books, or type it in Find.

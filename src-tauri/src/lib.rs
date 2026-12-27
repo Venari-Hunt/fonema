@@ -105,6 +105,13 @@ fn list_books(s: S) -> Vec<Book> {
     library::list_books(&s.books_dir())
 }
 
+/// False when the folder with the books can't be reached (its drive is unplugged, say): an empty list then doesn't mean
+/// there are no books.
+#[tauri::command]
+fn books_folder_there(s: S) -> bool {
+    s.books_dir().is_dir()
+}
+
 #[tauri::command]
 fn get_book(s: S, id: String) -> Result<Book, String> {
     library::load_book(&s.books_dir(), &id)
@@ -769,6 +776,7 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         editions::get_edition_pairs,
         editions::save_edition_pairs,
         list_books,
+        books_folder_there,
         get_book,
         audio_path,
         player_file,
