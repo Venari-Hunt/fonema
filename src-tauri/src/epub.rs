@@ -8,7 +8,7 @@ use crate::verses::{self, Cut, Verses};
 use crate::xhtml::{parse, Node};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::Path;
 
 /// The book's own look, saved in the book's `page` folder.
@@ -29,7 +29,10 @@ const WORD: char = '\u{1}';
 const NO_WORD: char = '\u{2}';
 
 pub fn read(path: &Path) -> Result<BookText, String> {
-    let f = std::fs::File::open(path).map_err(|e| format!("Couldn’t open the EPUB: {e}"))?;
+    read_from(std::fs::File::open(path).map_err(|e| format!("Couldn’t open the EPUB: {e}"))?)
+}
+
+pub fn read_from(f: impl Read + Seek) -> Result<BookText, String> {
     let mut zip = zip::ZipArchive::new(f).map_err(|_| "This EPUB couldn’t be opened.".to_string())?;
     let mut bytes = |name: &str| -> Option<Vec<u8>> {
         let mut v = Vec::new();

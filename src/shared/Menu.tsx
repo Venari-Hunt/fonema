@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { BOOK_FILES } from './files';
 import { useReturnFocus } from './focus';
 import { Icon } from './ui';
 import { T } from '../text';
@@ -66,6 +67,6 @@ export function Menu(p: { x: number; y: number; items: MenuItem[]; onClose: () =
 /** Opens the book's text file picker; the transcript's words are then matched to it. */
 export async function pickBookText(): Promise<string | null> {
   const { open } = await import('@tauri-apps/plugin-dialog');
-  const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: ['epub', 'pdf', 'txt'] }] });
+  const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: BOOK_FILES }] });
   return typeof f === 'string' ? f : null;
 }

@@ -3,6 +3,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { api, type Book, type Settings as S } from '../shared/api';
 import { getLook, setColor, setLook, useLook, SHOW, PAGES, LAYOUTS, PAGE_FONTS, TEXT, WORD } from '../shared/look';
 import { PageColors } from './PageColors';
+import { BOOK_FILES } from '../shared/files';
 import { textMatch, voiceName } from '../shared/format';
 import { ColorPick, Icon, Range, Row, Segmented, TitleBar, Toggle, Top } from '../shared/ui';
 import { COLORS, useHear } from '../first/FirstOpen';
@@ -255,7 +256,7 @@ function Speakers({ book }: { book: Book }) {
 function BookText({ book }: { book: Book }) {
   const [err, setErr] = useState('');
   const pick = async () => {
-    const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: ['epub', 'pdf', 'txt'] }] });
+    const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: BOOK_FILES }] });
     if (typeof f === 'string') api.setBookText(book.id, f).then(() => setErr(''), (e) => setErr(plain(e).text));
   };
   const sub = err || textMatch(book).long;

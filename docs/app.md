@@ -25,7 +25,7 @@ Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder 
 - `words.json`: every word as `[text, start, end, voice]`, times in seconds from the start of the book.
 - `voices.prints.json`: one centroid per voice, to keep voices the same across pieces.
 - `voices.hints.json`: what the owner taught: merges (with the stretches of words each moved, so a merge can be split again, also for pieces heard after it) and pairs called different.
-- `book.<ext>`: the book text, if added (EPUB, PDF with real text, or TXT). When the transcript is done its words replace the heard ones in `words.json`, keeping their timing and voices; the heard words stay in `words.heard.json` so a new text can be matched again. `words.guessed.json` keeps what the match knows: guessed timing, paragraphs, printed pages, `runs`, which word here is which word of the book, and `notes`, the footnote numbers (`[word it stands after, which note, what it reads]`).
+- `book.<ext>`: the book text, if added: EPUB, PDF with real text, or TXT; any other kind is made into an EPUB as it comes in (see "Other book files"). When the transcript is done its words replace the heard ones in `words.json`, keeping their timing and voices; the heard words stay in `words.heard.json` so a new text can be matched again. `words.guessed.json` keeps what the match knows: guessed timing, paragraphs, printed pages, `runs`, which word here is which word of the book, and `notes`, the footnote numbers (`[word it stands after, which note, what it reads]`).
 - A book without audio (`textOnly` in `book.json`; see "Books without audio") has no `audio.<ext>`, no voices and no `words.heard.json`.
 - Audio on its way into a book without any is a folder of its own, with that book's id as `joins` in `book.json` (see "Audio added later"). No screen lists it as a book.
 - `edition.json`, `edition.pairs.json`: another edition to read beside the book, if added ([editions.md](editions.md)).
@@ -41,13 +41,25 @@ Every write to `book.json` goes through `jobs::update_book` (one lock, read fres
 
 ## Books without audio
 
-An EPUB, PDF or TXT with no audio beside it is a book to read (`src-tauri/src/reading.rs`). Add book looks into the file as soon as it is picked or dropped (`probe_text`: title, author, words, chapters) and `add_text_book` makes the folder, ready at once: no queue, no engine, no internet. A PC without an NVIDIA card is offered it in the intro.
+A book file with no audio beside it is a book to read (`src-tauri/src/reading.rs`). Add book looks into the file as soon as it is picked or dropped (`probe_text`: title, author, words, chapters) and `add_text_book` makes the folder, ready at once: no queue, no engine, no internet. A PC without an NVIDIA card is offered it in the intro.
 
 - Its words stand on a made-up clock, 0.4 s each (`WORD`), so marks, links, search, editions and the reader's layouts work on it as they are. `duration`, `position` and chapter starts are in that clock, and no screen shows it: `percentAt` and `whereIn` (`src/shared/where.ts`) give a percentage, and the reader says the page (`say` in `Reader.tsx`). A change to `WORD` would move every saved place and mark.
 - `lay_out` (`align.rs`) writes the same `words.json` and `words.guessed.json` a match does, all of it the book's own words, and `contents` makes the chapters from the book's table of contents. Parts closer than 50 words are one chapter; a file without contents gets the reader's own parts. A new `MATCH_V` or `LOOK_V` lays the book out again at the next start (`again`).
 - The reader is always in Read mode, and the place is `position` (`readAt` stays 0). Listen, play, voices, speed, the sleep timer, sync and One word are left out. The bottom of the last part counts as 100%.
 - The jobs that listen again, compress or match skip it (`text_only` in `jobs.rs`). It does not count in Library heard.
 - Checked by `scripts/reading.mjs`, and in the real app with the internet cut and no engine (2026-12-26): a 107,000-word EPUB is in the library 1.2-1.6 s after the drop, a TXT 1.0-1.2 s, a 46,000-word PDF 3.5 s (debug build).
+
+## Other book files
+
+MOBI, AZW3 (also AZW and PRC), DOCX, RTF, FB2 (also zipped, FBZ) and HTML become an EPUB when they come in (`src-tauri/src/formats.rs`, one file per kind in `formats/`), and the book keeps that as `book.epub`. Nothing after it knows another kind: pages, notes, marks, matching and editions work as they do for an EPUB. The kinds stand in `EXTS` in `formats.rs` and in `src/shared/files.ts`; `files.test.ts` fails when the two differ.
+
+- `bring` copies or converts a file into a book's folder. `Made` is the book on its way: one page, its style sheet, headings, pictures, cover. Its contents are the three highest heading levels the file uses.
+- The readers are our own, written from the public descriptions of each format; no converter to install, and no code under the GPL.
+- Copy protection is said, never opened. A KFX and a DOCX with a password are refused with what to do instead.
+- Left out: comments, deleted text and the contents page of a Word file; from a saved web page, whatever is not in its own folder (nothing is fetched).
+- Known limit: calibre writes an old MOBI's note links so that they don't lead to the note, so those notes read as plain text at the end. The AZW3 of the same book is right.
+- A MOBI can hold the book twice, for old and new Kindles; the newer one is read.
+- Checked with two ignored tests, `FONEMA_TEXTS=<folder>`: `real_formats` prints what each file in a folder gives, `the_same_words` compares each with the EPUB of the same name. Six Gutenberg books as MOBI and AZW3 have every word of their EPUB, and each is in the library in about a second (2026-12-27).
 
 ## Audio added later
 

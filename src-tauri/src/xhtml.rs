@@ -55,9 +55,47 @@ impl Node {
 
 const VOID: [&str; 12] = ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"];
 
+/// What kind of markup a text is.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    /// An EPUB's page.
+    Page,
+    /// A web page, where a paragraph, a list item or a table cell may never be closed.
+    Web,
+    /// Anything else: "style" and "link" are names like any other.
+    Xml,
+}
+
 /// The whole document under one nameless element. Tag and attribute names are lower case; a tag loses its prefix
 /// ("svg:image" is "image"), an attribute keeps it ("epub:type").
 pub fn parse(s: &str) -> Node {
+    parse_as(s, Kind::Page)
+}
+
+/// Elements inside each other: no book needs more, and every walk of the tree goes as deep as it is.
+const DEEP: usize = 300;
+
+/// The tags that end an open paragraph.
+const ENDS_P: [&str; 27] = [
+    "address", "article", "aside", "blockquote", "center", "div", "dl", "fieldset", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
+    "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul",
+];
+
+/// Which open elements a new one ends in a web page, and where the look for them stops.
+fn ended_by(tag: &str) -> (&'static [&'static str], &'static [&'static str]) {
+    match tag {
+        "li" => (&["li"], &["ul", "ol", "menu"]),
+        "dt" | "dd" => (&["dt", "dd"], &["dl"]),
+        "td" | "th" => (&["td", "th"], &["tr", "table"]),
+        "tr" => (&["tr"], &["table"]),
+        "tbody" | "tfoot" => (&["thead", "tbody"], &["table"]),
+        "body" => (&["head"], &[]),
+        _ if ENDS_P.contains(&tag) => (&["p"], &["td", "th", "table", "caption", "li", "dd", "button"]),
+        _ => (&[], &[]),
+    }
+}
+
+pub fn parse_as(s: &str, kind: Kind) -> Node {
     struct Open {
         tag: String,
         attrs: Vec<(String, String)>,
@@ -108,8 +146,17 @@ pub fn parse(s: &str) -> Node {
             let cut = body.find(|c: char| c.is_whitespace()).unwrap_or(body.len());
             let tag = local(&body[..cut]);
             let attrs = attrs(&body[cut..]);
+            if kind == Kind::Web {
+                let (ends, stops) = ended_by(&tag);
+                let open = stack.iter().rposition(|o| ends.contains(&o.tag.as_str()) || stops.contains(&o.tag.as_str()));
+                if let Some(at) = open.filter(|&at| ends.contains(&stack[at].tag.as_str())) {
+                    while stack.len() > at {
+                        close(&mut stack);
+                    }
+                }
+            }
             // what is in these is no markup
-            if !alone && (tag == "script" || tag == "style") {
+            if !alone && kind != Kind::Xml && (tag == "script" || tag == "style") {
                 let stop = format!("</{tag}");
                 let e = rest.to_ascii_lowercase().find(&stop).unwrap_or(rest.len());
                 let kids = vec![Node::Text(rest[..e].to_string())];
@@ -117,7 +164,10 @@ pub fn parse(s: &str) -> Node {
                 rest = rest[e..].find('>').map_or("", |x| &rest[e + x + 1..]);
                 continue;
             }
-            let leaf = alone || VOID.contains(&tag.as_str());
+            if stack.len() > DEEP {
+                continue;
+            }
+            let leaf = alone || kind != Kind::Xml && VOID.contains(&tag.as_str());
             stack.push(Open { tag, attrs, kids: vec![] });
             if leaf {
                 close(&mut stack);
@@ -247,6 +297,32 @@ pub fn entities(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_web_page_leaves_its_paragraphs_open() {
+        let n = parse_as("<head><title>T</title><body><p>One<p>Two <i>x<div>Three<ul><li>a<li>b<p>c<ul><li>d</ul></ul></div><table><tr><td>1<td>2<tr><td>3</table>", Kind::Web);
+        let body = n.find("body").unwrap();
+        assert_eq!(body.kids().iter().map(Node::tag).collect::<Vec<_>>(), ["p", "p", "div", "table"]);
+        let mut li = vec![];
+        n.all("li", &mut li);
+        assert_eq!(li.iter().map(|l| l.text()).collect::<Vec<_>>(), ["a", "bcd", "d"]);
+        let mut tr = vec![];
+        n.all("tr", &mut tr);
+        assert_eq!(tr.iter().map(|r| r.kids().len()).collect::<Vec<_>>(), [2, 1]);
+    }
+
+    #[test]
+    fn a_tree_has_a_bottom() {
+        let n = parse(&format!("{}x", "<div>".repeat(100_000)));
+        assert_eq!(n.text(), "x");
+    }
+
+    #[test]
+    fn xml_has_no_names_of_its_own() {
+        let n = parse_as("<w:style w:val='a'><w:name>x</w:name></w:style><link>y</link>", Kind::Xml);
+        assert_eq!(n.find("style").unwrap().find("name").unwrap().text(), "x");
+        assert_eq!(n.find("link").unwrap().text(), "y");
+    }
 
     #[test]
     fn a_tree_from_untidy_markup() {

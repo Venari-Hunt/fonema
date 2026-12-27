@@ -11,6 +11,8 @@ Fonema is built on other people's work. This file lists it with its license. Fon
 | [serde](https://serde.rs), serde_json | Saving books and settings | MIT or Apache-2.0 |
 | [sysinfo](https://github.com/GuillaumeGomez/sysinfo) | Seeing when a game runs | MIT |
 | [zip](https://github.com/zip-rs/zip2) | Reading EPUB files | MIT |
+| [flate2](https://github.com/rust-lang/flate2-rs) | Fonts in Kindle files | MIT or Apache-2.0 |
+| [encoding_rs](https://github.com/hsivonen/encoding_rs) | Reading text in old encodings | (Apache-2.0 or MIT) and BSD-3-Clause |
 | [pdf-extract](https://github.com/jrmuizel/pdf-extract) | Reading PDF book text | MIT |
 
 The first-run intro plays 23 seconds of [The Time Machine](https://archive.org/details/timemachine_sjm_librivox) by H. G. Wells, read by Mark Nelson for [LibriVox](https://librivox.org) (public domain), and links to three LibriVox recordings on archive.org.

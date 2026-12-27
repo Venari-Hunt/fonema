@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { api, type Book, type Episode, type Found, type FoundText, type NewBook, type Show, type ShowHit } from '../shared/api';
+import { AUDIO_FILES, BOOK_FILES, ext } from '../shared/files';
 import { initials, num, span } from '../shared/format';
 import { plain } from '../shared/errors';
 import { Arc, Icon, Segmented } from '../shared/ui';
@@ -10,9 +11,6 @@ import { asLink, asName, episodeBook, isBook, pickedAs, showError, wholeAs, whol
 import { Episodes, ShowSearch } from './Shows';
 import { T } from '../text';
 
-const AUDIO = ['mp3', 'm4a', 'm4b', 'aac', 'wav', 'flac', 'ogg', 'opus', 'webm', 'mp4', 'mkv'];
-const TEXT = ['epub', 'pdf', 'txt'];
-const ext = (p: string) => p.split('.').pop()?.toLowerCase() ?? '';
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** What a book is made from (a link or an audio file, and its text), shared by Add book and the first-run intro.
@@ -122,21 +120,21 @@ export function useSource(first = '', into?: Book) {
   };
 
   const pickAudio = async () => {
-    const f = await open({ multiple: false, filters: [{ name: into ? T.add.audio : T.add.either, extensions: into ? AUDIO : [...AUDIO, ...TEXT] }] });
+    const f = await open({ multiple: false, filters: [{ name: into ? T.add.audio : T.add.either, extensions: into ? AUDIO_FILES : [...AUDIO_FILES, ...BOOK_FILES] }] });
     if (typeof f !== 'string') return;
-    if (TEXT.includes(ext(f))) setText(f); else takeFile(f);
+    if (BOOK_FILES.includes(ext(f))) setText(f); else takeFile(f);
   };
   const pickText = async () => {
-    const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: TEXT }] });
+    const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: BOOK_FILES }] });
     if (typeof f === 'string') setText(f);
   };
 
-  // files dropped on the window: audio goes to the source, EPUB/PDF/TXT to the book text
+  // files dropped on the window: audio goes to the source, a book file to the book text
   useEffect(() => {
     const un = getCurrentWebview().onDragDropEvent((e) => {
       if (e.payload.type !== 'drop') return;
       for (const path of e.payload.paths) {
-        if (TEXT.includes(ext(path))) { if (!into) setText(path); } else if (AUDIO.includes(ext(path))) { setKind('file'); takeFile(path); }
+        if (BOOK_FILES.includes(ext(path))) { if (!into) setText(path); } else if (AUDIO_FILES.includes(ext(path))) { setKind('file'); takeFile(path); }
       }
     });
     return () => { un.then((f) => f()); };
