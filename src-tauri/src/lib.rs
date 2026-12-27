@@ -492,6 +492,8 @@ struct BookPatch {
     unmark: Option<String>,
     /// the collection to keep it in; empty takes it out
     collection: Option<String>,
+    tags: Option<Vec<String>>,
+    finished: Option<bool>,
     opened: Option<bool>,
     retry: Option<bool>,
 }
@@ -512,6 +514,8 @@ impl BookPatch {
             && self.mark.is_none()
             && self.unmark.is_none()
             && self.collection.is_none()
+            && self.tags.is_none()
+            && self.finished.is_none()
             && self.retry.is_none()
     }
 }
@@ -574,6 +578,13 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         if let Some(v) = patch.collection {
             b.collection = v.trim().chars().take(60).collect();
         }
+        if let Some(v) = patch.tags {
+            b.tags = library::tidy_tags(v);
+        }
+        if patch.finished.is_some() {
+            b.finished = patch.finished;
+        }
+        b.settle_finished();
         if patch.opened == Some(true) {
             b.opened_at = library::now();
         }

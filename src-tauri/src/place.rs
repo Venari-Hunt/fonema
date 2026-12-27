@@ -109,6 +109,7 @@ pub fn apply(dir: &Path, b: &mut Book) {
         b.rate = x;
     }
     b.opened_at = places.iter().map(|(_, p)| p.opened_at).max().unwrap_or(0).max(b.opened_at);
+    b.settle_finished();
 }
 
 /// A speed the player can play at.
