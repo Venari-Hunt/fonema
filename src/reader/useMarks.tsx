@@ -143,7 +143,12 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
     say({ title: T.marks.booked, sub: `“${short(m.text)}”`, undo: () => { drop(m.id); }, note: () => edit(m.id, true) });
   };
   /** `at` = where the bar opens, for a mark that may not be on the page (the Marks panel) */
-  const edit = (id: string, note: boolean, at?: Box) => { getSelection()?.removeAllRanges(); setOpen({ id, note, at }); };
+  const edit = (id: string, note: boolean, at?: Box) => {
+    getSelection()?.removeAllRanges();
+    // the message that offered it would lie over the sheet
+    if (isPhone) closeNews();
+    setOpen({ id, note, at });
+  };
   /** The sentence being heard. */
   const markSentence = (at = eng.current?.cur ?? -1) => {
     if (at < 0 || !words[at]) return;
@@ -198,12 +203,25 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
     drop(m.id).then(() => say({ title: m.kind === 'bookmark' ? T.marks.bookGone : m.kind === 'ink' ? T.marks.inkGone : T.marks.highGone, sub: `“${short(m.text)}”`, undo: () => { put(m).catch(failed); } }), failed);
   };
 
+  // on the phone the bar comes from below: the words it is about move up from under it
+  const openMark = open && 'id' in open ? open.id : undefined;
+  useLayoutEffect(() => {
+    const bar = isPhone && openMark ? document.querySelector('.mk-bar') : null, p = page.current;
+    if (!bar || !p) return;
+    const r = around(openMark!), under = r.bottom + 16 - bar.getBoundingClientRect().top;
+    if (under > 0 && r.width) p.scrollTop += Math.min(under, r.top - p.getBoundingClientRect().top - 16);
+  }, [openMark]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // the handlers below live on the document: they read what is on screen now through this
-  // the phone shows marks and never changes them: they are in the book, which only the PC writes (docs/phone.md)
   const live = useRef({ make, markSentence, pick, togglePen, words, mode, drawing });
   live.current = { make, markSentence, pick, togglePen, words, mode, drawing };
   useEffect(() => {
-    if (isPhone) return;
+    if (isPhone) {
+      // a finger makes no selection here: words are held for their menu, and Back is Esc (shared/back.ts)
+      const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && openRef.current) { e.stopPropagation(); shut(); } };
+      window.addEventListener('keydown', esc, true);
+      return () => window.removeEventListener('keydown', esc, true);
+    }
     let onPage = false;
     const down = (e: PointerEvent) => {
       if (live.current.drawing) return;
@@ -331,7 +349,8 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
   /** A click on the page: true when it was for a mark, or only ended a selection or closed the bar. */
   const onClick = (e: React.MouseEvent): boolean => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('.mk-pen, .mk-fold, .mk-note, .ink');
-    if (b) { if (!isPhone) edit(b.dataset.m!, b.matches('.mk-note:not(.just-links)')); return true; }
+    if (b) { edit(b.dataset.m!, !isPhone && b.matches('.mk-note:not(.just-links)')); return true; }
+    if (isPhone && openRef.current) { shut(); return true; }
     return drawing || !!openRef.current || !getSelection()?.isCollapsed;
   };
   /** The right-click menu's part, for the word or line it opened on. */
@@ -361,8 +380,8 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
   );
   const layer = (
     <>
-      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} meaning={asked?.text} held={inHand ? { text: inHand.mark.text, own: false } : undefined} />}
-      {open && 'id' in open && current && <MarkBar key={open.id} silent={!!book.textOnly} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act} meaning={asked?.text}
+      {open && 'from' in open && <MarkBar key={`${open.from}-${open.to}`} at={() => open.at} onLabel={pick} onNew={pickNew} onNote={() => {}} onAct={act} onClose={shut} meaning={asked?.text} held={inHand ? { text: inHand.mark.text, own: false } : undefined} />}
+      {open && 'id' in open && current && <MarkBar key={open.id} silent={!!book.textOnly} at={() => open.at ?? around(open.id)} mark={current} focusNote={open.note} onLabel={pick} onNew={pickNew} onNote={setNote(current)} onAct={act} onClose={shut} meaning={asked?.text}
         links={linksOf(current)} onOpen={(l) => { shut(); openEnd(l); }} onUnlink={(l) => unlink(current, l)} held={inHand ? { text: inHand.mark.text, own: inHand.book.id === book.id && inHand.mark.id === current.id } : undefined} />}
       {news && <MarkToast news={news} onClose={closeNews} />}
     </>

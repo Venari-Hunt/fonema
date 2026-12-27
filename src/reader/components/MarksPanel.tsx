@@ -111,7 +111,7 @@ function MarkList({ marks, say, linksOf, onOpen, sections, onLabels, onGo, onEdi
                   {m.note.trim() && <span className="mk-n"><Icon n="pencil" /><span><Lit s={m.note} find={f.find} /></span></span>}
                   <span className="mk-m">{say(m.t0)} · {kindOf(m) && `${kindOf(m)} · `}<Lit s={name(m)} find={f.find} /></span>
                 </button>
-                {!isPhone && <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : m.kind === 'ink' ? T.marks.inkTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>}
+                <button className="btn btn-ghost btn-sm btn-icon" aria-label={m.kind === 'bookmark' ? T.marks.bookTip : m.kind === 'ink' ? T.marks.inkTip : T.marks.highTip} onClick={(e) => onEdit(m, e.currentTarget.getBoundingClientRect())}><Icon n="pencil" c="icon-sm" /></button>
                 {linksOf(m).map((l) => <button key={keyOf(l)} className="mk-l" title={T.links.go(l.book.title, whereIn(l.book, l.mark.t0))} onClick={() => onOpen(l)}><Icon n="link" /><span>{l.book.title} · “{l.mark.text}”</span></button>)}
               </div>
             ))}

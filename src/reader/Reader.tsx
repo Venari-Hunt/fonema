@@ -815,8 +815,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     else if (wi >= 0) items.push({ icon: 'play', label: T.read.playWord, onClick: () => listenFrom(shaped.words[wi].t) });
     else if (L) items.push({ icon: 'play', label: T.read.playLine, onClick: () => listenFrom(L.t0) });
     const ink = t.closest<HTMLElement>('.ink')?.dataset.m;
-    if (ink && !isPhone) items.push(...mk.inkItems(ink));
-    else if (L && !isPhone) items.push(...mk.menuItems(wi, li, over));
+    if (ink) items.push(...mk.inkItems(ink));
+    else if (L) items.push(...mk.menuItems(wi, li, over));
     if (sel) items.push({ icon: 'copy', label: T.read.copy, onClick: () => navigator.clipboard.writeText(sel) });
     else if (L) items.push({ icon: 'copy', label: T.read.copyLine, onClick: () => navigator.clipboard.writeText(lineText(li)) });
     // Fix sync here (docs/sync-fix.md): the selected words, else the line; only once the book is transcribed

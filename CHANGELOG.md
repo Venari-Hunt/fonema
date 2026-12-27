@@ -13,6 +13,8 @@ Newest first.
 - Fixed: a numbered list restarted in Word starts at 1 again instead of counting on from the list before, and old RTF files no longer show the code of their links.
 - Fixed: a footnote with a picture could grow over the player when the picture came late.
 - Internal: marks can now be kept by the phone in a file of its own, and the PC takes them in (docs/phone.md). The phone’s screens for making them come next.
+- Marks on the phone: hold a word to highlight its sentence or bookmark its line, add a note, change the label, or take it away. They show up on the PC, and yours from the PC on the phone; when both changed one, the newest wins.
+- Fixed on Android: opened again right after being swiped away, Fonema could close by itself.
 
 ## 2026-12-26
 

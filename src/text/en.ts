@@ -440,7 +440,7 @@ export const en = {
   phone: {
     files: 'Let Fonema see your books', filesSub: 'Your books live in a folder the PC and the phone share, and Android keeps that folder closed until you open it to an app.',
     filesHow: 'The next screen is Android’s own. Turn on “Allow access to manage all files”, then come back here.', allow: 'Open the switch',
-    find: 'Find a book', more: 'More', noEpub: 'This book has no EPUB, so it shows as Paragraphs. Add one on the PC.', noMarks: 'Highlights, notes and bookmarks you make on the PC show up here.',
+    find: 'Find a book', more: 'More', noEpub: 'This book has no EPUB, so it shows as Paragraphs. Add one on the PC.', noMarks: 'Hold a word in the text to highlight its sentence or bookmark its line. What you mark on the PC shows up here too, and the other way around.',
     none: 'Books come from Fonema on your PC, through a folder both keep in step.',
     steps: ['Syncthing keeps the folder in step. It has to be on the PC and on this phone; if you have it already, go to step 2.', 'In Syncthing on this phone, add a folder: pick “Fonema” in the main storage, and share it with your PC.', 'On the PC, accept it and pick your books folder (Settings › Sync shows where it is). Your books appear here as they arrive.'], getSync: 'I don’t have Syncthing yet',
     set: {
