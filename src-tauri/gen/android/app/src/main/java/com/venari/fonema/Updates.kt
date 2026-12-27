@@ -143,10 +143,13 @@ object Updates {
 
   /** Looks, downloads and installs, without a question or not at all. */
   fun quietly(c: Context, busy: () -> Boolean) {
-    if (!silent(c) || busy()) return
-    val v = look() ?: return
+    // the only trace of a night that brought nothing
+    fun not(why: String) { Log.i("Fonema", "no update by itself: $why") }
+    if (!silent(c)) return not("Android would ask")
+    if (busy()) return not("in use")
+    val v = look() ?: return not("nothing newer than ${BuildConfig.VERSION_NAME}")
     get(c, v)
-    if (!busy()) put(c, v)
+    if (busy()) not("in use, ${v.version} waits") else put(c, v)
   }
 }
 

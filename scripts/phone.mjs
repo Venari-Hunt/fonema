@@ -134,7 +134,6 @@ ok('nothing is wider than the screen', await run('document.documentElement.scrol
 // ---- reader
 await tap('.s-bk');
 const opened = await until('the words', 'document.querySelector(".page-r .w") && !document.querySelector(".s-key.go").disabled');
-ok('100,000 words open', opened >= 0 && opened < 6000, `${opened} ms`);
 await sleep(800);
 await picture('3-reader');
 await tap('.s-key.go');
@@ -158,6 +157,8 @@ const w2 = await work();
 await run(LOOP);
 const slower = ((await work()).TaskDuration - w2.TaskDuration) / LOOP_PC;
 const each = Object.fromEntries(['Script', 'Layout', 'RecalcStyle'].map((k) => [k, +(((w1[`${k}Duration`] - w0[`${k}Duration`]) / 5 / slower) * 1000).toFixed(1)]));
+// GitHub's machines differ by half: the same book took 2.4 to 6.4 s on them, 1.8 to 4 s for each time slower than this PC (2026-12-27)
+ok('100,000 words open', opened >= 0 && opened < 5000 * slower, `${opened} ms, at most ${Math.round(5000 * slower)} on this machine`);
 ok('the page has little to do while it plays', Object.values(each).reduce((a, b) => a + b) < 200, { msASecond: each, frames: drawn, timesSlowerThanThePC: +slower.toFixed(1) });
 const draws = () => run(`new Promise((done) => { const all = []; let was = performance.now(); const f = (t) => { all.push(t - was); was = t; if (all.length < 60) requestAnimationFrame(f); else { all.sort((a, b) => a - b); done({ median: Math.round(all[30]), worst: Math.round(all[59]) }); } }; requestAnimationFrame(f); })`);
 // GitHub's machine stops for a second now and then: a page that stalls by itself does it twice

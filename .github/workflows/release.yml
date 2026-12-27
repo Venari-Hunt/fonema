@@ -2,7 +2,8 @@ name: Release
 
 # Every push to master builds a signed installer and publishes it as the latest release; installed apps find it through
 # latest.json (docs/updates.md). The phone's package joins the same release some minutes later, with phone.json.
-# Run by hand on a branch it publishes nothing: it only builds and tries the phone's package.
+# Run by hand on a branch it publishes nothing: it only builds and tries the phone's package, and tries the step from the release
+# before to the newest one that is out.
 on:
   push:
     branches: [master]
@@ -171,6 +172,7 @@ jobs:
   # the version before, in an emulator, takes this one from the release itself: a broken updater would leave phones behind
   phone-update:
     needs: phone-publish
+    if: ${{ !cancelled() && (needs.phone-publish.result == 'success' || github.ref != 'refs/heads/master') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -181,7 +183,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '[.[] | select(.tag_name != "v${{ needs.phone-publish.outputs.version }}" and any(.assets[]; .name == "Fonema-android-x86_64.apk")) | .tag_name][0] // ""')
+          want="${{ needs.phone-publish.outputs.version }}"
+          [ -n "$want" ] || want=$(gh release download --repo "$GITHUB_REPOSITORY" --pattern phone.json --output - | jq -r .version)
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq "[.[] | select(.tag_name != \"v$want\" and any(.assets[]; .name == \"Fonema-android-x86_64.apk\")) | .tag_name][0] // \"\"")
+          echo "want=$want" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           [ -z "$tag" ] || gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern Fonema-android-x86_64.apk --dir before
       - if: steps.before.outputs.tag != ''
@@ -198,4 +203,4 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: node scripts/phone-update.mjs before/Fonema-android-x86_64.apk ${{ needs.phone-publish.outputs.version }}
+          script: node scripts/phone-update.mjs before/Fonema-android-x86_64.apk ${{ steps.before.outputs.want }}
