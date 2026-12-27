@@ -1,9 +1,9 @@
-//! A book published as one audio file per chapter (a LibriVox feed): its parts come one by one, and end as one file with a
+//! A book in one audio file per chapter (a LibriVox feed, or files of the owner's): its parts come one by one, and end as one file with a
 //! chapter each, so the rest of Fonema sees a book like any other. Each part becomes the same kind of audio (AAC, bare
 //! frames) as it arrives; such files join end to end without another encoding, and counting their frames says to the sample
 //! where each part starts.
 use crate::links::{self, Opts, OFFLINE};
-use crate::media::{probe_file, tool};
+use crate::media::{probe, probe_file, tool};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io;
@@ -14,6 +14,7 @@ use std::process::Stdio;
 #[serde(rename_all = "camelCase", default)]
 pub struct Part {
     pub title: String,
+    /// its address, or its path on this PC
     pub url: String,
     /// the audio's type, from the feed
     pub ext: String,
@@ -51,23 +52,37 @@ pub fn progress(parts: &[Part], i: usize, p: f64) -> f64 {
 pub fn get(dir: &Path, parts: &[Part], i: usize, on_progress: &mut dyn FnMut(f64)) -> Result<(), String> {
     let which = |e: String| if e.starts_with(OFFLINE) || e == NO_FFMPEG { e } else { format!("Part {} of {}: {e}", i + 1, parts.len()) };
     let own = folder(dir).join(format!("{:04}", i + 1));
+    if !parts[i].url.starts_with("http://") && !parts[i].url.starts_with("https://") {
+        fs::create_dir_all(folder(dir)).map_err(|e| format!("Couldn’t save the audio: {e}"))?;
+        on_progress(progress(parts, i, 0.0));
+        return own_sound(Path::new(&parts[0].url)).and_then(|s| even(Path::new(&parts[i].url), &file(dir, i), s)).map_err(which);
+    }
     fs::create_dir_all(&own).map_err(|e| format!("Couldn’t save the audio: {e}"))?;
     let opts = Opts { ext: parts[i].ext.clone(), ..Default::default() };
     let name = links::download(&parts[i].url, &own, &opts, &mut |p| on_progress(progress(parts, i, p))).map_err(which)?;
-    let made = even(&own.join(name), &file(dir, i));
+    let made = even(&own.join(name), &file(dir, i), MONO);
     // a broken download is of no use to the next try either
     let _ = fs::remove_dir_all(&own);
     made.map_err(which)
 }
 
-/// Any audio as bare AAC frames, all alike. Mono: LibriVox asks its readers for it, and what is transcribed is mono too.
-fn even(from: &Path, to: &Path) -> Result<(), String> {
+/// Channels and kbps. Mono: LibriVox asks its readers for it, and what is transcribed is mono too.
+type Sound = (u8, u16);
+const MONO: Sound = (1, 64);
+
+/// Files of the owner's keep what they sound like; the first one says it for all, as the parts must be alike to join.
+fn own_sound(first: &Path) -> Result<Sound, String> {
+    Ok(if probe(first)?.channels() > 1 { (2, 128) } else { (1, 96) })
+}
+
+/// Any audio as bare AAC frames, all alike.
+fn even(from: &Path, to: &Path, (channels, kbps): Sound) -> Result<(), String> {
     let half = to.with_extension("aac.part");
     let out = tool("ffmpeg")
         .args(["-v", "error", "-y", "-i"])
         .arg(from)
         // "fast" takes half the time of the default coder: 300 times playing speed (2026-12-25)
-        .args(["-map", "0:a:0", "-ac", "1", "-ar", &RATE.to_string(), "-c:a", "aac", "-aac_coder", "fast", "-b:a", "64k", "-f", "adts"])
+        .args(["-map", "0:a:0", "-ac", &channels.to_string(), "-ar", &RATE.to_string(), "-c:a", "aac", "-aac_coder", "fast", "-b:a", &format!("{kbps}k"), "-f", "adts"])
         .arg(&half)
         .stdin(Stdio::null())
         .output()
@@ -213,7 +228,7 @@ mod tests {
             // half a second of silence, then a tone: where a part starts can be heard
             let tone = format!("sine=frequency=440:sample_rate={rate}:duration={},adelay=500:all=1", secs - 0.5);
             assert!(tool("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", &tone, "-ac", channels]).arg(&from).status().unwrap().success());
-            even(&from, &file(&d.0, i)).unwrap();
+            even(&from, &file(&d.0, i), MONO).unwrap();
         }
         let (name, starts) = join(&d.0, 3).unwrap();
         let out = tool("ffmpeg").args(["-i"]).arg(d.0.join(&name)).args(["-af", "silencedetect=noise=-40dB:d=0.3", "-f", "null", "-"]).output().unwrap();
@@ -225,8 +240,32 @@ mod tests {
             assert!((e - s - 0.5).abs() < 0.08, "{starts:?} {ends:?}");
         }
         fs::write(d.0.join("bad.mp3"), "not audio at all").unwrap();
-        assert!(even(&d.0.join("bad.mp3"), &file(&d.0, 9)).unwrap_err().starts_with("the audio can’t be read"));
+        assert!(even(&d.0.join("bad.mp3"), &file(&d.0, 9), MONO).unwrap_err().starts_with("the audio can’t be read"));
         assert!(!file(&d.0, 9).exists());
+    }
+
+    /// Files on this PC are parts like any other, are left as they are, and two channels stay two.
+    #[test]
+    #[ignore = "needs FFmpeg"]
+    fn joins_own_files() {
+        let d = Folder::new("own");
+        let parts: Vec<Part> = [("one.mp3", 2.0), ("two.ogg", 3.0)]
+            .map(|(name, secs)| {
+                let from = d.0.join(name);
+                let tone = format!("sine=frequency=440:duration={secs}");
+                assert!(tool("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", &tone, "-ac", "2"]).arg(&from).status().unwrap().success());
+                Part { title: name.into(), url: from.to_string_lossy().into_owned(), duration: secs, ..Default::default() }
+            })
+            .into();
+        while let Some(i) = missing(&d.0, 2) {
+            get(&d.0, &parts, i, &mut |_| {}).unwrap();
+        }
+        let (name, starts) = join(&d.0, 2).unwrap();
+        assert!(starts[0] == 0.0 && (starts[1] - 2.0).abs() < 0.1, "{starts:?}");
+        assert_eq!(probe(&d.0.join(name)).unwrap().channels(), 2);
+        assert!(d.0.join("one.mp3").exists() && d.0.join("two.ogg").exists());
+        let gone = [parts[0].clone(), Part { url: d.0.join("gone.mp3").to_string_lossy().into_owned(), ..Default::default() }];
+        assert!(get(&d.0, &gone, 1, &mut |_| {}).unwrap_err().starts_with("Part 2 of 2"));
     }
 
     /// A whole book from LibriVox, parts through the join. FONEMA_FEED picks another one.
