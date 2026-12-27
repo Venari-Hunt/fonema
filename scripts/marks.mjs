@@ -154,8 +154,10 @@ try {
 
   // following waits while the bar is open, and goes on after
   await drawing('after 3-all');
-  const far = seen[seen.length - 1];
   await run('document.querySelector("audio").play()'); await sleep(300);
+  // the page has moved since: the last three words in a row that the mouse can reach, none behind the player
+  const free = await run('[...document.querySelectorAll(".lines .w")].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 300 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".w") === e; }).map((e) => +e.dataset.i)');
+  const far = free.findLast((i) => free.includes(i - 1) && free.includes(i - 2));
   await drag(far - 2, far);
   const y0 = (await word(far)).y; await sleep(3500); await drawing('bar open');
   ok('the text stands still under the bar while the audio plays', Math.abs((await word(far)).y - y0) < 1 && (await run('!document.querySelector("audio").paused && !!document.querySelector(".mk-bar")')), [y0, await word(far), await run('[document.querySelector("audio").paused, !!document.querySelector(".mk-bar")]')]);
