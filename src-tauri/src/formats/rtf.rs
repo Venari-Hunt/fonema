@@ -400,7 +400,7 @@ impl Rtf {
             "fonttbl" => s.to = To::Fonts,
             "stylesheet" => s.to = To::Styles,
             "info" | "colortbl" | "header" | "headerl" | "headerr" | "headerf" | "footer" | "footerl" | "footerr" | "footerf" | "nonshppict" | "nonesttables" | "xe" | "tc" | "tcn" | "rxe" | "txe"
-            | "pntxta" | "pntxtb" | "filetbl" | "revtbl" | "objdata" | "ftnsep" | "ftnsepc" | "ftncn" | "aftnsep" | "aftnsepc" | "aftncn" | "comment" | "operator" | "keywords" | "subject"
+            | "pntxta" | "pntxtb" | "fldinst" | "filetbl" | "revtbl" | "objdata" | "ftnsep" | "ftnsepc" | "ftncn" | "aftnsep" | "aftnsepc" | "aftncn" | "comment" | "operator" | "keywords" | "subject"
             | "category" | "manager" | "company" | "doccomm" | "hlinkbase" => {
                 // the title and the author are inside "info"
                 if name != "info" {
@@ -552,7 +552,7 @@ mod tests {
 
     #[test]
     fn letters_in_every_way_rtf_writes_them() {
-        let m = made("caf\\'e9 {\\f1 \\'c2\\'ee\\'e9\\'ed\\'e0} \\uc1\\u8212?\\u-10179?\\u-8704? \\uc0\\u233 x\\emdash y{\\v no}{\\*\\made up}\\{z\\}\\par");
+        let m = made("caf\\'e9 {\\f1 \\'c2\\'ee\\'e9\\'ed\\'e0} \\uc1\\u8212?\\u-10179?\\u-8704? \\uc0\\u233 x\\emdash y{\\v no}{\\*\\made up}{\\field{\\fldinst HYPERLINK x}{\\fldrslt }}\\{z\\}\\par");
         assert_eq!(m.body, "<p>café Война —😀 éx—y{z}</p>");
         assert_eq!((m.title.as_str(), m.author.as_str()), ("My “book", "Ann"));
     }

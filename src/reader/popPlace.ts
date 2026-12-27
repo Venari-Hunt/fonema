@@ -8,9 +8,12 @@ export function usePopPlace(ref: RefObject<HTMLElement | null>, el: HTMLElement,
     const p = ref.current, cell = el.closest('.reader-cell')?.getBoundingClientRect();
     if (!p || !cell) return;
     const place = () => {
+      // measured without its limit, which goes back by hand: React writes no style that is the same as before
+      const limit = p.style.maxHeight;
       p.style.maxHeight = '';
       // a number that a line's end cuts in two has two boxes: the note stands by the first
       const r = el.getClientRects()[0] ?? el.getBoundingClientRect(), h = p.offsetHeight;
+      p.style.maxHeight = limit;
       const foot = (document.querySelector('.player')?.getBoundingClientRect().top ?? window.innerHeight) - 8;
       // never over the player, nor over the window's own buttons
       const under = foot - (r.bottom + 16), top = cell.top + 8, over = r.top - 12 - top, below = h <= under || under >= over;

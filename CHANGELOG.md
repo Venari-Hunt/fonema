@@ -9,6 +9,9 @@ Newest first.
 - Tags: right-click a book › Tags. Pick one in the menu over the list to see only its books, or type it in Find.
 - More kinds of book files: MOBI, AZW3, Word (DOCX), RTF, FB2 and HTML open like an EPUB, with their pictures, footnotes, chapters and cover, to read or to go with the audio. A copy-protected Kindle book, a KFX and a Word file with a password say so.
 - Add audio to a book you read without it: right-click it in the library and pick Add audio…, from a link or a file. Read on meanwhile: once the whole audio is transcribed it joins the book, and your place, highlights, notes, drawings and links stay on their words. Audio of another book, or of less than 60% of this one, changes nothing; you can keep it as a book of its own.
+- Fixed: a book file or a podcast feed with a few damaged letters no longer loses every accent, and EPUBs from before UTF‑8 keep theirs.
+- Fixed: a numbered list restarted in Word starts at 1 again instead of counting on from the list before, and old RTF files no longer show the code of their links.
+- Fixed: a footnote with a picture could grow over the player when the picture came late.
 - Internal: marks can now be kept by the phone in a file of its own, and the PC takes them in (docs/phone.md). The phone’s screens for making them come next.
 
 ## 2026-12-26

@@ -74,8 +74,8 @@ try {
   await mouse('mousePressed', row[0].x + 1, row[0].y); for (let k = 1; k <= 6; k++) await mouse('mouseMoved', row[0].x + ((row[3].r - 1 - row[0].x) * k) / 6, row[0].y); await mouse('mouseReleased', row[3].r - 1, row[0].y);
   await sleep(300); await shot('3-bar');
   await press('.mk-acts .btn'); await type('.mk-bar textarea', 'A note to myself'); await sleep(700);
-  const m = (await saved(A.id)).marks.at(-1);
-  ok('a highlight with a note is saved', m?.kind === 'highlight' && m.note === 'A note to myself', m);
+  const m = (await saved(A.id)).marks.find((x) => x.note === 'A note to myself');
+  ok('a highlight with a note is saved', m?.kind === 'highlight', m);
   ok('its bar has no Play', !(await run('!!document.querySelector(".mk-acts use[href$=\\"i-play\\"]")')));
   await shot('4-note');
   await run('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))'); await press('.ch-title, .ch-label, .page-r');
