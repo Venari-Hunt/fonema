@@ -7,7 +7,7 @@ import { LANG, T } from '../../text';
 import { meaningOf, type DictLang, type Entry, type Hit } from '../domain/meaning';
 import { usePopPlace } from '../popPlace';
 
-export type OpenMeaning = { look: string; /** its words in the book, [from, to) */ from: number; to: number; /** the word it was opened from */ el: HTMLElement; byKey: boolean };
+export type OpenMeaning = { look: string; /** its words in the book, [from, to) */ from: number; to: number; /** the word it was opened from */ el: HTMLElement; /** its last word */ last?: HTMLElement; byKey: boolean };
 type Props = OpenMeaning & { lang: DictLang; onClose: () => void };
 
 const named = (table: Record<string, string>, k: string) => table[k] ?? k;

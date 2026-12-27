@@ -391,6 +391,11 @@ export const en = {
     pairing: 'Laying the two side by side…', pairingSub: 'A few seconds, the first time only.', wait: 'Waiting for the first words', waitSub: 'It shows once the book’s first pages are transcribed.',
     unlike: 'These two hardly match. Is it the same book?', lone: 'Only in this edition', empty: 'This edition has nothing for this part of the book.', bed: 'Read from bed has no room for it',
   },
+  explain: {
+    h: 'In plain words', row: 'Explain in plain words', reading: 'Reading the passage…', again: 'Say it another way', wrong: 'Written by a model on this PC. It can be wrong.',
+    model: 'Model for explanations', getSub: 'Fonema can explain a passage without internet. The model is downloaded once: 5.3 GB.',
+    busy: 'A book is being transcribed', busySub: 'Both need the graphics card. Try again when it is done.',
+  },
   meaning: {
     h: 'Meaning', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q: string) => `Meaning of “${q}”`, names: { pt: 'Portuguese dictionary', en: 'English dictionary' },
     getSub: (mb: number) => `Fonema can look words up without internet. The dictionary is downloaded once: ${mb} MB.`, get: 'Download', getting: 'Downloading…',

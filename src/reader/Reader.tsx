@@ -24,6 +24,7 @@ import { EditionPanel } from './components/EditionPanel';
 import type { End } from './domain/links';
 import { PageNo } from './components/PageNo';
 import { NotePop, type OpenNote } from './components/NotePop';
+import { ExplainPop } from './components/ExplainPop';
 import { MeaningPop, type OpenMeaning } from './components/MeaningPop';
 import { bare, dictOf, MOST_WORDS } from './domain/meaning';
 import { LookPanel } from './components/LookPanel';
@@ -293,7 +294,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   /** What the dictionary can be asked about these words; null when it has nothing to say of them. */
   const meaningAt = (from: number, to: number) => {
     const text = shaped.words.slice(from, to).map((w) => w.w).join(' ');
-    if (!dict || to - from > MOST_WORDS || !/\p{L}/u.test(bare(text))) return null;
+    if (to - from > MOST_WORDS) return to - from > 200 || isPhone ? null : { text: '', open: () => openMeaning(text, from, to) };
+    if (!dict || !/\p{L}/u.test(bare(text))) return null;
     return { text: text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), open: () => openMeaning(text, from, to) };
   };
 
@@ -518,7 +520,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     setPop('');
     waiting.current = !!eng.current?.wait() || waiting.current;
     if (eng.current) eng.current.still = true;
-    setFn({ look: text, from, to, el, byKey });
+    setFn({ look: text, from, to, el, last: app.querySelector<HTMLElement>(`.lines .w[data-i="${to - 1}"]`) ?? undefined, byKey });
   };
   const fnEl = fn?.el, asked = fn && 'look' in fn ? fn : null;
   useLayoutEffect(() => {
@@ -830,7 +832,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     // One word shows no lines: the word it stands on; with the keys, the word being heard
     const word = wi >= 0 ? wi : (byKey || t.closest('.rsvp')) && mode === 'listen' ? eng.current?.cur ?? -1 : -1;
     const means = over ? meaningAt(...over) : word >= 0 ? meaningAt(word, word + 1) : null;
-    if (means) items.push({ icon: 'book-open-text', label: T.meaning.of(means.text.length > 24 ? means.text.slice(0, 24) + '…' : means.text), onClick: means.open });
+    if (means) items.push({ icon: 'book-open-text', label: means.text ? T.meaning.of(means.text.length > 24 ? means.text.slice(0, 24) + '…' : means.text) : T.explain.row, onClick: means.open });
     if (wi >= 0 || sel) {
       const q = sel || shaped.words[wi].w.replace(/[^\p{L}\p{N}'’-]/gu, '');
       items.push({ icon: 'search', label: T.read.findIt(q.length > 24 ? q.slice(0, 24) + '…' : q), onClick: () => { setQuery(q); setPop('find'); } });
@@ -1050,7 +1052,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label={T.read.reader} />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
       {mk.layer}
-      {asked && dict && <MeaningPop key={`${asked.from}-${asked.to}`} {...asked} lang={dict} onClose={() => closeNote(true, true)} />}
+      {asked && asked.to - asked.from > MOST_WORDS && <ExplainPop key={`x${asked.from}-${asked.to}`} {...asked} onClose={() => closeNote(true, true)} />}
+      {asked && dict && asked.to - asked.from <= MOST_WORDS && <MeaningPop key={`${asked.from}-${asked.to}`} {...asked} lang={dict} onClose={() => closeNote(true, true)} />}
       {fn && 'n' in fn && doc !== undefined && <NotePop {...fn} doc={doc} picture={picture} onOpen={(n, label, byKey) => setFn({ ...fn, n, label, byKey: fn.byKey || byKey })} onClose={() => closeNote(true, true)} />}
       {readAhead && !note && !mk.busy && (
         <div className="toast flat ready-toast lib-toast" role="status">

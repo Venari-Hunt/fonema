@@ -41,3 +41,7 @@
 .mean-err { display: flex; align-items: center; gap: 8px; color: var(--color-negative-ink, var(--color-negative)); }
 .mean-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 16px 4px 4px; border-top: 1px solid var(--color-border); font: 400 13px/20px var(--font-family); color: var(--color-text-muted); }
 .mean-foot small { font-size: 13px; }
+/* a passage in plain words */
+.ex-wait { display: flex; align-items: center; gap: 8px; }
+.fn-body:has(+ .ex-foot) { min-height: min(6lh, 100%); }
+.ex-foot { flex-wrap: wrap; padding-bottom: 8px; row-gap: 0; } .ex-foot small { padding-left: 12px; }

@@ -103,7 +103,7 @@ export function MarkBar({ at, mark, silent, focusNote, onLabel, onNew, onNote, o
         )}
       </div>
       <div className="mk-links">
-        {meaning && <button className="btn btn-ghost btn-sm" onClick={() => act('meaning')}><Icon n="book-open-text" c="icon-sm" /> <span>{T.meaning.of(short(meaning, 28))}</span></button>}
+        {meaning !== undefined && <button className="btn btn-ghost btn-sm" onClick={() => act('meaning')}><Icon n="book-open-text" c="icon-sm" /> <span>{meaning ? T.meaning.of(short(meaning, 28)) : T.explain.row}</span></button>}
         {links.length > 0 && (
           <ul className="thin-scroll" aria-label={T.links.list}>
             {links.map((l) => (

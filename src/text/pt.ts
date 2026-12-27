@@ -389,6 +389,11 @@ export const pt: Text = {
     pairing: 'Colocando as duas lado a lado…', pairingSub: 'Alguns segundos, só na primeira vez.', wait: 'Esperando as primeiras palavras', waitSub: 'Aparece quando as primeiras páginas do livro estiverem transcritas.',
     unlike: 'As duas quase não combinam. É o mesmo livro?', lone: 'Só nesta edição', empty: 'Esta edição não tem nada para esta parte do livro.', bed: 'Ler na cama não deixa espaço para ela',
   },
+  explain: {
+    h: 'Em palavras simples', row: 'Explicar em palavras simples', reading: 'Lendo o trecho…', again: 'Dizer de outro jeito', wrong: 'Escrito por um modelo neste PC. Pode errar.',
+    model: 'Modelo para explicações', getSub: 'O Fonema pode explicar um trecho sem internet. O modelo é baixado uma vez só: 5,3 GB.',
+    busy: 'Um livro está sendo transcrito', busySub: 'Os dois precisam da placa de vídeo. Tente de novo quando terminar.',
+  },
   meaning: {
     h: 'Significado', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q) => `Significado de “${q}”`, names: { pt: 'Dicionário de português', en: 'Dicionário de inglês' },
     getSub: (mb) => `O Fonema pode procurar palavras sem internet. O dicionário é baixado uma vez só: ${mb} MB.`, get: 'Baixar', getting: 'Baixando…',
