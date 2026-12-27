@@ -13,18 +13,19 @@
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
  * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC, ?new a newer version),
  * ?text=<error> is what a book file on its own answers, instead of a book to read,
- * ?shelf is a made-up library of 12 books (=4 the first four) instead of the real one,
+ * ?shelf is a made-up library of 12 books (=4 the first four, =Pride those with that in the title) instead of the real one,
+ * ?many is what many files or a folder hold (=parts one book in 40, =none nothing, =looking still at it, =error too many); picking files picks many, window.mockDrop([paths]) drops them,
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { Book, Mark, Settings, Show } from '../shared/api';
-import { shelf } from './shelf';
+import { looked, shelf } from './shelf';
 
 const q = new URLSearchParams(location.search);
 if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
 
-const books: Book[] = q.has('empty') ? [] : q.has('shelf') ? shelf(+q.get('shelf')! || undefined) : await fetch('/mock-books/_list').then((r) => r.json());
+const books: Book[] = q.has('empty') ? [] : q.has('shelf') ? shelf(q.get('shelf')!) : await fetch('/mock-books/_list').then((r) => r.json());
 // a book.json not saved since 2026-12-23 still has bookmarks instead of marks (src-tauri/src/marks.rs turns them)
 for (const b of books as (Book & { bookmarks?: { t: number; text: string }[] })[]) b.marks ??= (b.bookmarks ?? []).map((m, i) => ({ id: `b${i}`, kind: 'bookmark', t0: m.t, t1: m.t, label: '', note: '', text: m.text, made: 0 }));
 const fail = q.get('fail');
@@ -127,6 +128,7 @@ Object.assign(window, { mockJoined: (from: string, position: number) => {
   void emit('book', { ...b }); void emit('words-reset', b.id); void emit('book-removed', 'mock-audio');
   return title;
 } });
+Object.assign(window, { mockDrop: (paths: string[]) => { void emit('tauri://drag-drop', { paths, position: { x: 0, y: 0 } }); } });
 mockWindows('main');
 let full = false;
 mockIPC(async (cmd, args) => {
@@ -143,7 +145,7 @@ mockIPC(async (cmd, args) => {
     case 'data_info': return { books: books.length, bookBytes: 1.4e9, booksDir: 'C:\\Users\\you\\Fonema', settingsDir: 'C:\\Users\\you\\AppData\\Roaming\\com.venari.fonema', engineDir: 'C:\\Users\\you\\AppData\\Local\\com.venari.fonema' };
     // the exported file stays in this page, so Import… gives back what Export… wrote; ?badfile imports something else
     case 'plugin:dialog|save': return `C:\\mock\\${(a.options as { defaultPath?: string })?.defaultPath ?? 'file'}`;
-    case 'plugin:dialog|open': return (a.options as { filters?: { extensions: string[] }[] })?.filters?.[0].extensions.includes('epub') ? 'C:\\mock\\Dom Casmurro.epub' : 'C:\\mock\\fonema-settings.json';
+    case 'plugin:dialog|open': if (q.has('many') && (a.options as { multiple?: boolean })?.multiple) return ['D:\\Audiobooks\\a.mp3', 'D:\\Audiobooks\\b.mp3']; return (a.options as { filters?: { extensions: string[] }[] })?.filters?.[0].extensions.includes('epub') ? 'C:\\mock\\Dom Casmurro.epub' : 'C:\\mock\\fonema-settings.json';
     case 'save_text': exported = a.text as string; return null;
     case 'import_settings': return q.has('badfile') ? '{"hello":1}' : exported;
     case 'delete_all_data': books.length = 0; settings = { ...settings, look: {} }; localStorage.removeItem('fonema-mock-look'); return settings;
@@ -161,8 +163,15 @@ mockIPC(async (cmd, args) => {
     case 'find_shows': return /nothing/i.test(a.name as string) ? [] : ['Planet Money', 'The Indicator from Planet Money', 'Planet Money Summer School'].map((title, i) => ({ title, author: 'NPR', count: [355, 1179, 1][i], art: '', url: `https://a.example/feed${i}` }));
     case 'show_picture': return '';
     case 'add_book': if (q.has('adds')) { const w = window as unknown as { mockAdded: unknown; mockAll?: unknown[] }; w.mockAdded = a.book; (w.mockAll ??= []).push(a.book); if (w.mockAll.length !== +(q.get('adds') || 0)) return null; } throw 'Couldn’t copy the file: Espaço insuficiente no disco. (os error 112)';
+    case 'look_into': {
+      const v = q.get('many') ?? '', all = looked(v), n = all.files.length + all.left.length;
+      if (!(a.paths as string[]).length) return { files: [], left: [] };
+      if (v === 'error') throw 'These are more than 2000 files. Pick fewer, or a folder with only your books.';
+      for (let i = 0; i <= n; i += 5) { if (v === 'looking' && i > n / 2) return new Promise(() => {}); void emit('looking', [i, n]); await new Promise((r) => setTimeout(r, 60)); }
+      return all;
+    }
     case 'probe_text': if (q.get('text')) throw q.get('text'); return { title: 'Dom Casmurro', author: 'Machado de Assis', words: 66412, chapters: 148 };
-    case 'add_text_book': (window as unknown as { mockAdded: unknown }).mockAdded = a.path; return null;
+    case 'add_text_book': { const w = window as unknown as { mockAdded: unknown; mockTexts?: unknown[] }; w.mockAdded = a.path; (w.mockTexts ??= []).push(a.path); return null; }
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
     case 'get_guessed': return fetch(`/mock-books/${folder(a.id as string)}/words.guessed.json`).then((r) => r.json()).catch(() => null);
     case 'get_book_page': return fetch(`/mock-books/${folder(a.id as string)}/page/doc.json`).then((r) => (r.ok ? r.json() : null));

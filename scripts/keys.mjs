@@ -108,6 +108,36 @@ const runs = {
     await sleep(200);
     p.ok('Esc closes it and the book has the focus again', await p.run(`!document.querySelector('dialog[open]') && document.activeElement.classList.contains('s-bk')`), await p.here());
   },
+  order: async (page) => {
+    const p = await page('library order', '?fresh&shelf');
+    await p.walk();
+    await p.run(`document.querySelector('.s-sort').focus()`);
+    await p.key('Enter');
+    p.ok('Enter opens the order menu, on an item', await p.run(`document.activeElement.closest('.menu') !== null`), await p.here());
+    await p.key('Escape');
+    p.ok('Esc closes it and gives the focus back', await p.run(`!document.querySelector('.menu') && document.activeElement.classList.contains('s-sort')`), await p.here());
+  },
+  many: async (page) => {
+    const p = await page('many files', '?fresh&shelf=Pride&many&adds');
+    await p.run(`document.querySelector('.s-add').focus()`);
+    await p.run(`window.mockDrop(['D:\\\\Audiobooks'])`);
+    p.ok('the list opens', await p.until(`document.querySelectorAll('.many > li').length > 1`));
+    const stops = await p.walk();
+    p.ok('Tab never leaves the window', stops.every((s) => s.modal), stops.filter((s) => !s.modal).map((s) => s.name).join(' | '));
+    await p.run(`document.querySelector('.mb-ask .btn').focus()`);
+    await p.key('Enter');
+    p.ok('an answer keeps the focus in the window', await p.run(`document.querySelector('.dlg').contains(document.activeElement)`), await p.here());
+    await p.walk();
+    await p.run(`document.querySelectorAll('.mb-in .btn')[1].focus()`);
+    await p.key('Enter');
+    await p.key('Escape');
+    p.ok('Esc closes the join menu and its button has the focus', await p.run(`!document.querySelector('.menu') && document.activeElement === document.querySelectorAll('.mb-in .btn')[1]`), await p.here());
+    await p.run(`document.querySelectorAll('.mb-in .btn')[0].focus()`);
+    await p.key('Enter');
+    p.ok('taking a book apart keeps the focus in the window', await p.run(`document.querySelector('.dlg').contains(document.activeElement)`), await p.here());
+    await p.key('Escape');
+    p.ok('Esc closes the window', await p.run(`!document.querySelector('.overlay')`), await p.here());
+  },
   add: async (page) => {
     const p = await page('add book offline', `?fresh&link=${OFF}`);
     await p.run(`document.querySelector('.s-add').focus()`);

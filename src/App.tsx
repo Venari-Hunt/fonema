@@ -42,7 +42,9 @@ function Screens() {
   const { books, coming } = useMemo(() => apart(all), [all]);
   const [now, setNow] = useState<Now>({ book: '', phase: 'idle', note: '' });
   const [screen, setScreen] = useState<Screen>({ s: 'library' });
-  const [adding, setAdding] = useState<{ link?: string; into?: Book } | null>(null);
+  const [adding, setAdding] = useState<{ link?: string; into?: Book; files?: string[] } | null>(null);
+  // files dropped on the library open Add book; once it is open, they are its own to take
+  const dropped = useCallback((files: string[]) => setAdding((a) => a ?? { files }), []);
   const [autoplay, setAutoplay] = useState(false);
   const [first, setFirst] = useState(false);
   const [readyId, setReadyId] = useState('');
@@ -197,9 +199,9 @@ function Screens() {
   }
   return (
     <>
-      <Library books={books} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
+      <Library books={books} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
       {toasts}
-      {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} into={adding.into} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
+      {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} into={adding.into} files={adding.files} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>
   );
 }

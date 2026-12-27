@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { api, type Book, type Episode, type Found, type FoundText, type NewBook, type Show, type ShowHit } from '../shared/api';
-import { AUDIO_FILES, BOOK_FILES, ext } from '../shared/files';
+import { AUDIO_FILES, BOOK_FILES, kindOf } from '../shared/files';
 import { initials, num, span } from '../shared/format';
 import { plain } from '../shared/errors';
 import { Arc, Icon, Segmented } from '../shared/ui';
 import { isYtdlpMissing, useYtdlp } from '../shared/ytdlp';
+import { isMany } from './domain/many';
 import { asLink, asName, episodeBook, isBook, pickedAs, showError, wholeAs, wholeBook } from './domain/shows';
 import { Episodes, ShowSearch } from './Shows';
 import { T } from '../text';
@@ -14,8 +15,8 @@ import { T } from '../text';
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** What a book is made from (a link or an audio file, and its text), shared by Add book and the first-run intro.
- * into: only audio is wanted, for this book, which has the text. */
-export function useSource(first = '', into?: Book) {
+ * into: only audio is wanted, for this book, which has the text. onMany: takes what is more than one book's (Many.tsx). */
+export function useSource(first = '', into?: Book, onMany?: (paths: string[]) => void) {
   const [kind, setKind] = useState<'link' | 'file'>('link');
   const [link, setLink] = useState(first);
   const [file, setFile] = useState('');
@@ -119,23 +120,27 @@ export function useSource(first = '', into?: Book) {
       .finally(() => { if (n === seq.current) setBusy(false); });
   };
 
+  /** Files picked or dropped: audio goes to the source, a book file to the book text. */
+  const takeFiles = (paths: string[]) => {
+    if (onMany && isMany(paths.map(kindOf))) { onMany(paths); return; }
+    for (const path of paths) {
+      if (kindOf(path) === 'text') { if (!into) setText(path); } else if (kindOf(path) === 'audio') { setKind('file'); takeFile(path); }
+    }
+  };
   const pickAudio = async () => {
-    const f = await open({ multiple: false, filters: [{ name: into ? T.add.audio : T.add.either, extensions: into ? AUDIO_FILES : [...AUDIO_FILES, ...BOOK_FILES] }] });
-    if (typeof f !== 'string') return;
-    if (BOOK_FILES.includes(ext(f))) setText(f); else takeFile(f);
+    const f = await open({ multiple: !!onMany, filters: [{ name: into ? T.add.audio : T.add.either, extensions: into ? AUDIO_FILES : [...AUDIO_FILES, ...BOOK_FILES] }] });
+    if (f?.length) takeFiles([f].flat());
   };
   const pickText = async () => {
     const f = await open({ multiple: false, filters: [{ name: T.library.bookText, extensions: BOOK_FILES }] });
     if (typeof f === 'string') setText(f);
   };
 
-  // files dropped on the window: audio goes to the source, a book file to the book text
+  const dropped = useRef(takeFiles);
+  dropped.current = takeFiles;
   useEffect(() => {
     const un = getCurrentWebview().onDragDropEvent((e) => {
-      if (e.payload.type !== 'drop') return;
-      for (const path of e.payload.paths) {
-        if (BOOK_FILES.includes(ext(path))) { if (!into) setText(path); } else if (AUDIO_FILES.includes(ext(path))) { setKind('file'); takeFile(path); }
-      }
+      if (e.payload.type === 'drop' && e.payload.paths.length) dropped.current(e.payload.paths);
     });
     return () => { un.then((f) => f()); };
   }, []);
@@ -196,7 +201,7 @@ export function useSource(first = '', into?: Book) {
   /** a podcast is being looked for by its name: there is no audio yet to set anything for */
   const searching = !!name && !show;
   return { reading, read, readErr, kind, pick, link, setLink, file, found, err, why, addFailed, busy, slow, text, setText, pickAudio, pickText, pickInstead, again, add,
-    name, hits, findShows, openShow, closeShow, show, find, setFind, picks, tick, takePicks, whole, takeWhole, unfold, picking, searching, into };
+    name, hits, findShows, openShow, closeShow, show, find, setFind, picks, tick, takePicks, whole, takeWhole, unfold, picking, searching, into, takeFiles, many: !!onMany };
 }
 export type Source = ReturnType<typeof useSource>;
 
@@ -216,7 +221,7 @@ export function SourceFields({ s, autoFocus, onAddAgain, named }: { s: Source; a
         <div className="field"><label>{T.add.file}</label>
           <button className={`drop${file ? ' has' : ''}`} onClick={s.pickAudio}>
             <Icon n={file ? 'file' : 'upload'} />
-            <span className="fd-main"><span className="list-title">{file ? base(file) : s.into ? T.add.dropAudio : T.add.drop}</span><span className="list-sub">{file ? T.add.another : s.into ? T.add.kindsAudio : T.add.kinds}</span></span>
+            <span className="fd-main"><span className="list-title">{file ? base(file) : s.into ? T.add.dropAudio : s.many ? T.add.dropMany : T.add.drop}</span><span className="list-sub">{file ? T.add.another : s.into ? T.add.kindsAudio : T.add.kinds}</span></span>
           </button>
         </div>
       )}

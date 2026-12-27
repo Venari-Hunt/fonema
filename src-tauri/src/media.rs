@@ -101,36 +101,62 @@ pub fn chapters_from(v: &serde_json::Value, start_key: &str, title_key: &str) ->
         .unwrap_or_default()
 }
 
-/// Duration, chapters and tags of a local file (M4B chapters included).
-pub fn probe_file(path: &Path) -> Result<Found, String> {
+/// What a local file says about itself.
+pub struct Probe(serde_json::Value);
+
+impl Probe {
+    fn sound(&self) -> Option<&serde_json::Value> {
+        self.0["streams"].as_array()?.iter().find(|s| s["codec_type"] == "audio")
+    }
+
+    /// 0 = no sound in it.
+    pub fn channels(&self) -> u64 {
+        self.sound().map_or(0, |s| s["channels"].as_u64().unwrap_or(1))
+    }
+
+    /// Ogg and Opus keep their tags with the sound, all others with the file.
+    pub fn tag(&self, k: &str) -> String {
+        let of = |tags: &serde_json::Value| {
+            tags.as_object()
+                .and_then(|o| o.iter().find(|(key, _)| key.eq_ignore_ascii_case(k)))
+                .and_then(|(_, v)| v.as_str())
+                .map(|s| s.trim().to_string())
+        };
+        of(&self.0["format"]["tags"]).or_else(|| of(&self.sound()?["tags"])).unwrap_or_default()
+    }
+}
+
+/// Reads a local file's tags, chapters and length.
+pub fn probe(path: &Path) -> Result<Probe, String> {
     let out = tool("ffprobe")
-        .args(["-v", "error", "-print_format", "json", "-show_format", "-show_chapters"])
+        .args(["-v", "error", "-print_format", "json", "-show_format", "-show_chapters", "-show_streams"])
         .arg(path)
         .output()
         .map_err(|_| "FFmpeg is missing. Settings › Setup gets it.".to_string())?;
     if !out.status.success() {
         return Err("This file has no audio Fonema can read.".into());
     }
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
-    let tags = &v["format"]["tags"];
-    let tag = |k: &str| {
-        tags.as_object()
-            .and_then(|o| o.iter().find(|(key, _)| key.eq_ignore_ascii_case(k)))
-            .and_then(|(_, v)| v.as_str())
-            .unwrap_or("")
-            .to_string()
-    };
+    serde_json::from_slice(&out.stdout).map(Probe).map_err(|e| e.to_string())
+}
+
+/// Duration, chapters and tags of a local file (M4B chapters included).
+pub fn probe_file(path: &Path) -> Result<Found, String> {
+    Ok(found_in(&probe(path)?, path))
+}
+
+pub fn found_in(probe: &Probe, path: &Path) -> Found {
+    let (v, tag) = (&probe.0, |k| probe.tag(k));
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let chapters = chapters_from(&v["chapters"], "start_time", "title");
     let title = tag("title");
-    Ok(Found {
+    Found {
         title: if title.is_empty() { stem } else { title },
         author: [tag("artist"), tag("album_artist"), tag("author")].into_iter().find(|x| !x.is_empty()).unwrap_or_default(),
         site: "Local file".into(),
         duration: v["format"]["duration"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0.0),
         chapters,
         show: None,
-    })
+    }
 }
 
 /// Cuts [start, start+len) to a 16 kHz mono WAV for the worker.

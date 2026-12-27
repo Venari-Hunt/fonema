@@ -19,6 +19,7 @@ mod joining;
 mod library;
 mod links;
 mod log;
+mod many;
 mod marks;
 mod notes;
 mod parts;
@@ -785,6 +786,7 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         gpu_name,
         add_book,
         reading::probe_text,
+        many::look_into,
         reading::add_text_book,
         details::edit_details,
         joining::keep_apart,

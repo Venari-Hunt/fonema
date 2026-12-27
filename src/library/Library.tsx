@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { api, type Book, type BookPatch, type Now } from '../shared/api';
 import { clock, gpuShort, hms, num } from '../shared/format';
 import { percentAt, whereIn } from '../shared/where';
@@ -128,7 +129,7 @@ function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; no
   );
 }
 
-export function Library(p: { books: Book[]; /** audio on its way into a book without any, by that book */ coming: Map<string, Book>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onSettings: () => void; onHelp: () => void }) {
+export function Library(p: { books: Book[]; /** audio on its way into a book without any, by that book */ coming: Map<string, Book>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, coming, now } = p;
   /** also what the engine works on that is no book yet */
   const all = useMemo(() => [...books, ...coming.values()], [books, coming]);
@@ -157,6 +158,12 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
+  const { onDrop } = p;
+  useEffect(() => {
+    if (isPhone) return;
+    const un = getCurrentWebview().onDragDropEvent((e) => { if (e.payload.type === 'drop' && e.payload.paths.length) onDrop(e.payload.paths); });
+    return () => { un.then((f) => f()); };
+  }, [onDrop]);
   const isLink = !isPhone && /^https?:\/\/\S+\.\S+/.test(find.trim());
   const q = isLink ? '' : find.trim().toLowerCase();
   const shown = q ? books.filter((b) => [b.title, b.author, b.site, b.collection ?? ''].some((x) => x.toLowerCase().includes(q)) || tagged(b, q)) : listed.list;
