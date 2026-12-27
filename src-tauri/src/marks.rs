@@ -25,6 +25,10 @@ pub struct Mark {
     pub links: Vec<String>,
     /// When it was made (seconds since 1970); 0 for bookmarks from before 2026-12-23, which never kept it.
     pub made: u64,
+    /// When it last changed (ms since 1970); 0 = not since 2026-12-27. The newest change wins between the PC and the phone
+    /// (mark_files.rs).
+    #[serde(skip_serializing_if = "crate::library::is_none")]
+    pub edited: u64,
 }
 
 /// What bookmarks were until 2026-12-23: only read, to turn them into marks.
@@ -47,7 +51,7 @@ pub fn adopt(marks: &mut Vec<Mark>, old: Vec<OldBookmark>) {
     sort(marks);
 }
 
-fn sort(marks: &mut [Mark]) {
+pub fn sort(marks: &mut [Mark]) {
     marks.sort_by(|a, b| a.t0.total_cmp(&b.t0));
 }
 

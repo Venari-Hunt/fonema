@@ -181,6 +181,7 @@ fn join(books: &Path, id: &str) -> Result<Joined, String> {
         text_only: false,
         joins: String::new(),
         marks,
+        gone: t.gone,
         position,
         read_at: 0.0,
         ..a.clone()

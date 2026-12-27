@@ -47,7 +47,7 @@ pub struct Elsewhere {
     device: String,
 }
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
@@ -68,7 +68,7 @@ fn is_name(t: &str) -> bool {
     !t.is_empty() && t.len() <= 20 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
-fn device() -> &'static str {
+pub fn device() -> &'static str {
     DEVICE.get().map(String::as_str).unwrap_or("pc-0")
 }
 

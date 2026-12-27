@@ -8,7 +8,7 @@ import { isPhone, phone } from './phone';
 export type Chapter = { title: string; start: number };
 /** A bookmark, a highlight or a drawing (src-tauri/src/marks.rs). Anchored by time, with a copy of its words; label = one of the reader's, '' = none.
  * ink: a drawing's strokes (reader/domain/ink.ts). links: marks it is linked to, here or in other books (reader/domain/links.ts). */
-export type Mark = { id: string; kind: 'bookmark' | 'highlight' | 'ink'; t0: number; t1: number; label: string; note: string; text: string; made: number; ink?: string[]; links?: string[] };
+export type Mark = { id: string; kind: 'bookmark' | 'highlight' | 'ink'; t0: number; t1: number; label: string; note: string; text: string; made: number; ink?: string[]; links?: string[]; /** when it last changed, in ms; the app writes it */ edited?: number };
 /** One file of a book that comes as one per chapter. */
 export type Part = { title: string; url: string; ext: string; duration: number };
 export type Voice = { name: string; color: string; secs: number; sample: number; mergedInto: number | null };

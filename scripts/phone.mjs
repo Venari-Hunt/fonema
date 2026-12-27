@@ -207,6 +207,26 @@ for (let i = 0; i < 40; i++) { await sleep(250); s = await player(); if (Math.ab
 ok('the place from the PC is taken', Math.abs(s.position - 1000) < 2, s.position);
 await picture('5-from-pc');
 
+// ---- marks: the phone keeps its own in a file beside the book, and the PC's book.json is never written here
+const readFile = (name) => sh(`cat ${DIR}/${name}`);
+const change = (patch) => run(`window.__TAURI_INTERNALS__.invoke('update_book', ${JSON.stringify({ id: BOOK, patch })}).then((b) => b.marks.map((m) => m.id + ':' + m.note).join(' '), (e) => 'no: ' + e)`);
+const shown = () => run(`window.__TAURI_INTERNALS__.invoke('get_book', { id: '${BOOK}' }).then((b) => b.marks.map((m) => m.id + ':' + m.note).join(' '))`);
+const aMark = (id, t0, note) => ({ id, kind: 'highlight', t0, t1: t0 + 1, label: 'l1', note, text: 'the river kept', made: 5 });
+const pcSum = () => sh(`md5sum ${DIR}/book.json`).split(' ')[0], untouched = pcSum();
+const pcSaves = (marks, gone) => { const b = JSON.parse(readFileSync(join(dir, 'book.json'), 'utf8')), f = join(out, 'pc-book.json'); writeFileSync(f, JSON.stringify({ ...b, marks, gone })); adb('push', f, `${DIR}/book.json`); };
+const says = (what, got, want) => ok(what, got === want, got === want ? '' : got || 'nothing');
+says('a mark is made on the phone', await change({ mark: aMark('a', 20, 'phone') }), 'a:phone');
+says('and another, in the book\'s order', await change({ mark: aMark('b', 10, '') }), 'b: a:phone');
+ok('book.json stays as the PC wrote it', pcSum() === untouched);
+ok('they are in the phone\'s own file', JSON.parse(readFile('marks.phone-*.json')).marks.length === 2);
+const later = Date.now() + 5000;
+pcSaves([{ ...aMark('a', 20, 'pc'), edited: later }], { b: later });
+says('the PC\'s later change and removal win', await shown(), 'a:pc');
+says('removed on the phone, it is gone', await change({ unmark: 'a' }), '');
+ok('the phone keeps only what the PC has not seen', /^\{"marks":\[\],"gone":\{"a":\d+\}\}$/.test(readFile('marks.phone-*.json')), readFile('marks.phone-*.json'));
+pcSaves([], { a: later + 60_000 });
+says('and the PC took that in', await shown(), '');
+
 // ---- sleep timer in the service
 await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|play")');
 await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|sleep", { after: 3, fade: false })');

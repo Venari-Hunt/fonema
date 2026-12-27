@@ -141,6 +141,17 @@ function Screens() {
     return () => { un.forEach((p) => p.then((f) => f())); };
   }, []);
 
+  // marks made on the phone come through the shared folder while this window waits behind others (docs/phone.md)
+  useEffect(() => {
+    if (isPhone) return;
+    const back = () => {
+      const s = screenRef.current;
+      if (s.s === 'reader') api.book(s.id).then((b) => setBooks((all) => all.map((x) => (x.id === b.id ? { ...x, marks: b.marks } : x))), () => {});
+    };
+    window.addEventListener('focus', back);
+    return () => window.removeEventListener('focus', back);
+  }, []);
+
   const introDone = () => api.settings().then((cur) => { const s = { ...cur, introDone: true }; setSettings(s); return api.saveSettings(s); }).catch(() => {});
   /** `at` = a mark's time, from the library's find box; else the book's own place */
   const open = (id: string, play = false, at?: number) => {

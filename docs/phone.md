@@ -8,7 +8,8 @@ The same app as the PC's, in Tauri's Android shell: it plays and reads books the
 - **One writer per file.** Two devices writing one file leave conflict copies in the folder. So the phone never writes `book.json`: each device writes `place.<device>.json` beside the book (`src-tauri/src/place.rs`), the phone's player writes `place.<device>.player.json`, everyone reads them all, and the newest wins. A device's name is "pc" or "phone" and six characters, kept in its settings folder.
 - A place in a book without audio carries `text`: once its audio comes in (docs/app.md, "Audio added later") that time names no place in it, and is skipped.
 - Coming back to a paused book goes to a newer place from the other device, and says so with a way back (`elsewhere` in `Reader.tsx`).
-- Marks, voice names, book text and the other edition are the PC's to change; the phone shows them. The labels of marks are settings of the PC, so it leaves a copy in the books folder (`labels.json`).
+- Marks made, changed or removed on the phone go to `marks.<device>.json` (`src-tauri/src/mark_files.rs`), each with the time of the act. Reading a book puts `book.json` and these files together, and the newest act on a mark wins. The PC's next save of `book.json` holds them all, and the phone lets go of what it sees there. `book.json` remembers removals for 90 days (`gone`), so a mark the phone still holds doesn't come back. A mark made on the phone in a book without audio, while the PC was putting its audio in, stays in the phone's file unseen: its time names no place in the audio.
+- Voice names, book text and the other edition are the PC's to change; the phone shows them. The labels of marks are settings of the PC, so it leaves a copy in the books folder (`labels.json`).
 - What only the PC may do is refused in Rust as well (`PC_ONLY` in `lib.rs`): a book deleted on the phone would be deleted on the PC by the sync.
 
 ## Sound
