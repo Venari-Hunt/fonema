@@ -8,6 +8,8 @@ import { Arc, Icon, TitleBar, Top } from '../shared/ui';
 import { plain } from '../shared/errors';
 import { isPhone, phone } from '../shared/phone';
 import { FailNote, retryBook } from '../shared/FailNote';
+import { ComingNote } from './ComingNote';
+import { unfit } from './domain/coming';
 import { SetupList, setupDone, useSetup } from '../shared/setup';
 import { labelVars, nameOf, toneOf, useLabels } from '../shared/labels';
 import { Lit } from '../shared/Lit';
@@ -88,13 +90,13 @@ function Ruler({ b }: { b: Book }) {
   );
 }
 
-function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]; dir: string; onOpen: (id: string, play?: boolean) => void }) {
+function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; now: Now; books: Book[]; dir: string; onOpen: (id: string, play?: boolean) => void }) {
   const s = statusOf(b, now, books);
   const n = liveVoices(b);
   const len = b.title.length;
   // long titles step down so they still fit in two lines at the hero size
   const scale = len <= 10 ? 1 : len <= 18 ? 0.72 : len <= 32 ? 0.5 : 0.38;
-  const meta = [b.openedAt ? T.library.nowReading : T.library.newest, b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text];
+  const meta = [b.openedAt ? T.library.nowReading : T.library.newest, b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? T.library.audioK(statusOf(audio, now, books).text) : ''];
   return (
     <section className="s-hero">
       <Cover b={b} dir={dir} className="s-big" />
@@ -111,6 +113,7 @@ function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]
       </div>}
       <Ruler b={b} />
       {s.kind === 'fail' && !isPhone && <FailNote b={b} />}
+      {audio && !isPhone && <ComingNote b={audio} />}
       <div className="s-go">
         <button className="s-resume" onClick={() => onOpen(b.id, true)}>
           <span className="dot"><Icon n={b.textOnly ? 'book-open-text' : 'play'} /></span>
@@ -122,8 +125,10 @@ function Hero({ b, now, books, dir, onOpen }: { b: Book; now: Now; books: Book[]
   );
 }
 
-export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onSettings: () => void; onHelp: () => void }) {
-  const { books, now } = p;
+export function Library(p: { books: Book[]; /** audio on its way into a book without any, by that book */ coming: Map<string, Book>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onSettings: () => void; onHelp: () => void }) {
+  const { books, coming, now } = p;
+  /** also what the engine works on that is no book yet */
+  const all = useMemo(() => [...books, ...coming.values()], [books, coming]);
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
   const hero = last ?? [...books].sort((a, b) => b.createdAt - a.createdAt)[0];
   const color = useBookColor(p.booksDir, hero);
@@ -157,12 +162,13 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   const heardAll = toHear.reduce((s, b) => s + Math.min(b.position, b.duration), 0);
   const totalAll = toHear.reduce((s, b) => s + b.duration, 0);
   const lit = totalAll ? Math.round((heardAll / totalAll) * 120) : 0;
-  const eng = engineState(now, books);
-  const queued = books.filter((b) => b.status !== 'ready' && b.status !== 'failed').length;
+  const eng = engineState(now, all);
+  const queued = all.filter((b) => b.status !== 'ready' && b.status !== 'failed').length;
   const bookItems = (b: Book): MenuItem[] => [
     { icon: 'file-text', label: T.common.open, onClick: () => p.onOpen(b.id) },
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
-    ...(b.textOnly ? [] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
+    ...(b.textOnly ? [coming.has(b.id) ? { icon: 'x', label: T.library.audioStop, onClick: () => { api.removeBook(coming.get(b.id)!.id).catch((e) => setNote(plain(e).text)); } }
+      : { icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
       const f = await pickBookText();
       if (f) api.setBookText(b.id, f).then(() => setNote(T.library.textAdded(b.title)), (e) => setNote(plain(e).text));
     } } as MenuItem]),
@@ -179,27 +185,29 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
   // while finding, one list: a folded collection must not hide a book that was found
   const { collections, loose } = q ? { collections: [], loose: shown } : collect(shown);
   const row = (b: Book) => {
-    const s = statusOf(b, now, books);
+    const audio = isPhone ? undefined : coming.get(b.id);
+    const s = audio && !unfit(audio) ? statusOf(audio, now, all) : statusOf(b, now, all);
     const ready = s.kind === 'done';
     const fresh = ready && !b.openedAt;
     const heard = percentAt(b, b.position);
-    const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
+    const work = audio ?? b;
+    const pct = work.duration ? Math.floor((work.transcribedTo / work.duration) * 100) : 0;
     const n = liveVoices(b);
     return (
       <Fragment key={b.id}>
-        <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : s.kind === 'fail' ? `${s.text}: ${plain(b.error).text}` : s.text}
+        <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : `${audio ? T.library.audioK(s.text) : s.text}${s.kind === 'fail' ? `: ${plain(work.error).text}` : ''}`}
           onContextMenu={(e) => { e.preventDefault(); if (!isPhone) setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
           <Cover b={b} dir={p.booksDir} />
           <b>{b.title}</b>
           <span className="m">{b.textOnly ? T.library.textK : b.duration ? hms(b.duration) : '—'}</span>
           <small>{[b.author || b.site, n > 1 ? T.library.voices(n) : ''].filter(Boolean).join(' · ')}</small>
           {s.kind === 'fail' ? <span className="m bad">{T.library.failed}</span>
-            : s.kind === 'run' ? <span className="m y"><Arc sm /> {b.status === 'downloading' ? Math.floor(b.progress * 100) : pct}%</span>
+            : s.kind === 'run' ? <span className="m y"><Arc sm /> {work.status === 'downloading' ? Math.floor(work.progress * 100) : pct}%</span>
               : s.kind === 'wait' ? <span className="m">{now.phase === 'paused' || now.phase === 'game' ? T.library.pausedK : T.library.queued}</span>
                 : fresh ? <span className="m y" title={b.textOnly ? T.library.newText : T.library.newLong}>{T.library.new}</span>
                   : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
         </button>
-        {s.kind === 'fail' && b !== hero && !isPhone && <FailNote b={b} row />}
+        {audio ? b !== hero && <ComingNote b={audio} row /> : s.kind === 'fail' && b !== hero && !isPhone && <FailNote b={b} row />}
       </Fragment>
     );
   };
@@ -232,7 +240,7 @@ export function Library(p: { books: Book[]; now: Now; booksDir: string; onOpen: 
             </div>
           )}
           {hero && !isPhone && <SetupNote />}
-          {hero ? <Hero b={hero} now={now} books={books} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : (
+          {hero ? <Hero b={hero} audio={coming.get(hero.id)} now={now} books={all} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : (
             <div className="empty-lib">
               <span className="s-k">{T.library.empty}</span>
               <h2>{T.library.none}</h2>

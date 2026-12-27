@@ -8,6 +8,7 @@
  * ?fail=<text> makes the first two books failed with that error (the first without audio), ?link=<text> is the error a link
  * look-up gives (?link=ok finds one),
  * ?show finds a podcast show behind every link (?show=long a very long one, =book a LibriVox book, =slow answers after 2 s), and every name finds shows but "nothing",
+ * ?coming has audio on its way into the first book without any (=failed its download failed, =unfit it is another book's; window.mockJoined(<book id>, <seconds>) puts the audio of that book in, with the place there),
  * ?edition has the other edition of each book that has an edition.json,
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
  * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC, ?new a newer version),
@@ -26,6 +27,8 @@ const books: Book[] = q.has('empty') ? [] : await fetch('/mock-books/_list').the
 for (const b of books as (Book & { bookmarks?: { t: number; text: string }[] })[]) b.marks ??= (b.bookmarks ?? []).map((m, i) => ({ id: `b${i}`, kind: 'bookmark', t0: m.t, t1: m.t, label: '', note: '', text: m.text, made: 0 }));
 const fail = q.get('fail');
 if (fail) books.slice(0, 2).forEach((b, i) => Object.assign(b, { status: 'failed', error: fail, transcribedTo: i ? b.duration / 3 : 0, audio: i ? b.audio : '' }));
+const lone = q.has('coming') && books.find((b) => b.textOnly);
+if (lone) books.unshift({ ...lone, id: 'mock-audio', textOnly: false, joins: lone.id, marks: [], audio: '', position: 0, openedAt: 0, duration: 3600, waitAll: true, ...(q.get('coming') === 'failed' ? { status: 'failed' as const, error: 'The site didn’t send the whole file. Try again.' } : q.get('coming') === 'unfit' ? { status: 'ready' as const, transcribedTo: 3600, textNote: 'This audio has only 12% of the book’s text, so it wasn’t added to it.' } : { status: 'transcribing' as const, transcribedTo: 1370 }) });
 let settings: Settings = {
   booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
   wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24, introDone: !q.has('intro'),
@@ -33,8 +36,11 @@ let settings: Settings = {
 } as Settings;
 
 const words = new Map<string, unknown[]>();
+/** a book whose files are another's by now (mockJoined) */
+const taken = new Map<string, string>();
+const folder = (id: string) => encodeURIComponent(taken.get(id) ?? id);
 const wordsOf = async (id: string) => {
-  if (!words.has(id)) words.set(id, await fetch(`/mock-books/${encodeURIComponent(id)}/words.json`).then((r) => (r.ok ? r.json() : [])));
+  if (!words.has(id)) words.set(id, await fetch(`/mock-books/${folder(id)}/words.json`).then((r) => (r.ok ? r.json() : [])));
   return words.get(id)!;
 };
 const book = (id: string) => books.find((b) => b.id === id)!;
@@ -110,6 +116,15 @@ const onPhone = async (cmd: string, a: Record<string, unknown>) => {
 };
 Object.assign(window, { mockPhone: asked, mockBack: () => events['back-button']?.({ canGoBack: false }) });
 
+Object.assign(window, { mockJoined: (from: string, position: number) => {
+  const b = lone as Book, { id, title, ...other } = book(from);
+  Object.assign(b, other, { textOnly: undefined, joins: '', readAt: 0, openedAt: b.openedAt, position });
+  taken.set(b.id, id);
+  words.delete(b.id);
+  books.splice(books.findIndex((x) => x.id === 'mock-audio'), 1);
+  void emit('book', { ...b }); void emit('words-reset', b.id); void emit('book-removed', 'mock-audio');
+  return title;
+} });
 mockWindows('main');
 let full = false;
 mockIPC(async (cmd, args) => {
@@ -147,12 +162,14 @@ mockIPC(async (cmd, args) => {
     case 'probe_text': if (q.get('text')) throw q.get('text'); return { title: 'Dom Casmurro', author: 'Machado de Assis', words: 66412, chapters: 148 };
     case 'add_text_book': (window as unknown as { mockAdded: unknown }).mockAdded = a.path; return null;
     case 'get_words': return (await wordsOf(a.id as string)).slice(a.from as number);
-    case 'get_guessed': return fetch(`/mock-books/${encodeURIComponent(a.id as string)}/words.guessed.json`).then((r) => r.json()).catch(() => null);
-    case 'get_book_page': return fetch(`/mock-books/${encodeURIComponent(a.id as string)}/page/doc.json`).then((r) => (r.ok ? r.json() : null));
-    case 'audio_path': return `/mock-books/${encodeURIComponent(a.id as string)}/${book(a.id as string).audio}`;
+    case 'get_guessed': return fetch(`/mock-books/${folder(a.id as string)}/words.guessed.json`).then((r) => r.json()).catch(() => null);
+    case 'get_book_page': return fetch(`/mock-books/${folder(a.id as string)}/page/doc.json`).then((r) => (r.ok ? r.json() : null));
+    case 'audio_path': return `/mock-books/${folder(a.id as string)}/${book(a.id as string).audio}`;
     case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [{ ...mark, made: mark.made || Date.now() / 1000 }] : [])].sort((x, y) => x.t0 - y.t0); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
     case 'edit_details': { const b = book(a.id as string), own = a.cover as string | undefined, e = new Set(b.edited ?? []); if (b.title !== a.title) e.add('title'); if (b.author !== a.author) e.add('author'); if (own !== undefined) { if (own) e.add('cover'); else e.delete('cover'); } Object.assign(b, { title: a.title, author: a.author, edited: [...e], cover: own === undefined ? b.cover : own ? 'mock-own.png' : '' }); void emit('book', { ...b }); return b; }
-    case 'now': return { book: '', phase: 'idle', note: '' };
+    case 'now': return q.get('coming') === '' ? { book: 'mock-audio', phase: 'transcribing', note: '' } : { book: '', phase: 'idle', note: '' };
+    case 'keep_apart': { const b = book(a.id as string); b.joins = ''; void emit('book', { ...b }); return b; }
+    case 'remove_book': { books.splice(books.findIndex((b) => b.id === a.id), 1); void emit('book-removed', a.id); return null; }
     // ?setup=running | failed | nogpu shows a new PC's setup (docs/setup.md); default: all here
     case 'setup_status': return setupMock();
     case 'ytdlp_status': return { version: '2026.12.12', own: true };

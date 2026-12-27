@@ -1,6 +1,6 @@
 //! A book to read without its audio: an EPUB, a PDF or a TXT. The rest of Fonema places everything by time (marks, links, the
 //! place, chapters), so the text gets a clock of its own: every word takes the same `WORD` seconds, and a time stands for one
-//! word and nothing else. No screen shows these times. When audio comes later, word number = time / `WORD` says where a mark goes.
+//! word and nothing else. No screen shows these times. When audio comes later, joining.rs moves every time to the audio's.
 
 use crate::align::{self, BookText};
 use crate::library::{self, Book, Chapter};
@@ -75,7 +75,7 @@ fn named(path: &Path) -> Result<BookText, String> {
     Ok(text)
 }
 
-fn add(books: &Path, path: &Path, text: &BookText) -> Result<Book, String> {
+pub fn add(books: &Path, path: &Path, text: &BookText) -> Result<Book, String> {
     let id = library::new_id(books, &text.title);
     let dir = library::book_dir(books, &id);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

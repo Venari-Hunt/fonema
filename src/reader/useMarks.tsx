@@ -90,7 +90,7 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
   const [news, setNews] = useState<MarkNews | null>(null);
   const closeNews = useCallback(() => setNews(null), []);
   const say = (n: Omit<MarkNews, 'id'>) => setNews({ id: Date.now(), ...n });
-  const put = (mark: Mark) => api.updateBook(book.id, { mark });
+  const put = (mark: Mark) => api.updateBook(book.id, { mark, textClock: !!book.textOnly });
   const drop = (unmark: string) => api.updateBook(book.id, { unmark });
   const failed = () => say({ title: T.marks.failed, sub: T.marks.failedSub, bad: true });
 
@@ -174,7 +174,7 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
     say({ title: T.links.made, sub: T.links.madeSub(short(inHand.mark.text), short(m.text)), undo: () => { put({ ...now(m), links: m.links }).catch(failed); } });
   };
   const unlink = (m: Mark, to: End) => {
-    Promise.all(unlinked(endOf(now(m)), to).map((e) => api.updateBook(e.book.id, { mark: e.mark }))).then(() => say({ title: T.links.gone, sub: T.links.madeSub(short(m.text), short(to.mark.text)), undo: () => { api.updateBook(book.id, { mark: linkedTo(now(m), to) }).catch(failed); } }), failed);
+    Promise.all(unlinked(endOf(now(m)), to).map((e) => api.updateBook(e.book.id, { mark: e.mark, textClock: !!e.book.textOnly }))).then(() => say({ title: T.links.gone, sub: T.links.madeSub(short(m.text), short(to.mark.text)), undo: () => { put(linkedTo(now(m), to)).catch(failed); } }), failed);
   };
   const spot = current && placed.find((p) => p.m.id === current.id && current.kind === 'highlight');
   const asked = !open ? null : 'from' in open ? meaning(open.from, open.to) : spot ? meaning(spot.from, spot.to) : null;

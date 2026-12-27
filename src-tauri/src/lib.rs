@@ -14,6 +14,7 @@ mod editions;
 mod epub;
 mod feed;
 mod jobs;
+mod joining;
 mod library;
 mod links;
 mod log;
@@ -129,7 +130,8 @@ fn player_file(s: S, id: String) -> (String, u64) {
 /// The newest place in a book when another device wrote it, or null.
 #[tauri::command]
 fn place_elsewhere(s: S, id: String) -> Option<place::Elsewhere> {
-    place::elsewhere(&library::book_dir(&s.books_dir(), &id))
+    let books = s.books_dir();
+    place::elsewhere(&library::book_dir(&books, &id), library::load_book(&books, &id).ok()?.text_only)
 }
 
 #[tauri::command]
@@ -393,6 +395,9 @@ struct NewBook {
     /// a book in many files: `source` is then its feed
     #[serde(default)]
     parts: Vec<parts::Part>,
+    /// a book without audio this is the audio of (joining.rs): the title and the text are that one's
+    #[serde(default)]
+    joins: String,
 }
 
 /// Title, author and cover from a book file (an EPUB has them), read as soon as it is added; its chapters come once it
@@ -415,10 +420,18 @@ fn text_meta(dir: &std::path::Path, name: &str) -> TextMeta {
 }
 
 #[tauri::command]
-fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
+fn add_book(app: AppHandle, s: S, mut book: NewBook) -> Result<Book, String> {
     let books = s.books_dir();
     std::fs::create_dir_all(&books).map_err(|e| e.to_string())?;
     let _g = s.book_lock.lock().unwrap();
+    if !book.joins.is_empty() {
+        let t = library::load_book(&books, &book.joins)?;
+        if !t.text_only || !joining::coming(&books, &t.id).is_empty() {
+            return Err("This book has audio already, or it is on its way.".into());
+        }
+        book.text_file = library::book_dir(&books, &t.id).join(&t.text_file).to_string_lossy().into_owned();
+        (book.title, book.author) = (t.title, t.author);
+    }
     let id = library::new_id(&books, &book.title);
     let dir = library::book_dir(&books, &id);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -440,6 +453,7 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         art: book.art,
         parts: book.parts,
         text_file,
+        joins: book.joins,
         duration: book.duration,
         chapters: book.chapters,
         language: book.language,
@@ -449,7 +463,7 @@ fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
         tone,
         ..Default::default()
     };
-    if !b.text_file.is_empty() {
+    if !b.text_file.is_empty() && b.joins.is_empty() {
         text_meta(&dir, &b.text_file).apply(&mut b);
     }
     library::save_book(&books, &b)?;
@@ -470,6 +484,8 @@ struct BookPatch {
     position: Option<f64>,
     read_at: Option<f64>,
     rate: Option<f64>,
+    /// the page these times are from shows a book without audio: they are on its made-up clock
+    text_clock: Option<bool>,
     /// one mark to add or change, and the id of one to remove
     mark: Option<marks::Mark>,
     unmark: Option<String>,
@@ -480,6 +496,11 @@ struct BookPatch {
 }
 
 impl BookPatch {
+    /// The audio came in after the page was drawn: its times say nothing now, and joining.rs moved the place already.
+    fn stale(&self, b: &Book) -> bool {
+        self.text_clock.is_some_and(|t| t != b.text_only)
+    }
+
     /// Only where the reader is and how fast, which every device may say.
     fn only_place(&self) -> bool {
         self.voices.is_none()
@@ -505,7 +526,9 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
             return Err("This can be changed on the PC only.".into());
         }
         if dir.join("book.json").exists() {
-            place::note(&dir, patch.position, patch.read_at, patch.rate, opened)?;
+            let b = library::load_book(&books, &id)?;
+            let (position, read_at) = if patch.stale(&b) { (None, None) } else { (patch.position, patch.read_at) };
+            place::note(&dir, b.text_only, position, read_at, patch.rate, opened)?;
         }
         if place::PHONE {
             let b = library::load_book(&books, &id)?;
@@ -515,6 +538,7 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
     }
     let mut unsaved = Ok(());
     let b = jobs::update_book(&app, &s, &id, |b| {
+        let stale = patch.stale(b);
         // names and colors only: merges and times are the app’s, and a stale page must not undo a join made meanwhile
         if let Some(v) = patch.voices {
             for (cur, new) in b.voices.iter_mut().zip(v) {
@@ -534,14 +558,14 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         if let Some(v) = patch.start_at {
             b.start_at = v;
         }
-        if let Some(v) = patch.position {
+        if let Some(v) = patch.position.filter(|_| !stale) {
             b.position = v;
         }
-        if let Some(v) = patch.read_at {
+        if let Some(v) = patch.read_at.filter(|_| !stale) {
             b.read_at = v;
         }
         if let Some(m) = patch.mark {
-            unsaved = marks::put(&mut b.marks, m);
+            unsaved = if stale { Err("This mark couldn't be saved.".into()) } else { marks::put(&mut b.marks, m) };
         }
         if let Some(id) = patch.unmark {
             b.marks.retain(|m| m.id != id);
@@ -656,13 +680,20 @@ fn set_book_text(app: AppHandle, s: S, id: String, path: String) -> Result<Book,
 #[tauri::command]
 fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
     let books = s.books_dir();
+    let mut ids = vec![id.clone()];
     {
         let _g = s.book_lock.lock().unwrap();
-        library::mark_removed(&books, &id)?;
+        // audio on its way into it goes along
+        ids.extend(joining::coming(&books, &id));
+        for id in &ids {
+            library::mark_removed(&books, id)?;
+        }
     }
-    log::book(&Book { id: id.clone(), ..Default::default() }, "removed");
-    let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
-    data::recycle_later(books, vec![id]);
+    log::book(&Book { id, ..Default::default() }, "removed");
+    for id in &ids {
+        let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
+    }
+    data::recycle_later(books, ids);
     Ok(())
 }
 
@@ -691,7 +722,7 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
 /// What changes a book or its files. The phone reads the same folder through Syncthing, so doing any of it there would undo or
 /// delete things on the PC; its screens don't offer them, and this makes sure.
 const PC_ONLY: &[&str] = &[
-    "add_book", "add_text_book", "edit_details", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
+    "add_book", "add_text_book", "keep_apart", "edit_details", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
     "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action",
 ];
 
@@ -751,6 +782,7 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         reading::probe_text,
         reading::add_text_book,
         details::edit_details,
+        joining::keep_apart,
         update_book,
         merge_voices,
         split_voice,

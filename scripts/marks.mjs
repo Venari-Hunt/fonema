@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-marks-'));
 mkdirSync(out, { recursive: true });
 const part = process.argv[3] ?? '';
-const BASE = 'http://localhost:1430/';
+const BASE = process.env.FONEMA_URL ?? 'http://localhost:1430/';
 const { edge, port } = openEdge('marks', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;

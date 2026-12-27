@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-27
+
+- Add audio to a book you read without it: right-click it in the library and pick Add audio…, from a link or a file. Read on meanwhile: once the whole audio is transcribed it joins the book, and your place, highlights, notes, drawings and links stay on their words. Audio of another book, or of less than 60% of this one, changes nothing; you can keep it as a book of its own.
+
 ## 2026-12-26
 
 - Books without audio: Add book opens an EPUB, PDF or TXT on its own, ready to read in seconds. It needs no graphics card, no internet and none of the setup. Your place, search, highlights, notes, drawings, links and all the page's looks work as in the other books; pages and percentages stand where the times would be. To listen too, add the audio together with the book, as before.
