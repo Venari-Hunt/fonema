@@ -4,6 +4,7 @@ import { useReturnFocus } from '../../shared/focus';
 import { nameOf, toneOf, useLabels } from '../../shared/labels';
 import { Icon } from '../../shared/ui';
 import { short } from '../../shared/format';
+import { isPhone } from '../../shared/phone';
 import { whereIn } from '../../shared/where';
 import { keyOf, type End } from '../domain/links';
 import { T } from '../../text';
@@ -22,6 +23,7 @@ type Props = {
   onNew: () => void;
   onNote: (note: string) => void;
   onAct: (what: 'note' | 'bookmark' | 'copy' | 'play' | 'remove' | 'link' | 'unhold' | 'meaning') => void;
+  onClose: () => void;
   /** the words, when the dictionary can be asked about them */
   meaning?: string;
   /** the passages it is linked to */
@@ -32,8 +34,9 @@ type Props = {
   held?: { text: string; own: boolean };
 };
 
-/** The bar over selected words, and over a mark being changed (approved mock: proto/mock-marks.src.html). */
-export function MarkBar({ at, mark, silent, focusNote, onLabel, onNew, onNote, onAct, meaning, links = [], onOpen, onUnlink, held }: Props) {
+/** The bar over selected words, and over a mark being changed (approved mock: proto/mock-marks.src.html). On the phone it comes from
+ * below, without what is the PC's to do there: new labels and links. */
+export function MarkBar({ at, mark, silent, focusNote, onLabel, onNew, onNote, onAct, onClose, meaning, links = [], onOpen, onUnlink, held }: Props) {
   const { list, last } = useLabels();
   const ref = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -76,16 +79,17 @@ export function MarkBar({ at, mark, silent, focusNote, onLabel, onNew, onNote, o
 
   const now = list.findIndex((l) => l.id === (mark ? mark.label : last)), shown = over === 'new' ? -1 : over >= 0 ? over : now;
   return (
-    <div ref={ref} className="mk-bar" role="dialog" aria-label={mark ? T.marks.barMark : T.marks.barWords} style={pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
+    <div ref={ref} className="mk-bar" role="dialog" aria-label={mark ? T.marks.barMark : T.marks.barWords} style={isPhone ? undefined : pos ?? { left: 0, top: 0, visibility: 'hidden' }}>
       <div className="mk-dots" role="group" aria-label={T.marks.label}>
         {list.map((l, i) => (
           <button key={l.id} className="mk-dot" style={{ '--mk': toneOf(l.id) } as React.CSSProperties} aria-label={nameOf(l)} aria-pressed={mark ? mark.label === l.id : undefined}
             onMouseEnter={() => setOver(i)} onMouseLeave={() => setOver(-1)} onFocus={() => setOver(i)} onBlur={() => setOver(-1)}
             onClick={() => { flush(); onLabel(l.id); }}><i></i></button>
         ))}
-        <button className="mk-dot" aria-label={T.marks.newLabel} onMouseEnter={() => setOver('new')} onMouseLeave={() => setOver(-1)} onFocus={() => setOver('new')} onBlur={() => setOver(-1)} onClick={() => { flush(); onNew(); }}><Icon n="plus" /></button>
+        {!isPhone && <button className="mk-dot" aria-label={T.marks.newLabel} onMouseEnter={() => setOver('new')} onMouseLeave={() => setOver(-1)} onFocus={() => setOver('new')} onBlur={() => setOver(-1)} onClick={() => { flush(); onNew(); }}><Icon n="plus" /></button>}
+        {isPhone && <button className="btn btn-ghost btn-icon mk-shut" aria-label={T.common.close} onClick={onClose}><Icon n="x" /></button>}
       </div>
-      <p className="mk-say"><b>{over === 'new' ? T.marks.newLabel : nameOf(list[shown])}</b><span>{shown >= 0 && shown < 9 ? T.marks.key(shown + 1) : ''}</span></p>
+      <p className="mk-say"><b>{over === 'new' ? T.marks.newLabel : nameOf(list[shown])}</b><span>{!isPhone && shown >= 0 && shown < 9 ? T.marks.key(shown + 1) : ''}</span></p>
       {mark && <textarea ref={field} className="input" aria-label={T.marks.note} placeholder={T.marks.write} value={note} onChange={(e) => type(e.target.value)} />}
       <div className="mk-acts">
         {mark ? (
@@ -102,20 +106,20 @@ export function MarkBar({ at, mark, silent, focusNote, onLabel, onNew, onNote, o
           </>
         )}
       </div>
-      <div className="mk-links">
+      {(!isPhone || meaning || links.length > 0) && <div className="mk-links">
         {meaning && <button className="btn btn-ghost btn-sm" onClick={() => act('meaning')}><Icon n="book-open-text" c="icon-sm" /> <span>{T.meaning.of(short(meaning, 28))}</span></button>}
         {links.length > 0 && (
           <ul className="thin-scroll" aria-label={T.links.list}>
             {links.map((l) => (
               <li key={keyOf(l)}>
                 <button className="mk-to-go" title={mark && T.links.go(l.book.title, whereIn(l.book, l.mark.t0))} onClick={() => onOpen?.(l)}><b>“{l.mark.text}”</b><small>{l.book.title} · {whereIn(l.book, l.mark.t0)}</small></button>
-                <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.links.drop} title={T.links.drop} onClick={() => onUnlink?.(l)}><Icon n="x" c="icon-sm" /></button>
+                {!isPhone && <button className="btn btn-ghost btn-sm btn-icon" aria-label={T.links.drop} title={T.links.drop} onClick={() => onUnlink?.(l)}><Icon n="x" c="icon-sm" /></button>}
               </li>
             ))}
           </ul>
         )}
-        <button className={`btn btn-sm ${held && !held.own ? 'btn-primary' : 'btn-ghost'}`} onClick={() => act(held?.own ? 'unhold' : 'link')}><Icon n={held?.own ? 'x' : 'link'} c="icon-sm" /> <span>{held?.own ? T.links.stop : held ? T.links.here(short(held.text, 24)) : T.links.link}</span></button>
-      </div>
+        {!isPhone && <button className={`btn btn-sm ${held && !held.own ? 'btn-primary' : 'btn-ghost'}`} onClick={() => act(held?.own ? 'unhold' : 'link')}><Icon n={held?.own ? 'x' : 'link'} c="icon-sm" /> <span>{held?.own ? T.links.stop : held ? T.links.here(short(held.text, 24)) : T.links.link}</span></button>}
+      </div>}
     </div>
   );
 }

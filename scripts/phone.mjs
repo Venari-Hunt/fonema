@@ -252,6 +252,22 @@ if (seen) {
   await picture('6-long-press');
   await back();
   ok('Back closes it', await run('!document.querySelector(".menu.floating") && !!document.querySelector(".s-reader")'));
+  // the same press, and its sentence is highlighted; the note's keyboard leaves the sheet in sight
+  sh(`input swipe ${x} ${y} ${x} ${y} 900`);
+  await sleep(700);
+  await run('[...document.querySelectorAll(".menu-item")].find((e) => /Highlight this sentence/.test(e.textContent)).click()');
+  await until('the sentence is highlighted', 'document.querySelector(".mk-h")');
+  await tap('.lib-toast .toast-side .btn');
+  await until('the sheet opens on its note', 'document.activeElement?.closest(".mk-bar")');
+  for (let i = 0; i < 20 && !/mInputShown=true/.test(sh('dumpsys input_method')); i++) await sleep(250);
+  sh('input text fromthebus');
+  await sleep(1200);
+  await picture('6b-note');
+  ok('typed under the keyboard, the note is seen', await run('(() => { const e = document.querySelector(".mk-bar textarea"), r = e.getBoundingClientRect(); return e.value === "fromthebus" && r.top > 0 && r.bottom <= innerHeight; })()'), await run('[document.querySelector(".mk-bar textarea")?.value, innerHeight]'));
+  await back(); // the keyboard
+  await back(); // the sheet
+  ok('Back closes the sheet, not the book', await run('!document.querySelector(".mk-bar") && !!document.querySelector(".s-reader")'));
+  ok('the note is in the phone\'s own file', JSON.parse(readFile('marks.phone-*.json')).marks.some((m) => m.note === 'fromthebus' && m.kind === 'highlight'));
 }
 
 // ---- Back: a sheet, the reader, the app

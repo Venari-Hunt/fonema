@@ -84,6 +84,20 @@ html[data-phone] .s-sleep-pop > :last-child { border-radius: 0; }
 /* the text moves up into the room the sheet leaves, so a change of the look is seen at once; 144px = the player under it */
 html[data-phone] .stark:has(.look-panel) .reader-cell { margin-bottom: calc(58dvh - 144px); }
 html[data-phone] .look-pane { overscroll-behavior: contain; }
+/* a mark being changed: the PC's bar, from below and as wide as the screen */
+html[data-phone] .stark .mk-bar { inset: auto 0 0; z-index: 61; width: auto; padding: 8px 16px 16px; border: 0; border-top: 1px solid var(--color-border); border-radius: 16px 16px 0 0; font-size: 15px; }
+html[data-phone] .mk-dots { align-items: center; margin-inline: -12px; }
+html[data-phone] .mk-dot { width: 48px; height: 48px; border-radius: 12px; }
+html[data-phone] .mk-dot > i { width: 20px; height: 20px; }
+html[data-phone] .mk-shut { margin-left: auto; }
+html[data-phone] .mk-say { margin: 0 0 8px; }
+html[data-phone] .mk-bar textarea.input { min-height: 80px; font-size: 16px; line-height: 22px; }
+html[data-phone] .mk-acts .btn { padding-inline: 12px; font-size: 14px; }
+html[data-phone] .mk-acts { padding-top: 12px; }
+html[data-phone] .mk-links li { grid-template-columns: minmax(0, 1fr); }
+/* there is no pointer to show a highlight's pencil: the word is held for its menu */
+html[data-phone] .mk-pen { display: none; }
+html[data-phone] .stark .mk-row { grid-template-columns: minmax(0, 1fr) 48px; }
 html[data-phone] .look-panel .tab { min-height: 48px; }
 html[data-phone] .look-layouts { gap: 6px; }
 html[data-phone] .look-layout { padding-inline: 2px; font-size: 12px; line-height: 16px; }
