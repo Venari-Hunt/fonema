@@ -34,6 +34,10 @@ export type Book = {
   edited?: ('title' | 'author' | 'cover')[];
   /** the collection it is kept in, by name (library/domain/collections.ts) */
   collection?: string;
+  /** its tags, without the "#" (library/domain/order.ts) */
+  tags?: string[];
+  /** true: read to its end once, or marked so by hand; false: "not finished" said at its end (src-tauri/src/library.rs) */
+  finished?: boolean;
   /** the title of the other edition read beside it (reader/components/EditionPanel.tsx) */
   edition?: string;
   /** cover image file name in the book's folder, empty when the book text had none */
@@ -99,6 +103,7 @@ export type BookPatch = Partial<{
   mark: Mark; unmark: string; opened: boolean; retry: boolean;
   /** '' takes it out of its collection */
   collection: string;
+  tags: string[]; finished: boolean;
 }>;
 
 export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';
