@@ -1,0 +1,129 @@
+<!doctype html>
+<!-- Many files at once: what Fonema made of them, before anything is added. Mock (Board), built by `node proto/build.mjs many` into
+     mock-many.html, on the app's own CSS and the Add window's real parts. Books are public domain, their numbers made up.
+     URL: ?state=mixed|parts|looking|none  &open=<row id>  &join=1 -->
+<html lang="en" data-iconset="solid" data-density="comfortable" data-accent="yellow" data-page="black" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema many files at once (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+/* everything from here to "mock only" goes to the app (styles/app.css) */
+.many { margin: 0; padding: 0; border-top: 1px solid var(--color-rule); list-style: none; }
+.many > li { border-bottom: 1px solid var(--color-rule); }
+.mb { display: grid; grid-template-columns: 24px 40px minmax(0, 1fr) 32px; align-items: center; column-gap: 12px; min-height: 64px; }
+.mb > .check { min-height: 32px; }
+.mb .cover { width: 40px; height: 40px; }
+.mb.off .cover { opacity: 0.5; }
+.mb.off .list-title { color: var(--color-text-muted); }
+.mb .btn-icon[aria-expanded="true"] .icon { rotate: 180deg; }
+/* what stands under a book: a question, or its files. In line with the title */
+.mb-in { padding: 0 0 16px 88px; }
+.mb-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px 88px; padding: 12px; border: 1px solid var(--color-warning); border-radius: 8px; font-size: 13px; line-height: 20px; }
+.mb-ask p { flex: 1 1 100%; margin: 0; }
+.mb-ask p .icon { width: 16px; height: 16px; margin-right: 8px; color: var(--color-warning); vertical-align: -3px; }
+.mb-files { max-height: 160px; margin: 0 0 12px; padding: 0; overflow: auto; list-style: none; font-size: 13px; line-height: 20px; color: var(--color-text-muted); }
+.mb-files li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 28px; }
+.mb-files .icon { width: 16px; height: 16px; }
+.mb-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-files b { font: 12px/20px var(--font-mono); font-variant-numeric: tabular-nums; }
+.mb-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.many-left { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.many-left summary { min-height: 32px; line-height: 32px; cursor: pointer; }
+.many-left ul { margin: 0; padding: 0 0 0 16px; list-style: none; }
+.many-bar { height: 4px; border-radius: 2px; background: var(--color-rule); overflow: hidden; }
+.many-bar i { display: block; height: 100%; background: var(--color-accent); }
+/* mock only */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; } body > svg { position: absolute; width: 0; height: 0; }
+.my-mock { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); white-space: nowrap; position: fixed; z-index: 90; top: 0; left: 50%; height: 48px; translate: -50% 0; }
+.my-mock select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; height: 24px; }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div class="app stark s-lib-app" style="--book: var(--color-violet)">
+  <div class="title-bar"><div class="title-bar-start"><svg class="icon title-bar-icon" aria-hidden="true"><use href="#i-file-text"></use></svg><span class="title-bar-name">Fonema</span></div>
+<span></span><div class="title-bar-end"></div></div>
+  <header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span></header>
+</div>
+<div class="overlay"><div class="scrim"></div><div class="dlg" role="dialog" aria-modal="true" aria-label="Add books"></div></div>
+<div class="my-mock">MOCK <label>dropped <select name="state"><option value="mixed">a folder of all kinds<option value="parts">one book in 40 files<option value="looking">still looking<option value="none">nothing it can read</select></label></div>
+<div id="over"></div>
+<script>
+const q = new URLSearchParams(location.search), $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const ic = (n, c = '') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const span = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+const isText = (f) => f[1] === 0;
+const parts = (n, name) => Array.from({ length: n }, (_, i) => [`${String(i + 1).padStart(2, '0')} - ${name}.mp3`, 9 + ((i * 7) % 11)]);
+// a file: its name, its minutes (0 = a book file)
+const START = {
+  mixed: { files: 25, books: [
+    { id: 1, title: 'Dom Casmurro', author: 'Machado de Assis', tone: 'violet', files: [['Dom Casmurro.m4b', 521], ['dom_casmurro.epub', 0]] },
+    { id: 2, title: 'The Time Machine', author: 'H. G. Wells', tone: 'info', files: parts(16, 'The Time Machine') },
+    { id: 3, title: 'timemachine_wells', author: '', tone: 'warning', files: [['timemachine_wells.epub', 0]], maybe: 2 },
+    { id: 4, title: 'Frankenstein', author: 'Mary Shelley', tone: 'positive', files: [['Frankenstein.azw3', 0]] },
+    { id: 5, title: 'A Study in Scarlet', author: 'Arthur Conan Doyle', tone: 'negative', files: [['study in scarlet.mp3', 289]] },
+    { id: 6, title: 'Pride and Prejudice', author: 'Jane Austen', tone: 'info', files: [['Pride and Prejudice.mp3', 695], ['Pride and Prejudice.epub', 0]], here: true, off: true },
+  ], left: [['cover.jpg', 'a picture'], ['Old book.azw3', 'copy-protected (DRM): only the shop’s own app can open it']] },
+  parts: { files: 41, books: [{ id: 1, title: 'The Voyage of the Beagle', author: 'Charles Darwin', tone: 'positive', files: [...parts(40, 'Voyage of the Beagle'), ['Voyage of the Beagle.epub', 0]] }], left: [] },
+  none: { files: 3, books: [], left: [['notes.xlsx', 'not a kind Fonema opens'], ['cover.jpg', 'a picture'], ['Old book.azw3', 'copy-protected (DRM): only the shop’s own app can open it']] },
+};
+START.looking = { files: 25, books: [], left: [] };
+let state = q.get('state') ?? 'mixed', d = structuredClone(START[state]), open = +q.get('open') || 0, next = 100;
+const mins = (b) => b.files.reduce((s, f) => s + f[1], 0);
+const audio = (b) => b.files.filter((f) => !isText(f)), text = (b) => b.files.find(isText);
+const kind = (f) => f[0].split('.').pop().toUpperCase();
+/** what the book is made of, in words */
+const made = (b) => [b.author, mins(b) ? span(mins(b)) : '', audio(b).length > 1 ? `${audio(b).length} files in order` : '', mins(b) ? (text(b) ? `with its ${kind(text(b))}` : 'audio only') : `${kind(b.files[0])}, to read without audio`].filter(Boolean).join(' · ');
+const initials = (t) => t.replace(/^(the|an?) /i, '').split(/[\s_]+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+function row(b) {
+  const mate = b.maybe && d.books.find((x) => x.id === b.maybe), shut = open !== b.id;
+  return `<li><div class="mb${b.off ? ' off' : ''}"><label class="check"><input type="checkbox" class="mb-on" data-id="${b.id}" ${b.off ? '' : 'checked'} aria-label="Add ${esc(b.title)}"></label>
+    <span class="cover" style="--tone: var(--color-${b.tone})">${esc(initials(b.title))}</span>
+    <span class="fd-main"><span class="list-title">${esc(b.title)}</span><span class="list-sub">${b.here ? 'Already in your library · ' : ''}${esc(made(b))}</span></span>
+    <button class="btn btn-ghost btn-sm btn-icon" data-open="${b.id}" aria-expanded="${!shut}" aria-label="Files of ${esc(b.title)}">${ic('chevron-down')}</button></div>
+    ${mate ? `<div class="mb-ask" role="group"><p>${ic('circle-help')}Is this the text of <b>${esc(mate.title)}</b>? The names are close, but not the same.</p><button class="btn btn-sm" data-yes="${b.id}">${ic('link', 'icon-sm')} Yes, one book</button><button class="btn btn-sm btn-ghost" data-no="${b.id}">No, two books</button></div>` : ''}
+    ${shut ? '' : `<div class="mb-in"><ul class="mb-files thin-scroll">${b.files.map((f) => `<li>${ic(isText(f) ? 'file-text' : 'volume-2')}<span title="${esc(f[0])}">${esc(f[0])}</span><b>${isText(f) ? '' : span(f[1])}</b></li>`).join('')}</ul>
+      <div class="mb-do">${b.files.length > 1 ? `<button class="btn btn-sm" data-split="${b.id}">${ic('x', 'icon-sm')} Make each file a book</button>` : ''}${d.books.length > 1 ? `<button class="btn btn-sm" data-join="${b.id}" aria-haspopup="menu">${ic('link', 'icon-sm')} Join with another book…</button>` : ''}</div></div>`}</li>`;
+}
+function draw() {
+  const on = d.books.filter((b) => !b.off), all = on.reduce((s, b) => s + mins(b), 0);
+  const looking = state === 'looking', none = !looking && !d.books.length;
+  const say = looking ? '' : all ? `${span(all)} of audio, ready in about ${Math.max(1, Math.round(all / 289))} min` : '';
+  const left = d.left.length ? `<details class="many-left" ${none ? 'open' : ''}><summary>${plural(d.left.length, 'file')} left out</summary><ul>${d.left.map(([f, why]) => `<li><b>${esc(f)}</b>: ${esc(why)}</li>`).join('')}</ul></details>` : '';
+  $('.dlg').innerHTML = `<div class="dialog-head"><h2>${d.books.length === 1 ? 'Add book' : 'Add books'}</h2><button class="btn btn-ghost btn-sm btn-icon" aria-label="Close">${ic('x')}</button></div>
+    <div class="dlg-body thin-scroll">${looking ? `<div class="field"><p style="margin:0" role="status">Looking into 25 files… <span class="muted">14 done</span></p><div class="many-bar" aria-hidden="true"><i style="width:58%"></i></div></div>`
+    : none ? `<p style="margin:0">Fonema can’t open any of these ${d.files} files. It takes audio (MP3, M4B, FLAC…) and books (EPUB, PDF, MOBI, DOCX…).</p>${left}`
+    : `<p class="muted" style="margin:0">${d.books.length === 1 ? `Fonema put ${d.files} files together as one book.` : `Fonema sorted ${d.files} files into these books. Untick what you don’t want.`}</p><ul class="many">${d.books.map(row).join('')}</ul>${left}
+      <div class="two"><div class="field"><label for="lang">Language</label><span class="select-wrap"><select id="lang" class="input"><option>Find it</option><option>English</option><option>Portuguese</option></select>${ic('chevron-down')}</span></div>
+      <div class="field"><label>Voices</label><div class="segmented" role="group"><button aria-pressed="true">${ic('user', 'icon-sm')} Find speakers</button><button aria-pressed="false">One narrator</button></div></div></div>`}</div>
+    <div class="dialog-foot">${say ? `<span class="foot-say" role="status">${say}</span>` : ''}<button class="btn">Cancel</button>${none ? `<button class="btn btn-primary">${ic('upload')} Pick other files</button>` : looking ? '' : `<button class="btn btn-primary" ${on.length ? '' : 'disabled'}>${ic('plus')} Add ${plural(on.length, 'book')}</button>`}</div>`;
+  $('[name=state]').value = state;
+  $('[name=state]').onchange = (e) => { state = e.target.value; d = structuredClone(START[state]); open = 0; draw(); };
+  const get = (e, k) => d.books.find((b) => b.id === +e.currentTarget.dataset[k]);
+  const on1 = (sel, f) => $$(sel).forEach((e) => { e.onclick = f; });
+  on1('.mb-on', (e) => { const b = get(e, 'id'); b.off = !b.off; draw(); $(`.mb-on[data-id="${b.id}"]`).focus(); });
+  on1('[data-open]', (e) => { const id = +e.currentTarget.dataset.open; open = open === id ? 0 : id; draw(); $(`[data-open="${id}"]`).focus(); });
+  on1('[data-yes]', (e) => { const b = get(e, 'yes'); join(d.books.find((x) => x.id === b.maybe), b); });
+  on1('[data-no]', (e) => { get(e, 'no').maybe = 0; draw(); });
+  on1('[data-split]', (e) => { const b = get(e, 'split'), at = d.books.indexOf(b); d.books.splice(at, 1, ...b.files.map((f) => ({ id: next++, title: f[0].replace(/\.\w+$/, ''), author: b.author, tone: b.tone, files: [f] }))); open = 0; draw(); });
+  on1('[data-join]', (e) => { const b = get(e, 'join'), r = e.currentTarget.getBoundingClientRect(); menu(b, r.left, r.bottom + 4); });
+}
+function join(a, b) { a.files = [...a.files, ...b.files].sort((x, y) => isText(x) - isText(y)); d.books = d.books.filter((x) => x !== b); d.books.forEach((x) => { if (x.maybe === b.id) x.maybe = 0; }); open = a.id; draw(); }
+function menu(b, x, y) {
+  const rest = d.books.filter((o) => o !== b);
+  $('#over').innerHTML = `<div class="menu floating" role="menu" style="z-index:80">${rest.map((o) => `<button class="menu-item" role="menuitem" data-with="${o.id}">${ic(mins(o) ? 'volume-2' : 'file-text', 'icon-sm')}<span class="menu-label">${esc(o.title)}</span></button>`).join('')}</div>`;
+  const m = $('.menu'); m.style.left = `${x}px`; m.style.top = `${Math.min(y, innerHeight - m.offsetHeight - 8)}px`;
+  $$('[data-with]').forEach((e) => { e.onclick = () => { $('#over').innerHTML = ''; join(d.books.find((o) => o.id === +e.dataset.with), b); }; });
+  $('.menu-item').focus();
+}
+document.addEventListener('pointerdown', (e) => { if ($('.menu') && !e.target.closest('.menu')) $('#over').innerHTML = ''; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#over').innerHTML = ''; });
+draw();
+if (q.get('join')) $('[data-join]').click();
+</script>
+</body>
+</html>
