@@ -436,7 +436,7 @@ export const pt: Text = {
   phone: {
     files: 'Deixe o Fonema ver seus livros', filesSub: 'Seus livros ficam em uma pasta que o PC e o celular dividem, e o Android mantém essa pasta fechada até você abri-la para um app.',
     filesHow: 'A próxima tela é do próprio Android. Ligue “Permitir acesso para gerenciar todos os arquivos” e volte para cá.', allow: 'Abrir a permissão',
-    find: 'Buscar um livro', more: 'Mais', noEpub: 'Este livro não tem EPUB, então aparece em Parágrafos. Adicione um pelo PC.', noMarks: 'Os destaques, notas e marcadores que você faz no PC aparecem aqui.',
+    find: 'Buscar um livro', more: 'Mais', noEpub: 'Este livro não tem EPUB, então aparece em Parágrafos. Adicione um pelo PC.', noMarks: 'Segure uma palavra no texto para destacar a frase ou marcar a linha dela. O que você marca no PC também aparece aqui, e o contrário também.',
     none: 'Os livros vêm do Fonema no seu PC, por uma pasta que os dois mantêm igual.',
     steps: ['O Syncthing mantém a pasta igual nos dois. Ele precisa estar no PC e neste celular; se você já tem, vá para o passo 2.', 'No Syncthing deste celular, adicione uma pasta: escolha “Fonema” no armazenamento principal e compartilhe com o seu PC.', 'No PC, aceite e escolha sua pasta de livros (Configurações › Sincronização mostra onde fica). Seus livros aparecem aqui conforme chegam.'], getSync: 'Ainda não tenho o Syncthing',
     set: {

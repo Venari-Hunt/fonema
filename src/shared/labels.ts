@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { T } from '../text';
 import { api } from './api';
+import { isPhone } from './phone';
 
 /** A label the reader made for marks: their own meaning on a color. color = one of the app's tones, or a picked #hex. */
 export type Label = { id: string; name: string; color: string };
@@ -36,7 +37,14 @@ let labels: Labels = START;
 const subs = new Set<() => void>();
 const tell = () => subs.forEach((f) => f());
 
-export function initLabels(saved: unknown) { labels = cleanLabels(saved); tell(); }
+/** The labels are the PC's (docs/phone.md); which one was used last is each device's own. */
+const LAST = 'fonema-label';
+export function initLabels(saved: unknown) {
+  labels = cleanLabels(saved);
+  const last = isPhone && localStorage.getItem(LAST);
+  if (last && labels.list.some((l) => l.id === last)) labels = { ...labels, last };
+  tell();
+}
 // typing a name or dragging in the color picker changes a label many times a second: saved once it rests
 let wait: ReturnType<typeof setTimeout> | undefined;
 export function setLabels(next: Labels) {
@@ -67,6 +75,12 @@ export function removeLabel(id: string): () => void {
 }
 /** Labels from a settings file: the file's win, and labels only this PC has stay, since marks here may wear them. */
 export const joinLabels = (mine: Labels, file: Labels): Labels => ({ list: [...file.list, ...mine.list.filter((l) => !file.list.some((x) => x.id === l.id))], last: file.last || mine.last });
-export const setLast = (id: string) => { if (id !== labels.last) setLabels({ ...labels, last: id }); };
+export const setLast = (id: string) => {
+  if (id === labels.last) return;
+  if (!isPhone) { setLabels({ ...labels, last: id }); return; }
+  localStorage.setItem(LAST, id);
+  labels = { ...labels, last: id };
+  tell();
+};
 export const getLabels = () => labels;
 export const useLabels = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => labels);
