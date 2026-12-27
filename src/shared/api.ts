@@ -148,6 +148,8 @@ export const api = {
   /** what a dictionary says of each of these words (in lowercase) that it has */
   lookUp: (lang: DictLang, words: string[]) => invoke<[string, Entry[]][]>('look_up', { lang, words }),
   books: () => invoke<Book[]>('list_books'),
+  /** false when the books folder can't be reached: an empty list then doesn't mean there are no books */
+  booksFolderThere: () => invoke<boolean>('books_folder_there'),
   book: (id: string) => invoke<Book>('get_book', { id }),
   words: (id: string, from: number) => invoke<RawWord[]>('get_words', { id, from }),
   /** before an update: stop the transcriber at a piece boundary (true when it stopped in time); false lets it go on */

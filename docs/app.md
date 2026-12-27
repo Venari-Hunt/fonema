@@ -31,6 +31,8 @@ Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder 
 - `edition.json`, `edition.pairs.json`: another edition to read beside the book, if added ([editions.md](editions.md)).
 - `page\`: an EPUB's own look (`epub.rs`), for the Book page layout: `doc.json` (every page's elements, classes and style sheets, cleaned; words marked in the text) and the pictures and fonts it uses. Made again by each match, and at the next start when `epub::LOOK_V` changes. Fonts the publisher scrambled (IDPF or Adobe way) are saved unscrambled (`scrambled.rs`).
 
+When the folder can't be reached (its drive is unplugged), the list is empty too: `books_folder_there` tells the two apart, and the library says so and looks again every 3 s (`FolderLost`).
+
 Removing a book puts an empty file named after it in `.removed\` (in the books folder), which hides the book at once; its folder then goes to the Recycle Bin and the mark goes away. Nothing in the book's folder changes, so a restored folder is a normal book again at the next start.
 
 Title, author and cover can be changed by hand (`details.rs`, `library/EditDialog.tsx`). `edited` in `book.json` names what was, and a book text matched later leaves it. An own picture is `cover-own-<time>.<ext>`, made smaller when it is over 500 KB; the book's own `cover.<ext>` stays beside it to go back to.

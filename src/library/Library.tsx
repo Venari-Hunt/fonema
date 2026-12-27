@@ -129,7 +129,7 @@ function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; no
   );
 }
 
-export function Library(p: { books: Book[]; /** audio on its way into a book without any, by that book */ coming: Map<string, Book>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
+export function Library(p: { books: Book[]; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book without any, by that book */ coming: Map<string, Book>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, coming, now } = p;
   /** also what the engine works on that is no book yet */
   const all = useMemo(() => [...books, ...coming.values()], [books, coming]);
@@ -256,7 +256,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
             </div>
           )}
           {hero && !isPhone && <SetupNote />}
-          {hero ? <Hero b={hero} audio={coming.get(hero.id)} now={now} books={all} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : (
+          {hero ? <Hero b={hero} audio={coming.get(hero.id)} now={now} books={all} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : p.lost ? <FolderLost dir={p.booksDir} onLook={p.lost} onSettings={p.onSettings} /> : (
             <div className="empty-lib">
               <span className="s-k">{T.library.empty}</span>
               <h2>{T.library.none}</h2>
@@ -265,7 +265,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
             </div>
           )}
           {/* empty library: its one action comes first, setup under it (at 1440×900 the note pushed the button under the player) */}
-          {!hero && !isPhone && <SetupNote />}
+          {!hero && !isPhone && !p.lost && <SetupNote />}
         </div>
         <aside className="s-books">
           {isPhone && books.length > 0 && finder}
@@ -347,6 +347,24 @@ function PhoneEmpty() {
       <ol className="ph-steps">{T.phone.steps.map((x) => <li key={x}>{x}</li>)}</ol>
       <button className="btn" onClick={() => phone.browse('https://syncthing.net/downloads/').catch((e) => setErr(plain(e).text))}><Icon n="external-link" c="icon-sm" /> {T.phone.getSync}</button>
       {err && <p className="set-err" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/** The folder with the books can't be reached, which is not the same as having none. */
+function FolderLost(p: { dir: string; onLook: () => Promise<boolean>; onSettings: () => void }) {
+  const [still, setStill] = useState(false);
+  const look = () => { setStill(false); p.onLook().then((there) => setStill(!there), () => setStill(true)); };
+  return (
+    <div className="empty-lib">
+      <span className="s-k">{T.library.lostK}</span>
+      <h2>{T.library.lost}</h2>
+      <p className="muted">{T.library.lostSub[0]}<span className="path">{p.dir}</span>{T.library.lostSub[1]}</p>
+      <div className="row">
+        <button className="btn btn-primary" onClick={look}><Icon n="refresh-cw" c="icon-sm" /> {T.library.lostLook}</button>
+        <button className="btn" onClick={p.onSettings}><Icon n="folder" c="icon-sm" /> {T.library.lostPick}</button>
+      </div>
+      <p className="muted" role="status">{still ? T.library.lostStill : ''}</p>
     </div>
   );
 }

@@ -77,6 +77,22 @@ function Screens() {
     return () => { listening.forEach((l) => l.then((x) => x.unregister()).catch(() => {})); };
   }, []);
 
+  // no books on the PC: maybe their folder can't be reached (a drive unplugged). Looks again by itself until it is back.
+  const [lost, setLost] = useState(false);
+  const bare = !isPhone && booksIn && !books.length;
+  const lookForFolder = useCallback(async () => {
+    const there = await api.booksFolderThere();
+    if (there) setBooks(await api.books());
+    setLost(!there);
+    return there;
+  }, []);
+  useEffect(() => {
+    if (!bare) { setLost(false); return; }
+    lookForFolder().catch(() => {});
+    const look = setInterval(() => { if (!document.hidden) lookForFolder().catch(() => {}); }, 3000);
+    return () => clearInterval(look);
+  }, [bare, settings?.booksDir, lookForFolder]);
+
   // the first books on their way from the PC show up by themselves
   const none = isPhone && !!files && !books.length;
   useEffect(() => {
@@ -210,7 +226,7 @@ function Screens() {
   }
   return (
     <>
-      <Library books={books} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
+      <Library books={books} lost={lost ? lookForFolder : undefined} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
       {toasts}
       {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} into={adding.into} files={adding.files} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>

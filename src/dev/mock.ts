@@ -38,6 +38,8 @@ let settings: Settings = {
   look: JSON.parse(localStorage.getItem('fonema-mock-look') || '{}'),
 } as Settings;
 
+let looks = 0;
+const lost = () => q.has('lost') && !(q.get('lost') === 'back' && looks > 2);
 const words = new Map<string, unknown[]>();
 /** a book whose files are another's by now (mockJoined) */
 const taken = new Map<string, string>();
@@ -149,7 +151,9 @@ mockIPC(async (cmd, args) => {
     case 'save_text': exported = a.text as string; return null;
     case 'import_settings': return q.has('badfile') ? '{"hello":1}' : exported;
     case 'delete_all_data': books.length = 0; settings = { ...settings, look: {} }; localStorage.removeItem('fonema-mock-look'); return settings;
-    case 'list_books': return books;
+    // ?lost: the books folder can't be reached; ?lost=back: it comes back after a few looks
+    case 'list_books': return lost() ? [] : books;
+    case 'books_folder_there': looks++; return !lost();
     case 'get_book': return book(a.id as string);
     case 'probe_link': case 'probe_file': {
       const w = window as unknown as { mockProbes?: number };
