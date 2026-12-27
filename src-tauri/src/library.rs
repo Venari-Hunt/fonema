@@ -81,6 +81,13 @@ pub struct Book {
     /// The collection it is kept in, by name; empty = none. A collection is nothing but its books' names for it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub collection: String,
+    /// Its tags, as typed, without the "#".
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// Some(true): read to its end once, or marked so by hand. Some(false): its place is at the end, and the owner said it
+    /// isn't finished. None: neither (`settle_finished`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished: Option<bool>,
     /// The title of the other edition read beside it (editions.rs); empty = none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub edition: String,
@@ -98,6 +105,37 @@ pub struct Book {
     pub compressed: bool,
     /// Bytes the smaller audio saved (shown in Settings › Storage).
     pub audio_saved: u64,
+}
+
+/// How close to the end is the end: credits and a shop's notice come after the last words.
+const LAST: f64 = 120.0;
+
+impl Book {
+    fn at_end(&self) -> bool {
+        self.duration > 0.0 && self.duration - self.position <= LAST.min(self.duration * 0.05)
+    }
+
+    /// A book is finished by itself when its place gets to the end, on any device, and stays so when it is started again.
+    /// "Not finished" said there holds until the place leaves the end.
+    pub fn settle_finished(&mut self) {
+        match (self.finished, self.at_end()) {
+            (None, true) => self.finished = Some(true),
+            (Some(false), false) => self.finished = None,
+            _ => {}
+        }
+    }
+}
+
+/// Tags as they are saved: no "#", no doubles whatever their capitals.
+pub fn tidy_tags(tags: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for t in tags {
+        let t: String = t.trim().trim_start_matches('#').split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
+        if !t.is_empty() && !out.iter().any(|o| o.to_lowercase() == t.to_lowercase()) {
+            out.push(t);
+        }
+    }
+    out
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -147,6 +185,8 @@ impl Default for Book {
             speed: 0.0,
             edited: vec![],
             collection: String::new(),
+            tags: vec![],
+            finished: None,
             edition: String::new(),
             cover: String::new(),
             compressed: false,
@@ -460,5 +500,38 @@ mod tests {
         let b: Book = serde_json::from_str(r#"{"id":"x","title":"T"}"#).unwrap();
         assert_eq!(b.status, "downloading");
         assert!(b.find_speakers);
+    }
+
+    #[test]
+    fn finished_by_itself_and_by_hand() {
+        let mut b = Book { duration: 36000.0, position: 35000.0, ..Default::default() };
+        b.settle_finished();
+        assert_eq!(b.finished, None);
+        b.position = 35900.0;
+        b.settle_finished();
+        assert_eq!(b.finished, Some(true));
+        // started again: read once is read
+        b.position = 10.0;
+        b.settle_finished();
+        assert_eq!(b.finished, Some(true));
+        // "Not finished" at the end holds there, and the next time through counts again
+        (b.position, b.finished) = (35990.0, Some(false));
+        b.settle_finished();
+        assert_eq!(b.finished, Some(false));
+        b.position = 10.0;
+        b.settle_finished();
+        assert_eq!(b.finished, None);
+        // a short one is not at its end from the start, and one with no length yet never is
+        let mut short = Book { duration: 90.0, position: 0.0, ..Default::default() };
+        short.settle_finished();
+        let mut none = Book::default();
+        none.settle_finished();
+        assert_eq!((short.finished, none.finished), (None, None));
+    }
+
+    #[test]
+    fn tags_are_tidied() {
+        let t = |v: &[&str]| tidy_tags(v.iter().map(|x| x.to_string()).collect());
+        assert_eq!(t(&["  #to  sleep ", "Classics", "classics", "#", ""]), ["to sleep", "Classics"]);
     }
 }

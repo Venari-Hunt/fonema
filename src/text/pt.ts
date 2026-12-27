@@ -354,6 +354,13 @@ export const pt: Text = {
     menu: 'Editar título, autor e capa…', h: 'Editar detalhes', title: 'Título', author: 'Autor', pick: 'Escolher uma imagem', pictures: 'Imagens',
     back: 'Usar a do livro', backSub: 'A capa do próprio livro volta quando você salvar.', badPicture: 'Não dá para usar esta imagem. Escolha um JPG, PNG ou WebP.',
   },
+  order: {
+    menu: 'Ordem e etiquetas', order: 'Ordem', sorts: { opened: 'Último aberto', added: 'Mais novos', title: 'Título', author: 'Autor' },
+    shown: 'Livros mostrados', shows: { all: 'Todos', reading: 'Lendo', finished: 'Terminados' }, only: (what) => `Só ${what}`, showAll: 'Mostrar todos',
+    done: 'Terminado', markDone: 'Marcar como terminado', notDone: 'Não terminado', none: 'Nenhum livro aqui.',
+    noneDone: 'Nenhum livro terminado ainda. Um livro chega aqui sozinho no fim dele, ou pelo botão direito › Marcar como terminado.', noneDonePhone: 'Nenhum livro terminado ainda. Um livro chega aqui sozinho no fim dele.',
+    tags: 'Etiquetas', edit: 'Etiquetas…', fresh: 'Nova etiqueta, ou várias com vírgulas',
+  },
   collections: {
     h: 'Coleções', put: 'Pôr numa coleção…', move: 'Mudar para outra coleção…', out: (c) => `Tirar de ${c}`, rename: 'Renomear coleção', renameIt: 'Renomear…', ungroup: 'Desagrupar os livros',
     fresh: 'Nova coleção', name: 'Nome da coleção', example: 'Uma série, um autor, um assunto', more: (c) => `Mais opções de ${c}`, rest: 'Outros livros', mates: (c) => `Mais em ${c}`,

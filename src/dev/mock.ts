@@ -13,16 +13,18 @@
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
  * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC, ?new a newer version),
  * ?text=<error> is what a book file on its own answers, instead of a book to read,
+ * ?shelf is a made-up library of 12 books (=4 the first four) instead of the real one,
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { Book, Mark, Settings, Show } from '../shared/api';
+import { shelf } from './shelf';
 
 const q = new URLSearchParams(location.search);
 if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
 
-const books: Book[] = q.has('empty') ? [] : await fetch('/mock-books/_list').then((r) => r.json());
+const books: Book[] = q.has('empty') ? [] : q.has('shelf') ? shelf(+q.get('shelf')! || undefined) : await fetch('/mock-books/_list').then((r) => r.json());
 // a book.json not saved since 2026-12-23 still has bookmarks instead of marks (src-tauri/src/marks.rs turns them)
 for (const b of books as (Book & { bookmarks?: { t: number; text: string }[] })[]) b.marks ??= (b.bookmarks ?? []).map((m, i) => ({ id: `b${i}`, kind: 'bookmark', t0: m.t, t1: m.t, label: '', note: '', text: m.text, made: 0 }));
 const fail = q.get('fail');

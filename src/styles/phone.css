@@ -46,6 +46,7 @@ html[data-phone] .s-list { flex: none; overflow: visible; }
 html[data-phone] .s-bk { align-items: center; min-height: 72px; padding: 12px 0; }
 html[data-phone] .s-bk b { font-size: 16px; line-height: 22px; }
 html[data-phone] .s-bk :is(small, .m) { font-size: 13px; }
+html[data-phone] .stark .s-sort { min-height: 48px; }
 html[data-phone] .stark .empty-lib { margin: 24px 0 0; }
 html[data-phone] .stark .empty-lib h2 { font-size: 40px; line-height: 44px; }
 .ph-steps { display: grid; gap: 12px; margin: 8px 0 16px; padding-left: 24px; max-width: 48ch; line-height: 1.5; }

@@ -220,7 +220,7 @@ const runs = {
   },
   failedReader: async (page) => {
     const p = await page('failed book in the reader', `?fresh&fail=${DISK}`);
-    await p.run(`document.querySelectorAll('.s-bk')[0].click()`);
+    await p.run(`document.querySelector('.s-bk:has(.bad)').click()`);
     await sleep(1200);
     await p.shot('reader-failed');
     p.ok('Try again is there', await p.run(`document.querySelectorAll('.retry').length > 0`));

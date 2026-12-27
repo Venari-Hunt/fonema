@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-27
 
+- Library in order: sort your books by last opened, newest, title or author, and show all of them, the ones you are reading or the ones you finished. A book is finished by itself when you get to its end, on the PC or the phone; right-click › Mark as finished does it by hand. The tools show up once you have six books.
+- Tags: right-click a book › Tags. Pick one in the menu over the list to see only its books, or type it in Find.
 - More kinds of book files: MOBI, AZW3, Word (DOCX), RTF, FB2 and HTML open like an EPUB, with their pictures, footnotes, chapters and cover, to read or to go with the audio. A copy-protected Kindle book, a KFX and a Word file with a password say so.
 - Add audio to a book you read without it: right-click it in the library and pick Add audio…, from a link or a file. Read on meanwhile: once the whole audio is transcribed it joins the book, and your place, highlights, notes, drawings and links stay on their words. Audio of another book, or of less than 60% of this one, changes nothing; you can keep it as a book of its own.
 

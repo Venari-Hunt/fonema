@@ -356,6 +356,13 @@ export const en = {
     menu: 'Edit title, author and cover…', h: 'Edit details', title: 'Title', author: 'Author', pick: 'Choose a picture', pictures: 'Pictures',
     back: 'Use the book’s own', backSub: 'The book’s own cover comes back when you save.', badPicture: 'This picture can’t be used. Pick a JPG, PNG or WebP.',
   },
+  order: {
+    menu: 'Order and tags', order: 'Order', sorts: { opened: 'Last opened', added: 'Newest', title: 'Title', author: 'Author' },
+    shown: 'Books shown', shows: { all: 'All', reading: 'Reading', finished: 'Finished' }, only: (what: string) => `Only ${what}`, showAll: 'Show all',
+    done: 'Finished', markDone: 'Mark as finished', notDone: 'Not finished', none: 'No books here.',
+    noneDone: 'No finished books yet. A book gets here by itself at its end, or by right-click › Mark as finished.', noneDonePhone: 'No finished books yet. A book gets here by itself at its end.',
+    tags: 'Tags', edit: 'Tags…', fresh: 'New tag, or several with commas',
+  },
   collections: {
     h: 'Collections', put: 'Put in a collection…', move: 'Move to another collection…', out: (c: string) => `Take out of ${c}`, rename: 'Rename collection', renameIt: 'Rename…', ungroup: 'Ungroup its books',
     fresh: 'New collection', name: 'Name of the collection', example: 'A series, an author, a subject', more: (c: string) => `More for ${c}`, rest: 'Other books', mates: (c: string) => `More in ${c}`,
