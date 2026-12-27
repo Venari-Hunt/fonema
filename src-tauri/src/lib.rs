@@ -20,6 +20,7 @@ mod library;
 mod links;
 mod log;
 mod many;
+mod mark_files;
 mod marks;
 mod notes;
 mod parts;
@@ -505,15 +506,24 @@ impl BookPatch {
         self.text_clock.is_some_and(|t| t != b.text_only)
     }
 
-    /// Only where the reader is and how fast, which every device may say.
-    fn only_place(&self) -> bool {
+    /// Puts the patch's mark in the book, or takes one out, and says which it was.
+    fn change_marks(&self, b: &mut Book) -> Result<String, String> {
+        if let Some(id) = &self.unmark {
+            mark_files::remove(b, id);
+            return Ok(id.clone());
+        }
+        let m = self.mark.clone().filter(|_| !self.stale(b)).ok_or("This mark couldn't be saved.")?;
+        let id = m.id.clone();
+        mark_files::put(b, m).map(|_| id)
+    }
+
+    /// Only what every device may say, each in files of its own: where the reader is, how fast, and the marks.
+    fn for_any_device(&self) -> bool {
         self.voices.is_none()
             && self.show_names.is_none()
             && self.layout.is_none()
             && self.first_opened.is_none()
             && self.start_at.is_none()
-            && self.mark.is_none()
-            && self.unmark.is_none()
             && self.collection.is_none()
             && self.tags.is_none()
             && self.finished.is_none()
@@ -528,7 +538,7 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         let _g = s.book_lock.lock().unwrap();
         let books = s.books_dir();
         let dir = library::book_dir(&books, &id);
-        if place::PHONE && !patch.only_place() {
+        if place::PHONE && !patch.for_any_device() {
             return Err("This can be changed on the PC only.".into());
         }
         if dir.join("book.json").exists() {
@@ -537,7 +547,11 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
             place::note(&dir, b.text_only, position, read_at, patch.rate, opened)?;
         }
         if place::PHONE {
-            let b = library::load_book(&books, &id)?;
+            let mut b = library::load_book(&books, &id)?;
+            if patch.mark.is_some() || patch.unmark.is_some() {
+                let of = patch.change_marks(&mut b)?;
+                mark_files::note(&books, &b, &of)?;
+            }
             let _ = tauri::Emitter::emit(&app, "book", b.clone());
             return Ok(b);
         }
@@ -545,6 +559,9 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
     let mut unsaved = Ok(());
     let b = jobs::update_book(&app, &s, &id, |b| {
         let stale = patch.stale(b);
+        if patch.mark.is_some() || patch.unmark.is_some() {
+            unsaved = patch.change_marks(b).map(|_| ());
+        }
         // names and colors only: merges and times are the app’s, and a stale page must not undo a join made meanwhile
         if let Some(v) = patch.voices {
             for (cur, new) in b.voices.iter_mut().zip(v) {
@@ -569,12 +586,6 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if let Some(v) = patch.read_at.filter(|_| !stale) {
             b.read_at = v;
-        }
-        if let Some(m) = patch.mark {
-            unsaved = if stale { Err("This mark couldn't be saved.".into()) } else { marks::put(&mut b.marks, m) };
-        }
-        if let Some(id) = patch.unmark {
-            b.marks.retain(|m| m.id != id);
         }
         if let Some(v) = patch.collection {
             b.collection = v.trim().chars().take(60).collect();

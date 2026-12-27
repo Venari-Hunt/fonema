@@ -1,3 +1,4 @@
+use crate::mark_files::Gone;
 use crate::marks::{self, Mark, OldBookmark};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -72,6 +73,9 @@ pub struct Book {
     pub rate: f64,
     /// Bookmarks and highlights, in book order (marks.rs).
     pub marks: Vec<Mark>,
+    /// Marks removed, and when: another device may still hold one (mark_files.rs).
+    #[serde(skip_serializing_if = "Gone::is_empty")]
+    pub gone: Gone,
     /// Until 2026-12-23: read once, turned into marks, never written again.
     #[serde(skip_serializing)]
     pub bookmarks: Vec<OldBookmark>,
@@ -142,6 +146,10 @@ fn is_zero(x: &f64) -> bool {
     *x == 0.0
 }
 
+pub fn is_none(x: &u64) -> bool {
+    *x == 0
+}
+
 impl Default for Book {
     fn default() -> Self {
         Book {
@@ -177,6 +185,7 @@ impl Default for Book {
             read_at: 0.0,
             rate: 0.0,
             marks: vec![],
+            gone: Gone::new(),
             bookmarks: vec![],
             opened_at: 0,
             created_at: 0,
@@ -253,13 +262,21 @@ pub fn book_dir(books: &Path, id: &str) -> PathBuf {
 }
 
 pub fn load_book(books: &Path, id: &str) -> Result<Book, String> {
+    let mut b = own_book(books, id)?;
+    let dir = book_dir(books, id);
+    crate::mark_files::apply(&dir, &mut b);
+    crate::place::apply(&dir, &mut b);
+    Ok(b)
+}
+
+/// The book as book.json alone has it, without what other devices wrote beside it.
+pub fn own_book(books: &Path, id: &str) -> Result<Book, String> {
     let s = while_held(|| std::fs::read_to_string(book_dir(books, id).join("book.json"))).map_err(|e| e.to_string())?;
     let mut b: Book = serde_json::from_str(&s).map_err(|e| e.to_string())?;
     // a copied folder says inside that it is the first one: what is done to it would be done to the other
     b.id = id.to_string();
     let old = std::mem::take(&mut b.bookmarks);
     marks::adopt(&mut b.marks, old);
-    crate::place::apply(&book_dir(books, id), &mut b);
     Ok(b)
 }
 
