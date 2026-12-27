@@ -10,6 +10,7 @@ Newest first.
 - More kinds of book files: MOBI, AZW3, Word (DOCX), RTF, FB2 and HTML open like an EPUB, with their pictures, footnotes, chapters and cover, to read or to go with the audio. A copy-protected Kindle book, a KFX and a Word file with a password say so.
 - Add audio to a book you read without it: right-click it in the library and pick Add audio…, from a link or a file. Read on meanwhile: once the whole audio is transcribed it joins the book, and your place, highlights, notes, drawings and links stay on their words. Audio of another book, or of less than 60% of this one, changes nothing; you can keep it as a book of its own.
 - Marks on the phone: hold a word to highlight its sentence or bookmark its line, add a note, change the label, or take it away. They show up on the PC, and yours from the PC on the phone; when both changed one, the newest wins.
+- Fixed on Android: opened again right after being swiped away, Fonema could close by itself.
 
 ## 2026-12-26
 

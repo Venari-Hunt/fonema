@@ -2,9 +2,11 @@ package com.venari.fonema
 
 import android.app.ActivityManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -14,7 +16,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import java.io.File
-import kotlin.system.exitProcess
 import org.json.JSONObject
 
 /**
@@ -48,6 +49,20 @@ class PlaybackService : MediaSessionService() {
 
     /** The window is about to go, and the process may go with it: the place is written now. */
     fun windowGoes() { running?.apply { session?.player?.let { note(it) } } }
+
+    /**
+     * The window was closed for good and no other is open: everything ends here.
+     *
+     * Not with exit(): that takes apart what the drawing and sound threads still use, Android sees one of them crash and also
+     * closes a window opened meanwhile. Tauri ends the process that way, so this has to come before it.
+     */
+    fun end() {
+      // stopped first, or Android starts it again for a player that is gone
+      running?.apply { session?.player?.pause(); stopSelf() }
+      Process.killProcess(Process.myPid())
+    }
+
+    fun otherWindow(of: Context) = of.getSystemService(ActivityManager::class.java).appTasks.isNotEmpty()
 
     /** One writer per file, so a folder kept in step with the PC never has two versions of it (src-tauri/src/place.rs). */
     fun writePlace(ms: Long) {
@@ -136,13 +151,13 @@ class PlaybackService : MediaSessionService() {
    * to tell it: by then the app may be open again, and that window must stay.
    */
   override fun onTaskRemoved(rootIntent: Intent?) {
-    if (getSystemService(ActivityManager::class.java).appTasks.isNotEmpty()) return
+    if (otherWindow(this)) return
     session?.player?.let { note(it); it.pause() }
     stopSelf()
     // started for this alone: no window was ever here to leave an empty page, and one may be about to open
     if (!MainActivity.opened) return
     // not `main`: onDestroy empties it, and that comes first
-    Handler(Looper.getMainLooper()).postDelayed({ exitProcess(0) }, 300)
+    Handler(Looper.getMainLooper()).postDelayed({ end() }, 300)
   }
 
   override fun onDestroy() {

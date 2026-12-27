@@ -401,8 +401,9 @@ sh(`cmd jobscheduler run -f ${APP} 1`);
 ok('while the phone rests it updates by itself', await changed(was.at), installed());
 server.close();
 
-const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
-ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');
+// Java's crashes, and those of the parts below it (a thread of the drawing or the sound)
+const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'libc:F').split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal.*venari\.fonema/.test(l));
+ok('no crash in the log', !crash.length, crash.join(' | ').slice(0, 1500));
 ws.close();
 console.log(failed ? `${failed} failed · pictures in ${out}` : `all ok · pictures in ${out}`);
 process.exit(failed ? 1 : 0);
