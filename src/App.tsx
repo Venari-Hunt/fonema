@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getVersion, onBackButtonPress } from '@tauri-apps/api/app';
 import { ReadyToast } from './shared/ReadyToast';
 import { UpdateToast, UpdatedToast } from './shared/UpdateToast';
@@ -9,6 +9,7 @@ import { initLook, useLang } from './shared/look';
 import { initLabels } from './shared/labels';
 import { Library } from './library/Library';
 import { matesOf } from './library/domain/collections';
+import { apart } from './library/domain/coming';
 import { AddBook } from './add/AddBook';
 import { Reader } from './reader/Reader';
 import { LinkBar } from './reader/components/LinkBar';
@@ -25,6 +26,9 @@ import { T } from './text';
 
 type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string; at?: number } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
 
+/** Where a book is on its way to being heard; a text whose audio comes in gets there too. */
+const stateOf = (b: Book) => (b.joins || b.textOnly ? 'text' : b.status);
+
 /** The shortcuts sheet stays through every change of screen. */
 export function App() {
   useLang();
@@ -34,14 +38,17 @@ export function App() {
 function Screens() {
   const [settings, setSettings] = useState<S | null>(null);
   const [booksIn, setBooksIn] = useState(false);
-  const [books, setBooks] = useState<Book[]>([]);
+  const [all, setBooks] = useState<Book[]>([]);
+  const { books, coming } = useMemo(() => apart(all), [all]);
   const [now, setNow] = useState<Now>({ book: '', phase: 'idle', note: '' });
   const [screen, setScreen] = useState<Screen>({ s: 'library' });
-  const [adding, setAdding] = useState<{ link?: string } | null>(null);
+  const [adding, setAdding] = useState<{ link?: string; into?: Book } | null>(null);
   const [autoplay, setAutoplay] = useState(false);
   const [first, setFirst] = useState(false);
   const [readyId, setReadyId] = useState('');
-  const status = useRef(new Map<string, Book['status']>());
+  const status = useRef(new Map<string, string>());
+  /** the book open as a text, to go on reading in when its audio comes */
+  const asText = useRef('');
   const closeReady = useCallback(() => setReadyId(''), []);
   const [resume, setResume] = useState<ReaderPlace | null>(null);
   const [updated, setUpdated] = useState<{ version: string; where: string } | null>(null);
@@ -92,7 +99,7 @@ function Screens() {
       const place = r?.reader ?? null;
       if (place) await api.updateBook(place.book, { position: place.position }).catch(() => {});
       const all = await api.books();
-      all.forEach((b) => status.current.set(b.id, b.status));
+      all.forEach((b) => status.current.set(b.id, stateOf(b)));
       setBooks(all);
       const s = await loaded;
       if (!s.introDone) {
@@ -115,9 +122,9 @@ function Screens() {
     const un = [
       on.book((b) => {
         // the moment a book finishes transcribing (not on first sight, so an old ready book never toasts)
-        const was = status.current.get(b.id);
-        if (was && was !== 'ready' && b.status === 'ready') setReadyId(b.id);
-        status.current.set(b.id, b.status);
+        const was = status.current.get(b.id), is = stateOf(b);
+        if (was && was !== 'ready' && is === 'ready') setReadyId(b.id);
+        status.current.set(b.id, is);
       }),
       on.book((b) => setBooks((all) => {
         const i = all.findIndex((x) => x.id === b.id);
@@ -142,7 +149,7 @@ function Screens() {
   // what it asks (names, where to start) is kept in the book, which only the PC changes
   const onFirstOpen = useCallback(() => { if (!isPhone) setFirst(true); }, []);
   // the library row carries it from here, so a toast never comes back stale
-  useEffect(() => { if (screen.s === 'library') { setReadyId(''); setResume(null); } }, [screen.s]);
+  useEffect(() => { if (screen.s === 'library') { setReadyId(''); setResume(null); asText.current = ''; } }, [screen.s]);
 
   // before the first intro the books decide the first screen; anyone else gets the library at once
   if (!settings || (!settings.introDone && !booksIn)) return null;
@@ -154,7 +161,7 @@ function Screens() {
   // The library shows "ready" in the book's own row (NEW tag); elsewhere the moment is a toast.
   const readyBook = screen.s !== 'library' ? books.find((b) => b.id === readyId) : undefined;
   const ready = readyBook && (
-    <ReadyToast key={readyBook.id} book={readyBook} current={screen.s === 'reader' && screen.id === readyBook.id}
+    <ReadyToast key={readyBook.id} book={readyBook} current={screen.s === 'reader' && screen.id === readyBook.id} audio={asText.current === readyBook.id}
       onOpen={() => { closeReady(); open(readyBook.id); }} onClose={closeReady} />
   );
 
@@ -175,10 +182,13 @@ function Screens() {
       onDeleted={(s) => { setSettings(s); initLabels(s.labels); setBooks([]); setScreen({ s: 'library' }); }} /></>;
   }
   if (screen.s === 'reader' && current) {
+    if (current.textOnly) asText.current = current.id;
+    // another clock, another reader: every time the page holds is on the old one
+    const turned = !current.textOnly && asText.current === current.id;
     return (
       <>
-        <Reader key={current.id} book={current} now={now} ahead={books.find((b) => b.id === now.book)}
-          autoplay={autoplay} at={screen.s === 'reader' ? screen.at : undefined} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} mates={matesOf(books, current)} books={books} onOpen={(id, at) => open(id, false, at)} onLibrary={() => setScreen({ s: 'library' })} onSettings={(playing) => { setAutoplay(playing); setScreen({ s: 'settings', back: { s: 'reader', id: current.id } }); }} onFirstOpen={onFirstOpen} />
+        <Reader key={`${current.id}${current.textOnly ? ' text' : ''}`} turned={turned} book={current} now={now} ahead={all.find((b) => b.id === now.book)}
+          autoplay={autoplay && !turned} at={turned ? undefined : screen.at} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} mates={matesOf(books, current)} books={books} onOpen={(id, at) => open(id, false, at)} onLibrary={() => setScreen({ s: 'library' })} onSettings={(playing) => { setAutoplay(playing); setScreen({ s: 'settings', back: { s: 'reader', id: current.id } }); }} onFirstOpen={onFirstOpen} />
         {ready}
         {toasts}
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}
@@ -187,9 +197,9 @@ function Screens() {
   }
   return (
     <>
-      <Library books={books} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
+      <Library books={books} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
       {toasts}
-      {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
+      {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} into={adding.into} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>
   );
 }

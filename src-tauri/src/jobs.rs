@@ -97,7 +97,7 @@ fn next_job(books: &Path, can_transcribe: bool) -> Option<Book> {
 
 /// The oldest finished book that was never searched for speech the engine skipped. `skip`: the ones it failed on since start.
 fn next_gaps(books: &Path, skip: &[String]) -> Option<Book> {
-    library::list_books(books).into_iter().rev().find(|b| b.status == "ready" && !b.audio.is_empty() && b.gaps_to < b.duration - 0.5 && !skip.contains(&b.id))
+    library::list_books(books).into_iter().rev().find(|b| b.status == "ready" && !b.audio.is_empty() && b.joins.is_empty() && b.gaps_to < b.duration - 0.5 && !skip.contains(&b.id))
 }
 
 /// Gets the book's audio. A book in parts gets one part per call, so a pause, a game or an update can come in between.
@@ -234,6 +234,9 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     }
     if done && !b.text_file.is_empty() {
         match_book_text(app, s, &b.id);
+    }
+    if done && !b.joins.is_empty() {
+        crate::joining::finish(app, s, &b.id);
     }
     Ok(())
 }
@@ -467,6 +470,8 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     let mut idle_since = Instant::now();
     let mut fails = 0;
     let mut skip_gaps: Vec<String> = vec![];
+    // before a book is laid out or matched again: a join goes by the words as they were
+    crate::joining::resume(&app, &s);
     take_loops_out(&app, &s);
     match_old_books(&app, &s);
     loop {

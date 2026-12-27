@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const out = process.argv[2] || mkdtempSync(join(tmpdir(), 'fonema-notes-'));
 mkdirSync(out, { recursive: true });
 const [, , , id0 = '', part = ''] = process.argv;
-const BASE = 'http://localhost:1430/';
+const BASE = process.env.FONEMA_URL ?? 'http://localhost:1430/';
 const { edge, port } = openEdge('notes', AWAKE);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;

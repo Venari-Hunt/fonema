@@ -27,6 +27,7 @@ Settings › Sync › Books folder (default `%USERPROFILE%\Fonema`). One folder 
 - `voices.hints.json`: what the owner taught: merges (with the stretches of words each moved, so a merge can be split again, also for pieces heard after it) and pairs called different.
 - `book.<ext>`: the book text, if added (EPUB, PDF with real text, or TXT). When the transcript is done its words replace the heard ones in `words.json`, keeping their timing and voices; the heard words stay in `words.heard.json` so a new text can be matched again. `words.guessed.json` keeps what the match knows: guessed timing, paragraphs, printed pages, `runs`, which word here is which word of the book, and `notes`, the footnote numbers (`[word it stands after, which note, what it reads]`).
 - A book without audio (`textOnly` in `book.json`; see "Books without audio") has no `audio.<ext>`, no voices and no `words.heard.json`.
+- Audio on its way into a book without any is a folder of its own, with that book's id as `joins` in `book.json` (see "Audio added later"). No screen lists it as a book.
 - `edition.json`, `edition.pairs.json`: another edition to read beside the book, if added ([editions.md](editions.md)).
 - `page\`: an EPUB's own look (`epub.rs`), for the Book page layout: `doc.json` (every page's elements, classes and style sheets, cleaned; words marked in the text) and the pictures and fonts it uses. Made again by each match, and at the next start when `epub::LOOK_V` changes. Fonts the publisher scrambled (IDPF or Adobe way) are saved unscrambled (`scrambled.rs`).
 
@@ -47,6 +48,16 @@ An EPUB, PDF or TXT with no audio beside it is a book to read (`src-tauri/src/re
 - The reader is always in Read mode, and the place is `position` (`readAt` stays 0). Listen, play, voices, speed, the sleep timer, sync and One word are left out. The bottom of the last part counts as 100%.
 - The jobs that listen again, compress or match skip it (`text_only` in `jobs.rs`). It does not count in Library heard.
 - Checked by `scripts/reading.mjs`, and in the real app with the internet cut and no engine (2026-12-26): a 107,000-word EPUB is in the library 1.2-1.6 s after the drop, a TXT 1.0-1.2 s, a 46,000-word PDF 3.5 s (debug build).
+
+## Audio added later
+
+Add audio… on a book without audio (approved in the plan, 2026-12-26). The audio is a hidden book of its own (`joins`, with a copy of the text file, `waitAll` on), so the queue downloads, transcribes and matches it like any other, and the text can be read and marked all the while. `apart` (`library/domain/coming.ts`) keeps it out of every list and hands it to its book's row and top part, which show how far it is.
+
+- At the end `joining::finish` (`joining.rs`) puts it into its book. Both know which word of the book file each of their words is (`runs`), so every mark, stroke and the place go to the same word in the audio. A mark on words nobody reads (a preface, the legal notice) stays, where they would be.
+- Nothing of the text changes until the last step, saving `book.json`: its words are kept aside in the hidden folder first, the audio file moves before the words, and `resume` does an unfinished join again at the next start. Then the hidden folder goes to the Recycle Bin.
+- Audio that doesn't match the text, or has under 60% of it (`LEAST`), is not put in. The library says why and offers to keep it as a book of its own (`keep_apart`) or remove it.
+- Times from the made-up clock mean nothing afterwards. A page still open on it says so with what it saves (`textClock`), and place files carry `text`, so an older place from the phone doesn't win (`place.rs`). The open reader starts anew on the same line, in Read mode, and doesn't play by itself.
+- Checked by `scripts/adding.mjs`, and `real_join` (`joining.rs`, ignored) on a copy of a real library folder: Dune, 204,631 words with 2,110 marks, joined in 0.6 s; 1,830 marks on exactly their words, 56 on some of them, 224 in parts nobody reads (2026-12-27).
 
 ## Transcription queue
 

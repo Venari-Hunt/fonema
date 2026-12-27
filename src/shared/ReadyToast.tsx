@@ -6,7 +6,7 @@ import { T } from '../text';
 const SHOW_MS = 10000;
 
 /** The "book finished transcribing" moment: a timed toast, never a check, so "ready" never reads as "already heard". */
-export function ReadyToast(p: { book: Book; current: boolean; onOpen: () => void; onClose: () => void }) {
+export function ReadyToast(p: { book: Book; current: boolean; /** it was being read without audio */ audio?: boolean; onOpen: () => void; onClose: () => void }) {
   const { book } = p;
   const [held, setHeld] = useState(false);
   const left = useRef(SHOW_MS);
@@ -26,8 +26,8 @@ export function ReadyToast(p: { book: Book; current: boolean; onOpen: () => void
     <div className="toast flat timed ready-toast lib-toast" role="status" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
       <Icon n="sparkles" />
       <div className="toast-body">
-        <p className="toast-title">{p.current ? T.ready.here : T.ready.title}</p>
-        <p>{p.current ? T.ready.hereSub(n) : T.ready.sub(book.title, n)}</p>
+        <p className="toast-title">{p.audio ? T.ready.audio : p.current ? T.ready.here : T.ready.title}</p>
+        <p>{p.audio ? T.ready.audioSub : p.current ? T.ready.hereSub(n) : T.ready.sub(book.title, n)}</p>
       </div>
       <div className="toast-side">
         {!p.current && <button className="btn btn-sm" onClick={p.onOpen}>{T.common.open}</button>}

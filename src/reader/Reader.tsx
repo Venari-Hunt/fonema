@@ -62,6 +62,8 @@ type Props = {
   books: Book[];
   onOpen: (id: string, at?: number) => void;
   onLibrary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
+  /** its audio came in while it was being read: the page stays in Read mode, on the same line */
+  turned?: boolean;
 };
 
 /** how many found places the search shows at a time */
@@ -70,13 +72,13 @@ const PART = 1800;
 /** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
 const AHEAD = 15;
 
-export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, books, onOpen, onLibrary, onSettings, onFirstOpen }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, books, onOpen, onLibrary, onSettings, onFirstOpen, turned }: Props) {
   const color = useBookColor(booksDir, book);
   const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
   /** a book without audio: always in Read mode, its place kept as the book's own (`position`) */
   const textOnly = !!book.textOnly;
-  const [mode, setMode] = useState<'listen' | 'read'>(textOnly ? 'read' : resume?.mode ?? 'listen');
+  const [mode, setMode] = useState<'listen' | 'read'>(textOnly || turned ? 'read' : resume?.mode ?? 'listen');
   const [raw, setRaw] = useState<RawWord[]>([]);
   const [src, setSrc] = useState('');
   const [pop, setPop] = useState<'' | 'look' | 'find' | 'sleep'>('');
@@ -98,7 +100,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const [readAt, setReadAt] = useState((textOnly ? book.position : book.readAt) ?? 0);
   const readSave = useRef<{ t: number; id: ReturnType<typeof setTimeout> } | null>(null);
   const readNow = useRef(readAt);
-  const saveRead = (t: number) => api.updateBook(book.id, textOnly ? { position: t } : { readAt: t }).then(() => { if (textOnly) setSavedAgo(Date.now()); }, () => {});
+  const saveRead = (t: number) => api.updateBook(book.id, { ...(textOnly ? { position: t } : { readAt: t }), textClock: textOnly }).then(() => { if (textOnly) setSavedAgo(Date.now()); }, () => {});
   const keepRead = (t: number) => {
     // an unmoved place is not written again, or it would beat a newer one from the phone
     if (textOnly && Math.abs(t - readNow.current) < 0.05) return;
@@ -172,7 +174,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       take: async () => {
         const audio = audioRef.current;
         if (textOnly) {
-          await api.updateBook(book.id, { position: readNow.current });
+          await api.updateBook(book.id, { position: readNow.current, textClock: true });
           return { book: book.id, position: readNow.current, playing: false, ...handNow.current };
         }
         if (!audio) return null;

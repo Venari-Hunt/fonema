@@ -17,6 +17,8 @@ export type Book = {
   id: string; title: string; author: string; site: string; source: string; audio: string; textFile: string;
   /** a book to read, with no audio: its times are made up, one length for every word, so no screen shows them (shared/where.ts) */
   textOnly?: boolean;
+  /** audio on its way into a book that had none: that book's id (src-tauri/src/joining.rs). It is no book to show until then */
+  joins?: string;
   /** the files it was put together from (src-tauri/src/parts.rs); a book that is one file has none */
   parts?: Part[];
   duration: number; chapters: Chapter[]; language: string; findSpeakers: boolean; waitAll: boolean;
@@ -86,9 +88,13 @@ export type NewBook = {
   ext?: string; art?: string;
   /** a book in many files, put together into one; source is then its feed */
   parts?: Part[];
+  /** the book without audio this is the audio of; its title and text are that one's */
+  joins?: string;
 };
 export type BookPatch = Partial<{
   voices: Voice[]; showNames: string; layout: string; firstOpened: boolean; startAt: number; position: number; readAt: number; rate: number;
+  /** the page these times are from shows a book without audio; they are dropped when the audio came in meanwhile */
+  textClock: boolean;
   /** one mark to add or change, and the id of one to remove */
   mark: Mark; unmark: string; opened: boolean; retry: boolean;
   /** '' takes it out of its collection */
@@ -177,6 +183,8 @@ export const api = {
   /** a book to read without audio (src-tauri/src/reading.rs): what a file holds, and the book made from it */
   probeText: (path: string) => invoke<FoundText>('probe_text', { path }),
   addTextBook: (path: string) => invoke<Book>('add_text_book', { path }),
+  /** audio that didn't fit the book it was added to becomes a book of its own */
+  keepApart: (id: string) => invoke<Book>('keep_apart', { id }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),
   /** cover: undefined leaves it, '' goes back to the book's own, else a picture file. */
   editDetails: (id: string, title: string, author: string, cover?: string) => invoke<Book>('edit_details', { id, title, author, cover }),

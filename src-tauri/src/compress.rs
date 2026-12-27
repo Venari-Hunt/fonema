@@ -73,7 +73,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         let next = if settings.compress_audio && !busy {
             let mut all = library::list_books(&books);
             all.sort_by_key(|b| b.created_at);
-            all.into_iter().find(|b| b.status == "ready" && !b.compressed && !b.audio.is_empty())
+            all.into_iter().find(|b| b.status == "ready" && !b.compressed && !b.audio.is_empty() && b.joins.is_empty())
         } else {
             None
         };

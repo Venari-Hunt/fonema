@@ -42,6 +42,9 @@ pub struct Book {
     /// guessed from an empty `audio`, which a book has while it downloads too.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub text_only: bool,
+    /// Audio on its way into a book that had none: that book's id (joining.rs). Until it is whole it is no book to show.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub joins: String,
     pub duration: f64,
     pub chapters: Vec<Chapter>,
     pub language: String,
@@ -115,6 +118,7 @@ impl Default for Book {
             audio: String::new(),
             text_file: String::new(),
             text_only: false,
+            joins: String::new(),
             duration: 0.0,
             chapters: vec![],
             language: "auto".into(),
@@ -167,6 +171,11 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     // on the disk before it takes the old file's place: after a power cut the new name could stand for an empty file
     std::fs::File::create(&tmp).and_then(|mut f| f.write_all(text.as_bytes()).and_then(|_| f.sync_all())).map_err(|e| e.to_string())?;
     while_held(|| std::fs::rename(&tmp, path)).map_err(|e| e.to_string())
+}
+
+/// Moves a file within the books folder, over the one that is there.
+pub fn move_file(from: &Path, to: &Path) -> Result<(), String> {
+    while_held(|| std::fs::rename(from, to)).map_err(|e| e.to_string())
 }
 
 /// A sync, backup or antivirus program holds a file for a moment: try again for up to half a second.
