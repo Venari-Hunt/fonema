@@ -9,10 +9,10 @@ export const Icon = ({ n, c = '' }: { n: string; c?: string }) => (
 );
 
 export function Segmented<T extends string>(p: {
-  label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void;
+  label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void; /** as wide as its place */ block?: boolean;
 }) {
   return (
-    <div className="segmented" role="group" aria-label={p.label}>
+    <div className={`segmented${p.block ? ' block' : ''}`} role="group" aria-label={p.label}>
       {p.options.map(([v, n]) => (
         <button key={v} aria-pressed={v === p.value} onClick={() => p.onChange(v)}>{n}</button>
       ))}

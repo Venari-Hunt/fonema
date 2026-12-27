@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, type Book, type Now } from '../shared/api';
+import { api, type Book, type BookPatch, type Now } from '../shared/api';
 import { clock, gpuShort, hms, num } from '../shared/format';
 import { percentAt, whereIn } from '../shared/where';
 import { Cover, useBookColor } from '../shared/cover';
@@ -17,6 +17,9 @@ import { findMarks, kindOf } from '../reader/domain/markList';
 import { collect, type Collection } from './domain/collections';
 import { CollectionDialog } from './CollectionDialog';
 import { EditDialog } from './EditDialog';
+import { ListHead, useListed } from './ListHead';
+import { TagDialog } from './TagDialog';
+import { tagged } from './domain/order';
 import { T } from '../text';
 
 /** Marks listed at once under the found books. */
@@ -96,7 +99,7 @@ function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; no
   const len = b.title.length;
   // long titles step down so they still fit in two lines at the hero size
   const scale = len <= 10 ? 1 : len <= 18 ? 0.72 : len <= 32 ? 0.5 : 0.38;
-  const meta = [b.openedAt ? T.library.nowReading : T.library.newest, b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? T.library.audioK(statusOf(audio, now, books).text) : ''];
+  const meta = [b.finished ? T.order.done : b.openedAt ? T.library.nowReading : T.library.newest, b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? T.library.audioK(statusOf(audio, now, books).text) : ''];
   return (
     <section className="s-hero">
       <Cover b={b} dir={dir} className="s-big" />
@@ -138,6 +141,8 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
   const [removing, setRemoving] = useState<Book | null>(null);
   const [placing, setPlacing] = useState<{ book?: Book; rename?: string } | null>(null);
   const [editing, setEditing] = useState<Book | null>(null);
+  const [tagging, setTagging] = useState<Book | null>(null);
+  const listed = useListed(books);
   const [groupMenu, setGroupMenu] = useState<{ group: Collection<Book>; x: number; y: number; right: boolean } | null>(null);
   const closeGroupMenu = useCallback(() => setGroupMenu(null), []);
   const [folded, setFolded] = useState(readFolded);
@@ -154,7 +159,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
   }, []);
   const isLink = !isPhone && /^https?:\/\/\S+\.\S+/.test(find.trim());
   const q = isLink ? '' : find.trim().toLowerCase();
-  const shown = q ? books.filter((b) => [b.title, b.author, b.site, b.collection ?? ''].some((x) => x.toLowerCase().includes(q))) : books;
+  const shown = q ? books.filter((b) => [b.title, b.author, b.site, b.collection ?? ''].some((x) => x.toLowerCase().includes(q)) || tagged(b, q)) : listed.list;
   const { list: labels } = useLabels();
   const found = useMemo(() => findMarks(books, labels, q), [books, labels, q]);
   // a book without audio has no hours to hear
@@ -164,8 +169,10 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
   const lit = totalAll ? Math.round((heardAll / totalAll) * 120) : 0;
   const eng = engineState(now, all);
   const queued = all.filter((b) => b.status !== 'ready' && b.status !== 'failed').length;
+  const change = (b: Book, patch: BookPatch) => { api.updateBook(b.id, patch).catch((e) => setNote(plain(e).text)); };
   const bookItems = (b: Book): MenuItem[] => [
     { icon: 'file-text', label: T.common.open, onClick: () => p.onOpen(b.id) },
+    b.finished ? { icon: 'undo-2', label: T.order.notDone, onClick: () => change(b, { finished: false }) } : { icon: 'circle-check', label: T.order.markDone, onClick: () => change(b, { finished: true }) },
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     ...(b.textOnly ? [coming.has(b.id) ? { icon: 'x', label: T.library.audioStop, onClick: () => { api.removeBook(coming.get(b.id)!.id).catch((e) => setNote(plain(e).text)); } }
       : { icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
@@ -173,8 +180,9 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
       if (f) api.setBookText(b.id, f).then(() => setNote(T.library.textAdded(b.title)), (e) => setNote(plain(e).text));
     } } as MenuItem]),
     { icon: 'pencil', label: T.details.menu, onClick: () => setEditing(b) },
+    { icon: 'tag', label: T.order.edit, onClick: () => setTagging(b) },
     { icon: 'folder', label: b.collection ? T.collections.move : T.collections.put, onClick: () => setPlacing({ book: b }) },
-    ...(b.collection ? [{ icon: 'x', label: T.collections.out(b.collection), onClick: () => { api.updateBook(b.id, { collection: '' }).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
+    ...(b.collection ? [{ icon: 'x', label: T.collections.out(b.collection), onClick: () => change(b, { collection: '' }) } as MenuItem] : []),
     'sep',
     { icon: 'trash-2', label: T.library.removeBook, danger: true, onClick: () => setRemoving(b) },
   ];
@@ -182,8 +190,8 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
     { icon: 'pencil', label: T.collections.renameIt, onClick: () => setPlacing({ rename: g.name }) },
     { icon: 'x', label: T.collections.ungroup, onClick: async () => { try { for (const b of g.books) await api.updateBook(b.id, { collection: '' }); } catch (e) { setNote(plain(e).text); } } },
   ];
-  // while finding, one list: a folded collection must not hide a book that was found
-  const { collections, loose } = q ? { collections: [], loose: shown } : collect(shown);
+  // while finding, or with some left out, one list: a folded collection must not hide a book that was found
+  const { collections, loose } = q || listed.show !== 'all' || listed.tag ? { collections: [], loose: shown } : collect(shown);
   const row = (b: Book) => {
     const audio = isPhone ? undefined : coming.get(b.id);
     const s = audio && !unfit(audio) ? statusOf(audio, now, all) : statusOf(b, now, all);
@@ -204,6 +212,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
           {s.kind === 'fail' ? <span className="m bad">{T.library.failed}</span>
             : s.kind === 'run' ? <span className="m y"><Arc sm /> {work.status === 'downloading' ? Math.floor(work.progress * 100) : pct}%</span>
               : s.kind === 'wait' ? <span className="m">{now.phase === 'paused' || now.phase === 'game' ? T.library.pausedK : T.library.queued}</span>
+                : b.finished ? <span className="m" title={T.order.done}><Icon n="check" /> {heard > 0 && heard < 95 ? `${heard}%` : T.order.done}</span>
                 : fresh ? <span className="m y" title={b.textOnly ? T.library.newText : T.library.newLong}>{T.library.new}</span>
                   : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
         </button>
@@ -253,9 +262,10 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
         </div>
         <aside className="s-books">
           {isPhone && books.length > 0 && finder}
-          <div className="s-hd s-k"><span>{q ? T.library.found : T.library.all}</span><span>{pad(shown.length)}</span></div>
+          <ListHead l={listed} books={books} finding={!!q} count={shown.length} />
           <div className="s-list thin-scroll">
             {q && !shown.length && <p className="muted s-none">{(found.length ? T.library.noBook : T.library.noMatch)(find.trim())}</p>}
+            {!q && !shown.length && books.length > 0 && <p className="muted s-none">{listed.show === 'finished' && !listed.tag ? (isPhone ? T.order.noneDonePhone : T.order.noneDone) : T.order.none}</p>}
             {collections.map((g) => {
               const shut = folded.includes(g.name);
               return (
@@ -312,6 +322,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
       {note && <div className="toast flat lib-toast" role="status"><Icon n="file-text" /><p>{note}</p><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={() => setNote('')}><Icon n="x" /></button></div>}
       {groupMenu && <Menu x={groupMenu.x} y={groupMenu.y} alignRight={groupMenu.right} label={groupMenu.group.name} onClose={closeGroupMenu} items={groupItems(groupMenu.group)} />}
       {editing && <EditDialog book={editing} dir={p.booksDir} onClose={() => setEditing(null)} />}
+      {tagging && <TagDialog books={books} book={tagging} onClose={() => setTagging(null)} />}
       {placing && <CollectionDialog books={books} {...placing} onClose={() => setPlacing(null)} />}
       {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
     </div>

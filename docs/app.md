@@ -37,6 +37,8 @@ Title, author and cover can be changed by hand (`details.rs`, `library/EditDialo
 
 A collection is only a name its books carry (`library/domain/collections.ts`): no list of its own to keep in step, and with its last book it is gone. Which ones are folded is this PC's (`localStorage` `fonema-folded`).
 
+The list's order, what it shows (all, being read, finished) and the tag it is held to are in `library/ListHead.tsx`, over the rules of `library/domain/order.ts` (approved mock: `proto/mock-library.src.html`, version A). The order is this device's (`localStorage` `fonema-sort`); a new start shows every book. With fewer than six books there are no tools. `tags` and `finished` are in `book.json`: a book is finished by itself when its place gets to the last 2 minutes (or 5% of a short one), on the PC or the phone, and stays so when it is started again (`Book::settle_finished`). What is left out, or found, is shown as one list, without the collections.
+
 Every write to `book.json` goes through `jobs::update_book` (one lock, read fresh, write atomically, emit a `book` event), so the queue and the UI never overwrite each other.
 
 ## Books without audio

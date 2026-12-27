@@ -4,7 +4,8 @@ import { useReturnFocus } from './focus';
 import { Icon } from './ui';
 import { T } from '../text';
 
-export type MenuItem = { icon: string; label: ReactNode; onClick: () => void; danger?: boolean; disabled?: boolean } | 'sep';
+/** on: one choice of a few, ticked or not; group: a heading over those that follow */
+export type MenuItem = { icon: string; label: ReactNode; onClick: () => void; danger?: boolean; disabled?: boolean; on?: boolean } | { group: string } | 'sep';
 
 /**
  * A floating menu: the right-click menu (at the pointer) and the More buttons (under the button, right-aligned).
@@ -40,12 +41,14 @@ export function Menu(p: { x: number; y: number; items: MenuItem[]; onClose: () =
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('keydown', key, true);
     window.addEventListener('resize', onClose);
-    window.addEventListener('wheel', onClose, { passive: true });
+    // a long menu scrolls
+    const wheel = (e: WheelEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    window.addEventListener('wheel', wheel, { passive: true });
     return () => {
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('resize', onClose);
-      window.removeEventListener('wheel', onClose);
+      window.removeEventListener('wheel', wheel);
     };
   }, [onClose]);
   const placed = pos !== null;
@@ -54,8 +57,8 @@ export function Menu(p: { x: number; y: number; items: MenuItem[]; onClose: () =
     <div ref={ref} className="menu floating" role="menu" aria-label={p.label}
       style={pos ? { left: pos.left, top: pos.top } : { left: p.x, top: p.y, visibility: 'hidden' }}
       onContextMenu={(e) => e.preventDefault()}>
-      {p.items.map((it, i) => it === 'sep' ? <hr key={i} /> : (
-        <button key={i} className={`menu-item${it.danger ? ' danger' : ''}`} role="menuitem" disabled={it.disabled}
+      {p.items.map((it, i) => it === 'sep' ? <hr key={i} /> : 'group' in it ? <p key={i} className="menu-group">{it.group}</p> : (
+        <button key={i} className={`menu-item${it.danger ? ' danger' : ''}`} role={it.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.on} disabled={it.disabled}
           onClick={() => { onClose(); it.onClick(); }}>
           <Icon n={it.icon} c="icon-sm" /><span className="menu-label">{it.label}</span>
         </button>

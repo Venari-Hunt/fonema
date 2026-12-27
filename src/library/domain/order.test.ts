@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { only, sorted, tagsOf } from './order';
+import { only, sorted, tagged, tagIn, tagsOf, withTyped } from './order';
 
 const b = (title: string, author = '', more: { openedAt?: number; createdAt?: number; tags?: string[]; finished?: boolean } = {}) => ({ title, author, openedAt: 0, createdAt: 0, ...more });
 const titles = (list: { title: string }[]) => list.map((x) => x.title);
@@ -27,4 +27,12 @@ test('what is being read, what is finished, and one tag of them', () => {
   expect(titles(only(list, 'all', 'sleep'))).toEqual(['going', 'done']);
   expect(titles(only(list, 'finished', 'historia'))).toEqual(['done']);
   expect(tagsOf(list)).toEqual(['História', 'Sleep']);
+});
+
+test('tags typed: a comma between them, the "#" optional, one in use stays as it is written', () => {
+  const all = ['Classics', 'História', 'to sleep'];
+  expect(withTyped(['Classics'], ' #to  sleep, historia ,, new one, CLASSICS', all)).toEqual(['Classics', 'to sleep', 'História', 'new one']);
+  expect(withTyped([], '', all)).toEqual([]);
+  expect([tagIn([b('x', '', { tags: ['História'] })], 'historia'), tagIn([b('x')], 'gone'), tagIn([], '')]).toEqual(['História', '', '']);
+  expect([tagged({ tags: ['To Sleep'] }, '#to sl'), tagged({ tags: ['To Sleep'] }, 'sleep'), tagged({ tags: ['a'] }, '#'), tagged({}, 'a')]).toEqual([true, true, false, false]);
 });
