@@ -11,11 +11,14 @@ if (sh('getprop ro.kernel.qemu') !== '1' && sh('getprop ro.boot.qemu') !== '1') 
 const version = () => sh(`dumpsys package ${APP}`).match(/versionName=(\S+)/)?.[1];
 
 adb('install', '-r', '-g', apk);
-sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`);
 console.log(`was ${version()}`);
 // the first start asks Android for the nightly job
 sh(`am start -n ${APP}/.MainActivity`);
 await sleep(15_000);
+// only now: set right after the install, it does not last, and the app then leaves the update to its owner
+const allowed = () => /REQUEST_INSTALL_PACKAGES: allow/.test(sh(`appops get ${APP} REQUEST_INSTALL_PACKAGES`));
+for (let i = 0; i < 5 && !allowed(); i++) { sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`); await sleep(2000); }
+if (!allowed()) { console.log('FAIL Android doesn’t keep “install unknown apps” on'); process.exit(1); }
 sh('input keyevent 3');
 // two installs within 30 s would bring Android's question
 await sleep(25_000);
@@ -25,5 +28,5 @@ for (let i = 0; i < 3 && version() !== want; i++) {
 }
 const now = version();
 console.log(now === want ? `ok   it is ${now}` : `FAIL it is ${now}, not ${want}`);
-if (now !== want) console.log(adb('logcat', '-d', '-s', 'Fonema', 'AndroidRuntime:E', 'PackageInstaller', 'PackageManager:W'));
+if (now !== want) console.log(adb('logcat', '-d', '-s', 'Fonema', 'AndroidRuntime:E', 'PackageInstaller'));
 process.exit(now === want ? 0 : 1);
