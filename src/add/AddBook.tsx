@@ -1,18 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { api, type Book } from '../shared/api';
 import { span, speedOf } from '../shared/format';
 import { useModal } from '../shared/focus';
 import { Icon, Radios, Segmented } from '../shared/ui';
+import { kindOf } from '../shared/files';
+import { isMany } from './domain/many';
 import { pickLine } from './domain/shows';
+import { ManyBooks } from './Many';
 import { ReadCard, SourceFields, TextField, useSource } from './Source';
 import { T } from '../text';
 
-/** Add book: asks only what changes the transcription (owner, 2026-12-21). into: Add audio, for a book that has none. */
-export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; into?: Book; onClose: () => void; onAdded: () => void }) {
-  const src = useSource(p.link, p.into);
-  const { found } = src;
+type Adds = { startDefault: 'stream' | 'all'; link?: string; into?: Book; /** dropped on the library */ files?: string[]; onClose: () => void; onAdded: () => void };
+
+/** The Add book window: for one book, or for what was made of many files. into: Add audio, for a book that has none. */
+export function AddBook(p: Adds) {
   const dlg = useRef<HTMLDivElement>(null);
   useModal(dlg, p.onClose);
+  const [many, setMany] = useState(p.files && isMany(p.files.map(kindOf)) ? p.files : null);
+  return (
+    <>
+      <div className="scrim" onClick={p.onClose}></div>
+      {many ? <ManyBooks paths={many} dlg={dlg} startDefault={p.startDefault} onClose={p.onClose} onAdded={p.onAdded} /> : <OneBook {...p} dlg={dlg} onMany={setMany} />}
+    </>
+  );
+}
+
+/** Asks only what changes the transcription (owner, 2026-12-21). */
+function OneBook(p: Adds & { dlg: RefObject<HTMLDivElement | null>; onMany: (paths: string[]) => void }) {
+  const { dlg } = p;
+  const src = useSource(p.link, p.into, p.into ? undefined : p.onMany);
+  const { found } = src;
+  const first = useCallback(src.takeFiles, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p.files) { src.pick('file'); first(p.files); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [lang, setLang] = useState('auto');
   const [voices, setVoices] = useState<'find' | 'one'>('find');
   const [wait, setWait] = useState(!!p.into || p.startDefault === 'all');
@@ -38,7 +57,6 @@ export function AddBook(p: { startDefault: 'stream' | 'all'; link?: string; into
   const whole = found?.duration ? span(found.duration / speed) : '';
   return (
     <>
-      <div className="scrim" onClick={p.onClose}></div>
       <div className={`dlg${src.picking ? ' picking' : ''}`} ref={dlg} tabIndex={-1} role="dialog" aria-label={title} aria-modal="true">
         <div className="dialog-head"><h2>{title}</h2><button className="btn btn-ghost btn-sm btn-icon" aria-label={T.common.close} onClick={p.onClose}><Icon n="x" /></button></div>
         <div className="dlg-body thin-scroll">

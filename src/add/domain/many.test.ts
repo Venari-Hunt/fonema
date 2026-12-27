@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeenFile } from '../../shared/api';
-import { apart, asNew, partTitle, put, sortFiles, type Sorted } from './many';
+import { apart, asNew, hadAlready, isMany, join, partTitle, put, sortFiles, type Sorted } from './many';
 
 const H = 3600;
 const file = (path: string, more: Partial<SeenFile> = {}): SeenFile => {
@@ -91,14 +91,20 @@ describe('audio and its text', () => {
   });
 });
 
+const had = (more: object) => [{ id: 'dune', title: 'Dune', author: 'Frank Herbert', source: 'D:/x/Dune.mp3', ...more }];
 it('knows what the library has', () => {
-  const had = (more: object) => [{ id: 'dune', title: 'Dune', author: 'Frank Herbert', source: 'D:/x/Dune.mp3', ...more }];
   expect(say(sort([file('E:/y/dune.mp3')], had({})))).toEqual(['dune (1 audio, here)']);
   expect(say(sort([file('D:/x/Dune.mp3')], had({ title: 'My own name for it' })))).toEqual(['Dune (1 audio, here)']);
   expect(say(sort([file('E:/y/Dune.mp3', { author: 'Someone Else' })], had({})))).toEqual(['Dune (1 audio)']);
   // one to read, and now its audio
   expect(say(sort([file('E:/y/Dune.mp3')], had({ source: '', textOnly: true })))).toEqual(['Dune (1 audio)']);
   expect(say(sort([file('E:/y/Dune.epub')], had({ source: '', textOnly: true })))).toEqual(['Dune (epub, here)']);
+});
+it('does not tick what the library has, nor a file that may be its text', () => {
+  const s = sort([file('E:/y/dune.mp3'), file('E:/y/dune_herbert.txt'), file('E:/y/Emma.epub')], had({}));
+  expect(say(s)).toEqual(['dune (1 audio, here)', 'dune herbert (txt, of dune?)', 'Emma (epub)']);
+  expect(hadAlready(s.books)).toEqual(s.books.slice(0, 2).map((b) => b.id));
+  expect(join(s.books[0], s.books[1])?.here).toBe(s.books[0].here);
 });
 
 describe('by hand', () => {
@@ -108,6 +114,23 @@ describe('by hand', () => {
     const one = put(dune, emma)!;
     expect(one).toMatchObject({ id: dune.id, title: 'Dune', text: { name: 'Emma.epub' } });
     expect(put(one, persuasion)).toBeNull();
+  });
+  it('made one by hand: numbers that go on keep their order, whichever was first', () => {
+    const [d1, d2] = [sort([1, 2].map((i) => file(`D:/x/Dune 0${i}.mp3`))).books[0], sort([3, 4].map((i) => file(`D:/x/Dune 0${i}.mp3`))).books[0]];
+    expect(join(d2, d1)!.audio.map((f) => f.name)).toEqual(['Dune 01.mp3', 'Dune 02.mp3', 'Dune 03.mp3', 'Dune 04.mp3']);
+    const [x, y] = [sort([file('D:/x/End.mp3')]).books[0], sort([file('D:/x/Begin.mp3')]).books[0]];
+    expect(join(x, y)!.audio.map((f) => f.name)).toEqual(['End.mp3', 'Begin.mp3']);
+  });
+  it('made one by hand: the book file says title and author, from either side; without them the audio does', () => {
+    const heard = sort([file('D:/x/tm.mp3', { title: 'The Time Machine', author: 'Some Narrator' })]).books[0];
+    const text = sort([file('D:/y/wells.epub', { title: 'The Time Machine: An Invention', author: 'H. G. Wells' })]).books[0], bare = sort([file('D:/y/wells.epub')]).books[0];
+    for (const both of [join(heard, text)!, join(text, heard)!]) expect([both.title, both.author, both.audio.length, both.text?.ext]).toEqual(['The Time Machine: An Invention', 'H. G. Wells', 1, 'epub']);
+    for (const both of [join(heard, bare)!, join(bare, heard)!]) expect([both.title, both.author]).toEqual(['The Time Machine', 'Some Narrator']);
+    expect(join(text, bare)).toBeNull();
+  });
+  it('one audio and one text are Add book’s own; more, or a folder, are many', () => {
+    expect([isMany(['audio']), isMany(['text']), isMany(['audio', 'text']), isMany(['text', 'audio'])]).toEqual([false, false, false, false]);
+    expect([isMany(['']), isMany(['audio', 'audio']), isMany(['text', 'text']), isMany(['audio', 'text', 'text']), isMany(['audio', ''])]).toEqual([true, true, true, true, true]);
   });
   it('one is taken apart', () => {
     expect(apart(put(dune, emma)!, 50).map((b) => [b.id, b.title, b.audio.length, b.text?.ext])).toEqual([[50, 'Dune 01', 1, undefined], [51, 'Dune 02', 1, undefined], [52, 'Emma', 0, 'epub']]);

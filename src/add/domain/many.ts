@@ -21,6 +21,9 @@ const LONG = 3 * 3600;
 const BEST = ['epub', 'azw3', 'azw', 'mobi', 'prc', 'fb2', 'fbz', 'docx', 'html', 'htm', 'xhtml', 'rtf', 'txt', 'pdf'];
 /** Fewer words than this in a folder of books is a "read me", not a book; on its own it can still be added. */
 const SHORT = 300;
+/** Dropped or picked together: one audio and one text go into Add book's own two places; a single file into one of them. */
+export const isMany = (kinds: ('audio' | 'text' | '')[]) => kinds.length > 2 || kinds.includes('') || (kinds.length === 2 && kinds[0] === kinds[1]);
+
 /** What stands before the number of a part; "Book 2" and "Volume 2" are books of their own. */
 const PART = '\\b(?:part|parte|pt|disc|disco|disk|cd|chapter|cap[ií]tulo|chap|cap|track|faixa|section|se[cç][aã]o|side|lado)(?![\\p{L}])';
 const PART_WORD = new RegExp(PART, 'iu');
@@ -163,9 +166,23 @@ export function sortFiles(files: SeenFile[], left: LeftOut[], library: Had[]): S
   return { books: books.sort((a, b) => +!a.audio.length - +!b.audio.length || natural(a.title, b.title)), left: out };
 }
 
+/** Those not to add unless asked: the library has them, or has the book they may be the text of. */
+export const hadAlready = (books: NewOne[]) => books.filter((b) => b.here || books.some((x) => x.id === b.maybe && x.here)).map((b) => b.id);
+
+export const length = (b: Pick<NewOne, 'audio'>) => b.audio.reduce((s, f) => s + f.duration, 0);
+
 /** `b` put into `a`: its audio after a's, its text when a has none. Null when both have one: a book has one text. */
 export const put = (a: NewOne, b: NewOne): NewOne | null =>
   (a.text && b.text ? null : { ...a, audio: [...a.audio, ...b.audio], text: a.text ?? b.text, author: a.author || b.author, maybe: undefined });
+
+/** Two made one by hand: files whose numbers go on from one to the other stand in that order, and a book file says the title and
+ * author, as in sortFiles. The place and id stay a's. */
+export function join(a: NewOne, b: NewOne): NewOne | null {
+  const both = put(a, b);
+  if (!both) return null;
+  const audio = countUp(both.audio, tracks) || countUp(both.audio, numbers) ? inOrder(both.audio) : both.audio, t = both.text;
+  return { ...both, audio, title: t?.title || (a.audio.length ? a : b).title, author: t?.author || both.author, here: a.here ?? b.here };
+}
 
 /** Each file as a book of its own; `from`: the first free id. */
 export const apart = (b: NewOne, from: number): NewOne[] =>
@@ -179,7 +196,7 @@ export function partTitle(b: NewOne, i: number): string {
 
 /** The book as Add book hands it over; one without audio is added by its file (`add_text_book`). */
 export function asNew(b: NewOne): Pick<NewBook, 'source' | 'title' | 'author' | 'site' | 'duration' | 'chapters' | 'textFile' | 'parts'> {
-  const duration = b.audio.reduce((s, f) => s + f.duration, 0), [first] = b.audio;
+  const duration = length(b), [first] = b.audio;
   const all = { source: first.path, title: b.title, author: b.author, site: 'Local file', duration, textFile: b.text?.path ?? '' };
   if (b.audio.length === 1) return { ...all, chapters: [] };
   let at = 0;

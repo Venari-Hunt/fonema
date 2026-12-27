@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use tauri::{AppHandle, Emitter};
 
 /// The kinds in src/shared/files.ts.
 const AUDIO: [&str; 11] = ["mp3", "m4a", "m4b", "aac", "wav", "flac", "ogg", "opus", "webm", "mp4", "mkv"];
@@ -48,9 +49,22 @@ pub struct Looked {
     left: Vec<LeftOut>,
 }
 
+/// Counts the looks: only the newest goes on.
+static NEWEST: AtomicUsize = AtomicUsize::new(0);
+
+/// How far it is goes out as `looking` events. A new look ends the one before, so an empty one only does that (the window was closed).
 #[tauri::command]
-pub async fn look_into(paths: Vec<String>) -> Result<Looked, String> {
-    tauri::async_runtime::spawn_blocking(move || look(&paths.iter().map(PathBuf::from).collect::<Vec<_>>())).await.map_err(|e| e.to_string())?
+pub async fn look_into(app: AppHandle, paths: Vec<String>) -> Result<Looked, String> {
+    let mine = NEWEST.fetch_add(1, Ordering::SeqCst) + 1;
+    let paths: Vec<_> = paths.iter().map(PathBuf::from).collect();
+    let step = move |done: usize, of: usize| {
+        let on = NEWEST.load(Ordering::SeqCst) == mine;
+        if on {
+            let _ = app.emit("looking", (done, of));
+        }
+        on
+    };
+    tauri::async_runtime::spawn_blocking(move || look(&paths, &step)).await.map_err(|e| e.to_string())?
 }
 
 fn name_of(path: &Path) -> String {
@@ -86,21 +100,34 @@ fn walk(path: &Path, deep: usize, seen: &mut HashSet<PathBuf>, out: &mut Vec<Pat
     Ok(())
 }
 
-fn look(paths: &[PathBuf]) -> Result<Looked, String> {
+/// `step` hears how many files are done, of how many, and says whether to go on.
+fn look(paths: &[PathBuf], step: &(dyn Fn(usize, usize) -> bool + Sync)) -> Result<Looked, String> {
     let (mut all, mut seen) = (vec![], HashSet::new());
     paths.iter().try_for_each(|p| walk(p, 0, &mut seen, &mut all))?;
+    if all.is_empty() {
+        return Ok(Looked::default());
+    }
     let (next, found) = (AtomicUsize::new(0), Mutex::new(vec![]));
+    step(0, all.len());
     std::thread::scope(|s| {
         for _ in 0..AT_ONCE.min(all.len()) {
             s.spawn(|| {
                 while let Some(path) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let one = into(path);
-                    found.lock().unwrap().push((path, one));
+                    let mut found = found.lock().unwrap();
+                    found.push((path, one));
+                    if !step(found.len(), all.len()) {
+                        break;
+                    }
                 }
             });
         }
     });
     let mut found = found.into_inner().unwrap();
+    // some are not looked into: never to be taken for all there is
+    if found.len() < all.len() {
+        return Err("The look into the files was stopped. Try again.".into());
+    }
     found.sort_by(|a, b| a.0.cmp(b.0));
     let mut l = Looked::default();
     for (_, one) in found {
@@ -172,12 +199,33 @@ mod tests {
         d.file("b/Thumbs.db", "x");
         d.file("a.html", "<title>Emma</title><p>Emma Woodhouse, handsome, clever, and rich");
         // the folder, and a file of it again
-        let l = look(&[d.0.clone(), one, d.0.join("gone.txt")]).unwrap();
+        let steps = Mutex::new(vec![]);
+        let l = look(&[d.0.clone(), one, d.0.join("gone.txt")], &|done, of| {
+            steps.lock().unwrap().push((done, of));
+            true
+        })
+        .unwrap();
+        assert_eq!(steps.into_inner().unwrap(), (0..=5).map(|n| (n, 5)).collect::<Vec<_>>());
         let files: Vec<_> = l.files.iter().map(|f| (f.name.as_str(), f.kind, f.title.as_str(), f.words)).collect();
         assert_eq!(files, [("a.html", "text", "Emma", 6), ("Dune.txt", "text", "", 6)]);
         let left: Vec<_> = l.left.iter().map(|f| (f.name.as_str(), f.why)).collect();
         assert_eq!(left, [("cover.JPG", "picture"), ("list.xlsx", "kind"), ("gone.txt", "error")]);
         assert!(!l.left[2].text.is_empty());
+    }
+
+    #[test]
+    fn ends_when_nobody_waits_for_it() {
+        let d = Folder::new("ends");
+        for i in 0..40 {
+            d.file(&format!("{i}.xlsx"), "x");
+        }
+        let looked = AtomicUsize::new(0);
+        let l = look(&[d.0.clone()], &|done, _| {
+            looked.fetch_max(done, Ordering::Relaxed);
+            done < 3
+        });
+        assert!(looked.into_inner() < 3 + AT_ONCE);
+        assert!(l.unwrap_err().contains("stopped"));
     }
 
     #[test]
@@ -199,7 +247,7 @@ mod tests {
             assert!(ok.success());
         }
         d.file("4.mp3", "not audio");
-        let l = look(&[d.0.clone()]).unwrap();
+        let l = look(&[d.0.clone()], &|_, _| true).unwrap();
         assert_eq!(l.files.len(), 3);
         for f in &l.files {
             assert_eq!((f.title.as_str(), f.album.as_str(), f.author.as_str(), f.track, f.disc), ("The Boy", "Dune", "Frank Herbert", 2, 1), "{}", f.name);
@@ -213,7 +261,7 @@ mod tests {
     #[ignore = "needs a folder"]
     fn a_real_folder() {
         let t = std::time::Instant::now();
-        let l = look(&[PathBuf::from(std::env::var("FONEMA_LOOK").unwrap())]).unwrap();
+        let l = look(&[PathBuf::from(std::env::var("FONEMA_LOOK").unwrap())], &|_, _| true).unwrap();
         eprintln!("{} files, {} left out, {:?}", l.files.len(), l.left.len(), t.elapsed());
         println!("{}", serde_json::to_string(&l).unwrap());
     }

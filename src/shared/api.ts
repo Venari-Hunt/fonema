@@ -191,9 +191,9 @@ export const api = {
   /** gets every missing part; progress comes as 'setup' events */
   runSetup: () => invoke<SetupStatus>('run_setup'),
   addBook: (book: NewBook) => invoke<Book>('add_book', { book }),
-  /** a book to read without audio (src-tauri/src/reading.rs): what a file holds, and the book made from it */
-  /** looks into many files, and into folders and what is in them */
+  /** looks into many files, and into folders and what is in them; how far it is comes as 'looking' events. Asked again, it stops the look before: with nothing, only that */
   lookInto: (paths: string[]) => invoke<{ files: SeenFile[]; left: LeftOut[] }>('look_into', { paths }),
+  /** a book to read without audio (src-tauri/src/reading.rs): what a file holds, and the book made from it */
   probeText: (path: string) => invoke<FoundText>('probe_text', { path }),
   addTextBook: (path: string) => invoke<Book>('add_text_book', { path }),
   /** audio that didn't fit the book it was added to becomes a book of its own */
@@ -222,5 +222,6 @@ export const on = {
   wordsReset: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('words-reset', (e) => f(e.payload)),
   compress: (f: () => void): Promise<UnlistenFn> => listen('compress', () => f()),
   bookRemoved: (f: (id: string) => void): Promise<UnlistenFn> => listen<string>('book-removed', (e) => f(e.payload)),
+  looking: (f: (done: number, of: number) => void): Promise<UnlistenFn> => listen<[number, number]>('looking', (e) => f(...e.payload)),
   now: (f: (n: Now) => void): Promise<UnlistenFn> => listen<Now>('now', (e) => f(e.payload)),
 };

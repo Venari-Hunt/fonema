@@ -284,3 +284,30 @@ body > svg { position: absolute; }
 .dlg.picking .dlg-body > :not(.eps) { flex: none; }
 .dlg.picking .eps { flex: 1; min-height: 0; }
 .dlg.picking .eps-list { flex: 1; min-height: 0; max-height: none; }
+
+/* many files at once (add/Many.tsx): one line a book */
+.many { margin: 0; padding: 0; border-top: 1px solid var(--color-rule); list-style: none; }
+.many > li { border-bottom: 1px solid var(--color-rule); }
+.mb { display: grid; grid-template-columns: 24px 40px minmax(0, 1fr) 32px; align-items: center; column-gap: 12px; min-height: 64px; }
+.mb > .check { min-height: 32px; }
+.mb .cover { width: 40px; height: 40px; }
+.mb.off .cover { opacity: 0.5; }
+.mb.off .list-title { color: var(--color-text-muted); }
+.mb .btn-icon[aria-expanded="true"] .icon { rotate: 180deg; }
+/* what stands under a book: a question, or its files. In line with the title */
+.mb-in { padding: 0 0 16px 88px; }
+.mb-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px 88px; padding: 12px; border: 1px solid var(--color-warning); border-radius: 8px; font-size: 13px; line-height: 20px; }
+.mb-ask p { flex: 1 1 100%; margin: 0; }
+.mb-ask p .icon { width: 16px; height: 16px; margin-right: 8px; color: var(--color-warning); vertical-align: -3px; }
+.mb-files { max-height: 160px; margin: 0 0 12px; padding: 0; overflow: auto; list-style: none; font-size: 13px; line-height: 20px; color: var(--color-text-muted); }
+.mb-files li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 28px; }
+.mb-files .icon { width: 16px; height: 16px; }
+.mb-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-files b { font: 12px/20px var(--font-mono); font-variant-numeric: tabular-nums; }
+.mb-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.many-left { margin: 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.many-left summary { min-height: 32px; line-height: 32px; cursor: pointer; }
+.many-left ul { margin: 0; padding: 0 0 0 16px; list-style: none; }
+.many-bar { height: 4px; border-radius: 2px; background: var(--color-rule); overflow: hidden; }
+.many-bar i { display: block; height: 100%; background: var(--color-accent); transform-origin: left; transition: transform var(--motion-fast) var(--motion-ease-out); }
+.many-say { margin: 0; }
