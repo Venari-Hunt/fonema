@@ -440,8 +440,8 @@ export const pt: Text = {
     none: 'Os livros vêm do Fonema no seu PC, por uma pasta que os dois mantêm igual.',
     steps: ['O Syncthing mantém a pasta igual nos dois. Ele precisa estar no PC e neste celular; se você já tem, vá para o passo 2.', 'No Syncthing deste celular, adicione uma pasta: escolha “Fonema” no armazenamento principal e compartilhe com o seu PC.', 'No PC, aceite e escolha sua pasta de livros (Configurações › Sincronização mostra onde fica). Seus livros aparecem aqui conforme chegam.'], getSync: 'Ainda não tenho o Syncthing',
     set: {
-      size: 'Em todo formato menos Uma palavra', bedSize: 'A tecla CAMA do player muda para ele: texto grande com a tela inteira só para ele. Toque de novo para voltar ao seu tamanho.',
-      screenon: 'A voz continua mesmo com a tela apagada', covers: 'Na biblioteca; livros sem capa ganham uma gerada', keylabels: 'TOCAR, -15S, DORMIR embaixo das teclas do player',
+      size: 'Em todo formato menos Uma palavra', bedSize: 'Ler na cama, no menu Mais do leitor, muda para ele: texto grande com a tela inteira só para ele. Escolha de novo para voltar ao seu tamanho.',
+      screenon: 'A voz continua mesmo com a tela apagada', covers: 'Na biblioteca; livros sem capa ganham uma gerada', keylabels: 'TOCAR, -15S, MARCAR embaixo das teclas do player',
       vtext: 'Em livros com mais de uma voz, as palavras de cada voz ganham a cor dela; as cores são escolhidas no PC',
       chrome: 'O que fica acima e abaixo do texto some; um toque traz de volta', language: 'O do celular, ou o que você escolher; muda na hora', langAuto: 'Igual ao celular',
     },

@@ -444,8 +444,8 @@ export const en = {
     none: 'Books come from Fonema on your PC, through a folder both keep in step.',
     steps: ['Syncthing keeps the folder in step. It has to be on the PC and on this phone; if you have it already, go to step 2.', 'In Syncthing on this phone, add a folder: pick “Fonema” in the main storage, and share it with your PC.', 'On the PC, accept it and pick your books folder (Settings › Sync shows where it is). Your books appear here as they arrive.'], getSync: 'I don’t have Syncthing yet',
     set: {
-      size: 'Every layout but One word', bedSize: 'The BED key on the player switches to it: big text with the whole screen to itself. Tap it again for your usual size.',
-      screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, SLEEP under the player keys',
+      size: 'Every layout but One word', bedSize: 'Read from bed, in the reader’s More menu, switches to it: big text with the whole screen to itself. Pick it again for your usual size.',
+      screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, MARK under the player keys',
       vtext: 'In books with more than one voice, each voice’s words take its color; the colors are picked on the PC',
       chrome: 'What stands above and below the text fades out; a tap brings it back', language: 'The phone’s own, or the one you pick; it changes at once', langAuto: 'Like the phone',
     },

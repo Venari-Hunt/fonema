@@ -9,7 +9,7 @@ Newest first.
 - Tags: right-click a book › Tags. Pick one in the menu over the list to see only its books, or type it in Find.
 - More kinds of book files: MOBI, AZW3, Word (DOCX), RTF, FB2 and HTML open like an EPUB, with their pictures, footnotes, chapters and cover, to read or to go with the audio. A copy-protected Kindle book, a KFX and a Word file with a password say so.
 - Add audio to a book you read without it: right-click it in the library and pick Add audio…, from a link or a file. Read on meanwhile: once the whole audio is transcribed it joins the book, and your place, highlights, notes, drawings and links stay on their words. Audio of another book, or of less than 60% of this one, changes nothing; you can keep it as a book of its own.
-- Marks on the phone: hold a word to highlight its sentence or bookmark its line, add a note, change the label, or take it away. They show up on the PC, and yours from the PC on the phone; when both changed one, the newest wins.
+- Marks on the phone: the new MARK key in the player bookmarks the line you hear, and highlights its sentence when held. BED moved to the More menu. Or hold a word to highlight its sentence or bookmark its line, add a note, change the label, or take it away. They show up on the PC, and yours from the PC on the phone; when both changed one, the newest wins.
 
 ## 2026-12-26
 

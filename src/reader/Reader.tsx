@@ -793,6 +793,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, .menu, .look, .sleep-pop, .mk-bar, .mk-panel, .fn-pop')) return;
     e.preventDefault();
+    // held on the phone, the MARK key highlights: Android calls that a long press too
+    if (t.closest('.mk-key')) return;
     closeNote(true, false);
     const picked = mk.sel();
     const over = t.closest('.page-r') && picked ? [picked.from, picked.to] as [number, number] : null;
@@ -920,11 +922,13 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     </div>
   );
   const lookPanel = <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} reading={mode === 'read'} textOnly={textOnly} onClose={closePop} />;
+  const markKey = <button {...mk.markKey} aria-label={T.read.markKey} title={T.read.markKeyLong} disabled={!raw.length}><Icon n="bookmark" /><small>{T.read.MARK}</small></button>;
   const chapterK = `${chaps.length > 1 && !/\d/.test(ch.title) ? `${T.read.chapter(chap + 1)} · ` : ''}${ch.title}`;
   /** the phone's More menu: what the PC has in its top row */
   const moreItems = (): MenuItem[] => [
     { icon: 'list', label: chaps.length === 1 && parts.length > 1 ? T.rail.parts : T.rail.chapters, onClick: () => setChapters(true) },
     { icon: 'bookmark', label: T.marks.h, onClick: () => mk.setPanel({ labels: false }) },
+    { icon: look.bed ? 'check' : 'bed', label: T.read.bed, onClick: () => bedKey.onClick() },
     ...(book.edition ? [{ icon: 'columns', label: T.editions.h, disabled: isBig(look), onClick: () => openEdition(!edOn) } satisfies MenuItem] : []),
     ...(mates.length ? ['sep' as const, ...mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) } satisfies MenuItem))] : []),
     'sep',
@@ -1082,7 +1086,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
             <button className="s-key" aria-label={T.read.back15} onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) - 15)}><Icon n="undo-2" /><small>-15S</small></button>
             <button className="s-key go" aria-label={playing ? T.read.pause : T.read.play} disabled={!src || waitingAll} onClick={(e) => { e.stopPropagation(); eng.current?.togglePlay(); }}><Icon n={playing ? 'pause' : 'play'} /><small>{playing ? T.read.PAUSE : T.read.PLAY}</small></button>
             <button className="s-key" aria-label={T.read.on15} onClick={() => eng.current?.seek((audioRef.current?.currentTime ?? 0) + 15)}><Icon n="redo-2" /><small>+15S</small></button>
-            {!isPhone && <button {...mk.markKey} aria-label={T.read.markKey} title={T.read.markKeyLong} disabled={!raw.length}><Icon n="bookmark" /><small>{T.read.MARK}</small></button>}
+            {!isPhone && markKey}
             <span className="s-sleep-wrap">
               <button className={`s-key led${sleep.running ? ' on' : ''}`} aria-label={T.read.sleep} aria-expanded={pop === 'sleep'} title={T.read.sleep} onClick={(e) => { e.stopPropagation(); setPop(pop === 'sleep' ? '' : 'sleep'); }}>
                 {sleep.running && <svg className="sleep-ring" viewBox="0 0 48 48" aria-hidden="true" style={{ '--left': Math.max(0, Math.min(1, sleep.left / (sleep.total || 1))) } as React.CSSProperties}><rect x="1" y="1" width="46" height="46" rx="9" pathLength="100" /></svg>}
@@ -1091,7 +1095,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
               {pop === 'sleep' && <SleepPanel chapterEnd={chapterEnd} chapterName={chapterNow()} onClose={closePop} />}
             </span>
             {!isPhone && <button className={`s-key led${look.screenon ? ' on' : ''}`} aria-label={T.read.screen} aria-pressed={look.screenon} title={T.read.screen} onClick={() => setLook('screenon', !look.screenon)}><Icon n="sun" /><small>{T.read.SCREEN}</small></button>}
-            <button className={`s-key led${look.bed ? ' on' : ''}`} {...bedKey}><Icon n="bed" /><small>{T.read.BED}</small></button>
+            {/* on the phone the last key, where the thumb is, is for what is done many times in a book; bed is in More */}
+            {isPhone ? markKey : <button className={`s-key led${look.bed ? ' on' : ''}`} {...bedKey}><Icon n="bed" /><small>{T.read.BED}</small></button>}
           </div>
           <div className="s-r">
             <button className="s-read-btn" aria-label={T.read.speed} title={T.read.speedLong} onClick={() => pickSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}><span className="s-k">{T.read.speed}</span><b>{dec(speed.toFixed(speed % 0.5 ? 2 : 1))}×</b></button>
