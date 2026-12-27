@@ -28,6 +28,14 @@ const SAY: Record<string, string> = {
   'This EPUB’s package file is missing.': 'Este EPUB está incompleto (o arquivo do pacote sumiu).',
   'No text was found in this EPUB.': 'Nenhum texto foi encontrado neste EPUB.',
   'This EPUB is copy-protected (DRM): only the shop’s own app can open it.': 'Este EPUB tem proteção contra cópia (DRM): só o aplicativo da loja consegue abri-lo.',
+  // the kinds of book file made into an EPUB (formats.rs)
+  'This DOCX file couldn’t be opened.': 'Não deu para abrir este DOCX.',
+  'This document is locked with a password. Save a copy without it, then add that one.': 'Este documento tem senha. Salve uma cópia sem ela e adicione essa.',
+  'This FB2 file couldn’t be opened.': 'Não deu para abrir este FB2.',
+  'This RTF file couldn’t be opened.': 'Não deu para abrir este RTF.',
+  'This Kindle file couldn’t be opened.': 'Não deu para abrir este arquivo do Kindle.',
+  'This Kindle book is copy-protected (DRM): only the shop’s own app can open it.': 'Este livro do Kindle tem proteção contra cópia (DRM): só o aplicativo da loja consegue abri-lo.',
+  'This is a KFX, Amazon’s newest kind of file, which Fonema can’t open. An AZW3 or an EPUB of the book works.': 'Este é um KFX, o tipo de arquivo mais novo da Amazon, que o Fonema não abre. Um AZW3 ou um EPUB do livro serve.',
   'Couldn’t save the book’s pages: {e}': 'Não deu para salvar as páginas do livro: {e}',
   // files and folders (data.rs, jobs.rs, lib.rs, library.rs, marks.rs)
   'Couldn’t open the books folder. Check it in Settings › Sync.': 'Não deu para abrir a pasta dos livros. Confira em Configurações › Sincronização.',

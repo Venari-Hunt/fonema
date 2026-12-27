@@ -13,6 +13,7 @@ mod direct;
 mod editions;
 mod epub;
 mod feed;
+mod formats;
 mod jobs;
 mod joining;
 mod library;
@@ -437,10 +438,10 @@ fn add_book(app: AppHandle, s: S, mut book: NewBook) -> Result<Book, String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut text_file = String::new();
     if !book.text_file.is_empty() {
-        let src = PathBuf::from(&book.text_file);
-        let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "txt".into());
-        text_file = format!("book.{ext}");
-        std::fs::copy(&src, dir.join(&text_file)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
+        text_file = formats::bring(std::path::Path::new(&book.text_file), &dir).inspect_err(|_| {
+            // made just now, for this book only
+            let _ = std::fs::remove_dir_all(&dir);
+        })?;
     }
     let (created_at, tone) = library::next_place(&books);
     let mut b = Book {
@@ -653,14 +654,7 @@ fn not_alike(s: S, id: String, a: usize, b: usize) -> Result<(), String> {
 fn set_book_text(app: AppHandle, s: S, id: String, path: String) -> Result<Book, String> {
     let books = s.books_dir();
     let dir = library::book_dir(&books, &id);
-    let src = PathBuf::from(&path);
-    let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "txt".into());
-    let name = format!("book.{ext}");
-    // the same file picked again (to match it again) is not copied onto itself
-    let same = std::fs::canonicalize(&src).ok() == std::fs::canonicalize(dir.join(&name)).ok();
-    if !same {
-        std::fs::copy(&src, dir.join(&name)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
-    }
+    let name = formats::bring(std::path::Path::new(&path), &dir)?;
     let meta = text_meta(&dir, &name);
     let b = jobs::update_book(&app, &s, &id, |b| {
         b.text_file = name;

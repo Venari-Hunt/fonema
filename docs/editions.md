@@ -1,6 +1,6 @@
 # Another edition beside the text
 
-The columns button at the top of the reader opens a second edition of the book beside its text: a translation, the original, or another printing, from an EPUB, a PDF with real text or a TXT. The passage beside the one being heard (or, in Read mode, beside your place) is lit and stands at the same height. Pointing at a passage in either text shows its pair in the other; a click on one goes there. A book opens with its other edition once it has been opened that way (`edition` in the look). Read from bed has no room for it, and the Marks panel takes its place while open.
+The columns button at the top of the reader opens a second edition of the book beside its text: a translation, the original, or another printing, from any book file Fonema opens (EPUB, MOBI, PDF with real text, DOCX, TXT…). The passage beside the one being heard (or, in Read mode, beside your place) is lit and stands at the same height. Pointing at a passage in either text shows its pair in the other; a click on one goes there. A book opens with its other edition once it has been opened that way (`edition` in the look). Read from bed has no room for it, and the Marks panel takes its place while open.
 
 ## The files
 

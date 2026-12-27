@@ -80,9 +80,7 @@ pub fn add(books: &Path, path: &Path, text: &BookText) -> Result<Book, String> {
     let dir = library::book_dir(books, &id);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let made = (|| {
-        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let text_file = format!("book.{ext}");
-        std::fs::copy(path, dir.join(&text_file)).map_err(|e| format!("Couldn’t copy the book text: {e}"))?;
+        let text_file = crate::formats::bring(path, &dir)?;
         let (duration, chapters) = save(books, &id, text)?;
         let (created_at, tone) = library::next_place(books);
         let b = Book {

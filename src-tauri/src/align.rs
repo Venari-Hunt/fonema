@@ -67,6 +67,9 @@ pub fn book_text(path: &Path) -> Result<BookText, String> {
     if ext == "epub" {
         return crate::epub::read(path);
     }
+    if crate::formats::known(&ext) {
+        return crate::epub::read_from(std::io::Cursor::new(crate::formats::epub_of(path)?)).map_err(|e| e.replace("this EPUB", "this file"));
+    }
     let mut book = BookText::default();
     let text = match ext.as_str() {
         "txt" => {

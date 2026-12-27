@@ -7,10 +7,10 @@ Windows first. Android later, with the same look.
 ## What it does
 
 - **Your audio.** A local audio file (M4B chapters are kept), a podcast or a LibriVox book by its name, or a link: archive.org, LibriVox and most audio and video sites (through yt-dlp).
-- **Books without audio.** An EPUB, PDF or TXT on its own opens to read in seconds, without a graphics card.
+- **Books without audio.** A book file on its own (EPUB, MOBI, AZW3, PDF, DOCX, RTF, FB2, HTML or TXT, without copy protection) opens to read in seconds, without a graphics card.
 - **GPU transcription while you listen.** The first minutes are ready in seconds, and the rest follows in the background (about 289× real time on an RTX 4060 Ti). It pauses while a game runs.
 - **Speakers.** Each voice gets a name and a color. You can merge two voices or split them apart, and Fonema learns from your fixes.
-- **Book text matching.** Add the book's EPUB, TXT or PDF, and the heard words take the book's own spelling, names and punctuation while keeping the timing. It also brings the title, cover and chapters.
+- **Book text matching.** Add the book's EPUB, PDF or other book file, and the heard words take the book's own spelling, names and punctuation while keeping the timing. It also brings the title, cover and chapters.
 - **Reading modes.** Codeshape lines with the spoken word glowing, Focus mode, One word, page colors, find, highlights with notes, bookmarks, a chapter rail and a sleep timer.
 
 English and Brazilian Portuguese are tested.

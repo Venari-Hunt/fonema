@@ -21,6 +21,8 @@ export const PARTS: Credit[] = [
   { name: 'serde, serde_json', url: 'https://serde.rs', use: 'saving', license: 'MIT or Apache-2.0' },
   { name: 'sysinfo', url: 'https://github.com/GuillaumeGomez/sysinfo', use: 'game', license: 'MIT' },
   { name: 'zip', url: 'https://github.com/zip-rs/zip2', use: 'epub', license: 'MIT' },
+  { name: 'flate2', url: 'https://github.com/rust-lang/flate2-rs', use: 'epub', license: 'MIT or Apache-2.0' },
+  { name: 'encoding_rs', url: 'https://github.com/hsivonen/encoding_rs', use: 'letters', license: '(Apache-2.0 or MIT) and BSD-3-Clause' },
   { name: 'pdf-extract', url: 'https://github.com/jrmuizel/pdf-extract', use: 'pdf', license: 'MIT' },
   { name: 'The Time Machine, read by Mark Nelson', url: 'https://archive.org/details/timemachine_sjm_librivox', use: 'sample', license: 'LibriVox, public domain' },
 ];
