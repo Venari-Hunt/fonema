@@ -3,7 +3,7 @@ const s = (n: number) => (n === 1 ? '' : 's');
 
 export const en = {
   common: {
-    close: 'Close', cancel: 'Cancel', tryAgain: 'Try again', library: 'Library', settings: 'Settings', help: 'Help', open: 'Open',
+    close: 'Close', cancel: 'Cancel', done: 'Done', tryAgain: 'Try again', library: 'Library', settings: 'Settings', help: 'Help', open: 'Open',
     undo: 'Undo', save: 'Save', remove: 'Remove', screens: 'Screens',
   },
   app: {
@@ -90,6 +90,7 @@ export const en = {
     readK: 'Read', chapterK: 'Chapter', fileK: 'File', textK: 'TEXT', readKey: 'READ', newText: 'Not opened yet',
     resume: 'Resume', start: 'Start', pick: 'or pick a chapter', resumeBook: (t: string) => `Resume ${t}`,
     changeText: 'Change book text…', addText: 'Add book text…', removeBook: 'Remove book…',
+    addNext: 'Add the next part…', nextStop: 'Stop adding the last part', nextK: (state: string) => `Next part: ${state}`,
     addAudio: 'Add audio…', audioStop: 'Stop adding audio', audioK: (state: string) => `Audio: ${state}`, unfitK: 'The audio wasn’t added', apart: 'Keep it as its own book', audioDrop: 'Remove the audio',
     textAdded: (t: string) => `Book text added to ${t}. Names and spelling get fixed once it is matched to the transcript.`,
     find: 'Find, or paste a link', findLong: 'Find a book or a mark, or paste a link', enterToAdd: 'ENTER TO ADD', add: 'Add book',
@@ -124,6 +125,9 @@ export const en = {
     drop: 'Drop an audio file or a book, or pick one', dropMany: 'Drop audio, books or a whole folder, or pick files', another: 'Click to pick another', kinds: 'MP3, M4A, M4B (with chapters), WAV, FLAC, OGG · EPUB, PDF, MOBI, AZW3, DOCX, TXT, RTF, FB2, HTML', dropAudio: 'Drop an audio file, or pick one', kindsAudio: 'MP3, M4A, M4B, WAV, FLAC, OGG',
     audioFor: (title: string) => `Add audio to ${title}`, goAudio: 'Add audio', oneAudio: 'A book has one audio. Pick one, or take the whole book.',
     audioSub: 'Read on meanwhile. When the whole audio is transcribed it joins the book, and your place, highlights and notes stay on their words.',
+    nextFor: (title: string) => `Next part of ${title}`, goNext: 'Add this part',
+    nextSub: 'For an audiobook that comes in several links or files. Each part plays on from where the one before ends, as one book. Add them in order. Your place, highlights and notes stay.',
+    partsIn: (n: number) => (n === 1 ? 'Part added. Paste the one after it, or you’re done.' : `${n} parts added, in this order. Paste the one after, or you’re done.`),
     looking: 'Looking it up…', slow: 'This site is slow to answer; still looking', lookingSub: 'Title, length and chapters, or a show’s episodes',
     failAdd: 'Couldn’t add the book', offline: 'You’re offline', failFile: 'Couldn’t read the file', failAudio: 'Couldn’t get the audio',
     offlineSub: 'A link needs the internet; Fonema looks it up again when you’re back. An audio file on this PC works now, and so do the books you already have.',
@@ -319,7 +323,7 @@ export const en = {
     fixWords: 'Fix sync of these words…', fixSync: 'Fix sync here…', findIt: (q: string) => `Find “${q}”`, renameIt: (name: string) => `Rename or recolor ${name}…`, look: 'Reading look…',
     find: 'Find in book', found: 'Found in book', none: 'Nothing found in the text so far.', noneAll: 'Nothing found in the book.', foundN: (n: number, said: string) => `${said} place${s(n)}`, foundMore: (n: number) => `Show ${n} more`,
     text: 'Book text', reader: 'Reader', settings: 'Settings',
-    earlier: (at: string) => `Earlier part · from ${at}`, nextPart: (at: string) => `Next part · from ${at}`,
+    earlier: (at: string) => `Earlier part · from ${at}`, nextPart: (at: string) => `Next part · from ${at}`, nextChapter: (title: string) => `Next chapter · ${title}`,
     getting: 'Getting the audio', whole: 'Transcribing the whole book', first: 'Getting the first minutes ready',
     gettingSub: (pct: number) => `${pct}% downloaded. Transcribing starts right after.`, wholeSub: (pct: number, left: string) => `${pct}% done · about ${left} left. It opens when the whole book is ready.`,
     firstSub: 'The text appears in about a minute; the rest keeps going in the background.',

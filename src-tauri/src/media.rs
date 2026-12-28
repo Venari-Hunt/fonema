@@ -114,6 +114,11 @@ impl Probe {
         self.sound().map_or(0, |s| s["channels"].as_u64().unwrap_or(1))
     }
 
+    /// Plain AAC of this rate, which joins end to end as it is.
+    pub fn is_aac(&self, rate: u32) -> bool {
+        self.sound().is_some_and(|s| s["codec_name"] == "aac" && s["profile"] == "LC" && s["sample_rate"] == rate.to_string())
+    }
+
     /// Ogg and Opus keep their tags with the sound, all others with the file.
     pub fn tag(&self, k: &str) -> String {
         let of = |tags: &serde_json::Value| {

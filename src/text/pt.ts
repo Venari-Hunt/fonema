@@ -5,7 +5,7 @@ const s = (n: number) => (n === 1 ? '' : 's');
 
 export const pt: Text = {
   common: {
-    close: 'Fechar', cancel: 'Cancelar', tryAgain: 'Tentar de novo', library: 'Biblioteca', settings: 'Configurações', help: 'Ajuda', open: 'Abrir',
+    close: 'Fechar', cancel: 'Cancelar', done: 'Pronto', tryAgain: 'Tentar de novo', library: 'Biblioteca', settings: 'Configurações', help: 'Ajuda', open: 'Abrir',
     undo: 'Desfazer', save: 'Salvar', remove: 'Remover', screens: 'Telas',
   },
   app: {
@@ -91,6 +91,7 @@ export const pt: Text = {
     readK: 'Lido', chapterK: 'Capítulo', fileK: 'Arquivo', textK: 'TEXTO', readKey: 'LER', newText: 'Ainda não aberto',
     resume: 'Continuar', start: 'Começar', pick: 'ou escolha um capítulo', resumeBook: (t) => `Continuar ${t}`,
     changeText: 'Trocar o texto do livro…', addText: 'Adicionar o texto do livro…', removeBook: 'Remover livro…',
+    addNext: 'Adicionar a próxima parte…', nextStop: 'Parar de adicionar a última parte', nextK: (state) => `Próxima parte: ${state}`,
     addAudio: 'Adicionar áudio…', audioStop: 'Parar de adicionar o áudio', audioK: (state) => `Áudio: ${state}`, unfitK: 'O áudio não foi adicionado', apart: 'Deixar como outro livro', audioDrop: 'Remover o áudio',
     textAdded: (t) => `Texto adicionado a ${t}. Nomes e grafia são corrigidos quando ele combinar com a transcrição.`,
     find: 'Busque ou cole um link', findLong: 'Busque um livro ou uma marca, ou cole um link', enterToAdd: 'ENTER ADICIONA', add: 'Adicionar livro',
@@ -125,6 +126,9 @@ export const pt: Text = {
     drop: 'Solte um arquivo de áudio ou um livro, ou escolha um', dropMany: 'Solte áudios, livros ou uma pasta inteira, ou escolha arquivos', another: 'Clique para escolher outro', kinds: 'MP3, M4A, M4B (com capítulos), WAV, FLAC, OGG · EPUB, PDF, MOBI, AZW3, DOCX, TXT, RTF, FB2, HTML', dropAudio: 'Solte um arquivo de áudio, ou escolha um', kindsAudio: 'MP3, M4A, M4B, WAV, FLAC, OGG',
     audioFor: (title) => `Adicionar áudio a ${title}`, goAudio: 'Adicionar áudio', oneAudio: 'Um livro tem um áudio só. Escolha um, ou pegue o livro inteiro.',
     audioSub: 'Continue lendo enquanto isso. Quando o áudio todo estiver transcrito ele entra no livro, e seu lugar, destaques e notas ficam nas mesmas palavras.',
+    nextFor: (title) => `Próxima parte de ${title}`, goNext: 'Adicionar esta parte',
+    nextSub: 'Para um audiolivro que vem em vários links ou arquivos. Cada parte continua de onde a anterior termina, como um livro só. Adicione na ordem. Seu lugar, destaques e notas ficam.',
+    partsIn: (n) => (n === 1 ? 'Parte adicionada. Cole a seguinte ou termine por aqui.' : `${n} partes adicionadas, nesta ordem. Cole a seguinte ou termine por aqui.`),
     looking: 'Procurando…', slow: 'Este site demora a responder; ainda procurando', lookingSub: 'Título, duração e capítulos, ou os episódios de um podcast',
     failAdd: 'Não deu para adicionar o livro', offline: 'Você está sem internet', failFile: 'Não deu para ler o arquivo', failAudio: 'Não deu para pegar o áudio',
     offlineSub: 'Um link precisa da internet; o Fonema procura de novo quando ela voltar. Um arquivo de áudio deste PC funciona agora, e os livros que você já tem também.',
@@ -318,7 +322,7 @@ export const pt: Text = {
     fixWords: 'Corrigir sincronia destas palavras…', fixSync: 'Corrigir sincronia aqui…', findIt: (q) => `Buscar “${q}”`, renameIt: (name) => `Mudar o nome ou a cor de ${name}…`, look: 'Aparência da leitura…',
     find: 'Buscar no livro', found: 'Encontrado no livro', none: 'Nada encontrado no texto até agora.', noneAll: 'Nada encontrado no livro.', foundN: (n: number, said: string) => `${said} ${n === 1 ? 'lugar' : 'lugares'}`, foundMore: (n: number) => `Mostrar mais ${n}`,
     text: 'Texto do livro', reader: 'Leitor', settings: 'Configurações',
-    earlier: (at) => `Parte anterior · desde ${at}`, nextPart: (at) => `Próxima parte · desde ${at}`,
+    earlier: (at) => `Parte anterior · desde ${at}`, nextPart: (at) => `Próxima parte · desde ${at}`, nextChapter: (title) => `Próximo capítulo · ${title}`,
     getting: 'Pegando o áudio', whole: 'Transcrevendo o livro inteiro', first: 'Preparando os primeiros minutos',
     gettingSub: (pct) => `${pct}% baixado. A transcrição começa logo depois.`, wholeSub: (pct, left) => `${pct}% feito · faltam cerca de ${left}. Abre quando o livro inteiro estiver pronto.`,
     firstSub: 'O texto aparece em cerca de um minuto; o resto continua em segundo plano.',

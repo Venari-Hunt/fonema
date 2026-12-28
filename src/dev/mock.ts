@@ -30,8 +30,10 @@ const books: Book[] = q.has('empty') ? [] : q.has('shelf') ? shelf(q.get('shelf'
 for (const b of books as (Book & { bookmarks?: { t: number; text: string }[] })[]) b.marks ??= (b.bookmarks ?? []).map((m, i) => ({ id: `b${i}`, kind: 'bookmark', t0: m.t, t1: m.t, label: '', note: '', text: m.text, made: 0 }));
 const fail = q.get('fail');
 if (fail) books.slice(0, 2).forEach((b, i) => Object.assign(b, { status: 'failed', error: fail, transcribedTo: i ? b.duration / 3 : 0, audio: i ? b.audio : '' }));
-const lone = q.has('coming') && books.find((b) => b.textOnly);
+const lone = q.has('coming') && !q.get('coming')!.startsWith('next') && books.find((b) => b.textOnly);
 if (lone) books.unshift({ ...lone, id: 'mock-audio', textOnly: false, joins: lone.id, marks: [], audio: '', position: 0, openedAt: 0, duration: 3600, waitAll: true, ...(q.get('coming') === 'failed' ? { status: 'failed' as const, error: 'The site didn’t send the whole file. Try again.' } : q.get('coming') === 'unfit' ? { status: 'ready' as const, transcribedTo: 3600, textNote: 'This audio has only 12% of the book’s text, so it wasn’t added to it.' } : { status: 'transcribing' as const, transcribedTo: 1370 }) });
+const whole = q.get('coming')?.startsWith('next') && books.find((b) => b.status === 'ready' && !b.textOnly);
+if (whole) books.unshift({ ...whole, id: 'mock-part', title: `${whole.title}, part 2`, joins: whole.id, marks: [], textFile: '', position: 0, openedAt: 0, duration: 3600, createdAt: whole.createdAt + 1, ...(q.get('coming') === 'nextfailed' ? { status: 'failed' as const, error: 'The site didn’t send the whole file. Try again.', transcribedTo: 0 } : { status: 'transcribing' as const, transcribedTo: 1370 }) });
 let settings: Settings = {
   booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
   wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24, introDone: !q.has('intro'),
@@ -182,7 +184,7 @@ mockIPC(async (cmd, args) => {
     case 'audio_path': return `/mock-books/${folder(a.id as string)}/${book(a.id as string).audio}`;
     case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [{ ...mark, made: mark.made || Date.now() / 1000 }] : [])].sort((x, y) => x.t0 - y.t0); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
     case 'edit_details': { const b = book(a.id as string), own = a.cover as string | undefined, e = new Set(b.edited ?? []); if (b.title !== a.title) e.add('title'); if (b.author !== a.author) e.add('author'); if (own !== undefined) { if (own) e.add('cover'); else e.delete('cover'); } Object.assign(b, { title: a.title, author: a.author, edited: [...e], cover: own === undefined ? b.cover : own ? 'mock-own.png' : '' }); void emit('book', { ...b }); return b; }
-    case 'now': return q.get('coming') === '' ? { book: 'mock-audio', phase: 'transcribing', note: '' } : { book: '', phase: 'idle', note: '' };
+    case 'now': return q.get('coming') === '' || q.get('coming') === 'next' ? { book: whole ? 'mock-part' : 'mock-audio', phase: 'transcribing', note: '' } : { book: '', phase: 'idle', note: '' };
     case 'keep_apart': { const b = book(a.id as string); b.joins = ''; void emit('book', { ...b }); return b; }
     case 'remove_book': { books.splice(books.findIndex((b) => b.id === a.id), 1); void emit('book-removed', a.id); return null; }
     // ?setup=running | failed | nogpu shows a new PC's setup (docs/setup.md); default: all here

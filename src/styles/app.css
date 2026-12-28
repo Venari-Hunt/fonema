@@ -67,6 +67,9 @@ button.drop:hover { background: color-mix(in srgb, var(--color-text) 4%, transpa
 button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 
 /* settings */
+.add-parts { display: flex; gap: var(--space-md); align-items: flex-start; }
+.add-parts svg { flex: none; color: var(--color-positive); }
+.add-parts small { display: block; color: var(--color-text-muted); font-weight: 400; }
 .set-err { margin: var(--space-md) 0 0; color: var(--color-negative); font-size: var(--type-caption-size); }
 .color-pick { position: relative; width: 136px; display: inline-flex; align-items: center; }
 .color-pick > .vdot { position: absolute; left: 12px; pointer-events: none; }
@@ -166,7 +169,8 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 .lib-toast { position: fixed; z-index: 65; left: 50%; bottom: 112px; translate: -50% 0; }
 
 /* a long chapter is shown in 30-minute parts; in Read mode these move to the part before or after */
-.part-nav { margin: var(--space-xl) 0 0 72px; }
+.part-nav { margin: var(--space-xl) 0 0 72px; max-width: calc(100% - 72px); }
+.part-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-label + .part-nav { margin: 0 0 var(--space-lg); }
 /* names the text gives the voice, and voices that sound like it (one reader split in two) */
 .ve-names { display: flex; flex-direction: column; gap: var(--space-xs); margin-bottom: var(--space-sm); }
