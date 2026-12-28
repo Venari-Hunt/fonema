@@ -24,7 +24,7 @@ sh('input keyevent 3');
 // two installs within 30 s would bring Android's question
 await sleep(25_000);
 // where Android itself looks whether it is online; GitHub doesn't always answer plain HTTP
-if (!await reaches(sh, 'connectivitycheck.gstatic.com', 80)) process.exit(1);
+if (!await reaches('connectivitycheck.gstatic.com', 80)) process.exit(1);
 for (let i = 0; i < 3 && version() !== want; i++) {
   console.log(sh(`cmd jobscheduler run -f ${APP} 1`));
   for (const end = Date.now() + 60_000; Date.now() < end && version() !== want; await sleep(2000));
