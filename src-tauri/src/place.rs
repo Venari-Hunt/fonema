@@ -99,7 +99,8 @@ fn heard(places: &[(String, Place)]) -> Option<&(String, Place)> {
 /// Puts the newest place into a book as it was read from book.json.
 pub fn apply(dir: &Path, b: &mut Book) {
     let places = on_clock(all(dir), b.text_only);
-    if let Some(x) = heard(&places).and_then(|(_, p)| p.position) {
+    let last = heard(&places);
+    if let Some(x) = last.and_then(|(_, p)| p.position) {
         b.position = x;
     }
     if let Some(x) = places.iter().filter(|(_, p)| p.read_at.is_some()).max_by_key(|(_, p)| p.read_made).and_then(|(_, p)| p.read_at) {
@@ -109,7 +110,7 @@ pub fn apply(dir: &Path, b: &mut Book) {
         b.rate = x;
     }
     b.opened_at = places.iter().map(|(_, p)| p.opened_at).max().unwrap_or(0).max(b.opened_at);
-    b.settle_finished();
+    b.settle_finished(last.map_or(0, |(_, p)| p.at / 1000));
 }
 
 /// A speed the player can play at.

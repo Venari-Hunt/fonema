@@ -187,8 +187,7 @@ fn put(books: &Path, id: &str, part: &str, sound: &Path, at: f64, long: f64) -> 
     next.gap_words = t.gap_words + b.gap_words;
     next.compressed = false;
     // there is more to hear now
-    next.finished = None;
-    next.settle_finished();
+    next.grew();
     jobs::recount(&mut next, &shown);
 
     let json = |x: &[Word]| serde_json::to_string(x).map_err(|e| e.to_string());

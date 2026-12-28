@@ -6,6 +6,8 @@ Newest first.
 
 - An audiobook that comes in several videos or files is one book now: right-click it in the library and pick Add the next part…, one part after another. Each is transcribed while you go on listening, and then plays on from where the one before ends. Your place, highlights and notes stay, and the book's text is matched again to all of it.
 - The end of a chapter leads on: a button there opens the next one. The page used to just stop.
+- Fonema notes the day you finish a book, from now on, for the diary that is coming.
+- Fixed: a book lost its tags, and forgot it was finished, when audio was added to it.
 - The meaning of a word now reads like a dictionary page: how it is said, its meanings with a sentence for each, where it comes from, and expressions with the word, such as “one-horse town”, with what they mean and where they come from. It needs the new dictionary files: Fonema offers the download at the next word you look up (Portuguese 11 MB, English 59 MB).
 - Fixed: a chapter's heading could stand at the end of the chapter before it, when the engine misheard the heading or the book's list of contents points just after it.
 - Fixed: the name of a part or a story was missing from the chapter list when the reader said it another way (“Adventure one” for “I. A Scandal in Bohemia”). It now stands before its first chapter.
