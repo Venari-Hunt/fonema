@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// Changes when the match itself does: books matched by an older one are matched again at the next start.
-pub const MATCH_V: u32 = 2;
+pub const MATCH_V: u32 = 3;
 
 /// What the match found, for the library badge.
 pub struct Matched {
@@ -780,33 +780,46 @@ fn edits(a: &[char], b: &[char]) -> usize {
     row[b.len()]
 }
 
+/// The most words an entry has that is a heading and nothing more.
+const HEADING: usize = 20;
+
 /// Each table-of-contents entry, timed at its first word here, also when that word's own time was guessed: timed at the
 /// first word surely heard, a misheard heading stood at the end of the chapter before (Catch-22, 2026-12-27). `words` and
 /// `runs`: the matched words and which of them are the text's; `n`: the book's words. Entries the audio skips (a cover, a
-/// copyright page) are left out; entries heard within 20 s of each other ("Book One", then "Chapter 1") make one chapter; what comes before
-/// the first one (the audiobook's opening) becomes "Intro".
+/// copyright page) are left out, but a bare heading right above one that is heard gives it its name too ("I. A Scandal in
+/// Bohemia", read as "Adventure one", above "I."); entries heard within 20 s of each other ("Book One", then "Chapter 1")
+/// make one chapter; what comes before the first one (the audiobook's opening) becomes "Intro".
 fn chapters_at(words: &[Word], runs: &[(usize, usize, usize)], marks: &[(usize, String)], n: usize) -> Vec<Chapter> {
     let mut out: Vec<Chapter> = vec![];
+    // headings right before the entry at hand that weren't heard as they are written
+    let mut above: Vec<&str> = vec![];
     let heard = |from: usize, to: usize| runs.iter().map(|&(_, b, n)| (b + n).min(to).saturating_sub(b.max(from))).sum::<usize>();
     for (k, (at, title)) in marks.iter().enumerate() {
         if front(title) {
+            above.clear();
             continue;
         }
         let next = marks.get(k + 1).map_or(n, |m| m.0).max(*at + 1);
         let Some(&(a, b, _)) = runs.get(runs.partition_point(|&(_, b, n)| b + n <= *at)) else { continue };
+        let over = std::mem::take(&mut above);
         let y = b.max(*at);
         // it must be heard before the next entry starts, and from near its heading; or most of it is, only not how it starts
         if y >= next || y > at + 300 && heard(*at, next) * 2 < next - at {
+            if next - at <= HEADING {
+                above = over;
+                above.push(title);
+            }
             continue;
         }
         let t = words[a + y - b].1;
+        let title = [&over[..], &[title.as_str()]].concat().join(" · ");
         if let Some(last) = out.last_mut() {
             if t < last.start + 20.0 {
-                last.title = format!("{} · {}", last.title, title);
+                last.title = format!("{} · {title}", last.title);
                 continue;
             }
         }
-        out.push(Chapter { title: title.clone(), start: t });
+        out.push(Chapter { title, start: t });
     }
     if out.len() < 2 {
         return vec![];
@@ -882,6 +895,17 @@ mod tests {
         assert_eq!(titles(400), ["Yossarian", "Clevinger", "Havermeyer"]);
         // only its last words are heard: that is not the chapter
         assert_eq!(titles(870), ["Yossarian", "Havermeyer"]);
+    }
+
+    #[test]
+    fn a_heading_read_differently_gives_its_name_to_the_chapter_under_it() {
+        let parts = [chapter("I. A SCANDAL IN BOHEMIA I.", 'a', 60), chapter("II.", 'b', 60), chapter("II. THE RED-HEADED LEAGUE", 'c', 60)];
+        let book = tokens(&format!("Copyright {} {}", (0..40).map(|i| format!("z{i}")).collect::<Vec<_>>().join(" "), parts.join(" ")));
+        let marks = [(0, "Rights"), (41, "I. A SCANDAL IN BOHEMIA"), (46, "I."), (107, "II."), (168, "II. THE RED-HEADED LEAGUE")].map(|(i, t)| (i, t.to_string()));
+        let h = heard(&format!("adventure one section {}", parts.join(" ").replace("I. A SCANDAL IN BOHEMIA I.", "one")));
+        let m = align(&h, &book, &marks, &[], &[]).expect("matched");
+        assert_eq!(m.chapters.iter().map(|c| c.title.as_str()).filter(|t| *t != "Intro").collect::<Vec<_>>(), ["I. A SCANDAL IN BOHEMIA · I.", "II.", "II. THE RED-HEADED LEAGUE"]);
+        assert!(from_marks(&m.chapters, &marks));
     }
 
     #[test]
@@ -1181,8 +1205,12 @@ mod real_book_full {
         for m in t.marks.iter().take(8) { println!("  mark {} {:?}", m.0, m.1); }
         let m = align(&heard, &t.words, &t.marks, &t.paras, &t.notes).unwrap();
         println!("share {:.3} chapters {}", m.share, m.chapters.len());
-        for c in m.chapters.iter().take(6) { println!("  {:>8.1}s {}", c.start, c.title); }
-        for c in m.chapters.iter().rev().take(3) { println!("  {:>8.1}s {}", c.start, c.title); }
+        for c in &m.chapters {
+            let i = m.words.partition_point(|w| w.1 < c.start - 0.01);
+            let say = |r: std::ops::Range<usize>| m.words[r].iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" ");
+            println!("  {:>8.1}s {} | …{} | {}", c.start, c.title, say(i.saturating_sub(5)..i), say(i..(i + 9).min(m.words.len())));
+        }
+
         if let Ok(old) = std::fs::read_to_string(dir.join("words.json")) {
             let old: Vec<Word> = serde_json::from_str(&old).unwrap();
             println!("words {} (saved {}), other text {}", m.words.len(), old.len(), m.words.iter().zip(&old).filter(|(a, b)| a.0 != b.0).count());
