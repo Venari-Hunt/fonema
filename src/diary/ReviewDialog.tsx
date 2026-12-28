@@ -8,6 +8,9 @@ import { half } from './domain/dates';
 import { bareEnd, dayOf, momentOf, placeOf } from './domain/diary';
 import { Like, StarKeys } from './Stars';
 
+// words typed in a window that Esc or the phone's Back closed: they are there when it opens again
+const drafts = new Map<string, string>();
+
 /** Letterboxd's "I watched…" for a book: finished on a day, or still reading; everything in it is optional.
  *  `entry`: a line to change; without it, a new one, or the one its end got by itself. `at`: where the reader is now (seconds). */
 export function ReviewDialog({ book, dir, entry, at, onClose }: { book: Book; dir: string; entry?: DiaryEntry; at?: number; onClose: () => void }) {
@@ -19,7 +22,9 @@ export function ReviewDialog({ book, dir, entry, at, onClose }: { book: Book; di
   const [done, setDone] = useState(x ? x.done : !!book.finished);
   const [day, setDay] = useState(x ? dayOf(x.on) : today);
   const [again, setAgain] = useState(x ? x.again : !!book.diary?.some((e) => e.done));
-  const [text, setText] = useState(x?.text ?? '');
+  const draft = `${book.id} ${entry?.id ?? 'new'}`;
+  const [text, setText] = useState(drafts.get(draft) ?? x?.text ?? '');
+  const type = (t: string) => { drafts.set(draft, t); setText(t); };
   const [grade, setGrade] = useState((x ? x.grade : book.grade) ?? 0);
   const [liked, setLiked] = useState(!!book.liked);
   const [over, setOver] = useState<number | null>(null);
@@ -28,7 +33,7 @@ export function ReviewDialog({ book, dir, entry, at, onClose }: { book: Book; di
   const c = T.diary;
   /** something was said on this line before: it can be taken back */
   const said = entry && (entry.text || entry.grade) ? entry : undefined;
-  const close = () => ref.current?.close();
+  const close = () => { drafts.delete(draft); ref.current?.close(); };
   const send = (patch: Parameters<typeof api.updateBook>[1]) => { if (busy) return; setBusy(true); api.updateBook(book.id, patch).then(close, (e) => { setErr(plain(e).text); setBusy(false); }); };
   const save = () => send({ liked, entry: { id: x?.id ?? 0, on: done ? momentOf(day, today, x?.on) : x?.on ?? 0, done, at: done ? 0 : place, again: done && again, grade, text: text.trim() } });
   const shown = over ?? grade;
@@ -49,7 +54,7 @@ export function ReviewDialog({ book, dir, entry, at, onClose }: { book: Book; di
                 <label className="check"><input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} /> <span>{c.before}</span></label>
               </> : <span className="muted">{c.goesAt(place)}</span>}
             </div>
-            <textarea className="input thin-scroll" placeholder={c.add} aria-label={c.review} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea className="input thin-scroll" placeholder={c.add} aria-label={c.review} value={text} onChange={(e) => type(e.target.value)} />
             <div className="rate">
               <StarKeys label={c.yourStars} grade={grade} onGrade={setGrade} onOver={setOver} />
               <output>{shown ? half(shown, true) : ''}</output><span className="grow"></span>

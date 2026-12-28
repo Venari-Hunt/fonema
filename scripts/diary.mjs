@@ -47,6 +47,9 @@ try {
   await is('Remove takes the line back', `[!!${LAST}.dropEntry, document.querySelector('.s-rev p').textContent.startsWith('Bentinho')]`, [true, true]);
   await press('.s-own .btn'); await type('x'); await key('Escape');
   await is('Esc closes it and nothing is saved', `[${SHUT}, 'dropEntry' in ${LAST}]`, [true, true]);
+  const WORDS = `document.querySelector('.rev-dlg textarea').value`;
+  await press('.s-own .btn'); await is('what was typed is there again', WORDS, 'x'); await press('.rev-dlg .dialog-foot > .btn'); await until(SHUT);
+  await press('.s-own .btn'); await is('Cancel lets go of it', WORDS, ''); await key('Escape');
 
   await p.go('?fresh&shelf&diary&hero=Time', `document.querySelectorAll('.s-bk').length === 12`);
   await is('a finished book has no numbers and no resume', `[!!document.querySelector('.s-read, .s-ruler, .s-resume, .s-rev'), document.querySelectorAll('.s-meta span').length, document.querySelectorAll('.s-own .btn').length]`, [false, 2, 2]);
