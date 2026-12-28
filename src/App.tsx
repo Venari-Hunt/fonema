@@ -157,12 +157,14 @@ function Screens() {
     return () => { un.forEach((p) => p.then((f) => f())); };
   }, []);
 
-  // marks made on the phone come through the shared folder while this window waits behind others (docs/phone.md)
+  // marks, stars and reviews made on the phone come through the shared folder while this window waits behind others (docs/phone.md)
   useEffect(() => {
     if (isPhone) return;
     const back = () => {
       const s = screenRef.current;
-      if (s.s === 'reader') api.book(s.id).then((b) => setBooks((all) => all.map((x) => (x.id === b.id ? { ...x, marks: b.marks } : x))), () => {});
+      // the open book keeps its place: the reader has a newer one than any file
+      if (s.s === 'reader') api.book(s.id).then((b) => setBooks((all) => all.map((x) => (x.id === b.id ? { ...x, marks: b.marks, grade: b.grade, liked: b.liked, diary: b.diary } : x))), () => {});
+      else if (s.s === 'library' || s.s === 'diary') api.books().then(setBooks, () => {});
     };
     window.addEventListener('focus', back);
     return () => window.removeEventListener('focus', back);
