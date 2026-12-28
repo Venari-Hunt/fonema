@@ -1,10 +1,20 @@
 import { addPluginListener, invoke } from '@tauri-apps/api/core';
+import { useSyncExternalStore } from 'react';
 
 /**
  * The Android app (docs/phone.md). The sound is played by a service of the phone (PlaybackService.kt), so it goes on with the
  * screen off, when a web page is put to sleep. PhoneSound stands where the reader has an <audio> on the PC.
  */
 export const isPhone = /Android/.test(navigator.userAgent) || (import.meta.env.MODE === 'mock' && new URLSearchParams(location.search).has('phone'));
+
+/** The phone lies on its side. Asked of the screen, not the page: a keyboard also leaves a page wider than tall. A tablet is wide by nature. */
+const lying = () => isPhone && /^landscape/.test(screen.orientation?.type ?? '') && Math.min(screen.width, screen.height) < 600;
+const onTurn = (f: () => void) => {
+  screen.orientation?.addEventListener('change', f);
+  addEventListener('resize', f);
+  return () => { screen.orientation?.removeEventListener('change', f); removeEventListener('resize', f); };
+};
+export const useLying = () => useSyncExternalStore(onTurn, lying);
 
 /** What the reader needs of an <audio>. */
 export type Sound = {

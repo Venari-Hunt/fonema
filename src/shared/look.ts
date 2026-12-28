@@ -8,6 +8,8 @@ import { isPhone, phone } from './phone';
 export const LOOK_DEFAULTS = {
   /** 'book' is Paragraphs; 'page' is Book page, the EPUB's own look (without an EPUB it shows as Paragraphs) */
   layout: 'lines' as 'lines' | 'word' | 'book' | 'page',
+  // the layout while you listen with the phone on its side (owner, 2026-12-27); 'same' is the one above
+  sideways: 'word' as 'same' | 'lines' | 'word' | 'book' | 'page',
   bright: 'sentence' as 'line' | 'sentence' | 'spoken' | 'all',
   dim: 60,
   v: 'A' as 'A' | 'C',
@@ -117,7 +119,22 @@ export function setColor(k: ColorKey, hex: string) {
   commit({ ...(look.page === 'custom' ? {} : seed), [k]: hex, page: 'custom' });
 }
 
-let look: Look = { ...LOOK_DEFAULTS };
+/** What is kept, and what is on screen: with the phone on its side the layout can be another (onSide). */
+let look: Look = { ...LOOK_DEFAULTS }, shown = look, side = false;
+const put = (l: Look) => {
+  look = l;
+  shown = side && l.sideways !== 'same' && l.sideways !== l.layout ? { ...l, layout: l.sideways } : l;
+  apply(shown);
+  subs.forEach((f) => f());
+};
+/** The reader says when it is heard on a phone lying on its side; nothing is saved by it. */
+export function onSide(on: boolean) {
+  if (on === side) return;
+  side = on;
+  put(look);
+}
+/** The layout upright, while the phone's side shows one of its own; '' = it doesn't. */
+export const upright = (): Look['layout'] | '' => (side && look.sideways !== 'same' ? look.layout : '');
 const subs = new Set<() => void>();
 let onSave: ((l: Look) => unknown) | null = null;
 let saveT: ReturnType<typeof setTimeout> | undefined;
@@ -185,10 +202,8 @@ function bars() {
 }
 
 export function initLook(saved: Record<string, unknown>, save: (l: Look) => unknown) {
-  look = { ...LOOK_DEFAULTS, ...(saved as Partial<Look>) };
   onSave = save;
-  apply(look);
-  subs.forEach((f) => f());
+  put({ ...LOOK_DEFAULTS, ...(saved as Partial<Look>) });
 }
 
 export function setLook<K extends keyof Look>(k: K, v: Look[K]) {
@@ -198,7 +213,7 @@ export function setLook<K extends keyof Look>(k: K, v: Look[K]) {
 export const patchLook = (p: Partial<Look>) => commit(p);
 
 const ENUMS: { [K in keyof Look]?: Look[K][] } = {
-  layout: ['lines', 'word', 'book', 'page'], pageFont: ['book', 'sans', 'serif', 'mono'], pageLh: ['book', 'own'], bright: ['line', 'sentence', 'spoken', 'all'], v: ['A', 'C'], font: ['sans', 'mono', 'serif'],
+  layout: ['lines', 'word', 'book', 'page'], sideways: ['same', 'lines', 'word', 'book', 'page'], pageFont: ['book', 'sans', 'serif', 'mono'], pageLh: ['book', 'own'], bright: ['line', 'sentence', 'spoken', 'all'], v: ['A', 'C'], font: ['sans', 'mono', 'serif'],
   sleepAct: ['pause', 'screen', 'sleep', 'shutdown'], accent: ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'],
   lang: ['auto', 'en', 'pt'], density: ['comfortable', 'compact'], mkStyle: ['tint', 'line'], page: ['black', 'graphite', 'sepia', 'paper', 'custom'],
 };
@@ -216,10 +231,9 @@ export function cleanLook(raw: unknown): Partial<Look> {
   return Object.fromEntries(Object.entries(raw).filter(([k, v]) => Object.prototype.hasOwnProperty.call(LOOK_DEFAULTS, k) && ok(k as keyof Look, v)));
 }
 
-function commit(next: Partial<Look>) {
-  look = { ...look, ...next };
-  apply(look);
-  subs.forEach((f) => f());
+function commit({ layout, ...next }: Partial<Look>) {
+  // a layout picked with the phone on its side is for its side
+  put({ ...look, ...next, ...(layout && (upright() ? { sideways: layout } : { layout })) });
   clearTimeout(saveT);
   saveT = setTimeout(() => { saveT = undefined; onSave?.(look); }, 400);
 }
@@ -249,7 +263,7 @@ export const SHOW: Partial<Record<keyof Look, (v: number) => string>> = {
   lh: (v) => dec((v / 100).toFixed(2)) + '×',
 };
 
-export const getLook = () => look;
+export const getLook = () => shown;
 /** Draws its part again when the language changes; everything under it then reads the new table (src/text). */
 export const useLang = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => look.lang);
-export const useLook = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => look);
+export const useLook = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => shown);

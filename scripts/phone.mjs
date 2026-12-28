@@ -209,6 +209,17 @@ await toChapter(13);
 off = await glow();
 ok('and the glow is there with it', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
 
+// ---- turned on its side while it plays: one word at a time, and upright again the lines are back
+const layout = 'document.documentElement.dataset.layout';
+sh('wm user-rotation lock 1');
+await until('on its side it shows one word', `${layout} === "word" && innerWidth > innerHeight`, 8000);
+await sleep(1200);
+await picture('4c-side');
+ok('the page was not started again by turning', (await player()).playing && await run('!!document.querySelector(".s-reader .rsvp-word").textContent.trim()'));
+sh('wm user-rotation lock 0');
+await until('upright again, the lines', `${layout} === "lines" && innerWidth < innerHeight`, 8000);
+await sleep(1200);
+
 // ---- screen off: the voice and the place go on
 const before = (await player()).position;
 sh('input keyevent 223');

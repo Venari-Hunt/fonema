@@ -441,7 +441,9 @@ export const pt: Text = {
     find: 'Buscar um livro', more: 'Mais', noEpub: 'Este livro não tem EPUB, então aparece em Parágrafos. Adicione um pelo PC.', noMarks: 'Segure uma palavra no texto para destacar a frase ou marcar a linha dela. O que você marca no PC também aparece aqui, e o contrário também.',
     none: 'Os livros vêm do Fonema no seu PC, por uma pasta que os dois mantêm igual.',
     steps: ['O Syncthing mantém a pasta igual nos dois. Ele precisa estar no PC e neste celular; se você já tem, vá para o passo 2.', 'No Syncthing deste celular, adicione uma pasta: escolha “Fonema” no armazenamento principal e compartilhe com o seu PC.', 'No PC, aceite e escolha sua pasta de livros (Configurações › Sincronização mostra onde fica). Seus livros aparecem aqui conforme chegam.'], getSync: 'Ainda não tenho o Syncthing',
+    onSide: (layout) => `Isto vale para o celular deitado. Em pé, ele mostra ${layout}.`,
     set: {
+      sideways: ['Celular deitado', 'O formato enquanto você ouve com o celular de lado; o giro automático do Android precisa estar ligado', 'Igual ao de pé'],
       size: 'Em todo formato menos Uma palavra', bedSize: 'A tecla CAMA do player muda para ele: texto grande com a tela inteira só para ele. Toque de novo para voltar ao seu tamanho.',
       screenon: 'A voz continua mesmo com a tela apagada', covers: 'Na biblioteca; livros sem capa ganham uma gerada', keylabels: 'TOCAR, -15S, DORMIR embaixo das teclas do player',
       vtext: 'Em livros com mais de uma voz, as palavras de cada voz ganham a cor dela; as cores são escolhidas no PC',
