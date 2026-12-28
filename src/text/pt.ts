@@ -91,7 +91,7 @@ export const pt: Text = {
     readK: 'Lido', chapterK: 'Capítulo', fileK: 'Arquivo', textK: 'TEXTO', readKey: 'LER', newText: 'Ainda não aberto',
     resume: 'Continuar', start: 'Começar', pick: 'ou escolha um capítulo', resumeBook: (t) => `Continuar ${t}`,
     changeText: 'Trocar o texto do livro…', addText: 'Adicionar o texto do livro…', removeBook: 'Remover livro…',
-    addNext: 'Adicionar a próxima parte…', nextStop: (part) => `Parar de adicionar ${part}`, nextK: (state) => `Próxima parte: ${state}`,
+    addNext: 'Adicionar a próxima parte…', nextStop: 'Parar de adicionar a última parte', nextK: (state) => `Próxima parte: ${state}`,
     addAudio: 'Adicionar áudio…', audioStop: 'Parar de adicionar o áudio', audioK: (state) => `Áudio: ${state}`, unfitK: 'O áudio não foi adicionado', apart: 'Deixar como outro livro', audioDrop: 'Remover o áudio',
     textAdded: (t) => `Texto adicionado a ${t}. Nomes e grafia são corrigidos quando ele combinar com a transcrição.`,
     find: 'Busque ou cole um link', findLong: 'Busque um livro ou uma marca, ou cole um link', enterToAdd: 'ENTER ADICIONA', add: 'Adicionar livro',

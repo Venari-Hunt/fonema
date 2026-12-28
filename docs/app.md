@@ -83,7 +83,7 @@ Add the next part… on a book with audio (Dudu, 2026-12-27: Catch-22 in four vi
 - Parts go on in the order they were added (`created_at`). One that failed holds back the ones after it, until Try again or Remove.
 - A part starts with the book's voice prints and merges (`begin`), so the same reader stays one voice. How many voices it started with is in `more.json`; the others are new ones.
 - Nothing of the book counts until the last step, saving `book.json`; an unfinished one is done again at the next start (`resume`) without the part going in twice.
-- Look at it without audio: `npm run mock` with `?coming=next` or `?coming=nextfailed`.
+- Checked by `scripts/next-part.mjs` (mock mode, `?coming=next` and `?coming=nextfailed`) and `goes_on_after_a_book` (`parts.rs`, ignored: needs FFmpeg).
 
 ## Transcription queue
 

@@ -90,7 +90,7 @@ export const en = {
     readK: 'Read', chapterK: 'Chapter', fileK: 'File', textK: 'TEXT', readKey: 'READ', newText: 'Not opened yet',
     resume: 'Resume', start: 'Start', pick: 'or pick a chapter', resumeBook: (t: string) => `Resume ${t}`,
     changeText: 'Change book text…', addText: 'Add book text…', removeBook: 'Remove book…',
-    addNext: 'Add the next part…', nextStop: (part: string) => `Stop adding ${part}`, nextK: (state: string) => `Next part: ${state}`,
+    addNext: 'Add the next part…', nextStop: 'Stop adding the last part', nextK: (state: string) => `Next part: ${state}`,
     addAudio: 'Add audio…', audioStop: 'Stop adding audio', audioK: (state: string) => `Audio: ${state}`, unfitK: 'The audio wasn’t added', apart: 'Keep it as its own book', audioDrop: 'Remove the audio',
     textAdded: (t: string) => `Book text added to ${t}. Names and spelling get fixed once it is matched to the transcript.`,
     find: 'Find, or paste a link', findLong: 'Find a book or a mark, or paste a link', enterToAdd: 'ENTER TO ADD', add: 'Add book',
