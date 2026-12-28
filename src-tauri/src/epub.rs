@@ -97,6 +97,7 @@ pub fn read_from(f: impl Read + Seek) -> Result<BookText, String> {
         out
     };
     book.marks = listed("toc", "navpoint");
+    crate::align::to_headings(&book.words, &book.paras, &mut book.marks);
     // the marks in the text stand at the exact word; the list may only name a page's file
     let own: Vec<(usize, String)> = pages.iter().flat_map(|p| p.prints.iter().cloned()).collect();
     book.prints = if own.is_empty() { listed("page-list", "pagetarget") } else { own };
