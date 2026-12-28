@@ -823,6 +823,11 @@ pub fn from_marks(chapters: &[Chapter], marks: &[(usize, String)]) -> bool {
     !chapters.is_empty() && chapters.iter().all(|c| known(&c.title) || c.title.split(" · ").all(known))
 }
 
+/// "11", "XI", "Chapter": what a heading has before its name.
+fn numbers(w: &str) -> bool {
+    ["chapter", "part", "book", "capitulo", "parte", "livro"].contains(&w) || !w.is_empty() && (w.chars().all(|c| c.is_ascii_digit()) || w.chars().all(|c| "ivxlc".contains(c)))
+}
+
 /// Contents that point just after a heading, not at it, are moved back to it: the heading belongs to what it names.
 pub fn to_headings(words: &[String], paras: &[usize], marks: &mut [(usize, String)]) {
     for (at, title) in marks.iter_mut() {
@@ -832,9 +837,12 @@ pub fn to_headings(words: &[String], paras: &[usize], marks: &mut [(usize, Strin
             continue;
         }
         let from = *at - name.len();
-        // a list that leaves out the number: "Captain Black" for "11 Captain Black"
-        let para = paras[..paras.partition_point(|&p| p <= from)].last().copied().unwrap_or(from);
-        *at = if from - para <= 3 { para } else { from };
+        // only when nothing else is in its paragraph but a number the list may leave out ("11 Captain Black"): a text can end
+        // on the same words
+        let para = paras[..paras.partition_point(|&p| p <= from)].last().copied().unwrap_or(0);
+        if words[para..from].iter().all(|w| numbers(&norm(w))) {
+            *at = para;
+        }
     }
     marks.sort_by_key(|m| m.0);
 }
@@ -862,9 +870,9 @@ mod tests {
 
     #[test]
     fn a_chapter_whose_start_is_not_heard_is_still_there() {
-        let (one, two, three) = (chapter("1 Yossarian", 'a', 300), chapter("2 Clevinger", 'b', 900), chapter("3 Havermeyer", 'c', 300));
+        let (one, two, three) = (chapter("1 Yossarian", 'a', 600), chapter("2 Clevinger", 'b', 900), chapter("3 Havermeyer", 'c', 600));
         let book = tokens(&format!("{one} {two} {three}"));
-        let marks = [(0, "Yossarian".to_string()), (302, "Clevinger".to_string()), (1204, "Havermeyer".to_string())];
+        let marks = [(0, "Yossarian".to_string()), (602, "Clevinger".to_string()), (1504, "Havermeyer".to_string())];
         // the first `k` words of the second chapter are missing from the transcript
         let titles = |k: usize| {
             let rest = two.split(' ').skip(k).collect::<Vec<_>>().join(" ");
@@ -878,11 +886,15 @@ mod tests {
 
     #[test]
     fn contents_that_point_after_a_heading_move_to_it() {
-        let words = tokens("the end. 11 CAPTAIN BLACK Corporal Kolodny learned about it 12 BOLOGNA Actually it was not");
-        let paras = [0, 2, 5, 10, 12];
-        let mut marks = vec![(5, "Captain Black".to_string()), (12, "12 Bologna".to_string()), (12, "Actually it".to_string())];
+        let words = tokens("the end. 11 CAPTAIN BLACK Corporal Kolodny learned about it 12 BOLOGNA Actually it was the end. THE END Dobbs");
+        let paras = [0, 2, 5, 10, 12, 18, 20];
+        let mut marks = vec![(5, "Captain Black".to_string()), (12, "12 Bologna".to_string()), (12, "Actually it".to_string()), (18, "The End".to_string())];
         to_headings(&words, &paras, &mut marks);
-        assert_eq!(marks.iter().map(|m| m.0).collect::<Vec<_>>(), [2, 10, 12]);
+        assert_eq!(marks.iter().map(|m| m.0).collect::<Vec<_>>(), [2, 10, 12, 18]);
+        // a paragraph that only ends on the title's words is no heading
+        let mut marks = vec![(18, "Was the end".to_string())];
+        to_headings(&words, &paras, &mut marks);
+        assert_eq!(marks[0].0, 18);
     }
 
     #[test]
