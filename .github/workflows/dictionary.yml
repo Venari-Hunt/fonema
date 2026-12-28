@@ -1,13 +1,16 @@
 name: Dictionary
 
 # Builds the offline dictionaries from Wiktionary and publishes them as a release of their own (docs/dictionary.md).
+# A pull request that changes how they are made builds them too, to look at (the run's artifacts), and releases nothing.
 # To renew them: git tag dictionary-<n+1> && git push origin dictionary-<n+1>, then the number in src-tauri/src/dictionary.rs.
 on:
   push:
     tags: ["dictionary-*"]
+  pull_request:
+    paths: ["scripts/dictionary.mjs", ".github/workflows/dictionary.yml"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -21,6 +24,8 @@ jobs:
         with:
           node-version: 22
       - run: node --max-old-space-size=8192 scripts/dictionary.mjs out ${{ matrix.lang }}
+      - name: Check
+        run: node scripts/dictionary-check.mjs out/${{ matrix.lang }}.txt ${{ matrix.lang }}
       - name: Pack
         run: |
           cd out
@@ -31,9 +36,13 @@ jobs:
         with:
           name: ${{ matrix.lang }}
           path: out/*.zip
+          retention-days: 7
 
   publish:
     needs: build
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
