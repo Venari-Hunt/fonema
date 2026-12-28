@@ -103,6 +103,19 @@ const glow = async () => {
   return off.sort((a, b) => a - b)[6];
 };
 
+/** how many ms after its time a word lights up (the median), and how far apart the page draws: both by the page's own clock */
+const late = () => run(`(async () => {
+  const lit = [], asked = [], drawn = [];
+  const seen = new MutationObserver((all) => { for (const { target: e } of all) if (e.classList.contains('cw') && lit.at(-1)?.[0] !== +e.dataset.i) lit.push([+e.dataset.i, Date.now()]); });
+  seen.observe(document.querySelector('.page-r'), { subtree: true, attributeFilter: ['class'] });
+  let on = true; const f = (t) => { drawn.push(t); if (on) requestAnimationFrame(f); }; requestAnimationFrame(f);
+  for (let i = 0; i < 40; i++) { const a = Date.now(), s = await window.__TAURI_INTERNALS__.invoke('plugin:phone|state'), b = Date.now(); asked.push([b - a, s.position * 1000 - (a + b) / 2]); await new Promise((r) => setTimeout(r, 120)); }
+  on = false; seen.disconnect();
+  const mid = (x) => x.sort((p, q) => p - q)[x.length >> 1];
+  const zero = mid(asked.sort((p, q) => p[0] - q[0]).slice(0, 9).map((x) => x[1]));
+  return { late: Math.round(mid(lit.map(([k, at]) => at + zero - k * ${EACH * 1000}))), words: lit.length, answers: mid(asked.map((x) => x[0])), frame: Math.round(mid(drawn.slice(1).map((t, i) => t - drawn[i]))) };
+})()`);
+
 console.time('book'); const dir = make(); console.timeEnd('book');
 // the slow emulator's own launcher can stop answering, and Android's dialog about it would lie over the app
 sh('settings put global hide_error_dialogs 1');
@@ -142,6 +155,7 @@ let s = await player();
 ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
+console.log('     the glow, in ms:', JSON.stringify(await late()));
 await picture('4-playing');
 // the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
 // how much slower the emulator is. For a second of playing, not for a frame: with few frames each one carries more (about 55 ms on
@@ -166,11 +180,30 @@ let frames = await draws();
 if (frames.worst >= 1000) frames = await draws();
 ok('it keeps drawing', frames.worst < 1000, { ms: frames });
 
-// ---- a jump by the progress line, 60% into the book
-await run(`(() => { const e = document.querySelector('.s-scrub'), r = e.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.x + r.width * 0.6, clientY: r.y + 2, pointerId: 1, isPrimary: true, button: 0 })); return 1; })()`);
-await sleep(2500);
+// ---- the progress line only shows the place; a chapter moves it, 60% into the book, and the way back is one tap
+const place0 = (await player()).position;
+await run(`(() => { const r = document.querySelector('.s-scrub').getBoundingClientRect(); window.lineAt = [r.x + r.width * 0.6, r.y + 2]; return 1; })()`);
+const [lx, ly] = await run('window.lineAt');
+for (const dy of [0, 8]) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lx, y: ly + dy }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: lx + 60, y: ly + dy }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(600);
+}
 s = await player();
-ok('the progress line jumps', Math.abs(s.position / (WORDS * EACH) - 0.6) < 0.02, `${s.position.toFixed(0)} s`);
+ok('a finger on the progress line moves nothing', s.position - place0 < 30 && s.position >= place0, `${place0.toFixed(0)} s, then ${s.position.toFixed(0)} s`);
+const toChapter = async (n) => { await tap('.ph-where'); await sleep(500); await run(`[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}')).click(); 1`); await sleep(2000); };
+await toChapter(13);
+// long enough for the controls to fade: the notice stays, and its button must work at the first tap
+await until('the controls fade', '!document.querySelector(".app").classList.contains("awake")', 8000);
+s = await player();
+ok('a chapter jumps', Math.abs(s.position / (WORDS * EACH) - 0.6) < 0.02, `${s.position.toFixed(0)} s`);
+await picture('4b-way-back');
+await tap('.lib-toast .toast-side .btn');
+await sleep(1500);
+s = await player();
+ok('Go back returns to the place before it', Math.abs(s.position - place0) < 30, `${s.position.toFixed(0)} s`);
+await toChapter(13);
 off = await glow();
 ok('and the glow is there with it', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
 
@@ -180,6 +213,17 @@ sh('input keyevent 223');
 await sleep(9000);
 const session = sh('dumpsys media_session');
 ok('it plays with the screen off', new RegExp(`${APP}[\\s\\S]*?state=(PLAYING|3|PlaybackState \\{state=(PLAYING|3))`).test(session));
+// 256 is Android's ACTION_SEEK_TO, 16 "previous": with either the lock screen can throw the place away
+const may = +(session.slice(session.indexOf(APP)).match(/actions=(\d+)/)?.[1] ?? -1);
+ok('the lock screen can\'t drag the place', may > 0 && !(may & (256 | 16)), `actions ${may}`);
+let at = (await player()).position;
+// as earphones send it: `input keyevent` waits for a window, and there is none with the screen off
+sh('cmd media_session dispatch previous');
+await sleep(1500);
+s = await player();
+ok('"previous" on earphones goes back 15 s', at - s.position > 8 && at - s.position < 16, `${(at - s.position).toFixed(1)} s back`);
+sh('cmd media_session dispatch next');
+await sleep(500);
 ok('the lock screen knows the book', /A long test book/.test(session));
 sh('input keyevent 224');
 sh('wm dismiss-keyguard');
@@ -259,7 +303,8 @@ if (seen) {
   await until('the sentence is highlighted', 'document.querySelector(".mk-h")');
   await tap('.lib-toast .toast-side .btn');
   await until('the sheet opens on its note', 'document.activeElement?.closest(".mk-bar")');
-  for (let i = 0; i < 20 && !/mInputShown=true/.test(sh('dumpsys input_method')); i++) await sleep(250);
+  const keyboard = () => { try { return /mInputShown=true/.test(sh('dumpsys input_method')); } catch { return false; } }; // a busy machine doesn't always answer
+  for (let i = 0; i < 20 && !keyboard(); i++) await sleep(250);
   sh('input text fromthebus');
   await sleep(1200);
   await picture('6b-note');

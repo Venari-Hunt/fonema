@@ -8,11 +8,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import java.io.File
@@ -41,6 +43,11 @@ class PlaybackService : MediaSessionService() {
     private const val BACK = 30_000L
     // each writing is one more file for Syncthing to send; a pause writes at once
     private const val WRITE = 30_000L
+    /** What moves far in one touch. Without the first, Android draws its progress bar as a picture. */
+    private val LEAPS = intArrayOf(
+      Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+      Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+    )
 
     /** The voice goes on right now. */
     @Volatile var playing = false
@@ -77,6 +84,12 @@ class PlaybackService : MediaSessionService() {
       }
     }
   }
+
+  /** The lock screen's two buttons beside Play. */
+  private fun steps() = listOf(
+    CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15).setPlayerCommand(Player.COMMAND_SEEK_BACK).setDisplayName("-15 s").build(),
+    CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_15).setPlayerCommand(Player.COMMAND_SEEK_FORWARD).setDisplayName("+15 s").build(),
+  )
 
   private var session: MediaSession? = null
   private val main = Handler(Looper.getMainLooper())
@@ -132,10 +145,29 @@ class PlaybackService : MediaSessionService() {
       }
     })
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+    session = MediaSession.Builder(this, player).setSessionActivity(open).setMediaButtonPreferences(steps()).setCallback(object : MediaSession.Callback {
       // items of our own page come with their file; without this they would arrive empty
       override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: MutableList<MediaItem>) =
         com.google.common.util.concurrent.Futures.immediateFuture(items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() }.toMutableList())
+
+      override fun onConnect(s: MediaSession, c: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+        // our page may go anywhere; the lock screen, a watch or a car only play, pause and take steps of 15 s
+        if (c.packageName == packageName && !s.isMediaNotificationController(c)) return super.onConnect(s, c)
+        val may = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon().removeAll(*LEAPS).build()
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(s).setAvailablePlayerCommands(may).build()
+      }
+
+      // "previous" on earphones meant the start of the book
+      override fun onMediaButtonEvent(s: MediaSession, c: MediaSession.ControllerInfo, intent: Intent): Boolean {
+        @Suppress("DEPRECATION") val key = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+        val step: () -> Unit = when (key.keyCode) {
+          KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> player::seekBack
+          KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> player::seekForward
+          else -> return false
+        }
+        if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) step()
+        return true
+      }
     }).build()
     running = this
     main.post(tick)

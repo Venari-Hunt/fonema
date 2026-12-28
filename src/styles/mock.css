@@ -159,12 +159,10 @@ html[data-bright="spoken"] [data-screen="listen"] .w.sp { color: var(--color-tex
 .pl-keys { display: flex; align-items: center; gap: var(--space-lg); }
 .pl-prog { width: 100%; display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; align-items: center; gap: var(--space-md); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .pl-prog > :first-child { text-align: right; }
-.scrub { position: relative; height: 4px; border-radius: var(--radius-pill); background: var(--color-sunken); cursor: pointer; }
-.scrub::before { content: ''; position: absolute; inset: -8px 0; }
+.scrub { position: relative; height: 4px; border-radius: var(--radius-pill); background: var(--color-sunken); pointer-events: none; }
 /* the ready part: lighter track = text is there; the rest is still being transcribed */
 .scrub .ready { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-raised); }
 .scrub .done { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-accent-ink); }
-.scrub .head { position: absolute; top: 50%; width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: var(--color-text); }
 .vol { display: inline-flex; align-items: center; gap: var(--space-sm); color: var(--color-text-muted); }
 .player .vol input.range { width: 96px; height: 24px; }
 .sync { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }

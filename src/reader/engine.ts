@@ -120,9 +120,9 @@ export class Engine {
       this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : app.classList.remove('awake')), isPhone ? 4000 : 1500);
     };
     if (isPhone) {
-      // no mouse to move: a tap brings the edges back, and does nothing else that time
+      // no mouse to move: a tap brings the edges back, and does nothing else that time; a notice stays in sight, so its buttons work
       let slept = false;
-      on(app, 'pointerdown', () => { const l = getLook(); slept = l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
+      on(app, 'pointerdown', (e) => { const l = getLook(); slept = !(e.target as Element).closest('.lib-toast') && l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
       on(app, 'click', (e) => { if (slept) { slept = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
     }
     on(app, 'pointermove', () => { wake(); this.mouseForWord(); });
@@ -375,9 +375,8 @@ export class Engine {
     const p = (this.duration ? (t / this.duration) * 100 : 0).toFixed(2) + '%';
     if (p !== this.shown.p) {
       this.shown.p = p;
-      const done = this.app.querySelector<HTMLElement>('[data-done]'), head = this.app.querySelector<HTMLElement>('[data-head]');
+      const done = this.app.querySelector<HTMLElement>('[data-done]');
       if (done) done.style.width = p;
-      if (head) head.style.left = p;
     }
   }
 

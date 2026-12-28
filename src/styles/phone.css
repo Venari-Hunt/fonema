@@ -151,10 +151,7 @@ html[data-phone] .stark .s-keys { grid-column: 1 / -1; grid-row: 2; justify-cont
 html[data-phone] .s-key { width: var(--ph-key); height: var(--ph-key); border-radius: 12px; }
 html[data-phone] .s-key.go { width: 72px; }
 html[data-phone] .s-key small { top: calc(100% + 4px); font-size: 10px; letter-spacing: 0.08em; }
-/* the progress line is thicker, and a finger has 24 px to hold it by */
-html[data-phone] .s-scrub.scrub { height: 4px; top: -2px; touch-action: none; }
-html[data-phone] .s-scrub.scrub::after { content: ""; position: absolute; inset: -12px 0 -8px; }
-html[data-phone] .s-scrub.scrub .head { width: 14px; height: 14px; opacity: 1; }
+html[data-phone] .s-scrub.scrub { height: 4px; top: -2px; }
 html[data-phone] .stark .read-foot { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--color-rule); }
 html[data-phone] .read-foot .pl-side.end { display: none; }
 

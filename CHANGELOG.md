@@ -4,6 +4,8 @@ Newest first.
 
 ## 2026-12-27
 
+- The progress line only shows where you are, on the phone and the PC: a finger or the mouse on it no longer skips chapters. Move through the book with the chapters and Find. After any jump of more than two minutes Fonema says where you were for 20 seconds, with Go back.
+- On the phone, the lock screen's progress bar can't be dragged any more, and it has buttons for 15 seconds back and on. “Previous” on earphones goes back 15 seconds; it used to go to the start of the book.
 - When the drive with your books is unplugged, the library now says it can't reach them and brings them back by itself once the drive is there. It used to say “No books yet”.
 - Many books at once: drop a folder or many files on the library, or pick them in Add book. Fonema puts the parts of a book in order, pairs the audio with its EPUB, spots the books you already have, and shows the list before adding anything. What it isn't sure of, it asks; you can also join, split or untick. Files it can't open are named, with why.
 - Library in order: sort your books by last opened, newest, title or author, and show all of them, the ones you are reading or the ones you finished. A book is finished by itself when you get to its end, on the PC or the phone; right-click › Mark as finished does it by hand. The tools show up once you have six books.

@@ -275,10 +275,7 @@ const runs = {
     await p.shot('reader-menu');
     await p.key('Escape');
     p.ok('Esc gives the page the focus back', await p.run(`!document.querySelector('.menu') && document.activeElement.classList.contains('page-r')`), await p.here());
-    await p.run(`document.querySelector('.s-scrub').focus()`);
-    const t0 = await p.run(`document.querySelector('audio').currentTime`);
-    await p.key('ArrowRight');
-    p.ok('arrows move the place', Math.abs((await p.run(`document.querySelector('audio').currentTime`)) - t0 - 5) < 0.6);
+    p.ok('the progress line takes no focus', await p.run(`document.querySelector('.s-scrub').tabIndex`) === -1);
     for (const label of ['Reading look', 'Sleep timer']) {
       await p.run(`document.querySelector('button[aria-label="${label}"]').focus()`);
       await p.key('Enter');
