@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// Changes when the match itself does: books matched by an older one are matched again at the next start.
-pub const MATCH_V: u32 = 1;
+pub const MATCH_V: u32 = 2;
 
 /// What the match found, for the library badge.
 pub struct Matched {
@@ -602,8 +602,7 @@ pub fn align(heard: &[Word], book: &[String], marks: &[(usize, String)], starts:
     }
     let Out { mut words, guessed, paras, runs, .. } = out;
     fix_names(&mut words, book);
-    let pairs: Vec<(usize, usize)> = pairs.iter().map(|p| (p.0, text[p.1])).collect();
-    let chapters = chapters_at(heard, &pairs, marks);
+    let chapters = chapters_at(&words, &in_text(&runs, notes), marks, book.len());
     Some(Matched { words, share, chapters, guessed, paras, runs })
 }
 
@@ -682,6 +681,11 @@ fn without(n: usize, notes: &[(usize, usize)]) -> Vec<usize> {
     (0..n).filter(|&y| text[y]).collect()
 }
 
+/// The runs of the text itself, without the notes that are read aloud: they rise in the book as they do in the audio.
+fn in_text(runs: &[(usize, usize, usize)], notes: &[(usize, usize)]) -> Vec<(usize, usize, usize)> {
+    runs.iter().copied().filter(|r| !notes.iter().any(|n| n.0 <= r.1 && r.1 < n.1)).collect()
+}
+
 /// What the reader needs to know about the match besides the words, saved as words.guessed.json: the word count it
 /// belongs to (the reader drops it when words.json changed since), the guessed timing, the book's paragraphs, which words
 /// are the book's, and the printed page each word is on: the EPUB's own, or an estimate (`pagesEst`). A book without audio
@@ -694,7 +698,7 @@ pub fn known(m: &Matched, book: &BookText) -> serde_json::Value {
     // a page starts at its first heard word; of pages that start at the same one, only the last is being read
     let mut pages: Vec<(usize, String)> = vec![];
     // a note read aloud in the middle of a page is printed on another one
-    let text: Vec<_> = m.runs.iter().copied().filter(|r| !book.notes.iter().any(|n| n.0 <= r.1 && r.1 < n.1)).collect();
+    let text = in_text(&m.runs, &book.notes);
     for (y, name) in prints {
         let k = text.partition_point(|&(_, b, n)| b + n <= y);
         let Some(&(a, b, _)) = text.get(k) else { break };
@@ -776,23 +780,26 @@ fn edits(a: &[char], b: &[char]) -> usize {
     row[b.len()]
 }
 
-/// Each table-of-contents entry, timed where its first words are heard. Entries the audio skips (a cover, a copyright page)
-/// are left out; entries heard within 20 s of each other ("Book One", then "Chapter 1") make one chapter; what comes before
+/// Each table-of-contents entry, timed at its first word here, also when that word's own time was guessed: timed at the
+/// first word surely heard, a misheard heading stood at the end of the chapter before (Catch-22, 2026-12-27). `words` and
+/// `runs`: the matched words and which of them are the text's; `n`: the book's words. Entries the audio skips (a cover, a
+/// copyright page) are left out; entries heard within 20 s of each other ("Book One", then "Chapter 1") make one chapter; what comes before
 /// the first one (the audiobook's opening) becomes "Intro".
-fn chapters_at(heard: &[Word], pairs: &[(usize, usize)], marks: &[(usize, String)]) -> Vec<Chapter> {
+fn chapters_at(words: &[Word], runs: &[(usize, usize, usize)], marks: &[(usize, String)], n: usize) -> Vec<Chapter> {
     let mut out: Vec<Chapter> = vec![];
+    let heard = |from: usize, to: usize| runs.iter().map(|&(_, b, n)| (b + n).min(to).saturating_sub(b.max(from))).sum::<usize>();
     for (k, (at, title)) in marks.iter().enumerate() {
         if front(title) {
             continue;
         }
-        let next = marks.get(k + 1).map(|m| m.0).unwrap_or(usize::MAX);
-        let i = pairs.partition_point(|p| p.1 < *at);
-        let Some(&(x, y)) = pairs.get(i) else { continue };
-        // the entry's first words must be heard before the next entry starts, and near its heading
-        if y >= next.max(*at + 1) || y > at + 300 {
+        let next = marks.get(k + 1).map_or(n, |m| m.0).max(*at + 1);
+        let Some(&(a, b, _)) = runs.get(runs.partition_point(|&(_, b, n)| b + n <= *at)) else { continue };
+        let y = b.max(*at);
+        // it must be heard before the next entry starts, and from near its heading; or most of it is, only not how it starts
+        if y >= next || y > at + 300 && heard(*at, next) * 2 < next - at {
             continue;
         }
-        let t = heard[x].1;
+        let t = words[a + y - b].1;
         if let Some(last) = out.last_mut() {
             if t < last.start + 20.0 {
                 last.title = format!("{} · {}", last.title, title);
@@ -810,9 +817,81 @@ fn chapters_at(heard: &[Word], pairs: &[(usize, usize)], marks: &[(usize, String
     out
 }
 
+/// Whether a book's chapters are ones an earlier match took from these marks, not the audio file's own.
+pub fn from_marks(chapters: &[Chapter], marks: &[(usize, String)]) -> bool {
+    let known = |t: &str| t == "Intro" || marks.iter().any(|m| m.1 == t);
+    !chapters.is_empty() && chapters.iter().all(|c| known(&c.title) || c.title.split(" · ").all(known))
+}
+
+/// Contents that point just after a heading, not at it, are moved back to it: the heading belongs to what it names.
+pub fn to_headings(words: &[String], paras: &[usize], marks: &mut [(usize, String)]) {
+    for (at, title) in marks.iter_mut() {
+        let name: Vec<String> = title.split_whitespace().map(norm).filter(|w| !w.is_empty()).collect();
+        let is = |from: usize| words.get(from..from + name.len()).is_some_and(|ws| ws.iter().zip(&name).all(|(w, n)| norm(w) == *n));
+        if name.is_empty() || *at < name.len() || is(*at) || !is(*at - name.len()) {
+            continue;
+        }
+        let from = *at - name.len();
+        // a list that leaves out the number: "Captain Black" for "11 Captain Black"
+        let para = paras[..paras.partition_point(|&p| p <= from)].last().copied().unwrap_or(from);
+        *at = if from - para <= 3 { para } else { from };
+    }
+    marks.sort_by_key(|m| m.0);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A made-up chapter: its heading, then `n` words no other one has.
+    fn chapter(heading: &str, name: char, n: usize) -> String {
+        format!("{heading} {}", (0..n).map(|i| format!("{name}{i}")).collect::<Vec<_>>().join(" "))
+    }
+
+    #[test]
+    fn a_chapter_starts_at_its_heading_also_when_that_is_misheard() {
+        let (one, two, three) = (chapter("1 Yossarian", 'a', 60), chapter("2 Clevinger", 'b', 60), chapter("3 Havermeyer", 'c', 60));
+        let book = tokens(&format!("{one} {two} {three}"));
+        let marks = [(0, "Yossarian".to_string()), (62, "Clevinger".to_string()), (124, "Havermeyer".to_string())];
+        let h = heard(&format!("{one} {} {three}", two.replace("2 Clevinger", "two cleavage her")));
+        let m = align(&h, &book, &marks, &[0, 2, 62, 64, 124, 126], &[]).expect("matched");
+        assert_eq!(m.chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Yossarian", "Clevinger", "Havermeyer"]);
+        let at = m.words.iter().position(|w| w.0 == "Clevinger").expect("the heading is on the page");
+        assert_eq!((m.words[at - 1].0.as_str(), m.words[at - 1].1), ("2", m.chapters[1].start));
+    }
+
+    #[test]
+    fn a_chapter_whose_start_is_not_heard_is_still_there() {
+        let (one, two, three) = (chapter("1 Yossarian", 'a', 300), chapter("2 Clevinger", 'b', 900), chapter("3 Havermeyer", 'c', 300));
+        let book = tokens(&format!("{one} {two} {three}"));
+        let marks = [(0, "Yossarian".to_string()), (302, "Clevinger".to_string()), (1204, "Havermeyer".to_string())];
+        // the first `k` words of the second chapter are missing from the transcript
+        let titles = |k: usize| {
+            let rest = two.split(' ').skip(k).collect::<Vec<_>>().join(" ");
+            let m = align(&heard(&format!("{one} {rest} {three}")), &book, &marks, &[], &[]).expect("matched");
+            m.chapters.into_iter().map(|c| c.title).collect::<Vec<_>>()
+        };
+        assert_eq!(titles(400), ["Yossarian", "Clevinger", "Havermeyer"]);
+        // only its last words are heard: that is not the chapter
+        assert_eq!(titles(870), ["Yossarian", "Havermeyer"]);
+    }
+
+    #[test]
+    fn contents_that_point_after_a_heading_move_to_it() {
+        let words = tokens("the end. 11 CAPTAIN BLACK Corporal Kolodny learned about it 12 BOLOGNA Actually it was not");
+        let paras = [0, 2, 5, 10, 12];
+        let mut marks = vec![(5, "Captain Black".to_string()), (12, "12 Bologna".to_string()), (12, "Actually it".to_string())];
+        to_headings(&words, &paras, &mut marks);
+        assert_eq!(marks.iter().map(|m| m.0).collect::<Vec<_>>(), [2, 10, 12]);
+    }
+
+    #[test]
+    fn knows_which_chapters_came_from_the_book() {
+        let marks = [(0, "Part One".to_string()), (3, "One".to_string()), (90, "Two".to_string())];
+        let named = |t: &[&str]| t.iter().map(|t| Chapter { title: t.to_string(), start: 0.0 }).collect::<Vec<_>>();
+        assert!(from_marks(&named(&["Intro", "Part One · One", "Two"]), &marks));
+        assert!(!from_marks(&named(&["Chapter 01", "Two"]), &marks) && !from_marks(&[], &marks));
+    }
 
     #[test]
     fn old_text_files_keep_their_quotes_and_dashes() {

@@ -384,11 +384,11 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         let m = crate::align::align(&real, &book.words, &book.marks, &book.paras, &book.notes).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
         Ok((m, book))
     });
-    let mut chapters = vec![];
+    let (mut chapters, mut marks) = (vec![], vec![]);
     let (share, note) = match result {
         Ok((m, book)) => {
             let known = crate::align::known(&m, &book).to_string();
-            chapters = m.chapters;
+            (chapters, marks) = (m.chapters, book.marks);
             let _g = s.book_lock.lock().unwrap();
             let saved = (|| {
                 if !heard_file.exists() {
@@ -419,8 +419,9 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
     let _ = update_book(app, s, id, |x| {
         x.text_share = share;
         x.text_note = note;
-        // the book's own chapters, timed on the audio, unless the audio file brings as many of its own
-        if chapters.len() > x.chapters.len() {
+        // the book's own chapters, timed on the audio, unless the audio file brings as many of its own; ones an earlier match
+        // made are always replaced
+        if chapters.len() > x.chapters.len() || !chapters.is_empty() && crate::align::from_marks(&x.chapters, &marks) {
             x.chapters = chapters;
         }
     });
