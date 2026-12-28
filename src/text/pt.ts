@@ -392,7 +392,7 @@ export const pt: Text = {
     unlike: 'As duas quase não combinam. É o mesmo livro?', lone: 'Só nesta edição', empty: 'Esta edição não tem nada para esta parte do livro.', bed: 'Ler na cama não deixa espaço para ela',
   },
   meaning: {
-    h: 'Significado', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q) => `Significado de “${q}”`, names: { pt: 'Dicionário de português', en: 'Dicionário de inglês' },
+    h: 'Significado', origin: 'Origem', sayings: 'Expressões', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q) => `Significado de “${q}”`, names: { pt: 'Dicionário de português', en: 'Dicionário de inglês' },
     getSub: (mb) => `O Fonema pode procurar palavras sem internet. O dicionário é baixado uma vez só: ${mb} MB.`, get: 'Baixar', getting: 'Baixando…',
     none: (q) => `“${q}” não está no dicionário`, noneSub: 'Faltam alguns nomes, palavras inventadas e grafias antigas.',
     setSub: (mb) => `Diz o que uma palavra significa durante a leitura, sem internet · download de ${mb} MB`, here: (mb) => `Neste PC, ${mb} MB`,
