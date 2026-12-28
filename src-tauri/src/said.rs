@@ -104,7 +104,8 @@ impl Said {
                 b.said_on.finished = at;
             }
         }
-        if let Some(id) = self.drop_entry {
+        // words written after it was removed elsewhere stay
+        if let Some(id) = self.drop_entry.filter(|id| b.diary.iter().all(|x| x.id != *id || x.edited < at)) {
             b.drop_entry(id);
         }
         if self.read_again == Some(true) && at > b.said_on.finished {
@@ -284,6 +285,15 @@ mod tests {
         two.pc(Said { entry: Some(e), ..Default::default() });
         assert_eq!(two.lines().iter().filter(|l| l.3 == "On the PC.").count(), 1);
         assert_eq!(two.lines().len(), 2);
+        // removed on the phone, and changed on the PC before that got there: its newer words stay
+        let e = two.read().diary.into_iter().find(|e| e.text == "On the PC.").unwrap();
+        two.phone(Said { drop_entry: Some(e.id), ..Default::default() });
+        assert_eq!(two.lines().len(), 1);
+        let gone = std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        two.pc(Said { entry: Some(Entry { text: "Newer.".into(), ..e }), ..Default::default() });
+        std::fs::write(&file, gone).unwrap();
+        assert_eq!(two.lines().iter().filter(|l| l.3 == "Newer.").count(), 1);
     }
 
     #[test]
