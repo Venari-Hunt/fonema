@@ -898,11 +898,13 @@ pub fn run() {
             if place::PHONE {
                 return Ok(());
             }
-            let books = shared.books_dir();
+            let (books, cleaning) = (shared.books_dir(), shared.clone());
             std::thread::spawn(move || {
                 for id in library::removed_books(&books) {
                     let _ = library::recycle_book(&books, &id);
                 }
+                // not while a part's sound is in its book's folder and the book doesn't name it yet (more.rs)
+                let _g = cleaning.book_lock.lock().unwrap();
                 compress::clean_leftovers(&books);
             });
             let handle = app.handle().clone();
