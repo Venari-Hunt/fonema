@@ -394,7 +394,7 @@ export const en = {
     unlike: 'These two hardly match. Is it the same book?', lone: 'Only in this edition', empty: 'This edition has nothing for this part of the book.', bed: 'Read from bed has no room for it',
   },
   meaning: {
-    h: 'Meaning', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q: string) => `Meaning of “${q}”`, names: { pt: 'Portuguese dictionary', en: 'English dictionary' },
+    h: 'Meaning', origin: 'Origin', sayings: 'Expressions', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q: string) => `Meaning of “${q}”`, names: { pt: 'Portuguese dictionary', en: 'English dictionary' },
     getSub: (mb: number) => `Fonema can look words up without internet. The dictionary is downloaded once: ${mb} MB.`, get: 'Download', getting: 'Downloading…',
     none: (q: string) => `“${q}” isn’t in the dictionary`, noneSub: 'Some names, made-up words and old spellings are missing.',
     setSub: (mb: number) => `Tells what a word means as you read, without internet · ${mb} MB download`, here: (mb: number) => `On this PC, ${mb} MB`,

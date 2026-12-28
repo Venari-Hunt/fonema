@@ -37,6 +37,11 @@
 .mean ol { margin: 0; padding: 0 0 0 1.5em; } .mean ol.one { padding: 0; list-style: none; }
 .mean li + li { margin-top: 4px; } .mean li::marker { color: var(--color-text-muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
 .mean li i { color: var(--color-text-muted); }
+/* a use of the meaning, then where the word comes from and the sayings it is in (Dudu's order, 2026-12-28) */
+.mean q { display: block; margin-top: 4px; color: var(--color-text-muted); font-size: max(13px, 0.9em); }
+.fn-body .mean-o { margin-top: 8px; color: var(--color-text-muted); font-size: max(13px, 0.85em); } .mean-o b { font-weight: 600; margin-right: 4px; }
+.mean dl { margin: 0; } .mean dt { font-weight: 600; } .mean dd + dt { margin-top: 8px; } .mean dd { margin: 0; }
+.mean dd small { display: block; color: var(--color-text-muted); font-size: max(13px, 0.85em); }
 .mean-get .btn { margin-top: 12px; }
 .mean-err { display: flex; align-items: center; gap: 8px; color: var(--color-negative-ink, var(--color-negative)); }
 .mean-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 16px 4px 4px; border-top: 1px solid var(--color-border); font: 400 13px/20px var(--font-family); color: var(--color-text-muted); }
