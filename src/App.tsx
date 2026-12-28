@@ -24,7 +24,7 @@ import { isPhone, phone } from './shared/phone';
 import { PhoneFiles } from './first/PhoneFiles';
 import { T } from './text';
 
-type Screen = { s: 'library' } | { s: 'intro' } | { s: 'reader'; id: string; at?: number } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
+type Screen = { s: 'library' } | { s: 'diary' } | { s: 'intro' } | { s: 'reader'; id: string; at?: number } | { s: 'settings'; back: Screen } | { s: 'help'; back: Screen; at?: 'news' };
 
 /** Where a book is on its way to being heard; a text whose audio comes in gets there too. */
 const stateOf = (b: Book) => (b.joins || b.textOnly ? 'text' : b.status);
@@ -128,7 +128,7 @@ function Screens() {
       if (!r) return;
       const was = r.screen as Screen | null;
       const known = (s: Screen | null): s is Screen =>
-        !!s && (s.s === 'library' || (s.s === 'reader' && all.some((b) => b.id === s.id)) || ((s.s === 'settings' || s.s === 'help') && known(s.back)));
+        !!s && (s.s === 'library' || s.s === 'diary' || (s.s === 'reader' && all.some((b) => b.id === s.id)) || ((s.s === 'settings' || s.s === 'help') && known(s.back)));
       if (place && all.some((b) => b.id === place.book)) setResume(place);
       if (known(was)) { if (was.s === 'reader') setAutoplay(!!place?.playing); setScreen(was); }
       if (r.from === 'mock') return; // mock mode's ?open= jump (src/dev/mock.ts) is no update
@@ -178,13 +178,14 @@ function Screens() {
   // what it asks (names, where to start) is kept in the book, which only the PC changes
   const onFirstOpen = useCallback(() => { if (!isPhone) setFirst(true); }, []);
   // the library row carries it from here, so a toast never comes back stale
-  useEffect(() => { if (screen.s === 'library') { setReadyId(''); setResume(null); asText.current = ''; } }, [screen.s]);
+  useEffect(() => { if (screen.s === 'library' || screen.s === 'diary') { setReadyId(''); setResume(null); asText.current = ''; } }, [screen.s]);
 
   // before the first intro the books decide the first screen; anyone else gets the library at once
   if (!settings || (!settings.introDone && !booksIn)) return null;
   if (files === null) return null;
   if (!files) return <PhoneFiles />;
   const current = screen.s === 'reader' ? books.find((b) => b.id === screen.id) : undefined;
+  const toDiary = () => setScreen({ s: 'diary' });
   const lastOpened = [...books].sort((a, b) => b.openedAt - a.openedAt)[0];
 
   // The library shows "ready" in the book's own row (NEW tag); elsewhere the moment is a toast.
@@ -205,9 +206,9 @@ function Screens() {
     const backLabel = back.s === 'reader' && bk ? bk.title : T.common.library;
     if (screen.s === 'help') {
       return <>{ready}{toasts}<Help jump={screen} onIntro={() => setScreen({ s: 'intro' })}
-        nav={[{ label: backLabel, onClick: () => setScreen(back) }, { label: T.common.settings, onClick: () => setScreen({ s: 'settings', back }) }, { label: T.common.help, on: true }]} /></>;
+        nav={[{ label: backLabel, onClick: () => setScreen(back) }, ...(isPhone ? [] : [{ label: T.diary.name, onClick: toDiary }]), { label: T.common.settings, onClick: () => setScreen({ s: 'settings', back }) }, { label: T.common.help, on: true }]} /></>;
     }
-    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={backLabel} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onHelp={() => setScreen({ s: 'help', back })}
+    return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={backLabel} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onDiary={toDiary} onHelp={() => setScreen({ s: 'help', back })}
       onDeleted={(s) => { setSettings(s); initLabels(s.labels); setBooks([]); setScreen({ s: 'library' }); }} /></>;
   }
   if (screen.s === 'reader' && current) {
@@ -217,7 +218,7 @@ function Screens() {
     return (
       <>
         <Reader key={`${current.id}${current.textOnly ? ' text' : ''}`} turned={turned} book={current} now={now} ahead={all.find((b) => b.id === now.book)}
-          autoplay={autoplay && !turned} at={turned ? undefined : screen.at} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} mates={matesOf(books, current)} books={books} onOpen={(id, at) => open(id, false, at)} onLibrary={() => setScreen({ s: 'library' })} onSettings={(playing) => { setAutoplay(playing); setScreen({ s: 'settings', back: { s: 'reader', id: current.id } }); }} onFirstOpen={onFirstOpen} />
+          autoplay={autoplay && !turned} at={turned ? undefined : screen.at} resume={resume?.book === current.id ? resume : undefined} booksDir={settings.booksDir} mates={matesOf(books, current)} books={books} onOpen={(id, at) => open(id, false, at)} onLibrary={() => setScreen({ s: 'library' })} onDiary={toDiary} onSettings={(playing) => { setAutoplay(playing); setScreen({ s: 'settings', back: { s: 'reader', id: current.id } }); }} onFirstOpen={onFirstOpen} />
         {ready}
         {toasts}
         {first && <div className="overlay"><FirstOpen book={current} onDone={() => setFirst(false)} /></div>}
@@ -226,7 +227,8 @@ function Screens() {
   }
   return (
     <>
-      <Library books={books} lost={lost ? lookForFolder : undefined} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
+      <Library books={books} diary={screen.s === 'diary'} onLibrary={() => setScreen({ s: 'library' })} onDiary={toDiary} lost={lost ? lookForFolder : undefined} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
+      {ready}
       {toasts}
       {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} into={adding.into} files={adding.files} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>

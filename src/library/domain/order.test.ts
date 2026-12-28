@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { only, sorted, tagged, tagIn, tagsOf, withTyped } from './order';
 
-const b = (title: string, author = '', more: { openedAt?: number; createdAt?: number; tags?: string[]; finished?: boolean } = {}) => ({ title, author, openedAt: 0, createdAt: 0, ...more });
+const b = (title: string, author = '', more: { openedAt?: number; createdAt?: number; tags?: string[]; finished?: boolean; grade?: number } = {}) => ({ title, author, openedAt: 0, createdAt: 0, ...more });
 const titles = (list: { title: string }[]) => list.map((x) => x.title);
 
 test('by title, without the article, numbers as numbers', () => {
@@ -17,6 +17,10 @@ test('last opened first, then the newest of those never opened; the list given s
   expect(titles(sorted(list, 'opened'))).toEqual(['now', 'read', 'new', 'old']);
   expect(titles(sorted(list, 'added')).slice(0, 2)).toEqual(['new', 'old']);
   expect(titles(list)[0]).toBe('old');
+});
+
+test('the best first, those without stars as they were last opened', () => {
+  expect(titles(sorted([b('none', '', { openedAt: 2 }), b('taken back', '', { openedAt: 3, grade: 0 }), b('good', '', { grade: 8 }), b('best', '', { grade: 9 })], 'grade'))).toEqual(['best', 'good', 'taken back', 'none']);
 });
 
 test('what is being read, what is finished, and one tag of them', () => {

@@ -27,7 +27,7 @@ html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:h
 .s-nav button { flex-shrink: 0; }
 .s-nav button.long { flex-shrink: 1; }
 /* Listen and Read keep their words: the book's title before them gives way */
-.s-top > .s-nav ~ .s-nav { flex: none; }
+.s-top > .s-nav ~ .s-nav, .s-lib-app .s-top > .s-nav { flex: none; }
 .s-nav-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .s-nav button::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--color-border); }
 .s-nav button:hover { color: var(--color-text); }
@@ -152,6 +152,92 @@ html[data-covers="off"] :is(.s-meta, .s-title, .s-by) { max-width: none; }
 .s-bk .m { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-family: var(--font-mono); font-size: 12px; line-height: 18px; color: var(--color-text-muted); text-align: right; font-variant-numeric: tabular-nums; }
 .s-bk .m.y { color: var(--color-accent-ink); }
 .s-bk .m.bad { color: var(--color-negative); }
+/* Stars, the heart, reviews and the diary: the approved mock's (proto/mock-review.src.html) */
+/* stars: whole and half */
+.stars { display: inline-flex; gap: 2px; color: var(--color-accent-ink); vertical-align: middle; }
+.stars > span { position: relative; display: inline-grid; }
+.stars .icon { width: 1em; height: 1em; }
+.stars .off { color: color-mix(in srgb, var(--color-text) 24%, transparent); }
+.stars .on { position: absolute; inset: 0; }
+.stars .half { clip-path: inset(0 50% 0 0); }
+.s-bk .m .stars { font-size: 11px; gap: 1px; }
+.s-bk .m .stars .icon { width: 11px; height: 11px; }
+/* stars you set: on a book anywhere, with one click and no form */
+.rate { display: flex; align-items: center; gap: 8px; }
+.rate-keys { display: flex; border-radius: 8px; --star: 24px; }
+.rate-keys:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 4px; }
+.rate-keys > span { position: relative; display: grid; place-items: center; width: calc(var(--star) + 4px); height: 32px; cursor: pointer; }
+.rate-keys .icon { width: var(--star); height: var(--star); }
+.rate-keys .off { color: color-mix(in srgb, var(--color-text) 24%, transparent); }
+.rate-keys .on { position: absolute; inset: calc((32px - var(--star)) / 2) 2px; color: var(--color-accent-ink); }
+.rate-keys .half { clip-path: inset(0 50% 0 0); }
+.stark .like { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--btn-r); background: none; color: color-mix(in srgb, var(--color-text) 40%, transparent); cursor: pointer; }
+.stark .like:hover { background: var(--btn-fill); color: var(--color-text); }
+.like:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 0; }
+.stark .like[aria-pressed="true"], .icon.liked { color: var(--color-negative); }
+.like .icon { width: 20px; height: 20px; } .icon.liked { width: 16px; height: 16px; }
+/* yours, on the hero */
+.s-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 24px 0 0 -2px; }
+.s-own .rule { width: 1px; height: 20px; background: var(--color-rule); }
+.s-rev { margin-top: 24px; max-width: 640px; }
+.s-rev p { margin: 0; font-size: 15px; line-height: 24px; white-space: pre-line; }
+.s-rev .s-k { display: flex; gap: 16px; margin-bottom: 8px; }
+.s-rev .btn { margin: 12px 0 0 -12px; }
+/* and in the reader, under the cover */
+.s-side .s-mine .rate { margin: 4px 0 0 -2px; gap: 4px; }
+.s-side .s-mine .rate-keys { --star: 20px; }
+.s-side .s-mine .btn { margin-top: 8px; }
+/* the window (diary/ReviewDialog.tsx) */
+.rev-dlg { width: min(600px, calc(100vw - 48px)); }
+.rev-body { display: flex; gap: var(--space-lg); align-items: flex-start; }
+.rev-body .det-cover { flex: none; width: 96px; height: 144px; box-sizing: border-box; font-size: 10px; } .rev-body .det-cover.gen { padding: 12px; }
+.rev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.rev-main > b { font-size: 16px; line-height: 24px; }
+.rev-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 32px; font-size: 13px; line-height: 20px; }
+.rev-when .input { width: 144px; margin-left: 8px; height: 32px; min-height: 32px; font-size: 13px; box-sizing: border-box; padding: 0 8px; }
+:root:not([data-theme="light"]) .rev-when .input { color-scheme: dark; }
+.rev-main textarea.input { width: 100%; height: 120px; box-sizing: border-box; padding: 12px; line-height: 20px; resize: vertical; }
+.rev-main .rate { gap: 12px; } .rev-main .rate-keys { --star: 28px; margin-left: -2px; }
+.rate output { min-width: 24px; font: 400 15px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.rev-main .rate .grow { flex: 1; }
+/* the diary (diary/Diary.tsx) */
+.stark .s-diary-wrap { display: block; overflow: auto; }
+.s-diary { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 64px; max-width: 1240px; padding: 0 0 48px; box-sizing: border-box; }
+.s-diary h1 { margin: 0; font: 600 40px/48px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; letter-spacing: -0.03em; }
+.d-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.d-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); border-top: 1px solid var(--color-rule); }
+.d-row.same { border-top: 0; }
+.d-row .mon { padding-top: 24px; }
+.d-in { display: grid; grid-template-columns: 32px 40px minmax(0, 1fr) 92px 16px 16px 32px; align-items: center; gap: 0 16px; min-height: 72px; }
+.d-row.same .d-in { border-top: 1px solid var(--color-rule); }
+.d-t { min-width: 0; }
+.d-in .d-day { text-align: left; font: 400 20px/24px var(--font-mono); font-variant-numeric: tabular-nums; }
+.d-in > :is(.cover, .gen) { width: 40px; height: 56px; box-sizing: border-box; font-size: 5px; } .d-in > .gen { padding: 4px; }
+.d-in b { display: block; overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.d-in small { display: block; overflow: hidden; color: var(--color-text-muted); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.d-in .stars { font-size: 16px; }
+.d-in > span > .icon { display: block; width: 16px; height: 16px; color: var(--color-text-muted); } .d-in > span > .icon.liked { color: var(--color-negative); }
+.d-at { color: var(--color-accent-ink); }
+.d-rev { display: grid; grid-template-columns: 72px minmax(0, 1fr) 32px; gap: 0 20px; padding: 20px 0; border-top: 1px solid var(--color-rule); }
+.d-rev > :is(.cover, .gen) { width: 72px; height: 108px; box-sizing: border-box; font-size: 8px; }
+.d-rev h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; } .d-rev h2 small { margin-left: 8px; color: var(--color-text-muted); font-size: 13px; font-weight: 400; }
+.d-rev .what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; margin-top: 4px; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.d-rev .stars { font-size: 16px; }
+.d-rev p { margin: 8px 0 0; font-size: 15px; line-height: 24px; white-space: pre-line; }
+.d-side { display: flex; flex-direction: column; gap: 32px; padding-top: 16px; }
+.d-in .btn .icon, .d-rev > .btn .icon { width: 16px; height: 16px; color: var(--color-text-muted); }
+.d-in .btn:hover .icon, .d-rev > .btn:hover .icon { color: var(--color-text); }
+.d-none { padding: 24px 0; border-top: 1px solid var(--color-rule); } .d-none p { max-width: 480px; margin: 0; font-size: 15px; line-height: 24px; }
+.d-side dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 12px 0 0; font-size: 13px; line-height: 20px; } .d-side dt { color: var(--color-text-muted); } .d-side dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.d-bars { display: flex; align-items: flex-end; gap: 4px; height: 88px; margin-top: 12px; }
+.d-bars > span { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.d-bars i { display: block; width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--color-text) 32%, transparent); }
+.d-bars > span:hover i { background: var(--color-accent); }
+.d-ends { display: flex; justify-content: space-between; margin-top: 8px; } .d-ends .stars { font-size: 12px; gap: 1px; }
+html[data-covers="off"] :is(.d-in, .d-rev) > :is(.cover, .gen) { display: none; }
+html[data-covers="off"] .d-in { grid-template-columns: 32px minmax(0, 1fr) 92px 16px 16px 32px; }
+html[data-covers="off"] .d-rev { grid-template-columns: minmax(0, 1fr) 32px; }
+@media (max-width: 1099px) { .s-diary { grid-template-columns: minmax(0, 1fr); gap: 32px; } .d-side { flex-direction: row; gap: 48px; padding-top: 0; } .d-side > * { flex: 1; } }
 /* Hardware touch: the dot grid shows how much of the library is heard */
 .s-dots-wrap { flex: none; padding: 18px 0 20px; }
 .s-dots-wrap .row { display: flex; justify-content: space-between; }
@@ -303,8 +389,8 @@ html[data-keylabels="off"] .stark .s-player { padding-bottom: 0; }
   .stark .s-find-book { width: clamp(144px, 100vw - 880px, 200px); }
   .stark .s-lib { grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; }
 }
-/* the book's title needs the room of the name beside the logo */
-@media (max-width: 1060px) { .stark .s-find-book kbd { display: none; } .s-reader .s-logo { font-size: 0; gap: 0; } }
+/* the book's title, and the library's four words in Portuguese, need the room of the name beside the logo */
+@media (max-width: 1060px) { .stark .s-find-book kbd { display: none; } :is(.s-reader, .s-lib-app) .s-logo { font-size: 0; gap: 0; } }
 @media (max-width: 900px) { .stark .s-player .s-r .vol { display: none; } }
 /* The hero measures itself, not the window: the readouts (Heard, Left, Voices, Matched) need ~580px plus 200px beside the
    cover. A window breakpoint missed widths like 1106px, where the cover sat on Voices and Matched. */

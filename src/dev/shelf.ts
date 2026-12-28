@@ -1,5 +1,5 @@
 /** `?shelf` of mock mode: a made-up library of public-domain books, for the checks of the book list (scripts/order.mjs, scripts/many.mjs). */
-import type { Book, LeftOut, SeenFile } from '../shared/api';
+import type { Book, DiaryEntry, LeftOut, SeenFile } from '../shared/api';
 
 const DAY = 86400, NOW = Date.UTC(2026, 11, 27) / 1000;
 // title, author, voices, seconds (0 = a text), % read, opened and added (days ago, 0 = never opened), collection, tags, color, finished
@@ -29,6 +29,50 @@ export const shelf = (which: string): Book[] => BOOKS.filter(([title], i) => !wh
     cover: '', textShare: 0, textNote: '', speed: 300, compressed: true, audioSaved: 0,
   };
 });
+
+// book, day, half stars, how far (0 = finished), read before, review: the approved mock's (proto/mock-review.src.html)
+const DIARY: [string, string, number, number, boolean, string][] = [
+  ['The Time Machine', '2026-12-28', 0, 0, false, ''],
+  ['Dom Casmurro', '2026-12-27', 8, 38, false, 'Bentinho tells this as if to win a case, and forgets that I am the jury. No idea yet who to believe.'],
+  ['A Study in Scarlet', '2026-12-25', 8, 0, false, 'Holmes arrives whole on the first page. The Utah half drags, but the ending pays for it.'],
+  ['The Sign of the Four', '2026-12-19', 9, 0, true, ''],
+  ['Alice’s Adventures in Wonderland', '2026-12-13', 7, 0, false, 'Better out loud than on paper: twelve voices make the tea party what it should be.\nThe trial goes on too long.'],
+  ['Frankenstein', '2026-11-30', 10, 0, true, 'The creature speaks better than anyone else in the book. That is the horror of it.'],
+  ['Frankenstein', '2026-11-22', 9, 21, false, 'Second time through, and the letters at the start make sense now.'],
+];
+const LIKED = ['Dom Casmurro', 'The Sign of the Four', 'Frankenstein'];
+
+export const shelfDiary = (books: Book[]) => {
+  DIARY.forEach(([title, day, grade, at, again, text], i) => {
+    const b = books.find((x) => x.title === title);
+    if (!b) return;
+    const on = new Date(`${day}T12:00`).getTime() / 1000;
+    b.diary = [{ id: on + i, on, done: !at, at, again, grade, text }, ...(b.diary ?? [])];
+    b.grade ??= grade;
+    b.liked = LIKED.includes(title);
+    if (!at) b.finished = true;
+    if (title === 'The Time Machine') b.position = b.duration;
+  });
+};
+
+/** What src-tauri/src/diary.rs does with a change, as far as the page can tell; takes its parts out of the patch. */
+export const diaryPatch = (b: Book, patch: Record<string, unknown>) => {
+  const now = Date.now() / 1000, last = () => b.diary?.at(-1);
+  const add = (e: DiaryEntry) => { b.diary = [...(b.diary ?? []).filter((x) => x.id !== e.id), e].sort((x, y) => x.on - y.on || x.id - y.id); };
+  const { entry, dropEntry, readAgain } = patch as { entry?: DiaryEntry; dropEntry?: number; readAgain?: boolean };
+  for (const k of ['entry', 'dropEntry', 'readAgain']) delete patch[k];
+  if (patch.finished === true && !b.finished) add({ id: now, on: now, done: true, at: 0, again: !!b.diary?.some((e) => e.done), grade: b.grade ?? 0, text: '' });
+  if (patch.finished === false && last()?.done && !last()!.text) b.diary = b.diary!.slice(0, -1);
+  if (patch.grade !== undefined && last()?.done && !last()!.text) add({ ...last()!, grade: patch.grade as number });
+  if (entry) {
+    const e = { ...entry, id: entry.id || now, on: entry.on || now };
+    add(e);
+    if (last()!.id === e.id) b.grade = e.grade;
+    if (e.done) b.finished = true;
+  }
+  if (dropEntry) b.diary = b.diary?.filter((e) => e.id !== dropEntry);
+  if (readAgain) Object.assign(b, { finished: false, position: 0, readAt: 0 });
+};
 
 const DIR = 'D:\\Audiobooks';
 const heard = (path: string, minutes: number, more: Partial<SeenFile> = {}): SeenFile => ({ path: `${DIR}\\${path}`, name: path.split('\\').pop()!, ext: path.split('.').pop()!, kind: 'audio', title: '', author: '', album: '', track: 0, disc: 0, duration: minutes * 60, words: 0, ...more });

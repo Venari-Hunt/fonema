@@ -46,6 +46,11 @@ impl Book {
         }
     }
 
+    /// From its start once more: the diary keeps the times before, and its next end is a line of its own.
+    pub fn read_again(&mut self) {
+        (self.position, self.read_at, self.finished) = (0.0, 0.0, None);
+    }
+
     /// More came after its end (more.rs): there is something left to read again.
     pub fn grew(&mut self) {
         if !self.at_end() {
@@ -145,6 +150,19 @@ mod tests {
         assert_eq!(days(&b), [(6, true, 0, false, 10)]);
         b.say_finished(false);
         assert_eq!((b.finished, b.diary.len()), (Some(false), 0));
+    }
+
+    #[test]
+    fn read_again_keeps_the_first_time_and_counts_the_second() {
+        let mut b = Book { read_at: 35000.0, ..book(35990.0) };
+        b.set_grade(8);
+        b.settle_finished(5);
+        b.read_again();
+        b.settle_finished(6);
+        assert_eq!((b.position, b.read_at, b.finished, b.grade, b.diary.len()), (0.0, 0.0, None, 8, 1));
+        b.position = 35990.0;
+        b.settle_finished(90);
+        assert_eq!((b.finished, days(&b)), (Some(true), vec![(5, true, 0, false, 8), (90, true, 0, true, 8)]));
     }
 
     #[test]

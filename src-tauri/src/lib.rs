@@ -516,6 +516,8 @@ struct BookPatch {
     liked: Option<bool>,
     entry: Option<diary::Entry>,
     drop_entry: Option<u64>,
+    /// a finished book to read again, from its start
+    read_again: Option<bool>,
     opened: Option<bool>,
     retry: Option<bool>,
 }
@@ -551,6 +553,7 @@ impl BookPatch {
             && self.liked.is_none()
             && self.entry.is_none()
             && self.drop_entry.is_none()
+            && self.read_again.is_none()
             && self.retry.is_none()
     }
 }
@@ -567,7 +570,12 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if dir.join("book.json").exists() {
             let b = library::load_book(&books, &id)?;
-            let (position, read_at) = if patch.stale(&b) { (None, None) } else { (patch.position, patch.read_at) };
+            let (position, read_at) = match patch.stale(&b) {
+                // written as a place too: the old one, at the end, would finish the book again
+                _ if patch.read_again == Some(true) => (Some(0.0), Some(0.0)),
+                true => (None, None),
+                false => (patch.position, patch.read_at),
+            };
             place::note(&dir, b.text_only, position, read_at, patch.rate, opened)?;
         }
         if place::PHONE {
@@ -631,6 +639,9 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if let Some(id) = patch.drop_entry {
             b.drop_entry(id);
+        }
+        if patch.read_again == Some(true) {
+            b.read_again();
         }
         b.settle_finished(library::now());
         if patch.opened == Some(true) {

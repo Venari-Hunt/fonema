@@ -119,6 +119,8 @@ export type BookPatch = Partial<{
   tags: string[]; finished: boolean;
   /** the stars in halves (0 = none), the heart, and a line of the diary: a new one (id 0) or a changed one, or the id of one that goes */
   grade: number; liked: boolean; entry: DiaryEntry; dropEntry: number;
+  /** a finished book, from its start once more; the diary keeps the times before */
+  readAgain: boolean;
 }>;
 
 export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';
