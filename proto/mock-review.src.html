@@ -1,7 +1,8 @@
 <!doctype html>
-<!-- A grade and a review for a book (Dudu, 2026-12-27: "estilo letterboxd"). Mock, built by `node proto/build.mjs review` into mock-review.html, on
-     the app's own CSS and the library's real markup. Books are public domain, their numbers and reviews made up.
-     URL: ?v=A|B  &book=reviewed|finished|reading  &open=review|menu|sort  &show=all|reading|finished -->
+<!-- Stars, a heart, reviews and a diary for books, the way Letterboxd does them for films (Dudu, 2026-12-27; owner, 2026-12-28: also while
+     reading, and as close to Letterboxd as it gets). Mock, built by `node proto/build.mjs review` into mock-review.html, on the app's own
+     CSS and the library's real markup. Books are public domain, their numbers and reviews made up.
+     URL: ?screen=library|diary|reviews|reader  &book=reading|finished|reviewed  &open=log|edit|menu  &empty -->
 <html lang="en" data-iconset="solid" data-density="comfortable" data-covers="on" data-leds="on" data-dots="on" data-ruler="on" data-keylabels="on" data-accent="yellow" data-page="black" data-theme="dark">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,39 +39,80 @@
 .stars .half { clip-path: inset(0 50% 0 0); }
 .s-bk .m .stars { font-size: 11px; gap: 1px; }
 .s-bk .m .stars .icon { width: 11px; height: 11px; }
-/* the hero of a finished book: its grade, then what was said of it */
-.s-rev { margin-top: 32px; max-width: 640px; }
-.s-rev .stars { font-size: 24px; gap: 4px; }
-.s-rev p { margin: 12px 0 0; font-size: 15px; line-height: 24px; white-space: pre-line; }
-.s-rev .s-k { margin-top: 12px; }
-.s-rev .btn { margin: 12px 0 0 -12px; }
-/* the dialog */
-.rev-dlg { width: min(560px, calc(100vw - 48px)); }
-.rev-body { display: flex; gap: var(--space-lg); align-items: flex-start; }
-.rev-body .det-cover { flex: none; width: 96px; height: 144px; padding: 12px; font-size: 10px; }
-.rev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-md); }
-.rev-main > b { font-size: 15px; line-height: 20px; }
-.rate { display: flex; align-items: center; gap: 12px; }
-.rate-keys { display: flex; border-radius: 8px; }
+/* stars you set: on a book anywhere, with one click and no form */
+.rate { display: flex; align-items: center; gap: 8px; }
+.rate-keys { display: flex; border-radius: 8px; --star: 24px; }
 .rate-keys:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 4px; }
-.rate-keys > span { position: relative; display: grid; place-items: center; width: 36px; height: 44px; cursor: pointer; }
-.rate-keys .icon { width: 28px; height: 28px; }
+.rate-keys > span { position: relative; display: grid; place-items: center; width: calc(var(--star) + 4px); height: 32px; cursor: pointer; }
+.rate-keys .icon { width: var(--star); height: var(--star); }
 .rate-keys .off { color: color-mix(in srgb, var(--color-text) 24%, transparent); }
-.rate-keys .on { position: absolute; inset: 8px 4px; color: var(--color-accent-ink); }
+.rate-keys .on { position: absolute; inset: calc((32px - var(--star)) / 2) 2px; color: var(--color-accent-ink); }
 .rate-keys .half { clip-path: inset(0 50% 0 0); }
-.rate output { min-width: 32px; font: 400 15px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
-.rev-dlg textarea.input { width: 100%; height: 144px; box-sizing: border-box; padding: 12px; line-height: 20px; resize: vertical; }
-/* B: the diary, in place of the hero, while Finished is shown */
-.diary { max-width: 760px; }
-.diary h1 { margin: 0 0 24px; font: 600 40px/48px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; letter-spacing: -0.03em; }
-.diary article { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 4px 20px; padding: 20px 0; border-top: 1px solid var(--color-rule); }
-.diary .gen { grid-row: span 3; width: 72px; height: 108px; box-sizing: border-box; font-size: 8px; }
-.diary h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
-.diary .stars { font-size: 16px; }
-.diary p { grid-column: 2 / -1; margin: 4px 0 0; font-size: 15px; line-height: 24px; }
-.diary p.muted { font-size: 13px; line-height: 20px; margin: 0; }
-.diary .btn { justify-self: start; margin-left: -12px; }
-.done-toast { display: flex; align-items: center; gap: 12px; }
+.like { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--btn-r); background: none; color: color-mix(in srgb, var(--color-text) 40%, transparent); cursor: pointer; }
+.like:hover { background: var(--btn-fill); color: var(--color-text); }
+.like:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 0; }
+.like[aria-pressed="true"], .icon.liked { color: var(--color-negative); }
+.like .icon { width: 20px; height: 20px; } .icon.liked { width: 16px; height: 16px; }
+/* yours, on the hero */
+.s-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 24px 0 0 -2px; }
+.s-own .rule { width: 1px; height: 20px; background: var(--color-rule); }
+.s-rev { margin-top: 24px; max-width: 640px; }
+.s-rev p { margin: 0; font-size: 15px; line-height: 24px; white-space: pre-line; }
+.s-rev .s-k { display: flex; gap: 16px; margin-bottom: 8px; }
+.s-rev .btn { margin: 12px 0 0 -12px; }
+/* and in the reader, under the cover */
+.s-side .s-mine .rate { margin: 4px 0 0 -2px; gap: 4px; }
+.s-side .s-mine .rate-keys { --star: 20px; }
+.s-side .s-mine .btn { margin-top: 8px; }
+/* the window */
+.rev-dlg { width: min(600px, calc(100vw - 48px)); }
+.rev-body { display: flex; gap: var(--space-lg); align-items: flex-start; }
+.rev-body .det-cover { flex: none; width: 96px; height: 144px; box-sizing: border-box; padding: 12px; font-size: 10px; }
+.rev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.rev-main > b { font-size: 16px; line-height: 24px; }
+.rev-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 32px; font-size: 13px; line-height: 20px; }
+.rev-when .input { width: 144px; height: 32px; min-height: 32px; font-size: 13px; box-sizing: border-box; padding: 0 8px; color-scheme: dark; }
+:is(.rev-main, .d-head) .segmented button { min-height: 28px; font-size: 13px; line-height: 20px; }
+.rev-main textarea.input { width: 100%; height: 120px; box-sizing: border-box; padding: 12px; line-height: 20px; resize: vertical; }
+.rev-main .rate { gap: 12px; } .rev-main .rate-keys { --star: 28px; margin-left: -2px; }
+.rate output { min-width: 24px; font: 400 15px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.rev-main .rate .grow { flex: 1; }
+/* the diary */
+.s-diary { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 64px; max-width: 1240px; padding: 0 0 48px; box-sizing: border-box; }
+.s-diary h1 { margin: 0; font: 600 40px/48px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; letter-spacing: -0.03em; }
+.d-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.d-head .segmented { width: 224px; box-sizing: border-box; }
+.d-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); border-top: 1px solid var(--color-rule); }
+.d-row.same { border-top: 0; }
+.d-row .mon { padding-top: 24px; }
+.d-in { display: grid; grid-template-columns: 32px 40px minmax(0, 1fr) 92px 16px 16px 32px; align-items: center; gap: 0 16px; min-height: 72px; }
+.d-row.same .d-in { border-top: 1px solid var(--color-rule); }
+.d-in .d-day { text-align: left; font: 400 20px/24px var(--font-mono); font-variant-numeric: tabular-nums; }
+.d-in .gen { width: 40px; height: 56px; box-sizing: border-box; padding: 4px; font-size: 5px; }
+.d-in b { display: block; overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.d-in small { display: block; overflow: hidden; color: var(--color-text-muted); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.d-in .stars { font-size: 16px; }
+.d-in > span > .icon { display: block; width: 16px; height: 16px; color: var(--color-text-muted); } .d-in > span > .icon.liked { color: var(--color-negative); }
+.d-at { color: var(--color-accent-ink); }
+.d-rev { display: grid; grid-template-columns: 72px minmax(0, 1fr) 32px; gap: 0 20px; padding: 20px 0; border-top: 1px solid var(--color-rule); }
+.d-rev .gen { width: 72px; height: 108px; box-sizing: border-box; font-size: 8px; }
+.d-rev h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; } .d-rev h2 small { margin-left: 8px; color: var(--color-text-muted); font-size: 13px; font-weight: 400; }
+.d-rev .what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; margin-top: 4px; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.d-rev .stars { font-size: 16px; }
+.d-rev p { margin: 8px 0 0; font-size: 15px; line-height: 24px; white-space: pre-line; }
+.d-side { display: flex; flex-direction: column; gap: 32px; padding-top: 16px; }
+.d-in .btn .icon, .d-rev > .btn .icon { width: 16px; height: 16px; color: var(--color-text-muted); }
+.d-in .btn:hover .icon, .d-rev > .btn:hover .icon { color: var(--color-text); }
+.d-none { padding: 24px 0; border-top: 1px solid var(--color-rule); } .d-none p { max-width: 480px; margin: 0; font-size: 15px; line-height: 24px; }
+.d-side dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 12px 0 0; font-size: 13px; line-height: 20px; } .d-side dt { color: var(--color-text-muted); } .d-side dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.d-bars { display: flex; align-items: flex-end; gap: 4px; height: 88px; margin-top: 12px; }
+.d-bars > span { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.d-bars i { display: block; width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--color-text) 32%, transparent); }
+.d-bars > span:hover i { background: var(--color-accent); }
+.d-ends { display: flex; justify-content: space-between; margin-top: 8px; } .d-ends .stars { font-size: 12px; gap: 1px; }
+@media (max-width: 1099px) { .s-diary { grid-template-columns: minmax(0, 1fr); gap: 32px; } .d-side { flex-direction: row; gap: 48px; padding-top: 0; } .d-side > * { flex: 1; } }
+/* mock only: a page of the reader around the real side panel */
+.rd { display: grid; grid-template-columns: minmax(0, 1fr) 240px; min-height: 0; } .rd-page { padding: 48px 120px; font: 400 18px/40px var(--font-mono); color: color-mix(in srgb, var(--color-text) 40%, transparent); } .rd-page b { color: var(--color-text); font-weight: 400; } .rd-page mark { background: none; color: var(--color-accent); }
 /* mock only */
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; } body > svg { position: absolute; width: 0; height: 0; }
 .lo-mock { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); white-space: nowrap; }
@@ -100,13 +142,26 @@ const B = [
   ['Frankenstein', 'Mary Shelley · 5 voices', '8:26:40', 100, 28, 80, '', ['classics', 'science fiction'], 'positive', 1],
   ['The Prince', 'Niccolò Machiavelli', 'TEXT', 0, 0, 4, '', ['nonfiction'], 'info'],
 ].map(([title, by, len, at, opened, added, col, tags, tone, done], id) => ({ id, title, by, len, at, opened: opened ? 1000 - opened : 0, added: 1000 - added, col, tags, tone, done: !!done }));
-// grade in halves (0 = none), review, when it was finished
-const R = { 1: [8, 'Holmes arrives whole on the first page. The Utah half drags, but the ending pays for it.', 'Dec 25'], 2: [9, '', 'Dec 19'], 5: [7, 'Better out loud than on paper: twelve voices make the tea party what it should be.\nThe trial goes on too long.', 'Dec 13'], 10: [10, 'The creature speaks better than anyone else in the book. That is the horror of it.', 'Nov 30'] };
-B.forEach((b) => { [b.grade, b.review, b.date] = R[b.id] ?? [0, '', '']; });
-B[7].done = true; B[7].opened = 999.5; B[7].at = 100; B[7].date = 'Today';
+// which books have stars (in halves) and a heart; the diary: book, day, stars, review, where it was (0 = finished), read before
+const G = { 0: [8, 1], 1: [8, 0], 2: [9, 1], 5: [7, 0], 10: [10, 1] };
+B.forEach((b) => { [b.grade, b.like] = G[b.id] ?? [0, 0]; });
+B[7].done = true; B[7].opened = 999.5; B[7].at = 100;
+let LOG = [
+  { b: 7, d: '2026-12-28', g: 0, t: '', at: 0, again: 0 },
+  { b: 0, d: '2026-12-27', g: 8, t: 'Bentinho tells this as if to win a case, and forgets that I am the jury. No idea yet who to believe.', at: 38, again: 0 },
+  { b: 1, d: '2026-12-25', g: 8, t: 'Holmes arrives whole on the first page. The Utah half drags, but the ending pays for it.', at: 0, again: 0 },
+  { b: 2, d: '2026-12-19', g: 9, t: '', at: 0, again: 1 },
+  { b: 5, d: '2026-12-13', g: 7, t: 'Better out loud than on paper: twelve voices make the tea party what it should be.\nThe trial goes on too long.', at: 0, again: 0 },
+  { b: 10, d: '2026-11-30', g: 10, t: 'The creature speaks better than anyone else in the book. That is the horror of it.', at: 0, again: 1 },
+  { b: 10, d: '2026-11-22', g: 9, t: 'Second time through, and the letters at the start make sense now.', at: 21, again: 0 },
+];
+if (q.has('empty')) { LOG = []; B.forEach((b) => { b.grade = b.like = 0; }); }
+const TODAY = '2026-12-28', MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const day = (d) => (d === TODAY ? 'Today' : `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`);
+const logOf = (b) => LOG.filter((x) => x.b === b.id).sort((x, y) => y.d.localeCompare(x.d));
 const star = (n) => (n >= 2 ? ic('star', 'on') : n === 1 ? ic('star', 'on half') : '');
 const stars = (g) => `<span class="stars" role="img" aria-label="${g / 2} of 5 stars">${[0, 1, 2, 3, 4].map((i) => `<span>${ic('star', 'off')}${star(g - i * 2)}</span>`).join('')}</span>`;
-const s = { book: q.get('book') ?? 'reviewed', v: q.get('v') ?? 'B', books: q.get('books') ?? 'many', show: q.get('show') ?? 'all', tag: q.get('tag') ?? '', sort: 'opened', folded: ['Sherlock Holmes'] };
+const s = { screen: q.get('screen') ?? 'library', book: q.get('book') ?? 'reading', books: q.get('books') ?? 'many', show: q.get('show') ?? 'all', tag: q.get('tag') ?? '', sort: 'opened', folded: ['Sherlock Holmes'] };
 const SORT = { opened: 'Last opened', grade: 'Grade', added: 'Newest', title: 'Title', author: 'Author' }, SHOW = { all: 'All', reading: 'Reading', finished: 'Finished' };
 const by = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 // "The Prince" stands under P
@@ -115,7 +170,7 @@ const last = (b) => b.by.split(' · ')[0].split(' ').pop();
 const ORDER = { grade: (a, b) => b.grade - a.grade || b.opened - a.opened, opened: (a, b) => b.opened - a.opened || b.added - a.added, added: (a, b) => b.added - a.added || a.id - b.id, title: (a, b) => by(plain(a.title), plain(b.title)), author: (a, b) => by(last(a), last(b)) || by(plain(a.title), plain(b.title)) };
 const have = () => (s.books === 'few' ? B.slice(0, 1).concat(B.slice(6, 9)) : B);
 const cover = (b, c = '') => `<span class="gen ${c}" style="--tone: var(--color-${b.tone})" aria-hidden="true"><i></i><span>${esc(b.title)}</span><span>${esc(last(b))}</span></span>`;
-const row = (b, cur) => `<button class="s-bk${b === cur ? ' cur' : ''}" data-id="${b.id}">${cover(b)}<b>${esc(b.title)}</b><span class="m">${b.len}</span><small>${esc(b.by)}</small>${b.grade ? `<span class="m" title="Finished">${stars(b.grade)}</span>` : b.done ? `<span class="m">${ic('check')} ${b.at < 95 ? `${b.at}%` : 'Finished'}</span>` : b.opened ? `<span class="m y">${b.at}%</span>` : '<span class="m y">New</span>'}</button>`;
+const row = (b, cur) => `<button class="s-bk${b === cur ? ' cur' : ''}" data-id="${b.id}">${cover(b)}<b>${esc(b.title)}</b><span class="m">${b.len}</span><small>${esc(b.by)}</small>${b.done && b.grade ? `<span class="m" title="Finished">${stars(b.grade)}</span>` : b.done ? `<span class="m">${ic('check')} ${b.at < 95 ? `${b.at}%` : 'Finished'}</span>` : b.opened ? `<span class="m y">${b.at}%</span>` : '<span class="m y">New</span>'}</button>`;
 
 const onlyRow = (what) => `<div class="s-only"><span>Only ${esc(what)}</span><button class="btn btn-ghost btn-sm" data-clear>${ic('x', 'icon-sm')} Show all</button></div>`;
 
@@ -135,25 +190,26 @@ function draw() {
   const empty = shown.length ? '' : `<p class="muted s-none">${s.show === 'finished' ? 'No finished books here. A book gets here by itself at its end, or by right-click › Mark as finished.' : 'No books here.'}</p>`;
   $('#app').innerHTML = `<div class="app stark s-lib-app" style="--book: var(--color-${hero.tone})">
     <div class="title-bar"><div class="title-bar-start">${ic('file-text', 'title-bar-icon')}<span class="title-bar-name">Fonema</span></div>
-      <div class="lo-mock">MOCK <label>version <select name="v"><option value="A">A · on the book only<option value="B">B · A and a diary under Finished (suggested)</select></label><label>last book <select name="book"><option value="reviewed">reviewed<option value="finished">just finished<option value="reading">being read</select></label></div><div class="title-bar-end"></div></div>
-    <header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span><nav class="s-nav"><button class="on"><span class="s-nav-t">Library</span></button><button><span class="s-nav-t">Settings</span></button><button><span class="s-nav-t">Help</span></button></nav><span class="grow"></span>
+      <div class="lo-mock">MOCK <label>screen <select name="screen"><option value="library">Library<option value="diary">Diary<option value="reviews">Reviews<option value="reader">Reader</select></label><label>last book <select name="book"><option value="reading">being read<option value="finished">just finished<option value="reviewed">reviewed</select></label></div><div class="title-bar-end"></div></div>
+    <header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span><nav class="s-nav"><button class="${s.screen === 'library' ? 'on' : ''}" data-to="library"><span class="s-nav-t">Library</span></button>${s.screen === 'reader' ? `<button class="on"><span class="s-nav-t">${esc(hero.title)}</span></button>` : ''}<button class="${/diary|reviews/.test(s.screen) ? 'on' : ''}" data-to="diary"><span class="s-nav-t">Diary</span></button><button><span class="s-nav-t">Settings</span></button><button><span class="s-nav-t">Help</span></button></nav><span class="grow"></span>
       <label class="s-find">${ic('search', 'icon-sm')}<input placeholder="Find, or paste a link"><kbd>CTRL K</kbd></label><button class="s-add">${ic('plus', 'icon-sm')} Add book</button></header>
-    <div class="s-lib"><div class="s-main thin-scroll">${s.v === 'B' && s.show === 'finished' ? diary(shown) : `<section class="s-hero">${cover(hero, 's-big')}<div class="s-meta s-k"><span>${hero.done ? 'Finished' : 'Now reading'}</span><span>${hero.done ? hero.date : 'Chapter 57 · 148 chapters'}</span></div>
+    ${/diary|reviews/.test(s.screen) ? `<div class="s-lib" style="display:block;overflow:auto">${diary()}</div>` : s.screen === 'reader' ? reader(hero) : `<div class="s-lib"><div class="s-main thin-scroll"><section class="s-hero">${cover(hero, 's-big')}<div class="s-meta s-k"><span>${hero.done ? 'Finished' : 'Now reading'}</span><span>${hero.done ? day(logOf(hero).find((x) => !x.at)?.d ?? TODAY) : 'Chapter 57 · 148 chapters'}</span></div>
       <h1 class="s-title" style="--scale: 0.72">${esc(hero.title)}</h1><div class="s-by">${esc(hero.by)} · matched to the book</div>
-      ${hero.done ? review(hero) : `<div class="s-read"><span class="s-k">Heard</span><span class="s-k">Left</span><span class="s-k">Voices</span><span class="s-k">Matched</span><b>3:18:03</b><b>5:23:07</b><b>1</b><b>97<small>%</small></b></div>
+      ${hero.done ? '' : `<div class="s-read"><span class="s-k">Heard</span><span class="s-k">Left</span><span class="s-k">Voices</span><span class="s-k">Matched</span><b>3:18:03</b><b>5:23:07</b><b>1</b><b>97<small>%</small></b></div>
       <div class="s-ruler-wrap"><div class="s-ruler" aria-hidden="true">${Array.from({ length: 74 }, (_, i) => `<i class="${i % 10 ? '' : 'tall'}"></i>`).join('')}<span class="heard" style="width:38%"></span><span class="head" style="left:38%"></span></div></div>
-      <div class="s-go"><button class="s-resume"><span class="dot">${ic('play')}</span><span>Resume Chapter 57</span></button><button class="s-alt">or pick a chapter</button></div>`}</section>`}</div>
+      <div class="s-go"><button class="s-resume"><span class="dot">${ic('play')}</span><span>Resume Chapter 57</span></button><button class="s-alt">or pick a chapter</button></div>`}${own(hero)}</section></div>
     <aside class="s-books">${head}<div class="s-list thin-scroll">${cols.map((c) => {
       const mine = shown.filter((b) => b.col === c), shut = s.folded.includes(c);
       return `<section class="s-col"><div class="s-col-h"><button class="s-col-t" data-fold="${esc(c)}" aria-expanded="${!shut}">${ic(shut ? 'chevron-right' : 'chevron-down', 'icon-sm')}<b>${esc(c)}</b><span class="m">${pad(mine.length)}</span></button><button class="btn btn-ghost btn-sm btn-icon" aria-label="More">${ic('ellipsis')}</button></div>${shut ? '' : `<div class="s-col-b">${mine.map((b) => row(b, hero)).join('')}</div>`}</section>`;
     }).join('')}${cols.length && loose.length ? '<div class="s-col-rest s-k">Other books</div>' : ''}${loose.map((b) => row(b, hero)).join('')}${empty}</div>
-      <div class="s-dots-wrap"><div class="row s-k"><span>Library heard</span><span>29:05:12 / 56:35:21</span></div><div class="s-dots" aria-hidden="true">${Array.from({ length: 120 }, (_, i) => `<i class="${i < 62 ? 'on' : ''}"></i>`).join('')}</div></div></aside></div>
+      <div class="s-dots-wrap"><div class="row s-k"><span>Library heard</span><span>29:05:12 / 56:35:21</span></div><div class="s-dots" aria-hidden="true">${Array.from({ length: 120 }, (_, i) => `<i class="${i < 62 ? 'on' : ''}"></i>`).join('')}</div></div></aside></div>`}
     <footer class="s-player player"><div class="who"><b>${esc(hero.title)}</b><span class="s-k">${hero.done ? `Finished · ${hero.len}` : 'Chapter 57 · 3:18:03'}</span></div><div class="s-keys"><button class="s-key go">${ic('play')}<small>PLAY</small></button></div><div class="s-r"><span><span class="s-k">Engine</span><b class="ok">● Idle</b></span><span><span class="s-k">GPU</span><b>RTX 4060 Ti</b></span></div></footer></div>`;
-  for (const k of ['v', 'book']) { const e = $(`[name=${k}]`); e.value = s[k]; e.onchange = () => { s[k] = e.value; s.tag = ''; draw(); }; }
+  $$('[data-to]').forEach((e) => { e.onclick = () => { s.screen = e.dataset.to; draw(); }; });
+  wire();
+  for (const k of ['screen', 'book']) { const e = $(`[name=${k}]`); e.value = s[k]; e.onchange = () => { s[k] = e.value; s.tag = ''; draw(); }; }
   $$('[data-show]').forEach((e) => { e.onclick = () => { s.show = e.dataset.show; draw(); $(`[data-show="${s.show}"]`).focus(); }; });
   $$('[data-fold]').forEach((e) => { e.onclick = () => { const c = e.dataset.fold; s.folded = s.folded.includes(c) ? s.folded.filter((x) => x !== c) : [...s.folded, c]; draw(); }; });
   const clear = $('[data-clear]'); if (clear) clear.onclick = () => { s.show = 'all'; s.tag = ''; draw(); };
-  $$('[data-rev]').forEach((e) => { e.onclick = () => reviewDialog(B[+e.dataset.rev]); });
   const sort = $('.s-sort'); if (sort) sort.onclick = sortMenu;
   $$('.s-bk').forEach((e) => { e.oncontextmenu = (x) => { x.preventDefault(); bookMenu(B[+e.dataset.id], x.clientX, x.clientY); }; });
 }
@@ -171,42 +227,96 @@ function sortMenu() {
   const show = [{ group: 'Show' }, ...Object.entries(SHOW).map(([k, n]) => ({ label: n, on: s.show === k, go: set('show', k) })), 'sep'];
   menu([{ group: 'Order' }, ...order, 'sep',  { group: 'Tags' }, ...tags.map((t) => ({ label: `#${t}`,on: s.tag === t, go: set('tag', s.tag === t ? '' : t) }))], r.right, r.bottom + 4, true);
 }
-const bookMenu = (b, x, y) => menu([{ icon: 'file-text', label: 'Open' }, b.done ? { icon: 'undo-2', label: 'Not finished', go: () => { b.done = false; draw(); } } : { icon: 'circle-check', label: 'Mark as finished', go: () => { b.done = true; draw(); } }, { icon: 'star', label: b.grade || b.review ? 'Edit your review…' : 'Rate and review…', go: () => reviewDialog(b) }, { icon: 'upload', label: 'Change book text…' }, { icon: 'pencil', label: 'Edit title, author and cover…' }, { icon: 'tag', label: 'Tags…', go: () => tagDialog(b) }, { icon: 'folder', label: b.col ? 'Move to another collection…' : 'Put in a collection…' }, 'sep', { icon: 'trash-2', label: 'Remove book…', danger: true }], x, y);
-const review = (b) => b.grade || b.review ? `<div class="s-rev">${b.grade ? stars(b.grade) : ''}${b.review ? `<p>${esc(b.review)}</p>` : ''}<button class="btn btn-ghost btn-sm" data-rev="${b.id}">${ic('pencil', 'icon-sm')} Edit your review</button><button class="btn btn-ghost btn-sm" style="margin-left:4px">${ic('undo-2', 'icon-sm')} Read it again</button></div>`
-  : `<div class="s-go"><button class="s-resume" data-rev="${b.id}"><span class="dot">${ic('star')}</span><span>Rate and review it</span></button><button class="s-alt">or read it again</button></div>`;
-const diary = (list) => `<section class="diary"><h1>Finished</h1>${list.map((b) => `<article>${cover(b)}<h2>${esc(b.title)}</h2><span class="m muted">${b.date}</span><p class="muted">${esc(b.by.split(' · ')[0])}${b.grade ? ` &nbsp; ${stars(b.grade)}` : ''}</p>${b.review ? `<p>${esc(b.review)}</p>` : `<button class="btn btn-ghost btn-sm" data-rev="${b.id}">${ic('star', 'icon-sm')} ${b.grade ? 'Write a review' : 'Rate and review'}</button>`}</article>`).join('')}</section>`;
-/** Stars set by mouse (left half = a half), by the arrows and by 0 to 5; the review is optional, and so are the stars. */
-function reviewDialog(b) {
-  let g = b.grade;
-  $('#over').innerHTML = `<dialog class="dialog rev-dlg" aria-labelledby="rv"><form method="dialog"><div class="dialog-head"><h2 id="rv">Your review</h2></div><div class="dialog-body rev-body">${cover(b, 'det-cover')}
-    <div class="rev-main"><b>${esc(b.title)}</b><div class="rate"><div class="rate-keys" role="slider" tabindex="0" aria-label="Stars" aria-valuemin="0" aria-valuemax="5"></div><output></output><button type="button" class="btn btn-ghost btn-sm" data-none>Clear</button></div>
-    <textarea class="input thin-scroll" placeholder="What did you think? (optional)" aria-label="Review">${esc(b.review)}</textarea></div></div>
-    <div class="dialog-foot"><span class="foot-say">Only on your devices</span><button type="button" class="btn" data-x>Cancel</button><button class="btn btn-primary">Save</button></div></form></dialog>`;
-  const d = $('dialog'), k = $('.rate-keys', d);
-  const show = (n) => {
-    k.innerHTML = [0, 1, 2, 3, 4].map((i) => `<span>${ic('star', 'off')}${star(n - i * 2)}</span>`).join('');
-    k.setAttribute('aria-valuenow', n / 2);
-    k.setAttribute('aria-valuetext', n ? `${n / 2} stars` : 'No stars');
-    $('output', d).textContent = n ? (n / 2).toFixed(1) : '—';
-    $('[data-none]', d).style.visibility = g ? '' : 'hidden';
-  };
+const bookMenu = (b, x, y) => menu([{ icon: 'file-text', label: 'Open' }, b.done ? { icon: 'undo-2', label: 'Not finished', go: () => { b.done = false; draw(); } } : { icon: 'circle-check', label: 'Mark as finished', go: () => { b.done = true; draw(); } }, { icon: 'pen', label: 'Review or log…', go: () => logDialog(b) }, { icon: 'upload', label: 'Change book text…' }, { icon: 'pencil', label: 'Edit title, author and cover…' }, { icon: 'tag', label: 'Tags…', go: () => tagDialog(b) }, { icon: 'folder', label: b.col ? 'Move to another collection…' : 'Put in a collection…' }, 'sep', { icon: 'trash-2', label: 'Remove book…', danger: true }], x, y);
+/** Yours: the stars and the heart are set right here; a review or a day in the diary has its window. */
+const heart = (on) => `<button type="button" class="like" aria-pressed="${!!on}" aria-label="Like" title="Like">${ic('heart')}</button>`;
+const rate = (b) => `<div class="rate" data-rate="${b.id}"><div class="rate-keys" role="slider" tabindex="0" aria-label="Your stars" aria-valuemin="0" aria-valuemax="5"></div>${heart(b.like)}</div>`;
+const own = (b) => {
+  const l = logOf(b), last = l.find((x) => x.t);
+  return `<div class="s-own">${rate(b)}<span class="rule"></span><button class="btn btn-sm" data-log="${b.id}">${ic('pen', 'icon-sm')} Review or log…</button>${b.done ? `<button class="btn btn-ghost btn-sm">${ic('undo-2', 'icon-sm')} Read it again</button>` : ''}</div>
+    ${last ? `<div class="s-rev"><div class="s-k"><span>Your review</span><span>${day(last.d)}${last.at ? ` · at ${last.at}%` : ''}</span></div><p>${esc(last.t)}</p><button class="btn btn-ghost btn-sm" data-edit="${LOG.indexOf(last)}">${ic('pencil', 'icon-sm')} Edit</button></div>` : ''}`;
+};
+const reader = (b) => `<div class="rd"><div class="rd-page">Uma noite destas, vindo da cidade<br>para o Engenho Novo,<br><b>encontrei no trem da <mark>Central</mark> um rapaz</b><br>aqui do bairro, que eu conheço<br>de vista e de chapéu.<br>Cumprimentou-me, sentou-se ao pé de mim,<br>falou da lua e dos ministros,<br>e acabou recitando-me versos.</div>
+  <aside class="s-side">${cover(b, 's-side-cover')}<div class="s-mine"><span class="s-k">Yours</span>${rate(b)}<button class="btn btn-sm" data-log="${b.id}">${ic('pen', 'icon-sm')} Review or log…</button></div><div><span class="s-k">Chapter 57</span><b>1:12 / 4:05</b></div><div><span class="s-k">Book</span><b>38%</b></div><div><span class="s-k">Page</span><b>112 / 296</b></div></aside></div>`;
+function diary() {
+  const all = [...LOG].sort((x, y) => y.d.localeCompare(x.d)), tab = s.screen;
+  let mon = '';
+  const rows = tab === 'diary' ? all.map((x) => {
+    const b = B[x.b], m = x.d.slice(0, 7), same = m === mon;
+    mon = m;
+    return `<div class="d-row${same ? ' same' : ''}"><span class="mon s-k">${same ? '' : `${MON[+m.slice(5) - 1]}<br>${m.slice(0, 4)}`}</span><div class="d-in"><span class="d-day">${x.d.slice(8)}</span>${cover(b)}<span style="min-width:0"><b>${esc(b.title)}</b><small>${esc(b.by.split(' · ')[0])}${x.at ? ` · <span class="d-at">at ${x.at}%</span>` : ''}</small></span><span>${x.g ? stars(x.g) : ''}</span><span>${b.like ? ic('heart', 'liked') : ''}</span><span title="${x.again ? 'Read before' : ''}">${x.again ? ic('refresh-cw') : ''}</span><button class="btn btn-ghost btn-sm btn-icon" data-edit="${LOG.indexOf(x)}" aria-label="${x.t ? 'Your review' : 'Edit'}" title="${x.t ? 'Your review' : 'Edit'}">${ic(x.t ? 'file-text' : 'pencil')}</button></div></div>`;
+  }).join('') : all.filter((x) => x.t).map((x) => {
+    const b = B[x.b];
+    return `<article class="d-rev">${cover(b)}<div><h2>${esc(b.title)}<small>${esc(b.by.split(' · ')[0])}</small></h2><div class="what">${x.g ? stars(x.g) : ''}${b.like ? ic('heart', 'liked') : ''}<span>${x.at ? `While reading, at ${x.at}%` : x.again ? 'Read again' : 'Finished'} · ${day(x.d)}</span></div><p>${esc(x.t)}</p></div><button class="btn btn-ghost btn-sm btn-icon" data-edit="${LOG.indexOf(x)}" aria-label="Edit" title="Edit">${ic('pencil')}</button></article>`;
+  }).join('');
+  const n = Array(11).fill(0);
+  B.forEach((b) => { if (b.grade) n[b.grade]++; });
+  const top = Math.max(...n), done = LOG.filter((x) => !x.at);
+  return `<section class="s-diary"><div><div class="d-head"><h1>Diary</h1><div class="segmented block" role="group" aria-label="Shown"><button data-tab="diary" aria-pressed="${tab === 'diary'}">Days</button><button data-tab="reviews" aria-pressed="${tab === 'reviews'}">Reviews</button></div></div>${rows || `<div class="d-none"><p>${tab === 'diary' ? 'A book you finish gets its line here by itself. To say something about one you are still reading, pick Review or log… on it.' : 'No reviews yet. Pick Review or log… on a book, also while you read it.'}</p></div>`}</div>
+    <div class="d-side"><div><span class="s-k">Your stars</span><div class="d-bars">${n.slice(1).map((x, i) => `<span title="${(i + 1) / 2} stars: ${x} ${x === 1 ? 'book' : 'books'}"><i style="height:${(x / (top || 1)) * 100}%"></i></span>`).join('')}</div><div class="d-ends">${stars(1)}${stars(10)}</div></div>
+    <div><span class="s-k">2026</span><dl><dt>Books finished</dt><dd>${done.length}</dd><dt>Read before</dt><dd>${done.filter((x) => x.again).length}</dd><dt>Reviews</dt><dd>${LOG.filter((x) => x.t).length}</dd></dl></div></div></section>`;
+}
+/** Stars set by the mouse (left half = a half), a second click on the same takes them off; by the arrows and by 0 to 5. */
+function rater(k, get, set) {
+  const show = (n) => { k.innerHTML = [0, 1, 2, 3, 4].map((i) => `<span>${ic('star', 'off')}${star(n - i * 2)}</span>`).join(''); k.setAttribute('aria-valuenow', n / 2); k.setAttribute('aria-valuetext', n ? `${n / 2} stars` : 'No stars'); k.onshow?.(n); };
   const at = (e) => { const r = k.getBoundingClientRect(); return Math.max(1, Math.min(10, Math.ceil(((e.clientX - r.left) / r.width) * 10))); };
   k.onpointermove = (e) => show(at(e));
-  k.onpointerleave = () => show(g);
-  k.onclick = (e) => { g = at(e); show(g); };
+  k.onpointerleave = () => show(get());
+  k.onclick = (e) => { set(at(e) === get() ? 0 : at(e)); show(get()); };
   k.onkeydown = (e) => {
-    const to = { ArrowRight: g + 1, ArrowUp: g + 1, ArrowLeft: g - 1, ArrowDown: g - 1, Home: 0, End: 10 }[e.key] ?? (/^[0-5]$/.test(e.key) ? e.key * 2 : null);
+    const g = get(), to = { ArrowRight: g + 1, ArrowUp: g + 1, ArrowLeft: g - 1, ArrowDown: g - 1, Home: 0, End: 10 }[e.key] ?? (/^[0-5]$/.test(e.key) ? e.key * 2 : null);
     if (to === null) return;
     e.preventDefault();
-    g = Math.max(0, Math.min(10, to));
-    show(g);
+    set(Math.max(0, Math.min(10, to)));
+    show(get());
   };
-  $('[data-none]', d).onclick = () => { g = 0; show(0); k.focus(); };
+  show(get());
+}
+function wire() {
+  $$('[data-rate]').forEach((e) => { const b = B[+e.dataset.rate]; rater($('.rate-keys', e), () => b.grade, (g) => { b.grade = g; }); $('.like', e).onclick = () => { b.like = !b.like; draw(); $('.like').focus(); }; });
+  $$('[data-log]').forEach((e) => { e.onclick = () => logDialog(B[+e.dataset.log]); });
+  $$('[data-edit]').forEach((e) => { e.onclick = () => logDialog(B[LOG[+e.dataset.edit].b], LOG[+e.dataset.edit]); });
+  $$('[data-tab]').forEach((e) => { e.onclick = () => { s.screen = e.dataset.tab; draw(); }; });
+}
+/** Letterboxd's "I watched…", for a book: finished on a day, or still reading; everything in it is optional. */
+function logDialog(b, x) {
+  // its end put it in the diary by itself: what is said now belongs to that line
+  const l = logOf(b)[0];
+  if (!x && l && !l.at && !l.t && !l.g) x = l;
+  const said = !!(x && (x.t || x.g));
+  let g = x ? x.g : b.grade, like = b.like, fin = x ? !x.at : b.done;
+  const place = x?.at || b.at;
+  $('#over').innerHTML = `<dialog class="dialog rev-dlg" aria-labelledby="rv"><form method="dialog"><div class="dialog-head"><h2 id="rv">${said ? 'Edit your review' : 'Review or log'}</h2></div><div class="dialog-body rev-body">${cover(b, 'det-cover')}
+    <div class="rev-main"><b>${esc(b.title)}</b>
+    <div class="segmented block" role="group" aria-label="How far"><button type="button" data-fin="0">Still reading</button><button type="button" data-fin="1">Finished</button></div>
+    <div class="rev-when"></div>
+    <textarea class="input thin-scroll" placeholder="Add a review… (optional)" aria-label="Review">${esc(x?.t ?? '')}</textarea>
+    <div class="rate"><div class="rate-keys" role="slider" tabindex="0" aria-label="Stars" aria-valuemin="0" aria-valuemax="5"></div><output></output><span class="grow"></span>${heart(like)}</div></div></div>
+    <div class="dialog-foot"><span class="foot-say">${said ? `<button type="button" class="btn btn-ghost btn-sm" data-drop>${ic('trash-2', 'icon-sm')} Remove</button>` : 'Only on your devices'}</span><button type="button" class="btn" data-x>Cancel</button><button class="btn btn-primary">Save</button></div></form></dialog>`;
+  const d = $('dialog'), k = $('.rate-keys', d), out = $('output', d);
+  let on = x?.d ?? TODAY, again = x ? !!x.again : LOG.some((y) => y.b === b.id && !y.at);
+  const when = () => {
+    $$('[data-fin]', d).forEach((e) => e.setAttribute('aria-pressed', (e.dataset.fin === '1') === fin));
+    $('.rev-when', d).innerHTML = fin ? `<label>On <input class="input" type="date" value="${on}" max="${TODAY}" style="margin-left:8px"></label><label class="check"><input type="checkbox" ${again ? 'checked' : ''}> <span>I’ve read it before</span></label>` : `<span class="muted">Goes in the diary at ${place}% of the book.</span>`;
+    if (fin) { $('[type=date]', d).onchange = (e) => { on = e.target.value; }; $('[type=checkbox]', d).onchange = (e) => { again = e.target.checked; }; }
+  };
+  $$('[data-fin]', d).forEach((e) => { e.onclick = () => { fin = e.dataset.fin === '1'; when(); }; });
+  k.onshow = (n) => { out.textContent = n ? (n / 2).toFixed(1) : ''; };
+  rater(k, () => g, (n) => { g = n; });
+  $('.like', d).onclick = (e) => { like = !like; e.currentTarget.setAttribute('aria-pressed', !!like); };
+  when();
   d.showModal();
-  show(g);
-  k.focus();
+  $('textarea', d).focus();
   $('[data-x]', d).onclick = () => d.close();
-  $('form', d).onsubmit = () => { b.grade = g; b.review = $('textarea', d).value.trim(); if (g || b.review) b.done = true; b.date ||= 'Today'; draw(); };
+  const drop = $('[data-drop]', d);
+  if (drop) drop.onclick = () => { LOG = LOG.filter((y) => y !== x); d.close(); draw(); };
+  $('form', d).onsubmit = () => {
+    const y = { b: b.id, d: on, g, t: $('textarea', d).value.trim(), at: fin ? 0 : place, again: fin && again };
+    if (x) Object.assign(x, y); else LOG.push(y);
+    b.grade = g; b.like = like;
+    if (fin) b.done = true;
+    draw();
+  };
 }
 function tagDialog(b) {
   const all = [...new Set(B.flatMap((x) => x.tags))].sort(by);
@@ -221,7 +331,7 @@ document.addEventListener('keydown', (e) => { if (!$('.menu')) return; if (e.key
 draw();
 if (q.get('open') === 'sort') sortMenu();
 if (q.get('open') === 'menu') { const r = $$('.s-bk').at(-3).getBoundingClientRect(); bookMenu(B[6], r.left + 60, r.top - 120); }
-if (q.get('open') === 'review') reviewDialog(B[{ reviewed: 5, finished: 7, reading: 0 }[s.book]]);
+{ const b = B[{ reviewed: 5, finished: 7, reading: 0 }[s.book]]; if (q.get('open') === 'log') logDialog(b); if (q.get('open') === 'edit') logDialog(b, logOf(b)[0]); }
 </script>
 </body>
 </html>
