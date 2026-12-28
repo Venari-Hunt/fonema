@@ -37,6 +37,7 @@ export function MeaningPop({ look, el, byKey, lang, onClose }: Props) {
   const bareLook = look.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   // a word that is only a form of the next one is told on one line under that one, whose meaning is what was asked for
   const formOf = (h?: Hit, of?: Hit) => !!h && !!of && h.entries.every((e) => e.of?.some((x) => x.toLowerCase() === of.word));
+  const sayings = (h: Hit) => h.entries.find((e) => e.e)?.e;
   const said = (h: Hit) => h.entries.find((e) => e.i)?.i;
   const source = hits?.[0]?.entries[0].w ?? hits?.[0]?.word ?? look;
   return (
@@ -60,9 +61,16 @@ export function MeaningPop({ look, el, byKey, lang, onClose }: Props) {
               <Fragment key={i}>
                 <p className="mean-p">{named(M.kinds, e.p)}</p>
                 {LANG === 'pt' && e.t && <p className="mean-t">{e.t.join(', ')}</p>}
-                <ol className={e.g.length === 1 ? 'one' : undefined}>{e.g.map(([g, ...tags], k) => <li key={k}>{tags.length > 0 && <i>{tags.map((x) => named(M.tags, x)).join(', ')} </i>}{g}</li>)}</ol>
+                <ol className={e.g.length === 1 ? 'one' : undefined}>{e.g.map(([g, ...tags], k) => <li key={k}>{tags.length > 0 && <i>{tags.map((x) => named(M.tags, x)).join(', ')} </i>}{g}{e.x?.filter(([at]) => at === k).map(([, use]) => <q key={use}>{use}</q>)}</li>)}</ol>
+                {e.o && <p className="mean-o"><b>{M.origin}</b> {e.o}</p>}
               </Fragment>
             ))}
+            {sayings(h) && (
+              <>
+                <p className="mean-p">{M.sayings}</p>
+                <dl>{sayings(h)!.map(([say, means, from]) => <Fragment key={say}><dt>{say}</dt><dd>{means}{from && <small>{from}</small>}</dd></Fragment>)}</dl>
+              </>
+            )}
           </section>
         ))}
       </div>

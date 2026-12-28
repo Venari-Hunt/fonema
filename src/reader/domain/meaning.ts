@@ -17,6 +17,12 @@ export type Entry = {
   t?: string[];
   /** the language of the meanings, when not the word's own */
   l?: DictLang;
+  /** uses of its meanings: [which meaning, a sentence] */
+  x?: [number, string][];
+  /** where the word comes from */
+  o?: string;
+  /** sayings with the word, in its first entry: [saying, meaning, where it comes from] */
+  e?: [string, string, string?][];
 };
 export type Hit = { word: string; entries: Entry[] };
 

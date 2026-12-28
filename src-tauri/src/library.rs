@@ -1,5 +1,6 @@
 use crate::mark_files::Gone;
 use crate::marks::{self, Mark, OldBookmark};
+use crate::diary::Entry;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -89,17 +90,16 @@ pub struct Book {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
     /// Some(true): read to its end once, or marked so by hand. Some(false): its place is at the end, and the owner said it
-    /// isn't finished. None: neither (`settle_finished`).
+    /// isn't finished. None: neither (`settle_finished`, diary.rs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished: Option<bool>,
-    /// When it was finished (seconds since 1970); 0 = not known: before 2026-12-28 it wasn't noted.
-    #[serde(skip_serializing_if = "is_none")]
-    pub finished_at: u64,
-    /// The reader's own grade, in half stars (1 to 10; 0 = none), and what they wrote about the book.
+    /// The reader's stars, in halves (1 to 10; 0 = none), the heart, and the diary, oldest line first (diary.rs).
     #[serde(skip_serializing_if = "is_no_grade")]
     pub grade: u8,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub review: String,
+    #[serde(skip_serializing_if = "is_off")]
+    pub liked: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub diary: Vec<Entry>,
     /// The title of the other edition read beside it (editions.rs); empty = none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub edition: String,
@@ -123,37 +123,8 @@ pub struct Book {
 const LAST: f64 = 120.0;
 
 impl Book {
-    fn at_end(&self) -> bool {
+    pub fn at_end(&self) -> bool {
         self.duration > 0.0 && self.duration - self.position <= LAST.min(self.duration * 0.05)
-    }
-
-    /// A book is finished by itself when its place gets to the end, on any device, and stays so when it is started again.
-    /// "Not finished" said there holds until the place leaves the end. `at`: when the place was made.
-    pub fn settle_finished(&mut self, at: u64) {
-        match (self.finished, self.at_end()) {
-            (None, true) => (self.finished, self.finished_at) = (Some(true), at),
-            (Some(false), false) => self.finished = None,
-            _ => {}
-        }
-    }
-
-    /// Finished, or not, said by hand.
-    pub fn say_finished(&mut self, done: bool) {
-        if done && self.finished != Some(true) {
-            self.finished_at = now();
-        } else if !done {
-            self.finished_at = 0;
-        }
-        self.finished = Some(done);
-    }
-
-    /// A grade and a review as they are saved. A book that has either is finished: that is when it is given.
-    pub fn say_review(&mut self, grade: u8, review: &str) {
-        self.grade = grade.min(10);
-        self.review = review.trim().to_string();
-        if self.grade > 0 || !self.review.is_empty() {
-            self.say_finished(true);
-        }
     }
 }
 
@@ -171,6 +142,10 @@ pub fn tidy_tags(tags: Vec<String>) -> Vec<String> {
 
 fn is_no_grade(x: &u8) -> bool {
     *x == 0
+}
+
+fn is_off(x: &bool) -> bool {
+    !*x
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -227,9 +202,9 @@ impl Default for Book {
             collection: String::new(),
             tags: vec![],
             finished: None,
-            finished_at: 0,
             grade: 0,
-            review: String::new(),
+            liked: false,
+            diary: vec![],
             edition: String::new(),
             cover: String::new(),
             compressed: false,
@@ -551,53 +526,6 @@ mod tests {
         let b: Book = serde_json::from_str(r#"{"id":"x","title":"T"}"#).unwrap();
         assert_eq!(b.status, "downloading");
         assert!(b.find_speakers);
-    }
-
-    #[test]
-    fn a_review_finishes_the_book_and_goes_without_a_trace() {
-        let mut b = Book::default();
-        b.say_review(0, "  ");
-        assert_eq!((b.finished, b.finished_at), (None, 0));
-        b.say_review(14, " Slow start, great end.\n");
-        assert_eq!((b.grade, b.review.as_str(), b.finished), (10, "Slow start, great end.", Some(true)));
-        assert!(b.finished_at > 0);
-        // taken back: what is finished stays so
-        b.say_review(0, "");
-        assert_eq!(b.finished, Some(true));
-        let json = serde_json::to_string(&b).unwrap();
-        assert!(!json.contains("grade") && !json.contains("review") && json.contains("finishedAt"));
-    }
-
-    #[test]
-    fn finished_by_itself_and_by_hand() {
-        let mut b = Book { duration: 36000.0, position: 35000.0, ..Default::default() };
-        b.settle_finished(5);
-        assert_eq!((b.finished, b.finished_at), (None, 0));
-        b.position = 35900.0;
-        b.settle_finished(6);
-        assert_eq!((b.finished, b.finished_at), (Some(true), 6));
-        // started again: read once is read
-        b.position = 10.0;
-        b.settle_finished(7);
-        assert_eq!((b.finished, b.finished_at), (Some(true), 6));
-        // said again by hand, the day stays
-        b.say_finished(true);
-        assert_eq!(b.finished_at, 6);
-        b.say_finished(false);
-        assert_eq!((b.finished, b.finished_at), (Some(false), 0));
-        // "Not finished" at the end holds there, and the next time through counts again
-        (b.position, b.finished) = (35990.0, Some(false));
-        b.settle_finished(0);
-        assert_eq!(b.finished, Some(false));
-        b.position = 10.0;
-        b.settle_finished(0);
-        assert_eq!(b.finished, None);
-        // a short one is not at its end from the start, and one with no length yet never is
-        let mut short = Book { duration: 90.0, position: 0.0, ..Default::default() };
-        short.settle_finished(0);
-        let mut none = Book::default();
-        none.settle_finished(0);
-        assert_eq!((short.finished, none.finished), (None, None));
     }
 
     #[test]

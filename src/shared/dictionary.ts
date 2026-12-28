@@ -10,7 +10,7 @@ const subs = new Set<() => void>();
 const set = (s: Partial<State>) => { state = { ...state, ...s }; subs.forEach((f) => f()); };
 
 /** What each download weighs, in MB. */
-export const WEIGHS: Record<DictLang, number> = { pt: 9, en: 39 };
+export const WEIGHS: Record<DictLang, number> = { pt: 11, en: 59 };
 
 export function useDictionaries() {
   const s = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);

@@ -13,6 +13,9 @@ export type Mark = { id: string; kind: 'bookmark' | 'highlight' | 'ink'; t0: num
 export type Part = { title: string; url: string; ext: string; duration: number };
 export type Voice = { name: string; color: string; secs: number; sample: number; mergedInto: number | null };
 export type Status = 'downloading' | 'waiting' | 'transcribing' | 'ready' | 'failed';
+/** One line of a book's diary (src-tauri/src/diary.rs): it was finished then, or was being read, `at` percent in. */
+export type DiaryEntry = { id: number; /** seconds since 1970 */ on: number; done: boolean; at: number; /** read before */ again: boolean; grade: number; text: string };
+
 export type Book = {
   id: string; title: string; author: string; site: string; source: string; audio: string; textFile: string;
   /** a book to read, with no audio: its times are made up, one length for every word, so no screen shows them (shared/where.ts) */
@@ -38,11 +41,10 @@ export type Book = {
   tags?: string[];
   /** true: read to its end once, or marked so by hand; false: "not finished" said at its end (src-tauri/src/library.rs) */
   finished?: boolean;
-  /** when it was finished, in seconds since 1970; none = not known */
-  finishedAt?: number;
-  /** the reader's own grade in half stars (1 to 10), and what they wrote about it */
+  /** the reader's stars, in halves (1 to 10), the heart, and the diary, oldest line first */
   grade?: number;
-  review?: string;
+  liked?: boolean;
+  diary?: DiaryEntry[];
   /** the title of the other edition read beside it (reader/components/EditionPanel.tsx) */
   edition?: string;
   /** cover image file name in the book's folder, empty when the book text had none */
@@ -115,8 +117,8 @@ export type BookPatch = Partial<{
   /** '' takes it out of its collection */
   collection: string;
   tags: string[]; finished: boolean;
-  /** the grade in half stars (0 = none) and the review; either finishes the book */
-  review: [grade: number, text: string];
+  /** the stars in halves (0 = none), the heart, and a line of the diary: a new one (id 0) or a changed one, or the id of one that goes */
+  grade: number; liked: boolean; entry: DiaryEntry; dropEntry: number;
 }>;
 
 export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';
