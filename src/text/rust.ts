@@ -12,7 +12,7 @@ const SAY: Record<string, string> = {
   // audio added to a book that had none (joining.rs)
   'This audio doesn’t match the book’s text, so it wasn’t added to it.': 'Este áudio não combina com o texto do livro, então não foi adicionado a ele.',
   'This audio has only {}% of the book’s text, so it wasn’t added to it.': 'Este áudio tem só {}% do texto do livro, então não foi adicionado a ele.',
-  'This book has audio already, or it is on its way.': 'Este livro já tem áudio, ou ele está a caminho.',
+  'This book’s audio is on its way. Add more once it is in.': 'O áudio deste livro está a caminho. Adicione mais quando ele chegar.',
   // the book text (align.rs, epub.rs, jobs.rs, lib.rs)
   'Couldn’t read the book text: {e}': 'Não deu para ler o texto do livro: {e}',
   'This book text format isn’t supported.': 'Este formato de texto não funciona aqui.',

@@ -30,6 +30,7 @@ mod phone;
 mod place;
 mod scrambled;
 mod media;
+mod more;
 mod settings;
 mod setup;
 mod transcribe;
@@ -436,11 +437,17 @@ fn add_book(app: AppHandle, s: S, mut book: NewBook) -> Result<Book, String> {
     let _g = s.book_lock.lock().unwrap();
     if !book.joins.is_empty() {
         let t = library::load_book(&books, &book.joins)?;
-        if !t.text_only || !joining::coming(&books, &t.id).is_empty() {
-            return Err("This book has audio already, or it is on its way.".into());
+        if t.text_only {
+            if !joining::coming(&books, &t.id).is_empty() {
+                return Err("This book’s audio is on its way. Add more once it is in.".into());
+            }
+            book.text_file = library::book_dir(&books, &t.id).join(&t.text_file).to_string_lossy().into_owned();
+            (book.title, book.author) = (t.title, t.author);
+        } else {
+            // its next part (more.rs), heard the way the book was
+            book.text_file.clear();
+            (book.language, book.find_speakers, book.wait_all) = (t.language, t.find_speakers, true);
         }
-        book.text_file = library::book_dir(&books, &t.id).join(&t.text_file).to_string_lossy().into_owned();
-        (book.title, book.author) = (t.title, t.author);
     }
     let id = library::new_id(&books, &book.title);
     let dir = library::book_dir(&books, &id);
@@ -705,6 +712,8 @@ fn set_book_text(app: AppHandle, s: S, id: String, path: String) -> Result<Book,
 fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
     let books = s.books_dir();
     let mut ids = vec![id.clone()];
+    // a part that failed held back the ones after it (more.rs)
+    let into = library::load_book(&books, &id).ok().filter(more::is_part).map(|b| b.joins);
     {
         let _g = s.book_lock.lock().unwrap();
         // audio on its way into it goes along
@@ -718,6 +727,10 @@ fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
         let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
     }
     data::recycle_later(books, ids);
+    if let Some(into) = into {
+        let shared = s.inner().clone();
+        std::thread::spawn(move || more::go_on(&app, &shared, &into));
+    }
     Ok(())
 }
 

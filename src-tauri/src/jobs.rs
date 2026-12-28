@@ -169,6 +169,16 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     let books = s.books_dir();
     let dir = library::book_dir(&books, &b.id);
     let start = b.transcribed_to;
+    if crate::more::is_part(b) {
+        if start == 0.0 {
+            crate::more::begin(app, s, b)?;
+        } else if start >= b.duration - 0.5 {
+            // all heard before; only putting it into its book failed, and is tried again
+            update_book(app, s, &b.id, |x| x.status = "ready".into())?;
+            crate::more::go_on(app, s, &b.joins);
+            return Ok(());
+        }
+    }
     let len = transcribe::piece_len(start).min((b.duration - start).max(0.5));
     let began = Instant::now();
     let wav = std::env::temp_dir().join(format!("fonema-{}.wav", b.id));
@@ -235,8 +245,15 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     if done && !b.text_file.is_empty() {
         match_book_text(app, s, &b.id);
     }
-    if done && !b.joins.is_empty() {
-        crate::joining::finish(app, s, &b.id);
+    if done {
+        if crate::more::is_part(b) {
+            crate::more::go_on(app, s, &b.joins);
+        } else if !b.joins.is_empty() {
+            crate::joining::finish(app, s, &b.id);
+        } else {
+            // a part added while this book was still being heard, or after it failed
+            crate::more::go_on(app, s, &b.id);
+        }
     }
     Ok(())
 }
@@ -473,6 +490,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     let mut skip_gaps: Vec<String> = vec![];
     // before a book is laid out or matched again: a join goes by the words as they were
     crate::joining::resume(&app, &s);
+    crate::more::resume(&app, &s);
     take_loops_out(&app, &s);
     match_old_books(&app, &s);
     loop {

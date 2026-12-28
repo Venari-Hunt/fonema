@@ -100,7 +100,7 @@ function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; no
   const len = b.title.length;
   // long titles step down so they still fit in two lines at the hero size
   const scale = len <= 10 ? 1 : len <= 18 ? 0.72 : len <= 32 ? 0.5 : 0.38;
-  const meta = [b.finished ? T.order.done : b.openedAt ? T.library.nowReading : T.library.newest, b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? T.library.audioK(statusOf(audio, now, books).text) : ''];
+  const meta = [b.finished ? T.order.done : b.openedAt ? T.library.nowReading : T.library.newest, b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? (b.textOnly ? T.library.audioK : T.library.nextK)(statusOf(audio, now, books).text) : ''];
   return (
     <section className="s-hero">
       <Cover b={b} dir={dir} className="s-big" />
@@ -129,10 +129,10 @@ function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; no
   );
 }
 
-export function Library(p: { books: Book[]; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book without any, by that book */ coming: Map<string, Book>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
+export function Library(p: { books: Book[]; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book, by that book */ coming: Map<string, Book[]>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, coming, now } = p;
   /** also what the engine works on that is no book yet */
-  const all = useMemo(() => [...books, ...coming.values()], [books, coming]);
+  const all = useMemo(() => [...books, ...[...coming.values()].flat()], [books, coming]);
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
   const hero = last ?? [...books].sort((a, b) => b.createdAt - a.createdAt)[0];
   const color = useBookColor(p.booksDir, hero);
@@ -181,8 +181,11 @@ export function Library(p: { books: Book[]; /** the books folder can't be reache
     { icon: 'file-text', label: T.common.open, onClick: () => p.onOpen(b.id) },
     b.finished ? { icon: 'undo-2', label: T.order.notDone, onClick: () => change(b, { finished: false }) } : { icon: 'circle-check', label: T.order.markDone, onClick: () => change(b, { finished: true }) },
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
-    ...(b.textOnly ? [coming.has(b.id) ? { icon: 'x', label: T.library.audioStop, onClick: () => { api.removeBook(coming.get(b.id)!.id).catch((e) => setNote(plain(e).text)); } }
-      : { icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
+    ...(b.textOnly ? coming.has(b.id) ? [] : [{ icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem]
+      : b.status === 'failed' ? [] : [{ icon: 'volume-2', label: T.library.addNext, onClick: () => p.onAddAudio(b) } as MenuItem]),
+    // the last one added goes first: the parts before it stay in order
+    ...(coming.has(b.id) ? [{ icon: 'x', label: b.textOnly ? T.library.audioStop : T.library.nextStop(coming.get(b.id)!.at(-1)!.title), onClick: () => { api.removeBook(coming.get(b.id)!.at(-1)!.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
+    ...(b.textOnly ? [] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
       const f = await pickBookText();
       if (f) api.setBookText(b.id, f).then(() => setNote(T.library.textAdded(b.title)), (e) => setNote(plain(e).text));
     } } as MenuItem]),
@@ -200,7 +203,8 @@ export function Library(p: { books: Book[]; /** the books folder can't be reache
   // while finding, or with some left out, one list: a folded collection must not hide a book that was found
   const { collections, loose } = q || listed.show !== 'all' || listed.tag ? { collections: [], loose: shown } : collect(shown);
   const row = (b: Book) => {
-    const audio = isPhone ? undefined : coming.get(b.id);
+    // a book still being transcribed itself says that, not what comes after it
+    const audio = isPhone || !(b.textOnly || b.status === 'ready') ? undefined : coming.get(b.id)?.[0];
     const s = audio && !unfit(audio) ? statusOf(audio, now, all) : statusOf(b, now, all);
     const ready = s.kind === 'done';
     const fresh = ready && !b.openedAt;
@@ -210,7 +214,7 @@ export function Library(p: { books: Book[]; /** the books folder can't be reache
     const n = liveVoices(b);
     return (
       <Fragment key={b.id}>
-        <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : `${audio ? T.library.audioK(s.text) : s.text}${s.kind === 'fail' ? `: ${plain(work.error).text}` : ''}`}
+        <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : `${audio ? (b.textOnly ? T.library.audioK : T.library.nextK)(s.text) : s.text}${s.kind === 'fail' ? `: ${plain(work.error).text}` : ''}`}
           onContextMenu={(e) => { e.preventDefault(); if (!isPhone) setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
           <Cover b={b} dir={p.booksDir} />
           <b>{b.title}</b>
@@ -256,7 +260,7 @@ export function Library(p: { books: Book[]; /** the books folder can't be reache
             </div>
           )}
           {hero && !isPhone && <SetupNote />}
-          {hero ? <Hero b={hero} audio={coming.get(hero.id)} now={now} books={all} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : p.lost ? <FolderLost dir={p.booksDir} onLook={p.lost} onSettings={p.onSettings} /> : (
+          {hero ? <Hero b={hero} audio={hero.textOnly || hero.status === 'ready' ? coming.get(hero.id)?.[0] : undefined} now={now} books={all} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : p.lost ? <FolderLost dir={p.booksDir} onLook={p.lost} onSettings={p.onSettings} /> : (
             <div className="empty-lib">
               <span className="s-k">{T.library.empty}</span>
               <h2>{T.library.none}</h2>

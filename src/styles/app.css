@@ -67,6 +67,9 @@ button.drop:hover { background: color-mix(in srgb, var(--color-text) 4%, transpa
 button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 
 /* settings */
+.add-parts { display: flex; gap: var(--space-md); align-items: flex-start; color: var(--color-ink); }
+.add-parts svg { flex: none; color: var(--color-positive); }
+.add-parts small { display: block; color: var(--color-ink-2); }
 .set-err { margin: var(--space-md) 0 0; color: var(--color-negative); font-size: var(--type-caption-size); }
 .color-pick { position: relative; width: 136px; display: inline-flex; align-items: center; }
 .color-pick > .vdot { position: absolute; left: 12px; pointer-events: none; }

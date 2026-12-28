@@ -30,8 +30,10 @@ const books: Book[] = q.has('empty') ? [] : q.has('shelf') ? shelf(q.get('shelf'
 for (const b of books as (Book & { bookmarks?: { t: number; text: string }[] })[]) b.marks ??= (b.bookmarks ?? []).map((m, i) => ({ id: `b${i}`, kind: 'bookmark', t0: m.t, t1: m.t, label: '', note: '', text: m.text, made: 0 }));
 const fail = q.get('fail');
 if (fail) books.slice(0, 2).forEach((b, i) => Object.assign(b, { status: 'failed', error: fail, transcribedTo: i ? b.duration / 3 : 0, audio: i ? b.audio : '' }));
-const lone = q.has('coming') && books.find((b) => b.textOnly);
+const lone = q.has('coming') && !q.get('coming')!.startsWith('next') && books.find((b) => b.textOnly);
 if (lone) books.unshift({ ...lone, id: 'mock-audio', textOnly: false, joins: lone.id, marks: [], audio: '', position: 0, openedAt: 0, duration: 3600, waitAll: true, ...(q.get('coming') === 'failed' ? { status: 'failed' as const, error: 'The site didn’t send the whole file. Try again.' } : q.get('coming') === 'unfit' ? { status: 'ready' as const, transcribedTo: 3600, textNote: 'This audio has only 12% of the book’s text, so it wasn’t added to it.' } : { status: 'transcribing' as const, transcribedTo: 1370 }) });
+const whole = q.get('coming')?.startsWith('next') && books.find((b) => b.status === 'ready' && !b.textOnly);
+if (whole) books.unshift({ ...whole, id: 'mock-part', title: `${whole.title}, part 2`, joins: whole.id, marks: [], textFile: '', position: 0, openedAt: 0, duration: 3600, createdAt: whole.createdAt + 1, ...(q.get('coming') === 'nextfailed' ? { status: 'failed' as const, error: 'The site didn’t send the whole file. Try again.', transcribedTo: 0 } : { status: 'transcribing' as const, transcribedTo: 1370 }) });
 let settings: Settings = {
   booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
   wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24, introDone: !q.has('intro'),
