@@ -18,9 +18,6 @@
 .stark .s-sort:hover, .stark .s-sort[aria-expanded="true"] { background: var(--btn-fill); color: var(--color-text); }
 .stark .s-sort:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 0; }
 .stark .s-sort .icon { width: 14px; height: 14px; }
-.s-show { padding: 4px 0 12px; border-bottom: 1px solid var(--color-rule); }
-.s-show .segmented { box-sizing: border-box; }
-.s-show .segmented button { min-height: 28px; font-size: 13px; line-height: 20px; }
 /* what is left out of the list says so, with the way back */
 .s-only { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--color-rule); font-size: 13px; line-height: 20px; }
 .s-only > .btn { margin-right: -8px; }
@@ -72,7 +69,6 @@
 .rev-main > b { font-size: 16px; line-height: 24px; }
 .rev-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 32px; font-size: 13px; line-height: 20px; }
 .rev-when .input { width: 144px; height: 32px; min-height: 32px; font-size: 13px; box-sizing: border-box; padding: 0 8px; color-scheme: dark; }
-:is(.rev-main, .d-head) .segmented button { min-height: 28px; font-size: 13px; line-height: 20px; }
 .rev-main textarea.input { width: 100%; height: 120px; box-sizing: border-box; padding: 12px; line-height: 20px; resize: vertical; }
 .rev-main .rate { gap: 12px; } .rev-main .rate-keys { --star: 28px; margin-left: -2px; }
 .rate output { min-width: 24px; font: 400 15px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
@@ -81,7 +77,6 @@
 .s-diary { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 64px; max-width: 1240px; padding: 0 0 48px; box-sizing: border-box; }
 .s-diary h1 { margin: 0; font: 600 40px/48px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; letter-spacing: -0.03em; }
 .d-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.d-head .segmented { width: 224px; box-sizing: border-box; }
 .d-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); border-top: 1px solid var(--color-rule); }
 .d-row.same { border-top: 0; }
 .d-row .mon { padding-top: 24px; }
@@ -184,7 +179,7 @@ function draw() {
   const name = only ? [s.show === 'all' ? '' : SHOW[s.show], s.tag && `#${s.tag}`].filter(Boolean).join(' · ') : 'All books';
   const head = !tools ? `<div class="s-hd s-k"><span>All books</span><span>${pad(books.length)}</span></div>`
     : true ? `<div class="s-hd s-k has-sort" style="border-bottom:0"><span>${s.show === "all" ? "All books" : SHOW[s.show]} <b>${pad(shown.length)}</b></span><button class="s-sort" aria-haspopup="menu" title="Order and tags">${SORT[s.sort]} ${ic('chevron-down')}</button></div>
-      <div class="s-show"><div class="segmented block" role="group" aria-label="Books shown">${Object.entries(SHOW).map(([k, n]) => `<button data-show="${k}" aria-pressed="${s.show === k}">${n}</button>`).join('')}</div></div>${s.tag ? onlyRow(`#${s.tag}`) : ''}`
+      <div class="s-show"><div class="tabs" role="group" aria-label="Books shown">${Object.entries(SHOW).map(([k, n]) => `<button class="tab" data-show="${k}" aria-pressed="${s.show === k}">${n}</button>`).join('')}</div></div>${s.tag ? onlyRow(`#${s.tag}`) : ''}`
     : `<div class="s-hd s-k has-sort"><span>All books <b>${pad(shown.length)}</b></span><button class="s-sort" aria-haspopup="menu" title="Order, Finished and tags">${SORT[s.sort]} ${ic('sliders-horizontal')}</button></div>
       ${only ? onlyRow(name) : ''}`;
   const empty = shown.length ? '' : `<p class="muted s-none">${s.show === 'finished' ? 'No finished books here. A book gets here by itself at its end, or by right-click › Mark as finished.' : 'No books here.'}</p>`;
@@ -252,7 +247,7 @@ function diary() {
   const n = Array(11).fill(0);
   B.forEach((b) => { if (b.grade) n[b.grade]++; });
   const top = Math.max(...n), done = LOG.filter((x) => !x.at);
-  return `<section class="s-diary"><div><div class="d-head"><h1>Diary</h1><div class="segmented block" role="group" aria-label="Shown"><button data-tab="diary" aria-pressed="${tab === 'diary'}">Days</button><button data-tab="reviews" aria-pressed="${tab === 'reviews'}">Reviews</button></div></div>${rows || `<div class="d-none"><p>${tab === 'diary' ? 'A book you finish gets its line here by itself. To say something about one you are still reading, pick Review or log… on it.' : 'No reviews yet. Pick Review or log… on a book, also while you read it.'}</p></div>`}</div>
+  return `<section class="s-diary"><div><div class="d-head"><h1>Diary</h1><div class="tabs bare" role="group" aria-label="Shown"><button class="tab" data-tab="diary" aria-pressed="${tab === 'diary'}">Days</button><button class="tab" data-tab="reviews" aria-pressed="${tab === 'reviews'}">Reviews</button></div></div>${rows || `<div class="d-none"><p>${tab === 'diary' ? 'A book you finish gets its line here by itself. To say something about one you are still reading, pick Review or log… on it.' : 'No reviews yet. Pick Review or log… on a book, also while you read it.'}</p></div>`}</div>
     <div class="d-side"><div><span class="s-k">Your stars</span><div class="d-bars">${n.slice(1).map((x, i) => `<span title="${(i + 1) / 2} stars: ${x} ${x === 1 ? 'book' : 'books'}"><i style="height:${(x / (top || 1)) * 100}%"></i></span>`).join('')}</div><div class="d-ends">${stars(1)}${stars(10)}</div></div>
     <div><span class="s-k">2026</span><dl><dt>Books finished</dt><dd>${done.length}</dd><dt>Read before</dt><dd>${done.filter((x) => x.again).length}</dd><dt>Reviews</dt><dd>${LOG.filter((x) => x.t).length}</dd></dl></div></div></section>`;
 }
