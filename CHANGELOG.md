@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-28
+
+- Fixed: a chapter's heading could stand at the end of the chapter before it, when the engine misheard the heading or the book's list of contents points just after it.
+- Fixed: the name of a part or a story was missing from the chapter list when the reader said it another way (“Adventure one” for “I. A Scandal in Bohemia”). It now stands before its first chapter.
+- Fixed: a chapter was missing from the list when its first page wasn't heard, even with the rest of it there. Books already matched to their text are matched again once, by themselves.
+
 ## 2026-12-27
 
 - The progress line only shows where you are, on the phone and the PC: a finger or the mouse on it no longer skips chapters. Move through the book with the chapters and Find. After any jump of more than two minutes Fonema says where you were for 20 seconds, with Go back.
