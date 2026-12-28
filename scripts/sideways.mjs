@@ -54,6 +54,13 @@ const said = () => run('document.querySelector(".rsvp-word").textContent.trim()'
 const a = await said(); await sleep(1500);
 ok('the words go on', a !== '' && a !== await said());
 await click('.s-key.go');
+await click('.ph-where');
+await run('[...document.querySelectorAll(".chap")].at(-2).click(); 1');
+await sleep(900);
+await turn(true, 360, 740);
+ok('the way back after a jump leaves the word free', await run(`(() => { const t = document.querySelector('.lib-toast').getBoundingClientRect(), w = document.querySelector('.rsvp-word').getBoundingClientRect(); return t.top >= document.querySelector('.ph-top').getBoundingClientRect().bottom && t.bottom <= w.top; })()`));
+await picture('1b-side-way-back');
+await click('.lib-toast .btn', 'Go back');
 await turn(false);
 ok('upright again, the usual layout', (await layout()) === 'lines');
 ok('with the glow in sight', await inSight());
