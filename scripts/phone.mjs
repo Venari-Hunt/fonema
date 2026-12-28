@@ -154,9 +154,11 @@ let s = await player();
 ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
-// 153 to 259 ms before the way from the player was counted, -23 to 42 since
-const ms = await late();
-ok('words light in time', Math.abs(ms.late) < 110, ms);
+// 153 to 259 ms at every look before the way from the player was counted, -23 to 42 since; a slow emulator can be this late for
+// a while on its own (117 and 162 on 2026-12-28, 34 for the same code on a faster one), so it gets three looks
+const looks = [];
+while (looks.length < 3 && !looks.some((x) => Math.abs(x.late) < 110)) looks.push(await late());
+ok('words light in time', Math.abs(looks.at(-1).late) < 110, looks);
 await picture('4-playing');
 // the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
 // how much slower the emulator is. For a second of playing, not for a frame: with few frames each one carries more (about 55 ms on
@@ -193,7 +195,15 @@ for (const dy of [0, 8]) {
 }
 s = await player();
 ok('a finger on the progress line moves nothing', s.position - place0 < 30 && s.position >= place0, `${place0.toFixed(0)} s, then ${s.position.toFixed(0)} s`);
-const toChapter = async (n) => { await tap('.ph-where'); await sleep(500); await run(`[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}')).click(); 1`); await sleep(2000); };
+const toChapter = async (n) => {
+  const row = `[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}'))`;
+  // the controls fade after 4 s, which a slow emulator can take between two steps, and the first touch then only brings them back
+  if (!await run('document.querySelector(".app").classList.contains("awake")')) await tap('.ph-where');
+  await tap('.ph-where');
+  if (await until('the chapters open', row, 5000) < 0) { await picture('fault-chapters'); return; }
+  await run(`${row}.click(); 1`);
+  await sleep(2000);
+};
 await toChapter(13);
 // long enough for the controls to fade: the notice stays, and its button must work at the first tap
 await until('the controls fade', '!document.querySelector(".app").classList.contains("awake")', 8000);
