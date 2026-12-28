@@ -65,10 +65,23 @@ for (const phone of [false, true]) {
   await goBack();
   ok('after two jumps, Go back returns to the first place', near(await now(), home), await now());
   ok('and the message is gone', (await toast()) === '');
+  if (phone) {
+    // while it plays the controls fade, and the tap that brings them back does nothing else: not so on the message
+    await run('document.querySelector(".s-key.go").click(); 1');
+    await chapter(-2);
+    await until('document.querySelector(".app").matches(".playing:not(.awake)")');
+    const [x, y] = JSON.parse(await run('(() => { const r = [...document.querySelectorAll(".lib-toast .btn")].find((b) => b.textContent === "Go back").getBoundingClientRect(); return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]); })()'));
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(500);
+    ok('with the controls faded, one tap goes back', Math.abs(await now() - home) < 12, await now());
+    await run('document.querySelector(".s-key.go").click(); 1');
+  }
 
+  const after = await now();
   await run('[...document.querySelectorAll(".s-key")].find((b) => b.textContent.includes("+15S")).click(); 1');
   await sleep(400);
-  ok('15 seconds on says nothing', near(await now(), home + 15) && (await toast()) === '', await now());
+  ok('15 seconds on says nothing', Math.abs(await now() - after - 15) < 4 && (await toast()) === '', await now());
 }
 ws.close();
 edge.kill();

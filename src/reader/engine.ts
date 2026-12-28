@@ -120,9 +120,9 @@ export class Engine {
       this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : app.classList.remove('awake')), isPhone ? 4000 : 1500);
     };
     if (isPhone) {
-      // no mouse to move: a tap brings the edges back, and does nothing else that time
+      // no mouse to move: a tap brings the edges back, and does nothing else that time; a notice stays in sight, so its buttons work
       let slept = false;
-      on(app, 'pointerdown', () => { const l = getLook(); slept = l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
+      on(app, 'pointerdown', (e) => { const l = getLook(); slept = !(e.target as Element).closest('.lib-toast') && l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
       on(app, 'click', (e) => { if (slept) { slept = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
     }
     on(app, 'pointermove', () => { wake(); this.mouseForWord(); });
