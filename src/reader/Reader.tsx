@@ -47,6 +47,8 @@ import { SyncPanel } from './components/SyncPanel';
 import { presencePlaying, setPresencePlayer } from '../shared/presence';
 import { plain } from '../shared/errors';
 import { Retry } from '../shared/FailNote';
+import { ReviewDialog } from '../diary/ReviewDialog';
+import { ReviewKey, Yours } from '../diary/Stars';
 import { T } from '../text';
 
 type Props = {
@@ -62,7 +64,7 @@ type Props = {
   /** the whole library: marks can be linked across books */
   books: Book[];
   onOpen: (id: string, at?: number) => void;
-  onLibrary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
+  onLibrary: () => void; onDiary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
   /** its audio came in while it was being read: the page stays in Read mode, on the same line */
   turned?: boolean;
 };
@@ -75,7 +77,7 @@ const AHEAD = 15;
 /** A jump over more than this many seconds says where you were, with the way back: one wrong tap is then no lost place. */
 const FAR = 120;
 
-export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, books, onOpen, onLibrary, onSettings, onFirstOpen, turned }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, books, onOpen, onLibrary, onDiary, onSettings, onFirstOpen, turned }: Props) {
   const color = useBookColor(booksDir, book);
   const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
@@ -122,6 +124,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const [vEdit, setVEdit] = useState<{ v: number; x: number; y: number } | null>(null);
   const [syncAt, setSyncAt] = useState<{ a: number; b: number; x: number; y: number } | null>(null);
   const [note, setNote] = useState('');
+  /** the review window is open: where the reader was then */
+  const [reviewAt, setReviewAt] = useState<number | null>(null);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
   const closeMenu = useCallback(() => setMenu(null), []);
   const closeVEdit = useCallback(() => setVEdit(null), []);
@@ -943,7 +947,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
           look={pop === 'look'} onLook={() => setPop(pop === 'look' ? '' : 'look')}
           onMore={(r) => { setPop(''); setMenu({ x: r.right, y: r.bottom + 4, items: moreItems() }); }}>{found}</PhoneTop>
       ) : (
-        <Top nav={[{ label: T.common.library, onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }]} after={mates.length > 0 && <button className="btn btn-ghost btn-sm btn-icon s-mates" aria-label={T.collections.mates(book.collection!)} title={T.collections.mates(book.collection!)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, items: mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) })) }); }}><Icon n="chevron-down" c="icon-sm" /></button>}>
+        <Top nav={[{ label: T.common.library, onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }, { label: T.diary.name, onClick: onDiary }]} after={mates.length > 0 && <button className="btn btn-ghost btn-sm btn-icon s-mates" aria-label={T.collections.mates(book.collection!)} title={T.collections.mates(book.collection!)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, items: mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) })) }); }}><Icon n="chevron-down" c="icon-sm" /></button>}>
           {!textOnly && <Nav label={T.read.mode} items={[
             { label: T.read.listen, on: mode === 'listen', onClick: toListen },
             { label: T.read.read, on: mode === 'read', onClick: toRead },
@@ -1021,6 +1025,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
         </div>
         <aside className="s-side">
           <Cover b={book} dir={booksDir} className="s-side-cover" />
+          <div className="s-mine"><span className="s-k">{T.diary.yours}</span><Yours book={book} onErr={setNote} /><ReviewKey onClick={() => setReviewAt(mode === 'read' ? placeT : audioRef.current?.currentTime || placeT)}>{T.diary.logShort}</ReviewKey></div>
           {look.statChap && textOnly && chaps.length > 1 && <div><span className="s-k">{ch.title}</span><b className="tnum">{percentAt({ duration: ch.end - ch.start }, placeT - ch.start)}%</b></div>}
           {look.statChap && !textOnly && <div><span className="s-k">{chaps.length > 1 ? ch.title : T.read.book}</span><b className="tnum"><span key={mode} data-cpos={mode === 'listen' || undefined}>{clock(Math.max(0, placeT - ch.start))}</span> / {clock(ch.end - ch.start)}</b></div>}
           {look.statBook && (textOnly || chaps.length > 1) && <div><span className="s-k">{T.read.book}</span><b key={mode} className="tnum" data-bookpct={mode === 'listen' || undefined}>{percentAt(book, placeT)}%</b></div>}
@@ -1054,6 +1059,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       {!far && <audio ref={audioTag} src={src || undefined} preload="auto" />}
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label={T.read.reader} />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
+      {reviewAt !== null && <ReviewDialog book={book} dir={booksDir} at={reviewAt} onClose={() => setReviewAt(null)} />}
       {mk.layer}
       {asked && dict && <MeaningPop key={`${asked.from}-${asked.to}`} {...asked} lang={dict} onClose={() => closeNote(true, true)} />}
       {fn && 'n' in fn && doc !== undefined && <NotePop {...fn} doc={doc} picture={picture} onOpen={(n, label, byKey) => setFn({ ...fn, n, label, byKey: fn.byKey || byKey })} onClose={() => closeNote(true, true)} />}

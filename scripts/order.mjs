@@ -22,12 +22,12 @@ try {
   await is('after it the books in none', `${TITLES}.slice(3, 6)`, ['Dom Casmurro', 'Memórias Póstumas de Brás Cubas', 'Pride and Prejudice']);
   await shot('1-library');
   const label = await run(`document.querySelector('.s-sort').textContent`);
-  await sort(2);
+  await sort(3);
   await is('by title, without The and A', `${TITLES}.slice(0, 2).concat(${TITLES}.slice(3, 5))`, ['The Hound of the Baskervilles', 'The Sign of the Four', 'Alice’s Adventures in Wonderland', 'Dom Casmurro']);
   ok('the button says so', (await run(`document.querySelector('.s-sort').textContent`)) !== label);
-  await sort(3);
+  await sort(4);
   await is('by author', `${TITLES}.slice(3, 5)`, ['Dom Casmurro', 'Memórias Póstumas de Brás Cubas']);
-  await sort(1);
+  await sort(2);
   await is('the newest', `${TITLES}.slice(3, 5)`, ['The Time Machine', 'The War of the Worlds']);
 
   await press('.s-show button', 2);
@@ -49,7 +49,7 @@ try {
   ok('the menu opens by the keyboard, on its first line', await run(`document.activeElement === document.querySelector('[role="menuitemradio"]')`));
   await shot('4-order'); await key('Escape');
   ok('Esc gives the focus back', await run(`document.activeElement === document.querySelector('.s-sort')`));
-  await press('.s-sort'); await press('[role="menuitemradio"]', 4);
+  await press('.s-sort'); await press('[role="menuitemradio"]', 5);
   await is('one tag: its books, with the way back', `[document.querySelector('.s-only span').textContent.endsWith('#classics'), ${COUNT}]`, [true, '05']);
   await shot('5-tag');
   await press('.s-show button', 2);
@@ -74,8 +74,8 @@ try {
   await menuOf('.s-list .s-bk'); await item('tag'); await run(`[...document.querySelectorAll('.tag-dlg label')].find((e) => e.textContent.trim() === 'Politics').click()`); await press('.tag-dlg .btn-primary');
   await is('with its last tag gone, the list is every book again', `${TITLES}.length`, 12);
 
-  await sort(2); await press('.s-show button', 1);
-  await press('.s-top .s-nav button', 1); await p.until(`!document.querySelector('.s-books')`); await press('.s-top .s-nav button', 0); await p.until(`!!document.querySelector('.s-show')`);
+  await sort(3); await press('.s-show button', 1);
+  await press('.s-top .s-nav button', 2); await p.until(`!document.querySelector('.s-books')`); await press('.s-top .s-nav button', 0); await p.until(`!!document.querySelector('.s-show')`);
   await is('order and filter are kept through another screen', `[document.querySelector('.s-show [aria-pressed="true"]') === document.querySelectorAll('.s-show button')[1], ${COUNT}]`, [true, '05']);
   await p.go('?shelf', `document.querySelectorAll('.s-bk').length === 12`);
   await is('a new start shows every book, in the same order', `${TITLES}[3]`, 'Alice’s Adventures in Wonderland');

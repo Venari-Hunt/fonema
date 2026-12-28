@@ -1,11 +1,11 @@
 import type { Book } from '../../shared/api';
 
-export const SORTS = ['opened', 'added', 'title', 'author'] as const;
+export const SORTS = ['opened', 'grade', 'added', 'title', 'author'] as const;
 export type Sort = (typeof SORTS)[number];
 export const SHOWS = ['all', 'reading', 'finished'] as const;
 export type Show = (typeof SHOWS)[number];
 export const isSort = (x: unknown): x is Sort => SORTS.includes(x as Sort);
-type Listed = Pick<Book, 'title' | 'author' | 'openedAt' | 'createdAt' | 'tags' | 'finished'>;
+type Listed = Pick<Book, 'title' | 'author' | 'openedAt' | 'createdAt' | 'tags' | 'finished' | 'grade'>;
 
 const by = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 /** "The Prince" stands under P, "O Alienista" under A. */
@@ -14,9 +14,13 @@ const bare = (title: string) => title.replace(/^(the|an?|os?|as|uma?)\s+(?=\S)/i
 const known = (author: string) => (author.includes(',') ? author.split(',')[0] : author.trim().split(/\s+/).pop()!).trim();
 const title = (a: Listed, b: Listed) => by(bare(a.title), bare(b.title));
 
+// books never opened come after, the newest first
+const opened = (a: Listed, b: Listed) => b.openedAt - a.openedAt || b.createdAt - a.createdAt;
+
 const ORDER: Record<Sort, (a: Listed, b: Listed) => number> = {
-  // books never opened come after, the newest first
-  opened: (a, b) => b.openedAt - a.openedAt || b.createdAt - a.createdAt,
+  opened,
+  // those without stars after the others, as they were last opened
+  grade: (a, b) => (b.grade ?? 0) - (a.grade ?? 0) || opened(a, b),
   added: (a, b) => b.createdAt - a.createdAt,
   title,
   // those without one at the end

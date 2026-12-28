@@ -117,6 +117,19 @@ const runs = {
     await p.key('Escape');
     p.ok('Esc closes it and gives the focus back', await p.run(`!document.querySelector('.menu') && document.activeElement.classList.contains('s-sort')`), await p.here());
   },
+  diary: async (page) => {
+    const p = await page('diary', '?fresh&shelf&diary&screen=diary');
+    await p.walk();
+    await p.run(`document.querySelectorAll('.d-in .btn')[1].focus()`);
+    await p.key('Enter');
+    p.ok('Enter opens the review, on its text', await p.run(`document.activeElement.matches('.rev-dlg textarea')`), await p.here());
+    const stops = await p.walk();
+    p.ok('Tab never leaves the window', stops.every((s) => s.modal), stops.filter((s) => !s.modal).map((s) => s.name).join(' | '));
+    await p.key('Escape');
+    p.ok('Esc closes it and gives the focus back', await p.run(`!document.querySelector('dialog[open]') && document.activeElement === document.querySelectorAll('.d-in .btn')[1]`), await p.here());
+    const b = await page('a book’s stars', '?fresh&shelf&diary');
+    await b.walk();
+  },
   many: async (page) => {
     const p = await page('many files', '?fresh&shelf=Pride&many&adds');
     await p.run(`document.querySelector('.s-add').focus()`);

@@ -374,11 +374,21 @@ export const pt: Text = {
     back: 'Usar a do livro', backSub: 'A capa do próprio livro volta quando você salvar.', badPicture: 'Não dá para usar esta imagem. Escolha um JPG, PNG ou WebP.',
   },
   order: {
-    menu: 'Ordem e etiquetas', order: 'Ordem', sorts: { opened: 'Último aberto', added: 'Mais novos', title: 'Título', author: 'Autor' },
+    menu: 'Ordem e etiquetas', order: 'Ordem', sorts: { opened: 'Último aberto', grade: 'Nota', added: 'Mais novos', title: 'Título', author: 'Autor' },
     shown: 'Livros mostrados', shows: { all: 'Todos', reading: 'Lendo', finished: 'Terminados' }, only: (what) => `Só ${what}`, showAll: 'Mostrar todos',
     done: 'Terminado', markDone: 'Marcar como terminado', notDone: 'Não terminado', none: 'Nenhum livro aqui.',
     noneDone: 'Nenhum livro terminado ainda. Um livro chega aqui sozinho no fim dele, ou pelo botão direito › Marcar como terminado.', noneDonePhone: 'Nenhum livro terminado ainda. Um livro chega aqui sozinho no fim dele.',
     tags: 'Etiquetas', edit: 'Etiquetas…', fresh: 'Nova etiqueta, ou várias com vírgulas',
+  },
+  diary: {
+    name: 'Diário', shown: 'Mostrados', days: 'Dias', reviews: 'Resenhas', yours: 'Sua nota', yourStars: 'Suas estrelas', like: 'Curtir', log: 'Resenhar ou registrar…', logShort: 'Resenhar…', again: 'Ler de novo', yourReview: 'Sua resenha', edit: 'Editar',
+    today: 'Hoje', at: (n) => `em ${n}%`, whileAt: (n) => `Durante a leitura, em ${n}%`, readAgain: 'Lido de novo',
+    noDays: 'Um livro que você termina ganha uma linha aqui sozinho. Para dizer algo sobre um que ainda está lendo, escolha Resenhar ou registrar… nele.', noReviews: 'Nenhuma resenha ainda. Escolha Resenhar ou registrar… em um livro, também enquanto lê.',
+    stars: (n, one) => `${n} ${one ? 'estrela' : 'estrelas'}`, noStars: 'Sem estrelas', ofFive: (n) => `${n} de 5 estrelas`,
+    bar: (n, one, books) => `${n} ${one ? 'estrela' : 'estrelas'}: ${books} ${books === 1 ? 'livro' : 'livros'}`, barsAre: (list) => (list ? `Livros por estrelas: ${list}` : 'Nenhum livro tem estrelas ainda'),
+    booksDone: 'Livros terminados', beforeK: 'Já lidos antes',
+    h: 'Resenhar ou registrar', editH: 'Editar sua resenha', howFar: 'Até onde', reading: 'Ainda lendo', on: 'Em', before: 'Já li antes', goesAt: (n) => `Entra no diário em ${n}% do livro.`,
+    add: 'Escreva uma resenha… (opcional)', review: 'Resenha', onlyHere: 'Só nos seus aparelhos',
   },
   collections: {
     h: 'Coleções', put: 'Pôr numa coleção…', move: 'Mudar para outra coleção…', out: (c) => `Tirar de ${c}`, rename: 'Renomear coleção', renameIt: 'Renomear…', ungroup: 'Desagrupar os livros',

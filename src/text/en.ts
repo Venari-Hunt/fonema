@@ -376,11 +376,22 @@ export const en = {
     back: 'Use the book’s own', backSub: 'The book’s own cover comes back when you save.', badPicture: 'This picture can’t be used. Pick a JPG, PNG or WebP.',
   },
   order: {
-    menu: 'Order and tags', order: 'Order', sorts: { opened: 'Last opened', added: 'Newest', title: 'Title', author: 'Author' },
+    menu: 'Order and tags', order: 'Order', sorts: { opened: 'Last opened', grade: 'Grade', added: 'Newest', title: 'Title', author: 'Author' },
     shown: 'Books shown', shows: { all: 'All', reading: 'Reading', finished: 'Finished' }, only: (what: string) => `Only ${what}`, showAll: 'Show all',
     done: 'Finished', markDone: 'Mark as finished', notDone: 'Not finished', none: 'No books here.',
     noneDone: 'No finished books yet. A book gets here by itself at its end, or by right-click › Mark as finished.', noneDonePhone: 'No finished books yet. A book gets here by itself at its end.',
     tags: 'Tags', edit: 'Tags…', fresh: 'New tag, or several with commas',
+  },
+  diary: {
+    name: 'Diary', shown: 'Shown', days: 'Days', reviews: 'Reviews', yours: 'Yours', yourStars: 'Your stars', like: 'Like', log: 'Review or log…', /** beside the text, where there is less room */ logShort: 'Review or log…', again: 'Read it again', yourReview: 'Your review', edit: 'Edit',
+    today: 'Today', at: (n: number) => `at ${n}%`, whileAt: (n: number) => `While reading, at ${n}%`, readAgain: 'Read again',
+    noDays: 'A book you finish gets its line here by itself. To say something about one you are still reading, pick Review or log… on it.', noReviews: 'No reviews yet. Pick Review or log… on a book, also while you read it.',
+    /** n as it is written (4.5); one: it is exactly one */
+    stars: (n: string, one: boolean) => `${n} ${one ? 'star' : 'stars'}`, noStars: 'No stars', ofFive: (n: string) => `${n} of 5 stars`,
+    bar: (n: string, one: boolean, books: number) => `${n} ${one ? 'star' : 'stars'}: ${books} ${books === 1 ? 'book' : 'books'}`, barsAre: (list: string) => (list ? `Books by stars: ${list}` : 'No book has stars yet'),
+    booksDone: 'Books finished', beforeK: 'Read before',
+    h: 'Review or log', editH: 'Edit your review', howFar: 'How far', reading: 'Still reading', on: 'On', before: 'I’ve read it before', goesAt: (n: number) => `Goes in the diary at ${n}% of the book.`,
+    add: 'Add a review… (optional)', review: 'Review', onlyHere: 'Only on your devices',
   },
   collections: {
     h: 'Collections', put: 'Put in a collection…', move: 'Move to another collection…', out: (c: string) => `Take out of ${c}`, rename: 'Rename collection', renameIt: 'Rename…', ungroup: 'Ungroup its books',

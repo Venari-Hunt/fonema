@@ -24,7 +24,7 @@ import { T } from '../text';
 const ACCENTS = ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'] as const;
 const STATS = ['statChap', 'statBook', 'statPage', 'statVoices', 'statMatch'] as const;
 
-export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onHelp: () => void; onDeleted: (s: S) => void }) {
+export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onDiary: () => void; onHelp: () => void; onDeleted: (s: S) => void }) {
   const full = useFullscreen();
   const l = useLook();
   const [gpu, setGpu] = useState('');
@@ -55,7 +55,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   return (
     <div className="app lib-app set-app stark s-set-app">
       <TitleBar />
-      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: T.common.settings, on: true }, { label: T.common.help, onClick: p.onHelp }]} />
+      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, ...(isPhone ? [] : [{ label: T.diary.name, onClick: p.onDiary }]), { label: T.common.settings, on: true }, { label: T.common.help, onClick: p.onHelp }]} />
       <div className="lib thin-scroll"><div className="set-col">
         {head('reading', T.set.h.reading)}
         <div className="list">
