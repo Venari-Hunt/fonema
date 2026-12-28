@@ -64,7 +64,7 @@ try {
 
   // no dictionary yet: it says what it would download; the download shows, then the meaning
   await select('composure'); await shot('1-bar');
-  await press(ROW); ok('without a dictionary it offers one', (await pop()).includes('39 MB'), await pop());
+  await press(ROW); ok('without a dictionary it offers one', (await pop()).includes('59 MB'), await pop());
   ok('the bar went', !(await run('!!document.querySelector(".mk-bar")')));
   ok('the word stays marked', (await run('document.querySelector(".asked")?.textContent.trim()')) === 'composure');
   await shot('2-get');
