@@ -1190,6 +1190,10 @@ mod real_book_full {
             println!("same paragraphs {} same guesses {}", g["paras"] == serde_json::json!(m.paras), g["ranges"] == serde_json::json!(m.guessed));
             let b: crate::library::Book = serde_json::from_str(&std::fs::read_to_string(dir.join("book.json")).unwrap()).unwrap();
             println!("same chapters {}", serde_json::to_string(&b.chapters).unwrap() == serde_json::to_string(&m.chapters).unwrap());
+            let at = |t: f64| m.words[m.words.partition_point(|w| w.1 < t - 0.01)..].iter().take(8).map(|w| w.0.as_str()).collect::<Vec<_>>().join(" ");
+            for (a, b) in b.chapters.iter().zip(&m.chapters).filter(|(a, b)| a.start != b.start || a.title != b.title) {
+                println!("  {} {:.1} \"{}\" -> {} {:.1} \"{}\"", a.title, a.start, at(a.start), b.title, b.start, at(b.start));
+            }
         }
         if let Ok(out) = std::env::var("FONEMA_OUT") {
             let out = Path::new(&out);
