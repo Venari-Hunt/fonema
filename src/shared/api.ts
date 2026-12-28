@@ -38,6 +38,11 @@ export type Book = {
   tags?: string[];
   /** true: read to its end once, or marked so by hand; false: "not finished" said at its end (src-tauri/src/library.rs) */
   finished?: boolean;
+  /** when it was finished, in seconds since 1970; none = not known */
+  finishedAt?: number;
+  /** the reader's own grade in half stars (1 to 10), and what they wrote about it */
+  grade?: number;
+  review?: string;
   /** the title of the other edition read beside it (reader/components/EditionPanel.tsx) */
   edition?: string;
   /** cover image file name in the book's folder, empty when the book text had none */
@@ -110,6 +115,8 @@ export type BookPatch = Partial<{
   /** '' takes it out of its collection */
   collection: string;
   tags: string[]; finished: boolean;
+  /** the grade in half stars (0 = none) and the review; either finishes the book */
+  review: [grade: number, text: string];
 }>;
 
 export const coverUrl = (booksDir: string, b: Book) => b.cover ? convertFileSrc(`${booksDir}/${b.id}/${b.cover}`) : '';

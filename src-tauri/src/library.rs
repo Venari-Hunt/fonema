@@ -92,6 +92,14 @@ pub struct Book {
     /// isn't finished. None: neither (`settle_finished`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished: Option<bool>,
+    /// When it was finished (seconds since 1970); 0 = not known: before 2026-12-28 it wasn't noted.
+    #[serde(skip_serializing_if = "is_none")]
+    pub finished_at: u64,
+    /// The reader's own grade, in half stars (1 to 10; 0 = none), and what they wrote about the book.
+    #[serde(skip_serializing_if = "is_no_grade")]
+    pub grade: u8,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub review: String,
     /// The title of the other edition read beside it (editions.rs); empty = none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub edition: String,
@@ -120,12 +128,31 @@ impl Book {
     }
 
     /// A book is finished by itself when its place gets to the end, on any device, and stays so when it is started again.
-    /// "Not finished" said there holds until the place leaves the end.
-    pub fn settle_finished(&mut self) {
+    /// "Not finished" said there holds until the place leaves the end. `at`: when the place was made.
+    pub fn settle_finished(&mut self, at: u64) {
         match (self.finished, self.at_end()) {
-            (None, true) => self.finished = Some(true),
+            (None, true) => (self.finished, self.finished_at) = (Some(true), at),
             (Some(false), false) => self.finished = None,
             _ => {}
+        }
+    }
+
+    /// Finished, or not, said by hand.
+    pub fn say_finished(&mut self, done: bool) {
+        if done && self.finished != Some(true) {
+            self.finished_at = now();
+        } else if !done {
+            self.finished_at = 0;
+        }
+        self.finished = Some(done);
+    }
+
+    /// A grade and a review as they are saved. A book that has either is finished: that is when it is given.
+    pub fn say_review(&mut self, grade: u8, review: &str) {
+        self.grade = grade.min(10);
+        self.review = review.trim().to_string();
+        if self.grade > 0 || !self.review.is_empty() {
+            self.say_finished(true);
         }
     }
 }
@@ -140,6 +167,10 @@ pub fn tidy_tags(tags: Vec<String>) -> Vec<String> {
         }
     }
     out
+}
+
+fn is_no_grade(x: &u8) -> bool {
+    *x == 0
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -196,6 +227,9 @@ impl Default for Book {
             collection: String::new(),
             tags: vec![],
             finished: None,
+            finished_at: 0,
+            grade: 0,
+            review: String::new(),
             edition: String::new(),
             cover: String::new(),
             compressed: false,
@@ -520,29 +554,49 @@ mod tests {
     }
 
     #[test]
+    fn a_review_finishes_the_book_and_goes_without_a_trace() {
+        let mut b = Book::default();
+        b.say_review(0, "  ");
+        assert_eq!((b.finished, b.finished_at), (None, 0));
+        b.say_review(14, " Slow start, great end.\n");
+        assert_eq!((b.grade, b.review.as_str(), b.finished), (10, "Slow start, great end.", Some(true)));
+        assert!(b.finished_at > 0);
+        // taken back: what is finished stays so
+        b.say_review(0, "");
+        assert_eq!(b.finished, Some(true));
+        let json = serde_json::to_string(&b).unwrap();
+        assert!(!json.contains("grade") && !json.contains("review") && json.contains("finishedAt"));
+    }
+
+    #[test]
     fn finished_by_itself_and_by_hand() {
         let mut b = Book { duration: 36000.0, position: 35000.0, ..Default::default() };
-        b.settle_finished();
-        assert_eq!(b.finished, None);
+        b.settle_finished(5);
+        assert_eq!((b.finished, b.finished_at), (None, 0));
         b.position = 35900.0;
-        b.settle_finished();
-        assert_eq!(b.finished, Some(true));
+        b.settle_finished(6);
+        assert_eq!((b.finished, b.finished_at), (Some(true), 6));
         // started again: read once is read
         b.position = 10.0;
-        b.settle_finished();
-        assert_eq!(b.finished, Some(true));
+        b.settle_finished(7);
+        assert_eq!((b.finished, b.finished_at), (Some(true), 6));
+        // said again by hand, the day stays
+        b.say_finished(true);
+        assert_eq!(b.finished_at, 6);
+        b.say_finished(false);
+        assert_eq!((b.finished, b.finished_at), (Some(false), 0));
         // "Not finished" at the end holds there, and the next time through counts again
         (b.position, b.finished) = (35990.0, Some(false));
-        b.settle_finished();
+        b.settle_finished(0);
         assert_eq!(b.finished, Some(false));
         b.position = 10.0;
-        b.settle_finished();
+        b.settle_finished(0);
         assert_eq!(b.finished, None);
         // a short one is not at its end from the start, and one with no length yet never is
         let mut short = Book { duration: 90.0, position: 0.0, ..Default::default() };
-        short.settle_finished();
+        short.settle_finished(0);
         let mut none = Book::default();
-        none.settle_finished();
+        none.settle_finished(0);
         assert_eq!((short.finished, none.finished), (None, None));
     }
 

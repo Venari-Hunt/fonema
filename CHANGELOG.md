@@ -6,6 +6,8 @@ Newest first.
 
 - An audiobook that comes in several videos or files is one book now: right-click it in the library and pick Add the next part…, one part after another. Each is transcribed while you go on listening, and then plays on from where the one before ends. Your place, highlights and notes stay, and the book's text is matched again to all of it.
 - The end of a chapter leads on: a button there opens the next one. The page used to just stop.
+- Fonema notes the day you finish a book, from now on.
+- Fixed: a book lost its tags, and forgot it was finished, when audio was added to it.
 - Fixed: a chapter's heading could stand at the end of the chapter before it, when the engine misheard the heading or the book's list of contents points just after it.
 - Fixed: a chapter was missing from the list when its first page wasn't heard, even with the rest of it there. Books already matched to their text are matched again once, by themselves.
 
