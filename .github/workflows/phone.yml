@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: phone-${{ github.ref }}
@@ -50,6 +51,8 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: apk-x86_64, path: apk }
+      - run: gh run download 52209355329 -n apk-x86_64 -D old
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
       - run: sudo apt-get install -y --no-install-recommends ffmpeg
       # lets the emulator use the machine's own virtualization: without it, it is some ten times slower
       - run: |
@@ -65,7 +68,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            node scripts/phone.mjs "$(find apk -name '*.apk' | head -1)" pictures || (adb logcat -d > pictures/log.txt; exit 1)
+            node scripts/phone-glow.mjs "$(find old -name '*.apk' | head -1)" p1 old || true
+            adb uninstall com.venari.fonema
+            node scripts/phone-glow.mjs "$(find apk -name '*.apk' | head -1)" p2 new || true
+            adb uninstall com.venari.fonema
+            node scripts/phone-glow.mjs "$(find old -name '*.apk' | head -1)" p3 old || true
+            adb uninstall com.venari.fonema
+            node scripts/phone-glow.mjs "$(find apk -name '*.apk' | head -1)" p4 new || true
+            adb uninstall com.venari.fonema
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: pictures }
