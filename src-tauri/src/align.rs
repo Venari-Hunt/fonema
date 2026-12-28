@@ -887,14 +887,14 @@ mod tests {
     #[test]
     fn contents_that_point_after_a_heading_move_to_it() {
         let words = tokens("the end. 11 CAPTAIN BLACK Corporal Kolodny learned about it 12 BOLOGNA Actually it was the end. THE END Dobbs");
-        let paras = [0, 2, 5, 10, 12, 18, 20];
-        let mut marks = vec![(5, "Captain Black".to_string()), (12, "12 Bologna".to_string()), (12, "Actually it".to_string()), (18, "The End".to_string())];
+        let paras = [0, 2, 5, 10, 12, 17, 19];
+        let mut marks = vec![(5, "Captain Black".to_string()), (12, "12 Bologna".to_string()), (12, "Actually it".to_string()), (19, "The End".to_string())];
         to_headings(&words, &paras, &mut marks);
-        assert_eq!(marks.iter().map(|m| m.0).collect::<Vec<_>>(), [2, 10, 12, 18]);
+        assert_eq!(marks.iter().map(|m| m.0).collect::<Vec<_>>(), [2, 10, 12, 17]);
         // a paragraph that only ends on the title's words is no heading
-        let mut marks = vec![(18, "Was the end".to_string())];
+        let mut marks = vec![(17, "Was the end".to_string())];
         to_headings(&words, &paras, &mut marks);
-        assert_eq!(marks[0].0, 18);
+        assert_eq!(marks[0].0, 17);
     }
 
     #[test]
