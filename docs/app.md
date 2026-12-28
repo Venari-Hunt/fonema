@@ -75,6 +75,16 @@ Add audio… on a book without audio (approved in the plan, 2026-12-26). The aud
 - Times from the made-up clock mean nothing afterwards. A page still open on it says so with what it saves (`textClock`), and place files carry `text`, so an older place from the phone doesn't win (`place.rs`). The open reader starts anew on the same line, in Read mode, and doesn't play by itself.
 - Checked by `scripts/adding.mjs`, and `real_join` (`joining.rs`, ignored) on a copy of a real library folder: Dune, 204,631 words with 2,110 marks, joined in 0.6 s; 1,830 marks on exactly their words, 56 on some of them, 224 in parts nobody reads (2026-12-27).
 
+## The next part of an audiobook
+
+Add the next part… on a book with audio (Dudu, 2026-12-27: Catch-22 in four videos). The part is a hidden book too (`joins`, without a text file: `more::is_part`), so the queue treats it like any other. The window stays open for the part after it.
+
+- When it is whole, `more::go_on` (`more.rs`) puts it after what the book has: the sound (`parts::after`, AAC copied as it is, anything else made into AAC), the words with their times moved on, new voices, chapters. Every time the book had stays true, so marks and the place are not touched. A book text is then matched again to all of it.
+- Parts go on in the order they were added (`created_at`). One that failed holds back the ones after it, until Try again or Remove.
+- A part starts with the book's voice prints and merges (`begin`), so the same reader stays one voice. How many voices it started with is in `more.json`; the others are new ones.
+- Nothing of the book counts until the last step, saving `book.json`; an unfinished one is done again at the next start (`resume`) without the part going in twice.
+- Look at it without audio: `npm run mock` with `?coming=next` or `?coming=nextfailed`.
+
 ## Transcription queue
 
 `jobs::run` is one background thread. Oldest book first: download (through `links.rs`: an audio-file link by `direct.rs`, anything else by `ytdlp.rs`) or copy the file, probe it (ffprobe: length, M4B chapters), then pieces: 4 min first, 20 min after. Each piece is cut to a 16 kHz mono WAV by FFmpeg and sent to the Python worker, which stays loaded and is dropped after a minute idle or while a game runs (frees ~7 GB of graphics memory). Words that start in the last 1.5 s of a piece are dropped and the next piece starts after the last kept word, so no word is cut in half. Speech the engine skipped is heard again before the piece is saved, and once in books from before that (docs/transcription.md, "Speech the engine leaves out"). Two failures in a row mark the book failed; "Try again" in the Library resumes it.

@@ -323,7 +323,7 @@ export const en = {
     fixWords: 'Fix sync of these words…', fixSync: 'Fix sync here…', findIt: (q: string) => `Find “${q}”`, renameIt: (name: string) => `Rename or recolor ${name}…`, look: 'Reading look…',
     find: 'Find in book', found: 'Found in book', none: 'Nothing found in the text so far.', noneAll: 'Nothing found in the book.', foundN: (n: number, said: string) => `${said} place${s(n)}`, foundMore: (n: number) => `Show ${n} more`,
     text: 'Book text', reader: 'Reader', settings: 'Settings',
-    earlier: (at: string) => `Earlier part · from ${at}`, nextPart: (at: string) => `Next part · from ${at}`,
+    earlier: (at: string) => `Earlier part · from ${at}`, nextPart: (at: string) => `Next part · from ${at}`, nextChapter: (title: string) => `Next chapter · ${title}`,
     getting: 'Getting the audio', whole: 'Transcribing the whole book', first: 'Getting the first minutes ready',
     gettingSub: (pct: number) => `${pct}% downloaded. Transcribing starts right after.`, wholeSub: (pct: number, left: string) => `${pct}% done · about ${left} left. It opens when the whole book is ready.`,
     firstSub: 'The text appears in about a minute; the rest keeps going in the background.',

@@ -1005,6 +1005,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
                   {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>{T.read.catching}</b><small>{T.read.catchingSub(Math.max(10, Math.round(1200 / speedOf(book) / 6)), chaps.length > 1 ? T.read.chapterIn(chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1) : clock(book.transcribedTo))}</small></span></div>}
                   {!chapterDone && lineFrom >= 0 && <div className="more muted"><Icon n="ellipsis" /> {T.read.goesOn(chaps.length > 1 ? T.read.chapter(chap + 1) : T.read.wholeBook, span(ch.end - Math.max(ch.start, book.transcribedTo)))}</div>}
                   {chapterDone && pt.k < pt.n - 1 && mode === 'read' && <button className="btn btn-sm part-nav" onClick={() => toPart(part + 1)}><Icon n="chevron-down" c="icon-sm" /> {T.read.nextPart(say(parts[part + 1].start))}</button>}
+                  {/* the end of a chapter leads on to the next one (Dudu, 2026-12-27: the scroll just stopped) */}
+                  {chapterDone && lineFrom >= 0 && pt.k === pt.n - 1 && chaps[chap + 1] && <button className="btn btn-sm part-nav" onClick={() => (mode === 'read' ? toPart(part + 1) : goPart(part + 1))}><Icon n="chevron-down" c="icon-sm" /> <span className="part-t">{T.read.nextChapter(chaps[chap + 1].title)}</span></button>}
                 </>
               )}
             </div>
