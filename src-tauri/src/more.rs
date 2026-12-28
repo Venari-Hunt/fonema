@@ -73,7 +73,9 @@ pub fn go_on(app: &AppHandle, s: &Shared, id: &str) {
                 // an open reader moves to the new file within a second
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_secs(20));
-                    if library::load_book(&books, &id).is_ok_and(|b| b.audio != old) {
+                    // the name may be about to be used again by the compressor; the next start clears what stays (clean_leftovers)
+                    let smaller = compress::NOW.lock().unwrap().as_ref().is_some_and(|n| n.book == id);
+                    if !smaller && library::load_book(&books, &id).is_ok_and(|b| b.audio != old) {
                         let _ = std::fs::remove_file(library::book_dir(&books, &id).join(old));
                     }
                 });
@@ -131,6 +133,10 @@ fn put(books: &Path, id: &str, part: &str, sound: &Path, at: f64, long: f64) -> 
 
     // a voice of the part, in the book
     let old = t.voices.len();
+    // what a try that stopped before its last step left behind
+    all_prints.truncate(old);
+    hints.merges.retain(|m| m.from < old);
+    hints.merges.iter_mut().for_each(|m| m.runs.retain(|r| r.0 < at));
     let voice = |v: usize| if v < known { v } else { old + v - known };
     let mut words = library::load_words(books, part)?;
     // the book's own voices as they were heard: which of them are one reader is the book's to say, and may have changed
@@ -300,8 +306,14 @@ mod tests {
         // as if Fonema closed with book.json not saved yet
         library::save_book(&books, &was).unwrap();
         std::fs::write(library::book_dir(&books, "tale-2").join("whole/audio.m4a"), "both").unwrap();
+        let voices_kept = || {
+            let dir = library::book_dir(&books, "tale");
+            (library::read_kept::<Vec<VoicePrint>>(&dir.join("voices.prints.json")).unwrap().len(), voices::load(&dir).unwrap().merges.iter().map(|m| (m.from, m.runs.clone())).collect::<Vec<_>>())
+        };
+        let kept = voices_kept();
         let again = put_it(&books);
         assert_eq!(said(&books).len(), 5);
+        assert_eq!((kept.0, voices_kept()), (3, kept));
         assert_eq!((again.duration, again.chapters.len()), (first.duration, first.chapters.len()));
         // the file of the first try is not written over: it may be another part's, waiting to be deleted
         assert_eq!((first.audio.as_str(), again.audio.as_str()), ("audio.m4a", "audio.2.m4a"));

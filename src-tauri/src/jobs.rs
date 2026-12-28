@@ -397,6 +397,7 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         Err(e) => return crate::log::book(&b, &format!("book text not matched, the transcript can't be read: {e}")),
     };
     let real = crate::align::without_loops(&heard);
+    let grown = |x: &Book| (x.duration - b.duration).abs() > 0.01;
     let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
         let m = crate::align::align(&real, &book.words, &book.marks, &book.paras, &book.notes).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
         Ok((m, book))
@@ -407,6 +408,10 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
             let known = crate::align::known(&m, &book).to_string();
             (chapters, marks) = (m.chapters, book.marks);
             let _g = s.book_lock.lock().unwrap();
+            // more audio came in meanwhile (more.rs): these words are the old, shorter ones, and it is matched again after it
+            if library::load_book(&books, id).map_or(true, |x| grown(&x)) {
+                return;
+            }
             let saved = (|| {
                 if !heard_file.exists() {
                     let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
@@ -434,6 +439,9 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
     };
     crate::log::book(&b, &if note.is_empty() { format!("book text matched {:.0}%", share * 100.0) } else { format!("book text: {note}") });
     let _ = update_book(app, s, id, |x| {
+        if grown(x) {
+            return;
+        }
         x.text_share = share;
         x.text_note = note;
         // the book's own chapters, timed on the audio, unless the audio file brings as many of its own; ones an earlier match
