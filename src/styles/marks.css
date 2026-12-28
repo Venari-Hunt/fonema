@@ -74,14 +74,17 @@ body:has(.link-bar) .toast.lib-toast:not(.link-bar) { bottom: 212px; }
 .mk-panel { position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; width: 360px; border-left: 1px solid var(--color-rule); background: var(--color-void); font: 14px/20px var(--font-family); }
 .stark .work { position: relative; }
 @media (max-width: 1560px) { .mk-panel { width: 320px; } }
-@media (min-width: 1101px) and (max-width: 1380px) { .stark .mk-panel { width: 276px; } .mk-panel .mk-tools { padding-inline: 12px; } .mk-panel .mk-head { padding-left: 12px; } .mk-panel .mk-tools .segmented button { padding-inline: 0; } }
+@media (min-width: 1101px) and (max-width: 1380px) { .stark .mk-panel { width: 276px; } .mk-panel .mk-tools { padding-inline: 12px; } .mk-panel .mk-head { padding-left: 12px; } .mk-panel .mk-tools .tab { padding-inline: 0; } }
 /* too narrow to stand beside the text: it takes the place of the parts list, and no word is covered */
 @media (max-width: 1380px) { .mk-panel { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--color-rule); } }
 .mk-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 24px; }
 .mk-head h2 { margin: 0 auto 0 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .mk-tools { display: flex; flex-direction: column; gap: 12px; padding: 0 24px 16px; border-bottom: 1px solid var(--color-rule); }
 .stark .mk-tools .s-find { width: 100%; box-sizing: border-box; }
-.mk-tools .segmented { display: flex; } .mk-tools .segmented button { flex: auto; padding-inline: 4px; font-size: 13px; }
+/* five words in a narrow panel */
+.mk-tools .tabs { justify-content: space-between; gap: 4px; } .mk-tools .tab { padding-inline: 2px; font-size: 13px; }
+/* the tabs' own line ends the tools when no labels follow */
+.mk-tools:not(:has(> .chips)) { padding-bottom: 0; border-bottom: 0; }
 .mk-tools .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding-inline: 12px; font-size: 13px; }
 .chip > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mk); }
 .stark .mk-tools .chip[aria-pressed="true"] { border-color: var(--mk); background: color-mix(in srgb, var(--mk) 16%, transparent); color: var(--color-text); }

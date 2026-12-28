@@ -15,7 +15,7 @@ html[data-focus="on"]:not([data-chrome="off"]) .stark.playing:not(.awake):not(:h
 .stark .title-bar { background: transparent; }
 
 .s-k { font-family: var(--font-mono); font-size: 10.5px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); }
-.stark button:where(:not(.btn)) { font: inherit; color: inherit; }
+.stark button:where(:not(.btn, .tab, .segmented button)) { font: inherit; color: inherit; }
 
 /* top row: logo square, nav with lights, find, add */
 .stark .s-top { gap: 36px; padding: 0 var(--pad-x); }
@@ -106,9 +106,6 @@ html[data-covers="off"] :is(.s-meta, .s-title, .s-by) { max-width: none; }
 .stark .s-sort:hover, .stark .s-sort[aria-expanded="true"] { background: var(--btn-fill); color: var(--color-text); }
 .stark .s-sort:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 0; }
 .stark .s-sort .icon { width: 14px; height: 14px; }
-.s-show { padding: 4px 0 12px; border-bottom: 1px solid var(--color-rule); }
-.s-show .segmented { box-sizing: border-box; }
-.s-show .segmented button { min-height: 28px; font-size: 13px; line-height: 20px; }
 /* what is left out of the list says so, with the way back */
 .s-only { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--color-rule); font-size: 13px; line-height: 20px; }
 .s-only > .btn { margin-right: -8px; }

@@ -74,10 +74,10 @@ function MarkList({ marks, say, linksOf, onOpen, sections, onLabels, onGo, onEdi
             <Icon n="search" c="icon-sm" />
             <input ref={field} placeholder={T.marks.find} aria-label={T.marks.findLong} value={f.find} onChange={(e) => setF({ ...f, find: e.target.value })} />
           </label>
-          <div className="segmented" role="group" aria-label={T.marks.kind}>
-            {KINDS().map(([k, n]) => <button key={k} aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}>{n}</button>)}
+          <div className="tabs" role="group" aria-label={T.marks.kind}>
+            {KINDS().map(([k, n]) => <button key={k} className="tab" aria-pressed={f.kind === k} onClick={() => setF({ ...f, kind: k })}>{n}</button>)}
             {/* only in a book with drawings, and a picture where the panel is narrow: four words fill the row */}
-            {marks.some((m) => m.kind === 'ink') && <button className="mk-inks" aria-label={T.marks.inks} title={T.marks.inks} aria-pressed={f.kind === 'ink'} onClick={() => setF({ ...f, kind: 'ink' })}><Icon n="pen" c="icon-sm" /><span>{T.marks.inks}</span></button>}
+            {marks.some((m) => m.kind === 'ink') && <button className="tab mk-inks" aria-label={T.marks.inks} title={T.marks.inks} aria-pressed={f.kind === 'ink'} onClick={() => setF({ ...f, kind: 'ink' })}><Icon n="pen" c="icon-sm" /><span>{T.marks.inks}</span></button>}
           </div>
           {chips.length > 0 && (
             <div className="chips" role="group" aria-label={T.marks.labels}>
