@@ -14,7 +14,8 @@ use tauri::{AppHandle, Emitter};
 
 /// How many of the part's voices were the book's when it began: those are the same people, the others are new.
 const BEGAN: &str = "more.json";
-/// The audio file the book gets, noted before anything of the book changes: a book that has it has the part.
+/// How long the book gets, noted before anything of the book changes: a book that long has the part. Not the name of its
+/// audio file: that changes again when it is made smaller.
 const INTO: &str = "more.into";
 
 /// The book whose audio is being put together: it is not made smaller meanwhile (compress.rs).
@@ -61,7 +62,7 @@ pub fn go_on(app: &AppHandle, s: &Shared, id: &str) {
         match r {
             Ok(next) => {
                 crate::log::book(&next, "has more audio now");
-                let _ = library::mark_removed(&books, &b.id);
+                let gone = library::mark_removed(&books, &b.id);
                 let _ = app.emit("book", next.clone());
                 let _ = app.emit("words-reset", next.id.clone());
                 let _ = app.emit("book-removed", b.id.clone());
@@ -79,6 +80,10 @@ pub fn go_on(app: &AppHandle, s: &Shared, id: &str) {
                         let _ = std::fs::remove_file(library::book_dir(&books, &id).join(old));
                     }
                 });
+                // it would be found waiting again, without end; the next start clears it
+                if gone.is_err() {
+                    return;
+                }
             }
             Err(e) => {
                 let _ = jobs::update_book(app, s, &b.id, |x| {
@@ -100,9 +105,14 @@ pub fn resume(app: &AppHandle, s: &Shared) {
     into.iter().for_each(|id| go_on(app, s, id));
 }
 
+/// The book has this part already, and only clearing the part away was left.
+fn has(t: &Book, from: &Path) -> Result<bool, String> {
+    Ok(library::text_of(&from.join(INTO))?.and_then(|n| n.parse::<f64>().ok()).is_some_and(|long| t.duration >= long - 0.01))
+}
+
 fn add(s: &Shared, books: &Path, t: &Book, b: &Book) -> Result<Book, String> {
     let (to, from) = (library::book_dir(books, &t.id), library::book_dir(books, &b.id));
-    if library::text_of(&from.join(INTO))?.is_some_and(|name| name == t.audio) {
+    if has(t, &from)? {
         return Ok(t.clone());
     }
     // the book's audio may be on its way to a smaller file: that stops first
@@ -123,6 +133,10 @@ fn add(s: &Shared, books: &Path, t: &Book, b: &Book) -> Result<Book, String> {
 /// The part's words after the book's, which end at second `at`, and the sound of both in the book's place. Until the last
 /// step, saving book.json, the book is what it was; done again after a stop in between, the part is not in it twice.
 fn put(books: &Path, id: &str, part: &str, sound: &Path, at: f64, long: f64) -> Result<Book, String> {
+    // either can be removed while the sound is put together
+    if library::is_removed(books, id) || library::is_removed(books, part) {
+        return Err("This book was removed.".into());
+    }
     let (t, b) = (library::load_book(books, id)?, library::load_book(books, part)?);
     let (to, from) = (library::book_dir(books, id), library::book_dir(books, part));
     let known: usize = library::text_of(&from.join(BEGAN))?.and_then(|n| n.parse().ok()).unwrap_or(0).min(b.voices.len());
@@ -191,7 +205,7 @@ fn put(books: &Path, id: &str, part: &str, sound: &Path, at: f64, long: f64) -> 
     jobs::recount(&mut next, &shown);
 
     let json = |x: &[Word]| serde_json::to_string(x).map_err(|e| e.to_string());
-    library::write_atomic(&from.join(INTO), &next.audio)?;
+    library::write_atomic(&from.join(INTO), &long.to_string())?;
     library::move_file(sound, &to.join(&next.audio))?;
     if t.find_speakers {
         library::write_atomic(&to.join("voices.prints.json"), &serde_json::to_string(&all_prints).map_err(|e| e.to_string())?)?;
@@ -301,7 +315,11 @@ mod tests {
     fn a_stop_before_the_last_step_does_not_put_it_in_twice() {
         let books = two("twice", Book::default(), Book::default());
         let was = library::load_book(&books, "tale").unwrap();
+        let from = library::book_dir(&books, "tale-2");
+        assert!(!has(&was, &from).unwrap());
         let first = put_it(&books);
+        // also when its audio got another name since
+        assert!(has(&Book { audio: "audio.opus".into(), ..first.clone() }, &from).unwrap() && !has(&was, &from).unwrap());
         // as if Fonema closed with book.json not saved yet
         library::save_book(&books, &was).unwrap();
         std::fs::write(library::book_dir(&books, "tale-2").join("whole/audio.m4a"), "both").unwrap();
@@ -316,6 +334,15 @@ mod tests {
         assert_eq!((again.duration, again.chapters.len()), (first.duration, first.chapters.len()));
         // the file of the first try is not written over: it may be another part's, waiting to be deleted
         assert_eq!((first.audio.as_str(), again.audio.as_str()), ("audio.m4a", "audio.2.m4a"));
+        std::fs::remove_dir_all(books).ok();
+    }
+
+    #[test]
+    fn a_part_removed_meanwhile_stays_out() {
+        let books = two("removed", Book::default(), Book::default());
+        library::mark_removed(&books, "tale-2").unwrap();
+        assert!(put(&books, "tale", "tale-2", &library::book_dir(&books, "tale-2").join("whole/audio.m4a"), 100.0, 150.0).is_err());
+        assert_eq!((said(&books).len(), library::load_book(&books, "tale").unwrap().duration), (2, 100.0));
         std::fs::remove_dir_all(books).ok();
     }
 }
