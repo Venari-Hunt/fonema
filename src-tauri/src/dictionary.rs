@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// The release the files come from. Newer files: a new tag (.github/workflows/dictionary.yml), then its number here.
-const VERSION: &str = "1";
+const VERSION: &str = "2";
 const LANGS: [&str; 2] = ["pt", "en"];
 
 fn folder() -> PathBuf {
