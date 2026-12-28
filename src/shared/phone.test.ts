@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-type State = { position: number; duration: number; playing: boolean; moving: boolean; ready: boolean; ended: boolean; speed: number; sleeping: boolean; jumped?: boolean };
+type State = { position: number; duration: number; playing: boolean; moving: boolean; ready: boolean; ended: boolean; speed: number; sleeping: boolean; jumped?: boolean; at?: number; heard?: boolean };
 let hear: (s: State) => void = () => {};
 const calls: [string, Record<string, unknown>][] = [];
 let answer: (command: string) => Promise<State | void> = async () => {};
@@ -53,9 +53,32 @@ test('a small difference is made up little by little, a big one at once', async 
   hear(state({ position: 100 }));
   now = 1000;
   hear(state({ position: 101.1 }));
-  expect(s.currentTime).toBeCloseTo(101.03);
+  expect(s.currentTime).toBeCloseTo(101.05);
   hear(state({ position: 140 }));
   expect(s.currentTime).toBe(140);
+});
+
+test('the time an answer took to arrive is added to its place', async () => {
+  const { s } = await open();
+  vi.setSystemTime(50_000);
+  hear(state({ position: 100, at: 49_900, speed: 2 }));
+  expect(s.currentTime).toBeCloseTo(100.2);
+  // paused, it is where it is
+  hear(state({ position: 100.2, at: 49_000, moving: false, playing: false }));
+  expect(s.currentTime).toBeCloseTo(100.2);
+  // the clock was set an hour on: an answer is never older than its question
+  answer = async () => { now += 40; return state({ position: 300, at: 50_000 - 3_600_000 }); };
+  s.currentTime = 300;
+  await vi.advanceTimersByTimeAsync(0);
+  expect(s.currentTime).toBeCloseTo(300.04);
+});
+
+test('the first sound puts the place right at once', async () => {
+  const { s } = await open();
+  hear(state({ position: 100 }));
+  now = 200;
+  hear(state({ position: 100.01, heard: true }));
+  expect(s.currentTime).toBeCloseTo(100.01);
 });
 
 test('what the service said before it was asked something is old', async () => {

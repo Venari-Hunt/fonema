@@ -8,7 +8,7 @@ import { findWords, flatten, hitText } from './domain/findBook';
 import { percentAt, whereIn } from '../shared/where';
 import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
-import { bedPatch, getLook, isBig, patchLook, setLook, sizeKey, stepSize, useLook } from '../shared/look';
+import { bedPatch, getLook, isBig, patchLook, setLook, sizeKey, stepSize, onSide, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { draw, Engine, settle, topIn } from './engine';
 import { audioOnly, shape, type Shaped } from './domain/shape';
@@ -38,7 +38,7 @@ import { cast, mainVoice } from './domain/characters';
 const CHAR_COLORS = ['violet', 'teal', 'warning', 'positive', 'negative', 'accent', 'info'];
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { setPlaying as tellPlaying, setReader, type ReaderPlace } from '../shared/updates';
-import { isPhone, PhoneSound, type Sound } from '../shared/phone';
+import { isPhone, PhoneSound, useLying, type Sound } from '../shared/phone';
 import { phoneSleeping, setSleepPlayer, useSleep } from '../shared/sleep';
 import { SleepPanel, leftText } from './components/SleepPanel';
 import { SleepWarning } from './components/SleepWarning';
@@ -82,6 +82,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   /** a book without audio: always in Read mode, its place kept as the book's own (`position`) */
   const textOnly = !!book.textOnly;
   const [mode, setMode] = useState<'listen' | 'read'>(textOnly || turned ? 'read' : resume?.mode ?? 'listen');
+  // before the first drawing, or the upright layout flashes by
+  const lying = useLying() && mode === 'listen';
+  useLayoutEffect(() => { onSide(lying); return () => onSide(false); }, [lying]);
   const [raw, setRaw] = useState<RawWord[]>([]);
   const [src, setSrc] = useState('');
   const [pop, setPop] = useState<'' | 'look' | 'find' | 'sleep'>('');

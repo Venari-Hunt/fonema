@@ -445,7 +445,9 @@ export const en = {
     find: 'Find a book', more: 'More', noEpub: 'This book has no EPUB, so it shows as Paragraphs. Add one on the PC.', noMarks: 'Hold a word in the text to highlight its sentence or bookmark its line. What you mark on the PC shows up here too, and the other way around.',
     none: 'Books come from Fonema on your PC, through a folder both keep in step.',
     steps: ['Syncthing keeps the folder in step. It has to be on the PC and on this phone; if you have it already, go to step 2.', 'In Syncthing on this phone, add a folder: pick “Fonema” in the main storage, and share it with your PC.', 'On the PC, accept it and pick your books folder (Settings › Sync shows where it is). Your books appear here as they arrive.'], getSync: 'I don’t have Syncthing yet',
+    onSide: (layout: string) => `This is for the phone on its side. Upright it shows ${layout}.`,
     set: {
+      sideways: ['Phone on its side', 'The layout while you listen with the phone turned sideways; Android’s auto-rotate has to be on', 'Same as upright'],
       size: 'Every layout but One word', bedSize: 'The BED key on the player switches to it: big text with the whole screen to itself. Tap it again for your usual size.',
       screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, SLEEP under the player keys',
       vtext: 'In books with more than one voice, each voice’s words take its color; the colors are picked on the PC',

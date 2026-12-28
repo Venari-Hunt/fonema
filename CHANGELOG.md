@@ -5,6 +5,9 @@ Newest first.
 ## 2026-12-27
 
 - The progress line only shows where you are, on the phone and the PC: a finger or the mouse on it no longer skips chapters. Move through the book with the chapters and Find. After any jump of more than two minutes Fonema says where you were for 20 seconds, with Go back.
+- Turn the phone on its side while you listen and Fonema shows one word at a time; upright, your usual layout is back. Settings › Phone on its side picks another layout for it, or none, and so does Reading look while the phone is on its side.
+- Fixed on the phone: the glow ran a little behind the voice. It now counts the time each message from the player takes, and what the phone takes to draw a word.
+- Glow timing is right at every speed: at 1.5× a setting of 200 ms moved the glow by only 133 ms of the voice's time.
 - On the phone, the lock screen's progress bar can't be dragged any more, and it has buttons for 15 seconds back and on. “Previous” on earphones goes back 15 seconds; it used to go to the start of the book.
 - When the drive with your books is unplugged, the library now says it can't reach them and brings them back by itself once the drive is there. It used to say “No books yet”.
 - Many books at once: drop a folder or many files on the library, or pick them in Add book. Fonema puts the parts of a book in order, pairs the audio with its EPUB, spots the books you already have, and shows the list before adding anything. What it isn't sure of, it asks; you can also join, split or untick. Files it can't open are named, with why.

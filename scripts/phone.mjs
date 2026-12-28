@@ -155,7 +155,9 @@ let s = await player();
 ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
-console.log('     the glow, in ms:', JSON.stringify(await late()));
+// a word is lit up to 120 ms before it is said, as the screen shows it later; half a frame of the slow emulator comes on top
+const ms = await late();
+ok('words light in time', ms.late > -150 && ms.late < ms.frame / 2 + 30, ms);
 await picture('4-playing');
 // the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
 // how much slower the emulator is. For a second of playing, not for a frame: with few frames each one carries more (about 55 ms on
@@ -206,6 +208,17 @@ ok('Go back returns to the place before it', Math.abs(s.position - place0) < 30,
 await toChapter(13);
 off = await glow();
 ok('and the glow is there with it', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
+
+// ---- turned on its side while it plays: one word at a time, and upright again the lines are back
+const layout = 'document.documentElement.dataset.layout';
+sh('wm user-rotation lock 1');
+await until('on its side it shows one word', `${layout} === "word" && innerWidth > innerHeight`, 8000);
+await sleep(1200);
+await picture('4c-side');
+ok('the page was not started again by turning', (await player()).playing && await run('!!document.querySelector(".s-reader .rsvp-word").textContent.trim()'));
+sh('wm user-rotation lock 0');
+await until('upright again, the lines', `${layout} === "lines" && innerWidth < innerHeight`, 8000);
+await sleep(1200);
 
 // ---- screen off: the voice and the place go on
 const before = (await player()).position;

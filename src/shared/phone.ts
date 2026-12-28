@@ -1,10 +1,20 @@
 import { addPluginListener, invoke } from '@tauri-apps/api/core';
+import { useSyncExternalStore } from 'react';
 
 /**
  * The Android app (docs/phone.md). The sound is played by a service of the phone (PlaybackService.kt), so it goes on with the
  * screen off, when a web page is put to sleep. PhoneSound stands where the reader has an <audio> on the PC.
  */
 export const isPhone = /Android/.test(navigator.userAgent) || (import.meta.env.MODE === 'mock' && new URLSearchParams(location.search).has('phone'));
+
+/** The phone lies on its side. Asked of the screen, not the page: a keyboard also leaves a page wider than tall. A tablet is wide by nature. */
+const lying = () => isPhone && /^landscape/.test(screen.orientation?.type ?? '') && Math.min(screen.width, screen.height) < 600;
+const onTurn = (f: () => void) => {
+  screen.orientation?.addEventListener('change', f);
+  addEventListener('resize', f);
+  return () => { screen.orientation?.removeEventListener('change', f); removeEventListener('resize', f); };
+};
+export const useLying = () => useSyncExternalStore(onTurn, lying);
 
 /** What the reader needs of an <audio>. */
 export type Sound = {
@@ -13,7 +23,9 @@ export type Sound = {
   play(): Promise<void>; pause(): void;
 } & EventTarget;
 
-export type PhoneState = { position: number; duration: number; playing: boolean; moving: boolean; ready: boolean; ended: boolean; speed: number; sleeping: boolean; jumped?: boolean; error?: string };
+export type PhoneState = { position: number; duration: number; playing: boolean; moving: boolean; ready: boolean; ended: boolean; speed: number; sleeping: boolean; jumped?: boolean; error?: string;
+  /** Date.now() when the place was read; and the first sound of a start or a jump just came out */
+  at?: number; heard?: boolean };
 export type PhoneLoad = { path: string; title: string; author: string; cover: string; position: number; speed: number; volume: number; placeFile: string; after: number };
 
 /** `alone`: the next night installs it, with nothing to tap */
@@ -83,17 +95,21 @@ export class PhoneSound extends EventTarget implements Sound {
 
   private ask(command: string, args?: Record<string, unknown>) {
     this.open++;
+    const from = performance.now();
     return call<PhoneState>(command, args).then(
-      (s) => { this.open--; if (s) this.hear(s); },
+      (s) => { this.open--; if (s) this.hear(s, performance.now() - from); },
       (e) => { this.open--; throw e; },
     );
   }
 
-  private hear(s: PhoneState) {
+  /** `most`: an answer can't be older than its question, whatever the clock says. */
+  private hear(s: PhoneState, most = 10_000) {
     if (s.error) this.dispatchEvent(new CustomEvent('error', { detail: s.error }));
     if (this.open || !this.ready) return;
-    const was = this.now, off = s.position - was;
-    this.set(this.moving && s.moving && !s.jumped && Math.abs(off) < NEAR ? was + off * 0.3 : s.position);
+    // the voice went on while this was on its way: without that, the glow trails it by as much, always
+    const old = s.moving && s.at ? Math.min(most, Math.max(0, Date.now() - s.at)) : 0;
+    const was = this.now, place = s.position + (old / 1000) * s.speed, off = place - was;
+    this.set(this.moving && s.moving && !s.jumped && !s.heard && Math.abs(off) < NEAR ? was + off / 2 : place);
     this.moving = s.moving;
     this.rate = s.speed;
     this.duration = s.duration || this.duration;

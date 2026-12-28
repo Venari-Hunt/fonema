@@ -14,6 +14,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -51,6 +52,11 @@ class PlaybackService : MediaSessionService() {
 
     /** The voice goes on right now. */
     @Volatile var playing = false
+
+    /** The player itself: what the page's controller says of the place is a copy of it, a little behind or ahead. */
+    val itself: Player? get() = running?.session?.player
+    /** The first sound of a start or a jump is out: from here the place is exact. */
+    var heard: () -> Unit = {}
 
     @Volatile private var running: PlaybackService? = null
 
@@ -143,6 +149,9 @@ class PlaybackService : MediaSessionService() {
       override fun onPositionDiscontinuity(from: Player.PositionInfo, to: Player.PositionInfo, reason: Int) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK && !player.isPlaying) note(player)
       }
+    })
+    player.addAnalyticsListener(object : AnalyticsListener {
+      override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) = heard()
     })
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     session = MediaSession.Builder(this, player).setSessionActivity(open).setMediaButtonPreferences(steps()).setCallback(object : MediaSession.Callback {
