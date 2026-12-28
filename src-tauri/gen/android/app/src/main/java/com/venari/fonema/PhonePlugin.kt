@@ -33,6 +33,7 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import kotlin.concurrent.thread
+import kotlin.math.abs
 
 @InvokeArg class LoadArgs { lateinit var path: String; var title = ""; var author = ""; var cover = ""; var position = 0.0; var speed = 1f; var volume = 1f; var placeFile = ""; var after = 0L }
 @InvokeArg class SeekArgs { var to = 0.0 }
@@ -61,6 +62,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       val p = made.get()
       player = p
       p.addListener(listener)
+      PlaybackService.heard = { trigger("state", state(p).put("heard", true) as JSObject) }
       waiting.toList().forEach { it(p) }
       waiting.clear()
     }, ContextCompat.getMainExecutor(activity))
@@ -73,8 +75,17 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     override fun onPlayerError(e: PlaybackException) { trigger("state", state(player ?: return).put("error", e.errorCodeName)) }
   }
 
+  /** The controller's answer to a jump comes before the player has made it; once both play the same stretch, the player knows better. */
+  private fun place(p: Player): Long {
+    val own = PlaybackService.itself ?: return p.currentPosition
+    val same = p.isPlaying && own.isPlaying && own.currentMediaItem?.mediaId == p.currentMediaItem?.mediaId && abs(own.currentPosition - p.currentPosition) < 1000
+    return if (same) own.currentPosition else p.currentPosition
+  }
+
+  /** `at`: when the place was read, for the page to count from there and not from when it hears of it. */
   private fun state(p: Player) = JSObject()
-    .put("position", p.currentPosition / 1000.0)
+    .put("position", place(p) / 1000.0)
+    .put("at", System.currentTimeMillis())
     .put("duration", if (p.duration > 0) p.duration / 1000.0 else 0.0)
     .put("playing", p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE)
     .put("moving", p.isPlaying)
@@ -265,6 +276,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   override fun onDestroy(activity: AppCompatActivity) {
+    PlaybackService.heard = {}
     player?.release()
     player = null
   }

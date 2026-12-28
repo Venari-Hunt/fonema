@@ -155,7 +155,9 @@ let s = await player();
 ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
-console.log('     the glow, in ms:', JSON.stringify(await late()));
+// a word is lit up to 120 ms before it is said, as the screen shows it later; half a frame of the slow emulator comes on top
+const ms = await late();
+ok('words light in time', ms.late > -150 && ms.late < ms.frame / 2 + 30, ms);
 await picture('4-playing');
 // the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
 // how much slower the emulator is. For a second of playing, not for a frame: with few frames each one carries more (about 55 ms on

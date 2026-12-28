@@ -88,7 +88,7 @@ const setupMock = () => {
 const events: Record<string, (x: unknown) => void> = {};
 const asked: Record<string, unknown> = {};
 let files = !q.has('nofiles'), sounding: HTMLAudioElement | null = null, sleepAt = 0, may = false;
-const playerState = (more = {}) => ({ position: sounding?.currentTime ?? 0, duration: sounding?.duration || 0, playing: !!sounding && !sounding.paused, moving: !!sounding && !sounding.paused && sounding.readyState > 2, ready: !!sounding, ended: !!sounding?.ended, speed: sounding?.playbackRate ?? 1, sleeping: sleepAt > 0, ...more });
+const playerState = (more = {}) => ({ at: Date.now(), position: sounding?.currentTime ?? 0, duration: sounding?.duration || 0, playing: !!sounding && !sounding.paused, moving: !!sounding && !sounding.paused && sounding.readyState > 2, ready: !!sounding, ended: !!sounding?.ended, speed: sounding?.playbackRate ?? 1, sleeping: sleepAt > 0, ...more });
 const onPhone = async (cmd: string, a: Record<string, unknown>) => {
   asked[cmd] = a;
   switch (cmd) {
