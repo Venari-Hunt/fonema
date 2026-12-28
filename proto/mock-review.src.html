@@ -1,0 +1,227 @@
+<!doctype html>
+<!-- A grade and a review for a book (Dudu, 2026-12-27: "estilo letterboxd"). Mock, built by `node proto/build.mjs review` into mock-review.html, on
+     the app's own CSS and the library's real markup. Books are public domain, their numbers and reviews made up.
+     URL: ?v=A|B  &book=reviewed|finished|reading  &open=review|menu|sort  &show=all|reading|finished -->
+<html lang="en" data-iconset="solid" data-density="comfortable" data-covers="on" data-leds="on" data-dots="on" data-ruler="on" data-keylabels="on" data-accent="yellow" data-page="black" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fonema grade and review (mock)</title>
+<style>/*APP_CSS*/</style>
+<style>
+/* everything from here to "mock only" goes to the app (styles/stark.css) */
+/* what the list shows, and in which order */
+.s-hd.has-sort { align-items: center; padding-bottom: 4px; }
+.s-hd.has-sort > span { white-space: nowrap; }
+.s-hd.has-sort > span b { margin-left: 8px; font-weight: 400; color: var(--color-text); }
+.stark .s-sort { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-right: -8px; padding: 0 8px; border: 0; border-radius: var(--btn-r); background: none; color: var(--color-text-muted); font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+.stark .s-sort:hover, .stark .s-sort[aria-expanded="true"] { background: var(--btn-fill); color: var(--color-text); }
+.stark .s-sort:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 0; }
+.stark .s-sort .icon { width: 14px; height: 14px; }
+.s-show { padding: 4px 0 12px; border-bottom: 1px solid var(--color-rule); }
+.s-show .segmented { box-sizing: border-box; }
+.s-show .segmented button { min-height: 28px; font-size: 13px; line-height: 20px; }
+/* what is left out of the list says so, with the way back */
+.s-only { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--color-rule); font-size: 13px; line-height: 20px; }
+.s-only > .btn { margin-right: -8px; }
+.s-only > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-bk .m .icon { width: 12px; height: 12px; }
+.menu .menu-item[aria-checked="false"] > .icon { visibility: hidden; }
+.menu .menu-item[aria-checked="true"] > .icon { color: var(--color-accent-ink); }
+.tag-list { display: flex; flex-direction: column; max-height: 240px; margin: 12px -4px 0; padding: 0 4px; overflow: auto; }
+.tag-dlg .input { width: 100%; box-sizing: border-box; margin-top: 12px; }
+/* stars: whole and half */
+.stars { display: inline-flex; gap: 2px; color: var(--color-accent-ink); vertical-align: middle; }
+.stars > span { position: relative; display: inline-grid; }
+.stars .icon { width: 1em; height: 1em; }
+.stars .off { color: color-mix(in srgb, var(--color-text) 24%, transparent); }
+.stars .on { position: absolute; inset: 0; }
+.stars .half { clip-path: inset(0 50% 0 0); }
+.s-bk .m .stars { font-size: 11px; gap: 1px; }
+.s-bk .m .stars .icon { width: 11px; height: 11px; }
+/* the hero of a finished book: its grade, then what was said of it */
+.s-rev { margin-top: 32px; max-width: 640px; }
+.s-rev .stars { font-size: 24px; gap: 4px; }
+.s-rev p { margin: 12px 0 0; font-size: 15px; line-height: 24px; white-space: pre-line; }
+.s-rev .s-k { margin-top: 12px; }
+.s-rev .btn { margin: 12px 0 0 -12px; }
+/* the dialog */
+.rev-dlg { width: min(560px, calc(100vw - 48px)); }
+.rev-body { display: flex; gap: var(--space-lg); align-items: flex-start; }
+.rev-body .det-cover { flex: none; width: 96px; height: 144px; padding: 12px; font-size: 10px; }
+.rev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-md); }
+.rev-main > b { font-size: 15px; line-height: 20px; }
+.rate { display: flex; align-items: center; gap: 12px; }
+.rate-keys { display: flex; border-radius: 8px; }
+.rate-keys:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus); outline-offset: 4px; }
+.rate-keys > span { position: relative; display: grid; place-items: center; width: 36px; height: 44px; cursor: pointer; }
+.rate-keys .icon { width: 28px; height: 28px; }
+.rate-keys .off { color: color-mix(in srgb, var(--color-text) 24%, transparent); }
+.rate-keys .on { position: absolute; inset: 8px 4px; color: var(--color-accent-ink); }
+.rate-keys .half { clip-path: inset(0 50% 0 0); }
+.rate output { min-width: 32px; font: 400 15px/20px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.rev-dlg textarea.input { width: 100%; height: 144px; box-sizing: border-box; padding: 12px; line-height: 20px; resize: vertical; }
+/* B: the diary, in place of the hero, while Finished is shown */
+.diary { max-width: 760px; }
+.diary h1 { margin: 0 0 24px; font: 600 40px/48px 'Segoe UI Variable Display', 'Segoe UI', sans-serif; letter-spacing: -0.03em; }
+.diary article { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 4px 20px; padding: 20px 0; border-top: 1px solid var(--color-rule); }
+.diary .gen { grid-row: span 3; width: 72px; height: 108px; box-sizing: border-box; font-size: 8px; }
+.diary h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.diary .stars { font-size: 16px; }
+.diary p { grid-column: 2 / -1; margin: 4px 0 0; font-size: 15px; line-height: 24px; }
+.diary p.muted { font-size: 13px; line-height: 20px; margin: 0; }
+.diary .btn { justify-self: start; margin-left: -12px; }
+.done-toast { display: flex; align-items: center; gap: 12px; }
+/* mock only */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; } body > svg { position: absolute; width: 0; height: 0; }
+.lo-mock { display: flex; align-items: center; justify-content: center; gap: 12px; font: 11px/16px var(--font-mono); color: var(--color-text-muted); white-space: nowrap; }
+.lo-mock select { font: inherit; color: inherit; background: var(--color-void); border: 1px dashed var(--color-border); border-radius: 4px; height: 24px; }
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div id="app"></div><div id="over"></div>
+<script>
+const q = new URLSearchParams(location.search), $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const ic = (n, c = '') => `<svg class="icon ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const pad = (n) => String(n).padStart(2, '0');
+// title, author, right side, % read, opened (days ago, 0 = never), added (days ago), collection, tags, color, finished
+const B = [
+  ['Dom Casmurro', 'Machado de Assis', '8:41:10', 38, 0.1, 12, '', ['Portuguese', 'classics'], 'violet'],
+  ['A Study in Scarlet', 'Arthur Conan Doyle · 6 voices', '4:49:02', 100, 3, 40, 'Sherlock Holmes', ['detective'], 'info', 1],
+  ['The Sign of the Four', 'Arthur Conan Doyle · 7 voices', '4:32:47', 100, 9, 39, 'Sherlock Holmes', ['detective'], 'positive', 1],
+  ['The Hound of the Baskervilles', 'Arthur Conan Doyle · 9 voices', '6:20:55', 12, 1, 30, 'Sherlock Holmes', ['detective', 'to sleep'], 'negative'],
+  ['Memórias Póstumas de Brás Cubas', 'Machado de Assis', 'TEXT', 71, 2, 21, '', ['Portuguese', 'classics'], 'warning'],
+  ['Alice’s Adventures in Wonderland', 'Lewis Carroll · 12 voices', '2:46:31', 100, 15, 60, '', ['classics', 'to sleep'], 'info', 1],
+  ['Pride and Prejudice', 'Jane Austen · 14 voices', '11:35:09', 5, 5, 6, '', ['classics'], 'negative'],
+  ['The Time Machine', 'H. G. Wells', '3:20:44', 0, 0, 1, '', ['science fiction'], 'violet'],
+  ['The War of the Worlds', 'H. G. Wells', '6:01:13', 0, 0, 1, '', ['science fiction'], 'positive'],
+  ['The Voyage of the Beagle', 'Charles Darwin', 'TEXT', 24, 7, 25, '', ['nonfiction'], 'warning'],
+  ['Frankenstein', 'Mary Shelley · 5 voices', '8:26:40', 100, 28, 80, '', ['classics', 'science fiction'], 'positive', 1],
+  ['The Prince', 'Niccolò Machiavelli', 'TEXT', 0, 0, 4, '', ['nonfiction'], 'info'],
+].map(([title, by, len, at, opened, added, col, tags, tone, done], id) => ({ id, title, by, len, at, opened: opened ? 1000 - opened : 0, added: 1000 - added, col, tags, tone, done: !!done }));
+// grade in halves (0 = none), review, when it was finished
+const R = { 1: [8, 'Holmes arrives whole on the first page. The Utah half drags, but the ending pays for it.', 'Dec 25'], 2: [9, '', 'Dec 19'], 5: [7, 'Better out loud than on paper: twelve voices make the tea party what it should be.\nThe trial goes on too long.', 'Dec 13'], 10: [10, 'The creature speaks better than anyone else in the book. That is the horror of it.', 'Nov 30'] };
+B.forEach((b) => { [b.grade, b.review, b.date] = R[b.id] ?? [0, '', '']; });
+B[7].done = true; B[7].opened = 999.5; B[7].at = 100; B[7].date = 'Today';
+const star = (n) => (n >= 2 ? ic('star', 'on') : n === 1 ? ic('star', 'on half') : '');
+const stars = (g) => `<span class="stars" role="img" aria-label="${g / 2} of 5 stars">${[0, 1, 2, 3, 4].map((i) => `<span>${ic('star', 'off')}${star(g - i * 2)}</span>`).join('')}</span>`;
+const s = { book: q.get('book') ?? 'reviewed', v: q.get('v') ?? 'B', books: q.get('books') ?? 'many', show: q.get('show') ?? 'all', tag: q.get('tag') ?? '', sort: 'opened', folded: ['Sherlock Holmes'] };
+const SORT = { opened: 'Last opened', grade: 'Grade', added: 'Newest', title: 'Title', author: 'Author' }, SHOW = { all: 'All', reading: 'Reading', finished: 'Finished' };
+const by = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+// "The Prince" stands under P
+const plain = (t) => t.replace(/^(the|an?|o|os|as)\s+/i, '');
+const last = (b) => b.by.split(' · ')[0].split(' ').pop();
+const ORDER = { grade: (a, b) => b.grade - a.grade || b.opened - a.opened, opened: (a, b) => b.opened - a.opened || b.added - a.added, added: (a, b) => b.added - a.added || a.id - b.id, title: (a, b) => by(plain(a.title), plain(b.title)), author: (a, b) => by(last(a), last(b)) || by(plain(a.title), plain(b.title)) };
+const have = () => (s.books === 'few' ? B.slice(0, 1).concat(B.slice(6, 9)) : B);
+const cover = (b, c = '') => `<span class="gen ${c}" style="--tone: var(--color-${b.tone})" aria-hidden="true"><i></i><span>${esc(b.title)}</span><span>${esc(last(b))}</span></span>`;
+const row = (b, cur) => `<button class="s-bk${b === cur ? ' cur' : ''}" data-id="${b.id}">${cover(b)}<b>${esc(b.title)}</b><span class="m">${b.len}</span><small>${esc(b.by)}</small>${b.grade ? `<span class="m" title="Finished">${stars(b.grade)}</span>` : b.done ? `<span class="m">${ic('check')} ${b.at < 95 ? `${b.at}%` : 'Finished'}</span>` : b.opened ? `<span class="m y">${b.at}%</span>` : '<span class="m y">New</span>'}</button>`;
+
+const onlyRow = (what) => `<div class="s-only"><span>Only ${esc(what)}</span><button class="btn btn-ghost btn-sm" data-clear>${ic('x', 'icon-sm')} Show all</button></div>`;
+
+function draw() {
+  const books = have(), hero = B[{ reviewed: 5, finished: 7, reading: 0 }[s.book]];
+  // a handful of books needs no tools
+  const tools = books.length >= 6;
+  const shown = books.filter((b) => (s.show === 'all' || (s.show === 'finished' ? b.done : b.opened && !b.done)) && (!s.tag || b.tags.includes(s.tag))).sort(ORDER[s.sort]);
+  const only = s.show !== 'all' || s.tag;
+  const cols = only ? [] : [...new Set(shown.map((b) => b.col).filter(Boolean))].sort(by), loose = only ? shown : shown.filter((b) => !b.col);
+  const name = only ? [s.show === 'all' ? '' : SHOW[s.show], s.tag && `#${s.tag}`].filter(Boolean).join(' · ') : 'All books';
+  const head = !tools ? `<div class="s-hd s-k"><span>All books</span><span>${pad(books.length)}</span></div>`
+    : true ? `<div class="s-hd s-k has-sort" style="border-bottom:0"><span>${s.show === "all" ? "All books" : SHOW[s.show]} <b>${pad(shown.length)}</b></span><button class="s-sort" aria-haspopup="menu" title="Order and tags">${SORT[s.sort]} ${ic('chevron-down')}</button></div>
+      <div class="s-show"><div class="segmented block" role="group" aria-label="Books shown">${Object.entries(SHOW).map(([k, n]) => `<button data-show="${k}" aria-pressed="${s.show === k}">${n}</button>`).join('')}</div></div>${s.tag ? onlyRow(`#${s.tag}`) : ''}`
+    : `<div class="s-hd s-k has-sort"><span>All books <b>${pad(shown.length)}</b></span><button class="s-sort" aria-haspopup="menu" title="Order, Finished and tags">${SORT[s.sort]} ${ic('sliders-horizontal')}</button></div>
+      ${only ? onlyRow(name) : ''}`;
+  const empty = shown.length ? '' : `<p class="muted s-none">${s.show === 'finished' ? 'No finished books here. A book gets here by itself at its end, or by right-click › Mark as finished.' : 'No books here.'}</p>`;
+  $('#app').innerHTML = `<div class="app stark s-lib-app" style="--book: var(--color-${hero.tone})">
+    <div class="title-bar"><div class="title-bar-start">${ic('file-text', 'title-bar-icon')}<span class="title-bar-name">Fonema</span></div>
+      <div class="lo-mock">MOCK <label>version <select name="v"><option value="A">A · on the book only<option value="B">B · A and a diary under Finished (suggested)</select></label><label>last book <select name="book"><option value="reviewed">reviewed<option value="finished">just finished<option value="reading">being read</select></label></div><div class="title-bar-end"></div></div>
+    <header class="s-top bar"><span class="s-logo" aria-hidden="true"><i></i>FONEMA</span><nav class="s-nav"><button class="on"><span class="s-nav-t">Library</span></button><button><span class="s-nav-t">Settings</span></button><button><span class="s-nav-t">Help</span></button></nav><span class="grow"></span>
+      <label class="s-find">${ic('search', 'icon-sm')}<input placeholder="Find, or paste a link"><kbd>CTRL K</kbd></label><button class="s-add">${ic('plus', 'icon-sm')} Add book</button></header>
+    <div class="s-lib"><div class="s-main thin-scroll">${s.v === 'B' && s.show === 'finished' ? diary(shown) : `<section class="s-hero">${cover(hero, 's-big')}<div class="s-meta s-k"><span>${hero.done ? 'Finished' : 'Now reading'}</span><span>${hero.done ? hero.date : 'Chapter 57 · 148 chapters'}</span></div>
+      <h1 class="s-title" style="--scale: 0.72">${esc(hero.title)}</h1><div class="s-by">${esc(hero.by)} · matched to the book</div>
+      ${hero.done ? review(hero) : `<div class="s-read"><span class="s-k">Heard</span><span class="s-k">Left</span><span class="s-k">Voices</span><span class="s-k">Matched</span><b>3:18:03</b><b>5:23:07</b><b>1</b><b>97<small>%</small></b></div>
+      <div class="s-ruler-wrap"><div class="s-ruler" aria-hidden="true">${Array.from({ length: 74 }, (_, i) => `<i class="${i % 10 ? '' : 'tall'}"></i>`).join('')}<span class="heard" style="width:38%"></span><span class="head" style="left:38%"></span></div></div>
+      <div class="s-go"><button class="s-resume"><span class="dot">${ic('play')}</span><span>Resume Chapter 57</span></button><button class="s-alt">or pick a chapter</button></div>`}</section>`}</div>
+    <aside class="s-books">${head}<div class="s-list thin-scroll">${cols.map((c) => {
+      const mine = shown.filter((b) => b.col === c), shut = s.folded.includes(c);
+      return `<section class="s-col"><div class="s-col-h"><button class="s-col-t" data-fold="${esc(c)}" aria-expanded="${!shut}">${ic(shut ? 'chevron-right' : 'chevron-down', 'icon-sm')}<b>${esc(c)}</b><span class="m">${pad(mine.length)}</span></button><button class="btn btn-ghost btn-sm btn-icon" aria-label="More">${ic('ellipsis')}</button></div>${shut ? '' : `<div class="s-col-b">${mine.map((b) => row(b, hero)).join('')}</div>`}</section>`;
+    }).join('')}${cols.length && loose.length ? '<div class="s-col-rest s-k">Other books</div>' : ''}${loose.map((b) => row(b, hero)).join('')}${empty}</div>
+      <div class="s-dots-wrap"><div class="row s-k"><span>Library heard</span><span>29:05:12 / 56:35:21</span></div><div class="s-dots" aria-hidden="true">${Array.from({ length: 120 }, (_, i) => `<i class="${i < 62 ? 'on' : ''}"></i>`).join('')}</div></div></aside></div>
+    <footer class="s-player player"><div class="who"><b>${esc(hero.title)}</b><span class="s-k">${hero.done ? `Finished · ${hero.len}` : 'Chapter 57 · 3:18:03'}</span></div><div class="s-keys"><button class="s-key go">${ic('play')}<small>PLAY</small></button></div><div class="s-r"><span><span class="s-k">Engine</span><b class="ok">● Idle</b></span><span><span class="s-k">GPU</span><b>RTX 4060 Ti</b></span></div></footer></div>`;
+  for (const k of ['v', 'book']) { const e = $(`[name=${k}]`); e.value = s[k]; e.onchange = () => { s[k] = e.value; s.tag = ''; draw(); }; }
+  $$('[data-show]').forEach((e) => { e.onclick = () => { s.show = e.dataset.show; draw(); $(`[data-show="${s.show}"]`).focus(); }; });
+  $$('[data-fold]').forEach((e) => { e.onclick = () => { const c = e.dataset.fold; s.folded = s.folded.includes(c) ? s.folded.filter((x) => x !== c) : [...s.folded, c]; draw(); }; });
+  const clear = $('[data-clear]'); if (clear) clear.onclick = () => { s.show = 'all'; s.tag = ''; draw(); };
+  $$('[data-rev]').forEach((e) => { e.onclick = () => reviewDialog(B[+e.dataset.rev]); });
+  const sort = $('.s-sort'); if (sort) sort.onclick = sortMenu;
+  $$('.s-bk').forEach((e) => { e.oncontextmenu = (x) => { x.preventDefault(); bookMenu(B[+e.dataset.id], x.clientX, x.clientY); }; });
+}
+
+function menu(items, x, y, right) {
+  $('#over').innerHTML = `<div class="menu floating" role="menu">${items.map((i, n) => i === 'sep' ? '<hr>' : i.group ? `<p class="menu-group">${i.group}</p>` : `<button class="menu-item${i.danger ? ' danger' : ''}" ${i.on === undefined ? 'role="menuitem"' : `role="menuitemradio" aria-checked="${i.on}"`} data-n="${n}">${ic(i.icon ?? 'check', 'icon-sm')}<span class="menu-label">${esc(i.label)}</span></button>`).join('')}</div>`;
+  const m = $('.menu'); m.style.left = `${Math.max(8, Math.min(right ? x - m.offsetWidth : x, innerWidth - m.offsetWidth - 8))}px`; m.style.top = `${Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8))}px`;
+  $$('.menu-item').forEach((e) => { e.onclick = () => { $('#over').innerHTML = ''; items[+e.dataset.n].go?.(); }; });
+  $('.menu-item').focus();
+}
+function sortMenu() {
+  const r = $('.s-sort').getBoundingClientRect(), set = (k, v) => () => { s[k] = v; draw(); };
+  const order = Object.entries(SORT).map(([k, n]) => ({ label: n, on: s.sort === k, go: set('sort', k) }));
+  const tags = [...new Set(have().flatMap((b) => b.tags))].sort(by);
+  const show = [{ group: 'Show' }, ...Object.entries(SHOW).map(([k, n]) => ({ label: n, on: s.show === k, go: set('show', k) })), 'sep'];
+  menu([{ group: 'Order' }, ...order, 'sep',  { group: 'Tags' }, ...tags.map((t) => ({ label: `#${t}`,on: s.tag === t, go: set('tag', s.tag === t ? '' : t) }))], r.right, r.bottom + 4, true);
+}
+const bookMenu = (b, x, y) => menu([{ icon: 'file-text', label: 'Open' }, b.done ? { icon: 'undo-2', label: 'Not finished', go: () => { b.done = false; draw(); } } : { icon: 'circle-check', label: 'Mark as finished', go: () => { b.done = true; draw(); } }, { icon: 'star', label: b.grade || b.review ? 'Edit your review…' : 'Rate and review…', go: () => reviewDialog(b) }, { icon: 'upload', label: 'Change book text…' }, { icon: 'pencil', label: 'Edit title, author and cover…' }, { icon: 'tag', label: 'Tags…', go: () => tagDialog(b) }, { icon: 'folder', label: b.col ? 'Move to another collection…' : 'Put in a collection…' }, 'sep', { icon: 'trash-2', label: 'Remove book…', danger: true }], x, y);
+const review = (b) => b.grade || b.review ? `<div class="s-rev">${b.grade ? stars(b.grade) : ''}${b.review ? `<p>${esc(b.review)}</p>` : ''}<button class="btn btn-ghost btn-sm" data-rev="${b.id}">${ic('pencil', 'icon-sm')} Edit your review</button><button class="btn btn-ghost btn-sm" style="margin-left:4px">${ic('undo-2', 'icon-sm')} Read it again</button></div>`
+  : `<div class="s-go"><button class="s-resume" data-rev="${b.id}"><span class="dot">${ic('star')}</span><span>Rate and review it</span></button><button class="s-alt">or read it again</button></div>`;
+const diary = (list) => `<section class="diary"><h1>Finished</h1>${list.map((b) => `<article>${cover(b)}<h2>${esc(b.title)}</h2><span class="m muted">${b.date}</span><p class="muted">${esc(b.by.split(' · ')[0])}${b.grade ? ` &nbsp; ${stars(b.grade)}` : ''}</p>${b.review ? `<p>${esc(b.review)}</p>` : `<button class="btn btn-ghost btn-sm" data-rev="${b.id}">${ic('star', 'icon-sm')} ${b.grade ? 'Write a review' : 'Rate and review'}</button>`}</article>`).join('')}</section>`;
+/** Stars set by mouse (left half = a half), by the arrows and by 0 to 5; the review is optional, and so are the stars. */
+function reviewDialog(b) {
+  let g = b.grade;
+  $('#over').innerHTML = `<dialog class="dialog rev-dlg" aria-labelledby="rv"><form method="dialog"><div class="dialog-head"><h2 id="rv">Your review</h2></div><div class="dialog-body rev-body">${cover(b, 'det-cover')}
+    <div class="rev-main"><b>${esc(b.title)}</b><div class="rate"><div class="rate-keys" role="slider" tabindex="0" aria-label="Stars" aria-valuemin="0" aria-valuemax="5"></div><output></output><button type="button" class="btn btn-ghost btn-sm" data-none>Clear</button></div>
+    <textarea class="input thin-scroll" placeholder="What did you think? (optional)" aria-label="Review">${esc(b.review)}</textarea></div></div>
+    <div class="dialog-foot"><span class="foot-say">Only on your devices</span><button type="button" class="btn" data-x>Cancel</button><button class="btn btn-primary">Save</button></div></form></dialog>`;
+  const d = $('dialog'), k = $('.rate-keys', d);
+  const show = (n) => {
+    k.innerHTML = [0, 1, 2, 3, 4].map((i) => `<span>${ic('star', 'off')}${star(n - i * 2)}</span>`).join('');
+    k.setAttribute('aria-valuenow', n / 2);
+    k.setAttribute('aria-valuetext', n ? `${n / 2} stars` : 'No stars');
+    $('output', d).textContent = n ? (n / 2).toFixed(1) : '—';
+    $('[data-none]', d).style.visibility = g ? '' : 'hidden';
+  };
+  const at = (e) => { const r = k.getBoundingClientRect(); return Math.max(1, Math.min(10, Math.ceil(((e.clientX - r.left) / r.width) * 10))); };
+  k.onpointermove = (e) => show(at(e));
+  k.onpointerleave = () => show(g);
+  k.onclick = (e) => { g = at(e); show(g); };
+  k.onkeydown = (e) => {
+    const to = { ArrowRight: g + 1, ArrowUp: g + 1, ArrowLeft: g - 1, ArrowDown: g - 1, Home: 0, End: 10 }[e.key] ?? (/^[0-5]$/.test(e.key) ? e.key * 2 : null);
+    if (to === null) return;
+    e.preventDefault();
+    g = Math.max(0, Math.min(10, to));
+    show(g);
+  };
+  $('[data-none]', d).onclick = () => { g = 0; show(0); k.focus(); };
+  d.showModal();
+  show(g);
+  k.focus();
+  $('[data-x]', d).onclick = () => d.close();
+  $('form', d).onsubmit = () => { b.grade = g; b.review = $('textarea', d).value.trim(); if (g || b.review) b.done = true; b.date ||= 'Today'; draw(); };
+}
+function tagDialog(b) {
+  const all = [...new Set(B.flatMap((x) => x.tags))].sort(by);
+  $('#over').innerHTML = `<dialog class="dialog tag-dlg" aria-labelledby="tg"><form method="dialog"><div class="dialog-head"><h2 id="tg">Tags</h2></div><div class="dialog-body"><p class="muted">${esc(b.title)}</p>
+    <div class="tag-list thin-scroll">${all.map((t) => `<label class="check"><input type="checkbox" value="${esc(t)}" ${b.tags.includes(t) ? 'checked' : ''}> <span>${esc(t)}</span></label>`).join('')}</div>
+    <input class="input" placeholder="New tag" aria-label="New tag" maxlength="40"></div><div class="dialog-foot"><button type="button" class="btn">Cancel</button><button class="btn btn-primary">Save</button></div></form></dialog>`;
+  const d = $('dialog'); d.showModal(); $('.btn[type=button]', d).onclick = () => d.close();
+  $('form', d).onsubmit = () => { const fresh = $('.input', d).value.trim(); b.tags = [...$$('input:checked', d).map((e) => e.value), ...(fresh ? [fresh] : [])]; draw(); };
+}
+document.addEventListener('pointerdown', (e) => { if ($('.menu') && !e.target.closest('.menu')) $('#over').innerHTML = ''; });
+document.addEventListener('keydown', (e) => { if (!$('.menu')) return; if (e.key === 'Escape') $('#over').innerHTML = ''; if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const l = $$('.menu-item'); l[(l.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); } });
+draw();
+if (q.get('open') === 'sort') sortMenu();
+if (q.get('open') === 'menu') { const r = $$('.s-bk').at(-3).getBoundingClientRect(); bookMenu(B[6], r.left + 60, r.top - 120); }
+if (q.get('open') === 'review') reviewDialog(B[{ reviewed: 5, finished: 7, reading: 0 }[s.book]]);
+</script>
+</body>
+</html>
