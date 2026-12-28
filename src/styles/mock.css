@@ -95,7 +95,6 @@ html[data-font="mono"] .lines { font-family: var(--font-mono); --fs: calc(var(--
 .look-body { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-sm) var(--space-lg) var(--space-lg); }
 .look-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: var(--space-md); min-height: 32px; color: var(--color-text-muted); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .look-row > .segmented, .look-row > .toggle { justify-self: start; }
-.look-row > .segmented button { white-space: nowrap; }
 .look-row input.range { width: 100%; height: 24px; }
 
 /* Focus mode (owner, 2026-12-21: the dimming failed because other things pulled the eye away). Three parts, each on its own switch.
@@ -198,6 +197,8 @@ html[data-bright="spoken"] [data-screen="listen"] .w.sp { color: var(--color-tex
 .dlg { position: absolute; top: 96px; left: 50%; translate: -50% 0; width: 642px; background: var(--color-surface); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-dialog); box-shadow: var(--color-shadow-pop); }
 .dlg-body { display: flex; flex-direction: column; gap: var(--space-xl); padding: var(--space-lg); }
 .dlg-body > .segmented, .two .segmented { align-self: flex-start; }
+/* on the middle of the higher field beside it */
+.two .segmented { margin-block: auto; }
 .fd-main { display: flex; flex-direction: column; min-width: 0; }
 .dlg-body .input { width: 100%; box-sizing: border-box; }
 .opt { font-weight: 400; margin-inline-start: var(--space-xs); }

@@ -45,7 +45,7 @@ export function ListHead({ l, books, finding, count }: { l: ReturnType<typeof us
         <span aria-live="polite">{l.show === 'all' ? T.library.all : o.shows[l.show]} <b>{pad(count)}</b></span>
         <button className="s-sort" aria-haspopup="menu" aria-expanded={!!menu} title={o.menu} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right, y: r.bottom + 4 }); }}>{o.sorts[l.sort]} <Icon n="chevron-down" /></button>
       </div>
-      <div className="s-show"><Segmented block label={o.shown} value={l.show} onChange={l.setShow} options={SHOWS.map((k) => [k, o.shows[k]])} /></div>
+      <div className="s-show"><Segmented tabs label={o.shown} value={l.show} onChange={l.setShow} options={SHOWS.map((k) => [k, o.shows[k]])} /></div>
       {l.tag && <div className="s-only"><span>{o.only(`#${l.tag}`)}</span><button className="btn btn-ghost btn-sm" onClick={() => l.setTag('')}><Icon n="x" c="icon-sm" /> {o.showAll}</button></div>}
       {menu && <Menu x={menu.x} y={menu.y} alignRight label={o.menu} onClose={close} items={items} />}
     </>

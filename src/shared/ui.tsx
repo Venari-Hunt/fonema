@@ -8,13 +8,14 @@ export const Icon = ({ n, c = '' }: { n: string; c?: string }) => (
   <svg className={`icon ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>
 );
 
+/** One of a few. tabs: for a pick that changes what a list shows, not one that sets something (a line under the word). */
 export function Segmented<T extends string>(p: {
-  label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void; /** as wide as its place */ block?: boolean;
+  label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void; /** as wide as its place */ block?: boolean; tabs?: boolean;
 }) {
   return (
-    <div className={`segmented${p.block ? ' block' : ''}`} role="group" aria-label={p.label}>
+    <div className={p.tabs ? 'tabs' : `segmented${p.block ? ' block' : ''}`} role="group" aria-label={p.label}>
       {p.options.map(([v, n]) => (
-        <button key={v} aria-pressed={v === p.value} onClick={() => p.onChange(v)}>{n}</button>
+        <button key={v} className={p.tabs ? 'tab' : undefined} aria-pressed={v === p.value} onClick={() => p.onChange(v)}>{n}</button>
       ))}
     </div>
   );

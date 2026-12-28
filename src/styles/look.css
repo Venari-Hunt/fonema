@@ -19,8 +19,7 @@
 .look-layout:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .look-panel .look-note { padding: 0 var(--space-lg) var(--space-md); }
-.look-panel .tabs { flex: none; padding-inline: var(--space-sm); }
-.look-panel .tab { padding-inline: var(--space-sm); }
+.look-panel .tabs { flex: none; padding-inline: var(--space-md); }
 .look-panel .look-pane { gap: var(--space-xs); min-height: 0; padding: var(--space-md) var(--space-lg) var(--space-lg); overflow-y: auto; }
 .look-panel .look-row { grid-template-columns: 136px minmax(0, 1fr); min-height: 40px; color: var(--color-text); }
 .look-panel .look-row:has(> .toggle) { grid-template-columns: minmax(0, 1fr) auto; }
