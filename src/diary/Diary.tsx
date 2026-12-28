@@ -24,7 +24,7 @@ export function Diary({ books, dir, onEdit }: { books: Book[]; dir: string; onEd
     const { book: b, entry: e } = l, on = dayOf(e.on), same = i > 0 && dayOf(lines[i - 1].entry.on).slice(0, 7) === on.slice(0, 7);
     return (
       <div key={`${b.id} ${e.id}`} className={`d-row${same ? ' same' : ''}`}>
-        <span className="mon s-k">{!same && <>{monthName(e.on)}<br />{on.slice(0, 4)}</>}</span>
+        <span className="mon s-k">{!same && <>{monthName(e.on)} <br />{on.slice(0, 4)}</>}</span>
         <div className="d-in">
           <time className="d-day" dateTime={on}>{on.slice(8)}</time>
           <Cover b={b} dir={dir} />

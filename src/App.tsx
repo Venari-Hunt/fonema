@@ -206,7 +206,7 @@ function Screens() {
     const backLabel = back.s === 'reader' && bk ? bk.title : T.common.library;
     if (screen.s === 'help') {
       return <>{ready}{toasts}<Help jump={screen} onIntro={() => setScreen({ s: 'intro' })}
-        nav={[{ label: backLabel, onClick: () => setScreen(back) }, ...(isPhone ? [] : [{ label: T.diary.name, onClick: toDiary }]), { label: T.common.settings, onClick: () => setScreen({ s: 'settings', back }) }, { label: T.common.help, on: true }]} /></>;
+        nav={[{ label: backLabel, onClick: () => setScreen(back) }, { label: T.diary.name, onClick: toDiary }, { label: isPhone ? T.phone.settings : T.common.settings, onClick: () => setScreen({ s: 'settings', back }) }, { label: T.common.help, on: true }]} /></>;
     }
     return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={backLabel} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onDiary={toDiary} onHelp={() => setScreen({ s: 'help', back })}
       onDeleted={(s) => { setSettings(s); initLabels(s.labels); setBooks([]); setScreen({ s: 'library' }); }} /></>;

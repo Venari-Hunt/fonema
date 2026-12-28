@@ -928,10 +928,12 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   );
   const lookPanel = <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} reading={mode === 'read'} textOnly={textOnly} onClose={closePop} />;
   const chapterK = `${chaps.length > 1 && !/\d/.test(ch.title) ? `${T.read.chapter(chap + 1)} · ` : ''}${ch.title}`;
+  const review = () => setReviewAt(mode === 'read' ? placeT : audioRef.current?.currentTime || placeT);
   /** the phone's More menu: what the PC has in its top row */
   const moreItems = (): MenuItem[] => [
     { icon: 'list', label: chaps.length === 1 && parts.length > 1 ? T.rail.parts : T.rail.chapters, onClick: () => setChapters(true) },
     { icon: 'bookmark', label: T.marks.h, onClick: () => mk.setPanel({ labels: false }) },
+    { icon: 'pen', label: T.diary.log, onClick: review },
     ...(book.edition ? [{ icon: 'columns', label: T.editions.h, disabled: isBig(look), onClick: () => openEdition(!edOn) } satisfies MenuItem] : []),
     ...(mates.length ? ['sep' as const, ...mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) } satisfies MenuItem))] : []),
     'sep',
@@ -1025,7 +1027,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
         </div>
         <aside className="s-side">
           <Cover b={book} dir={booksDir} className="s-side-cover" />
-          <div className="s-mine"><span className="s-k">{T.diary.yours}</span><Yours book={book} onErr={setNote} /><ReviewKey onClick={() => setReviewAt(mode === 'read' ? placeT : audioRef.current?.currentTime || placeT)}>{T.diary.logShort}</ReviewKey></div>
+          <div className="s-mine"><span className="s-k">{T.diary.yours}</span><Yours book={book} onErr={setNote} /><ReviewKey onClick={review}>{T.diary.logShort}</ReviewKey></div>
           {look.statChap && textOnly && chaps.length > 1 && <div><span className="s-k">{ch.title}</span><b className="tnum">{percentAt({ duration: ch.end - ch.start }, placeT - ch.start)}%</b></div>}
           {look.statChap && !textOnly && <div><span className="s-k">{chaps.length > 1 ? ch.title : T.read.book}</span><b className="tnum"><span key={mode} data-cpos={mode === 'listen' || undefined}>{clock(Math.max(0, placeT - ch.start))}</span> / {clock(ch.end - ch.start)}</b></div>}
           {look.statBook && (textOnly || chaps.length > 1) && <div><span className="s-k">{T.read.book}</span><b key={mode} className="tnum" data-bookpct={mode === 'listen' || undefined}>{percentAt(book, placeT)}%</b></div>}

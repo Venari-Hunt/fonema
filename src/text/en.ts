@@ -455,6 +455,7 @@ export const en = {
   },
   /** the Android app (docs/phone.md): what it says in other words than the PC */
   phone: {
+    /** in the row of screens, where a longer word doesn't fit */ settings: 'Settings',
     files: 'Let Fonema see your books', filesSub: 'Your books live in a folder the PC and the phone share, and Android keeps that folder closed until you open it to an app.',
     filesHow: 'The next screen is Android’s own. Turn on “Allow access to manage all files”, then come back here.', allow: 'Open the switch',
     find: 'Find a book', more: 'More', noEpub: 'This book has no EPUB, so it shows as Paragraphs. Add one on the PC.', noMarks: 'Hold a word in the text to highlight its sentence or bookmark its line. What you mark on the PC shows up here too, and the other way around.',

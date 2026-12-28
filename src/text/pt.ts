@@ -450,6 +450,7 @@ export const pt: Text = {
     names: 'Nomes das vozes', flag: 'Palavras de negação', under: 'Voz embaixo da palavra', fixation: 'Marcas de fixação', none: 'Zero', bright: 'Brilho delas', focus: 'Modo foco', mouse: 'Pausar ao mexer o mouse',
   },
   phone: {
+    settings: 'Ajustes',
     files: 'Deixe o Fonema ver seus livros', filesSub: 'Seus livros ficam em uma pasta que o PC e o celular dividem, e o Android mantém essa pasta fechada até você abri-la para um app.',
     filesHow: 'A próxima tela é do próprio Android. Ligue “Permitir acesso para gerenciar todos os arquivos” e volte para cá.', allow: 'Abrir a permissão',
     find: 'Buscar um livro', more: 'Mais', noEpub: 'Este livro não tem EPUB, então aparece em Parágrafos. Adicione um pelo PC.', noMarks: 'Segure uma palavra no texto para destacar a frase ou marcar a linha dela. O que você marca no PC também aparece aqui, e o contrário também.',
