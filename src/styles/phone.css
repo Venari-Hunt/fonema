@@ -175,6 +175,8 @@ html[data-phone] .list-trail > .segmented button { flex: 1; padding-inline: 4px;
   html[data-phone] .stark .s-player { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; padding: 6px 16px; }
   html[data-phone] .stark .s-keys { grid-column: 2; grid-row: 1; }
   html[data-phone] .s-key small { display: none; }
+  /* above the word of One word, which has the middle to itself */
+  html[data-phone] .s-reader .toast.lib-toast { top: calc(var(--ph-bar) + 4px); bottom: auto; margin-inline: auto; max-width: 560px; padding-block: 4px; flex-wrap: nowrap; }
   html[data-phone] .stark:has(.look-panel) .reader-cell { margin: 0 min(440px, 50vw) 0 0; }
   html[data-phone] .stark .look-panel { left: auto; width: min(440px, 50vw); max-height: calc(100dvh - var(--ph-bar)); border-left: 1px solid var(--color-border); border-radius: 16px 0 0 0; }
   html[data-phone] .stark .work.work:has(.ed-panel) { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }

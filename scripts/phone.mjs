@@ -103,18 +103,17 @@ const glow = async () => {
   return off.sort((a, b) => a - b)[6];
 };
 
-/** how many ms after its time a word lights up (the median), and how far apart the page draws: both by the page's own clock */
+/** How many ms after its time a word lights up, by the page's own clock. The emulator's player wobbles by some 90 ms around its
+ * own time, so a short look says little: over 14 s, 6 looks on 2026-12-28 stood within 65 ms of each other. */
 const late = () => run(`(async () => {
-  const lit = [], asked = [], drawn = [];
+  const lit = [], asked = [], from = Date.now(), end = from + 14000;
   const seen = new MutationObserver((all) => { for (const { target: e } of all) if (e.classList.contains('cw') && lit.at(-1)?.[0] !== +e.dataset.i) lit.push([+e.dataset.i, Date.now()]); });
   seen.observe(document.querySelector('.page-r'), { subtree: true, attributeFilter: ['class'] });
-  let on = true; const f = (t) => { drawn.push(t); if (on) requestAnimationFrame(f); }; requestAnimationFrame(f);
-  for (let i = 0; i < 40; i++) { const a = Date.now(), s = await window.__TAURI_INTERNALS__.invoke('plugin:phone|state'), b = Date.now(); asked.push([b - a, s.position * 1000 - (a + b) / 2]); await new Promise((r) => setTimeout(r, 120)); }
-  on = false; seen.disconnect();
-  const mid = (x) => x.sort((p, q) => p - q)[x.length >> 1];
-  const zero = mid(asked.sort((p, q) => p[0] - q[0]).slice(0, 9).map((x) => x[1]));
-  return { late: Math.round(mid(lit.map(([k, at]) => at + zero - k * ${EACH * 1000}))), words: lit.length, answers: mid(asked.map((x) => x[0])), frame: Math.round(mid(drawn.slice(1).map((t, i) => t - drawn[i]))) };
-})()`);
+  while (Date.now() < end) { const a = Date.now(), s = await window.__TAURI_INTERNALS__.invoke('plugin:phone|state'), b = Date.now(); asked.push([b - a, s.position * 1000 - (a + b) / 2]); await new Promise((r) => setTimeout(r, 90)); }
+  seen.disconnect();
+  const mean = (x) => Math.round(x.reduce((p, q) => p + q, 0) / x.length), zero = asked.reduce((p, q) => p + q[1], 0) / asked.length;
+  return { late: mean(lit.map(([k, at]) => at + zero - k * ${EACH * 1000})), words: lit.length, answers: mean(asked.map((x) => x[0])) };
+})()`, 40_000);
 
 console.time('book'); const dir = make(); console.timeEnd('book');
 // the slow emulator's own launcher can stop answering, and Android's dialog about it would lie over the app
@@ -155,9 +154,9 @@ let s = await player();
 ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
-// a word is lit up to 120 ms before it is said, as the screen shows it later; half a frame of the slow emulator comes on top
+// 153 to 259 ms before the way from the player was counted, -23 to 42 since
 const ms = await late();
-ok('words light in time', ms.late > -150 && ms.late < ms.frame / 2 + 30, ms);
+ok('words light in time', Math.abs(ms.late) < 110, ms);
 await picture('4-playing');
 // the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
 // how much slower the emulator is. For a second of playing, not for a frame: with few frames each one carries more (about 55 ms on
