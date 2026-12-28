@@ -7,13 +7,14 @@ use crate::library::{self, Book};
 use crate::marks::{self, Mark};
 use crate::place::{device, now_ms};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Marks removed, by id, and when (ms). Without it, a mark another device still holds would come back.
 pub type Gone = BTreeMap<String, u64>;
 
-/// How long a removal is remembered once nobody holds the mark: a phone left in a drawer may still bring an older change of it.
+/// How long a removal is remembered once no device's file holds the mark: a phone left in a drawer may still bring an older
+/// change of it. While one does hold it there is no limit, or the mark would come back from that file.
 const REMEMBER: u64 = 90 * 24 * 3600 * 1000;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -40,24 +41,28 @@ fn time(m: &Mark) -> u64 {
     if m.edited > 0 { m.edited } else { m.made * 1000 }
 }
 
-/// What every device wrote beside a book. A conflict copy counts too: what is old in it loses by its time.
-fn all(dir: &Path) -> Vec<Own> {
+/// What every device wrote beside a book, and none for a file that can't be read now. A conflict copy counts too: what is old in
+/// it loses by its time.
+fn all(dir: &Path) -> Vec<Option<Own>> {
     std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| { let n = e.file_name(); let n = n.to_string_lossy(); n.starts_with("marks.") && n.ends_with(".json") })
-        .filter_map(|e| serde_json::from_str(&std::fs::read_to_string(e.path()).ok()?).ok())
+        .map(|e| serde_json::from_str(&std::fs::read_to_string(e.path()).ok()?).ok())
         .collect()
 }
 
 /// Puts the other devices' marks into a book as it was read from book.json.
 pub fn apply(dir: &Path, b: &mut Book) {
     let files = all(dir);
-    if files.is_empty() {
+    if files.is_empty() && b.gone.is_empty() {
         return;
     }
-    for own in files {
+    let unread = files.iter().any(Option::is_none);
+    let mut held = BTreeSet::new();
+    for own in files.into_iter().flatten() {
+        held.extend(own.marks.iter().map(|k| k.mark.id.clone()));
         for (id, t) in own.gone {
             if t > b.marks.iter().find(|m| m.id == id).map_or(0, time) && t > b.gone.get(&id).copied().unwrap_or(0) {
                 b.marks.retain(|m| m.id != id);
@@ -76,8 +81,8 @@ pub fn apply(dir: &Path, b: &mut Book) {
             }
         }
     }
-    let marks = &b.marks;
-    b.gone.retain(|id, _| !marks.iter().any(|m| m.id == *id));
+    let (marks, now) = (&b.marks, now_ms());
+    b.gone.retain(|id, t| !marks.iter().any(|m| m.id == *id) && (unread || held.contains(id) || *t + REMEMBER > now));
     marks::sort(&mut b.marks);
 }
 
@@ -98,7 +103,6 @@ pub fn put(b: &mut Book, m: Mark) -> Result<(), String> {
 pub fn remove(b: &mut Book, id: &str) {
     let t = next(b, id);
     b.marks.retain(|m| m.id != id);
-    b.gone.retain(|_, g| *g + REMEMBER > t);
     b.gone.insert(id.to_string(), t);
 }
 
@@ -265,11 +269,38 @@ mod tests {
 
     #[test]
     fn removals_are_forgotten_in_time() {
-        let mut b = Book { marks: vec![mark("a", 1.0, "")], ..Default::default() };
-        b.gone.insert("old".into(), now_ms() - REMEMBER - 1);
-        b.gone.insert("new".into(), now_ms() - 1000);
-        remove(&mut b, "a");
-        assert_eq!(b.gone.keys().map(String::as_str).collect::<Vec<_>>(), ["a", "new"]);
+        let two = Two::new("forgotten", vec![mark("a", 1.0, "")]);
+        let left = |two: &Two| two.read().gone.into_keys().collect::<Vec<_>>().join(" ");
+        two.on_pc(|b| {
+            b.gone.insert("old".into(), now_ms() - REMEMBER - 1);
+            b.gone.insert("new".into(), now_ms() - 1000);
+            remove(b, "a");
+        });
+        assert_eq!(left(&two), "a new");
+        // a file that is still coming in may hold the mark
+        std::fs::write(two.file(), "{\"marks\":[{").unwrap();
+        assert_eq!(left(&two), "a new old");
+    }
+
+    #[test]
+    fn a_removal_is_remembered_while_a_phone_still_holds_the_mark() {
+        let two = Two::new("long-ago", vec![mark("b", 2.0, ""), mark("c", 3.0, "")]);
+        // made on the phone, then taken in and removed on the PC; the phone wrote nothing in this book since
+        two.on_phone("a", |b| put(b, mark("a", 1.0, "")).unwrap());
+        two.on_pc(|b| remove(b, "a"));
+        let mut own = two.own();
+        own.marks[0].mark.edited = now_ms() - REMEMBER - 2000;
+        std::fs::write(two.file(), serde_json::to_string(&own).unwrap()).unwrap();
+        two.on_pc(|b| {
+            b.gone.insert("a".into(), now_ms() - REMEMBER - 1000);
+        });
+        two.on_pc(|b| remove(b, "b"));
+        two.on_pc(|_| {});
+        assert_eq!(two.ids(), "c");
+        // the phone lets go of it with its next mark, and then it can be forgotten
+        two.on_phone("d", |b| put(b, mark("d", 4.0, "")).unwrap());
+        two.on_pc(|_| {});
+        assert_eq!((two.ids().as_str(), two.read().gone.contains_key("a")), ("c d", false));
     }
 
     #[test]

@@ -128,7 +128,7 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
     if (byKey) {
       say({
         title: T.marks.made(nameOf(labelOf(label))), sub: `“${short(m.text)}”`, note: () => edit(m.id, true),
-        undo: async () => { for (const x of inside) await put(x); await drop(m.id); },
+        undo: async () => { try { for (const x of inside) await put(x); await drop(m.id); } catch { failed(); } },
       });
     }
     return m;
@@ -140,7 +140,7 @@ export function useMarks({ book, say: whereAt, raw, shaped, lineFrom, lineTo, mo
     if (has) { say({ title: T.marks.has, note: () => edit(has.m.id, true) }); return; }
     const m = bookmark(L.t0, words.slice(L.from, L.to).map((w) => w.w).join(' '));
     try { await put(m); } catch { failed(); return; }
-    say({ title: T.marks.booked, sub: `“${short(m.text)}”`, undo: () => { drop(m.id); }, note: () => edit(m.id, true) });
+    say({ title: T.marks.booked, sub: `“${short(m.text)}”`, undo: () => { drop(m.id).catch(failed); }, note: () => edit(m.id, true) });
   };
   /** `at` = where the bar opens, for a mark that may not be on the page (the Marks panel) */
   const edit = (id: string, note: boolean, at?: Box) => {
