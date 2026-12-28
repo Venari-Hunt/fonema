@@ -118,7 +118,7 @@ for (const lang of only.length ? only : Object.keys(FROM)) {
       kept++;
       // a noun and its verb often share their origin: once is enough
       if (e.o && words.get(key)?.some((x) => x.includes(`"o":${JSON.stringify(e.o)}`))) delete e.o;
-      if (!said && isSaying(o)) {
+      if (!said && isSaying(o) && !(lang === 'pt' && isPlace(o.word, e.g[0][0]))) {
         // how many languages translate it says how known it is: Wiktionary has thousands of sayings nobody uses
         const n = (o.translations ?? []).length + (o.senses ?? []).reduce((a, s) => a + (s.translations ?? []).length + (s.examples ?? []).length, 0);
         const saying = [n, o.word, e.g[0][0], ...(e.o ? [e.o] : [])];
@@ -142,7 +142,7 @@ for (const lang of only.length ? only : Object.keys(FROM)) {
     const out = new Map(), known = (x) => Number(words.has((x[0] ?? '').normalize('NFC').toLowerCase()));
     // the list is alphabetical: a saying with a page of its own is the better known one
     for (const [phrase, says] of (listed.get(key) ?? []).sort((a, b) => known(b) - known(a))) {
-      const own = words.get(phrase?.normalize('NFC').toLowerCase()), text = says ?? (own && JSON.parse(own[0]).g[0][0]);
+      const page = words.get(phrase?.normalize('NFC').toLowerCase()), text = says ?? (page && JSON.parse(page[0]).g[0][0]);
       const means = tidy((text ?? '').replace(/^\((?:expressão|locução)[^)]*\)\s*/i, ''));
       if (phrase && means && phrase.toLowerCase() !== key && !isPlace(phrase, means)) out.set(phrase, [phrase, means]);
     }
