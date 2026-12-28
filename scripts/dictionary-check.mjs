@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline';
 const [file, lang] = process.argv.slice(2);
 // far under what they have (2026-12: 590 000 and 1.36 million words), so that only a broken source fails
 const LEAST = { pt: 400_000, en: 1_000_000 }[lang];
-const KNOWN = { pt: ['cavalo', 'casa', 'mão'], en: ['horse', 'house', 'hand'] }[lang];
+const KNOWN = { pt: ['cavalo', 'casa', 'olho'], en: ['horse', 'dog', 'hand'] }[lang];
 
 let last = null, words = 0, bytes = 0, longest = [0, ''];
 const has = { x: 0, o: 0, e: 0 }, found = new Map(), faults = [];
@@ -21,6 +21,8 @@ for await (const line of createInterface({ input: createReadStream(file), crlfDe
   const entries = JSON.parse(json);
   for (const k of Object.keys(has)) if (entries.some((x) => x[k])) has[k]++;
   if (KNOWN.includes(word)) found.set(word, entries);
+  const texts = entries.flatMap((x) => [...x.g.map((g) => g[0]), ...(x.o ? [x.o] : []), ...(x.e ?? []).map((e) => e[1])]);
+  if (!entries.length || texts.some((t) => !/[\p{L}\p{N}]/u.test(t))) faults.push(`${word}: a text that says nothing`);
 }
 if (words < LEAST) faults.push(`only ${words} words`);
 for (const w of KNOWN) {

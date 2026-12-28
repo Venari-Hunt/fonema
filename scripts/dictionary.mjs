@@ -24,7 +24,9 @@ mkdirSync(out, { recursive: true });
 /** Kinds of use worth telling: the others (grammar, dialects by the dozen) would bury the meaning. */
 const TAGS = new Set(['archaic', 'obsolete', 'dated', 'historical', 'slang', 'informal', 'colloquial', 'formal', 'literary', 'poetic', 'figuratively', 'vulgar', 'derogatory', 'offensive', 'rare', 'regional', 'Brazil', 'Portugal', 'UK', 'US', 'Scotland', 'Ireland', 'Australia']);
 const MOST_SENSES = 8, MOST_LETTERS = 280, MOST_EXAMPLES = 4, LONGEST_EXAMPLE = 160, MOST_EXPRESSIONS = 6;
-const tidy = (s) => { const x = s.replace(/\s+/g, ' ').trim(); return x.length > MOST_LETTERS ? `${x.slice(0, MOST_LETTERS).replace(/\s+\S*$/, '')}…` : x; };
+/** A text without the marks a broken page leaves around it (": maldade", "/", "* As a German surname"); '' when nothing is left. */
+const clean = (s) => { const x = s.replace(/\s+/g, ' ').replace(/^(?:[\s:;,./}]|\*\s)+(?=\D|$)|[\s:/]+$|\s*(?:\s-|--+)$/g, '').trim(); return /[\p{L}\p{N}]/u.test(x) ? x : ''; };
+const tidy = (s) => { const x = clean(s); return x.length > MOST_LETTERS ? `${x.slice(0, MOST_LETTERS).replace(/\s+\S*$/, '')}…` : x; };
 
 /** Words so common that the sayings they stand in say nothing about them. */
 const SMALL = new Set('a an the and or of to in on at by for from with as is be it its one\'s one someone someone\'s somebody something oneself not no do does you your my his her their that this what who if up out off over into'.split(' '));
@@ -38,7 +40,9 @@ function exampleOf(s) {
 
 /** Where a word comes from, in a sentence or two. Nothing for "happy + -ly", which the word shows by itself. */
 function originOf(o) {
-  const lines = (o.etymology_texts ?? (o.etymology_text ?? '').split('\n')).map((x) => x.replace(/⁽[^⁾]*⁾/g, '').replace(/\s+/g, ' ').trim());
+  const lines = (o.etymology_texts ?? (o.etymology_text ?? '').split('\n'))
+    // a note that nobody has written it yet, and the Portuguese Wiktionary's "(Morfologia)" before "doar + -dor"
+    .map((x) => clean(x.replace(/⁽[^⁾]*⁾|\(This etymology is missing[^)]*\)|^\s*\((?:Morfologia|Etimologia)\)/g, '')));
   // newer entries start with a tree of bare word forms, one a line; the text follows it
   const text = (/^Etymology tree/.test(lines[0] ?? '') ? lines.slice(1).filter((x) => x.split(' ').length > 6) : lines).find(Boolean) ?? '';
   if (text.length < 12 || /^(?:From )?\S+ \+ \S+$/.test(text.replace(/[“”".]/g, ''))) return '';
@@ -88,6 +92,9 @@ function entryOf(o, said) {
   };
 }
 
+/** A town or a square with the word in its name, which the Portuguese Wiktionary lists with the expressions. */
+const isPlace = (phrase, says) => /^\p{Lu}.* \p{Lu}/u.test(phrase) || /^(?:município|cidade|vila|bairro|freguesia|distrito|localidade|povoado) /.test(says);
+
 /** An entry that is a saying: more than one word that together mean something else. */
 const isSaying = (o) => o.word.includes(' ') && (['proverb', 'phrase'].includes(o.pos) || (o.senses ?? []).some((s) => s.tags?.includes('idiomatic')));
 
@@ -124,18 +131,23 @@ for (const lang of only.length ? only : Object.keys(FROM)) {
     console.log(`${lang}: ${kept} of ${n} entries from ${url}`);
     if (!kept) throw new Error('nothing kept: the source changed its shape');
   }
-  // each word's sayings go in its first entry
+  // "dog" before "DOG", an initialism: what is written in capitals comes after what isn't
+  for (const [key, has] of words) if (has.length > 1) words.set(key, has.map((x) => [x.startsWith('{"w"'), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]));
+  // each word's sayings go in its first entry that is a word of its own, not a form of another
   for (const key of new Set([...listed.keys(), ...sayings.keys()])) {
     const has = words.get(key);
-    if (!has || JSON.parse(has[0]).of && !listed.has(key)) continue;
+    if (!has) continue;
+    const own = has.findIndex((x) => !JSON.parse(x).of), at = Math.max(own, 0);
+    if (own < 0 && !listed.has(key)) continue;
     const out = new Map(), known = (x) => Number(words.has((x[0] ?? '').normalize('NFC').toLowerCase()));
     // the list is alphabetical: a saying with a page of its own is the better known one
     for (const [phrase, says] of (listed.get(key) ?? []).sort((a, b) => known(b) - known(a))) {
       const own = words.get(phrase?.normalize('NFC').toLowerCase()), text = says ?? (own && JSON.parse(own[0]).g[0][0]);
-      if (phrase && text && phrase.toLowerCase() !== key) out.set(phrase, [phrase, tidy(text.replace(/^\((?:expressão|locução)[^)]*\)\s*/i, ''))]);
+      const means = tidy((text ?? '').replace(/^\((?:expressão|locução)[^)]*\)\s*/i, ''));
+      if (phrase && means && phrase.toLowerCase() !== key && !isPlace(phrase, means)) out.set(phrase, [phrase, means]);
     }
     for (const [, phrase, ...rest] of (sayings.get(key) ?? []).sort((a, b) => b[0] - a[0])) if (phrase.toLowerCase() !== key && !out.has(phrase)) out.set(phrase, [phrase, ...rest]);
-    if (out.size) has[0] = `${has[0].slice(0, -1)},"e":${JSON.stringify([...out.values()].slice(0, MOST_EXPRESSIONS))}}`;
+    if (out.size) has[at] = `${has[at].slice(0, -1)},"e":${JSON.stringify([...out.values()].slice(0, MOST_EXPRESSIONS))}}`;
   }
   const file = createWriteStream(join(out, `${lang}.txt`));
   const keys = [...words.keys()].map((k) => Buffer.from(k)).sort(Buffer.compare);
