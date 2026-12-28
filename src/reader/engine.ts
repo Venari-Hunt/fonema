@@ -375,9 +375,8 @@ export class Engine {
     const p = (this.duration ? (t / this.duration) * 100 : 0).toFixed(2) + '%';
     if (p !== this.shown.p) {
       this.shown.p = p;
-      const done = this.app.querySelector<HTMLElement>('[data-done]'), head = this.app.querySelector<HTMLElement>('[data-head]');
+      const done = this.app.querySelector<HTMLElement>('[data-done]');
       if (done) done.style.width = p;
-      if (head) head.style.left = p;
     }
   }
 

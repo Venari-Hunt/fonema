@@ -166,11 +166,28 @@ let frames = await draws();
 if (frames.worst >= 1000) frames = await draws();
 ok('it keeps drawing', frames.worst < 1000, { ms: frames });
 
-// ---- a jump by the progress line, 60% into the book
-await run(`(() => { const e = document.querySelector('.s-scrub'), r = e.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.x + r.width * 0.6, clientY: r.y + 2, pointerId: 1, isPrimary: true, button: 0 })); return 1; })()`);
-await sleep(2500);
+// ---- the progress line only shows the place; a chapter moves it, 60% into the book, and the way back is one tap
+const place0 = (await player()).position;
+await run(`(() => { const r = document.querySelector('.s-scrub').getBoundingClientRect(); window.lineAt = [r.x + r.width * 0.6, r.y + 2]; return 1; })()`);
+const [lx, ly] = await run('window.lineAt');
+for (const dy of [0, 8]) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lx, y: ly + dy }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: lx + 60, y: ly + dy }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(600);
+}
 s = await player();
-ok('the progress line jumps', Math.abs(s.position / (WORDS * EACH) - 0.6) < 0.02, `${s.position.toFixed(0)} s`);
+ok('a finger on the progress line moves nothing', s.position - place0 < 30 && s.position >= place0, `${place0.toFixed(0)} s, then ${s.position.toFixed(0)} s`);
+const toChapter = async (n) => { await tap('.ph-where'); await sleep(500); await run(`[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}')).click(); 1`); await sleep(2000); };
+await toChapter(13);
+s = await player();
+ok('a chapter jumps', Math.abs(s.position / (WORDS * EACH) - 0.6) < 0.02, `${s.position.toFixed(0)} s`);
+await picture('4b-way-back');
+await tap('.lib-toast .toast-side .btn');
+await sleep(1500);
+s = await player();
+ok('Go back returns to the place before it', Math.abs(s.position - place0) < 30, `${s.position.toFixed(0)} s`);
+await toChapter(13);
 off = await glow();
 ok('and the glow is there with it', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
 
@@ -180,6 +197,16 @@ sh('input keyevent 223');
 await sleep(9000);
 const session = sh('dumpsys media_session');
 ok('it plays with the screen off', new RegExp(`${APP}[\\s\\S]*?state=(PLAYING|3|PlaybackState \\{state=(PLAYING|3))`).test(session));
+// 256 is Android's ACTION_SEEK_TO, 16 "previous": with either the lock screen can throw the place away
+const may = +(session.slice(session.indexOf(APP)).match(/actions=(\d+)/)?.[1] ?? -1);
+ok('the lock screen can\'t drag the place', may > 0 && !(may & (256 | 16)), `actions ${may}`);
+let at = (await player()).position;
+sh('input keyevent 88');
+await sleep(1500);
+s = await player();
+ok('"previous" on earphones goes back 15 s', at - s.position > 8 && at - s.position < 16, `${(at - s.position).toFixed(1)} s back`);
+sh('input keyevent 87');
+await sleep(500);
 ok('the lock screen knows the book', /A long test book/.test(session));
 sh('input keyevent 224');
 sh('wm dismiss-keyguard');

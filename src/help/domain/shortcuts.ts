@@ -7,7 +7,6 @@ const WAYS: [keyof typeof T.help.sheet, string[][][]][] = [
   ['any', [[['?'], ['Ctrl', '/']], [['F11']], [['Esc']]]],
   ['reader', [[['Space']], [['Ctrl', 'F']], [['Enter']], [['Ctrl', '+'], ['Ctrl', '−']], [['B']], [['Shift', 'F10']], [['H']], [['1–9']], [['D']]]],
   ['library', [[['Ctrl', 'K']], [['Enter']]]],
-  ['line', [[['←'], ['→']], [['PgDn'], ['PgUp']], [['Home'], ['End']]]],
   ['sync', [[['Space']], [['['], [']']]]],
 ];
 export const SHORTCUTS = (): [string, Shortcut[]][] => WAYS.map(([id, keys]) => {
