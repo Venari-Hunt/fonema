@@ -105,10 +105,9 @@ function Hero({ b, audio, now, books, dir, onOpen, onReview, onAgain, onErr }: {
   const len = b.title.length;
   // long titles step down so they still fit in two lines at the hero size
   const scale = len <= 10 ? 1 : len <= 18 ? 0.72 : len <= 32 ? 0.5 : 0.38;
-  // on the phone it can't be started over (only the PC writes the book), so its place stays in sight there
-  const over = !!b.finished && !isPhone;
+  const over = !!b.finished;
   const day = over && b.diary?.findLast((e) => e.done)?.on;
-  const review = isPhone ? undefined : lastReview(b);
+  const review = lastReview(b);
   const meta = [b.finished ? T.order.done : b.openedAt ? T.library.nowReading : T.library.newest, over ? day && dayName(day) : b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? (b.textOnly ? T.library.audioK : T.library.nextK)(statusOf(audio, now, books).text) : ''];
   return (
     <section className="s-hero">
@@ -134,11 +133,11 @@ function Hero({ b, audio, now, books, dir, onOpen, onReview, onAgain, onErr }: {
         </button>
         {b.chapters.length > 1 && <button className="s-alt" onClick={() => onOpen(b.id)}>{T.library.pick}</button>}
       </div>}
-      {!isPhone && <div className="s-own">
+      <div className="s-own">
         <Yours book={b} onErr={onErr} /><span className="rule"></span>
         <ReviewKey onClick={() => onReview()} />
         {over && <button className="btn btn-ghost btn-sm" onClick={onAgain}><Icon n="undo-2" c="icon-sm" /> {T.diary.again}</button>}
-      </div>}
+      </div>
       {review && <div className="s-rev">
         <div className="s-k"><span>{T.diary.yourReview}</span><span>{dayName(review.on)}{!review.done && ` · ${T.diary.at(review.at)}`}</span></div>
         <p>{review.text}</p>
@@ -268,7 +267,7 @@ export function Library(p: { books: Book[]; /** the diary in place of the books,
   return (
     <div className="app stark s-lib-app" style={{ '--book': color } as React.CSSProperties}>
       <TitleBar />
-      <Top nav={[{ label: T.common.library, on: !p.diary, onClick: p.diary ? p.onLibrary : undefined }, ...(isPhone ? [] : [{ label: T.diary.name, on: p.diary, onClick: p.diary ? undefined : p.onDiary }]), { label: T.common.settings, onClick: p.onSettings }, { label: T.common.help, onClick: p.onHelp }]}>
+      <Top nav={[{ label: T.common.library, on: !p.diary, onClick: p.diary ? p.onLibrary : undefined }, { label: T.diary.name, on: p.diary, onClick: p.diary ? undefined : p.onDiary }, { label: isPhone ? T.phone.settings : T.common.settings, onClick: p.onSettings }, { label: T.common.help, onClick: p.onHelp }]}>
         {!isPhone && finder}
         {!isPhone && <button className="s-add" onClick={() => p.onAdd()}><Icon n="plus" c="icon-sm" /> {T.library.add}</button>}
       </Top>
@@ -341,7 +340,7 @@ export function Library(p: { books: Book[]; /** the diary in place of the books,
       {/* the phone resumes from the book itself, and has no engine to tell about */}
       {!isPhone && <footer className="s-player player">
         <div className="who">
-          {hero ? <><b>{hero.title}</b><span className="s-k">{hero.finished && !isPhone ? `${T.order.done}${hero.textOnly ? '' : ` · ${hms(hero.duration)}`}` : <>{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hero.textOnly ? whereIn(hero, hero.position) : hms(hero.position)}</>}</span></> : <span className="s-k">{T.library.nothing}</span>}
+          {hero ? <><b>{hero.title}</b><span className="s-k">{hero.finished ? `${T.order.done}${hero.textOnly ? '' : ` · ${hms(hero.duration)}`}` : <>{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hero.textOnly ? whereIn(hero, hero.position) : hms(hero.position)}</>}</span></> : <span className="s-k">{T.library.nothing}</span>}
         </div>
         <div className="s-keys">
           <button className="s-key go" disabled={!hero} aria-label={hero ? T.library.resumeBook(hero.title) : T.library.resume} onClick={() => hero && p.onOpen(hero.id, true)}><Icon n={hero?.textOnly ? 'book-open-text' : 'play'} /><small>{hero?.textOnly ? T.library.readKey : T.library.play}</small></button>

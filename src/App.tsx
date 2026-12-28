@@ -157,12 +157,14 @@ function Screens() {
     return () => { un.forEach((p) => p.then((f) => f())); };
   }, []);
 
-  // marks made on the phone come through the shared folder while this window waits behind others (docs/phone.md)
+  // marks, stars and reviews made on the phone come through the shared folder while this window waits behind others (docs/phone.md)
   useEffect(() => {
     if (isPhone) return;
     const back = () => {
       const s = screenRef.current;
-      if (s.s === 'reader') api.book(s.id).then((b) => setBooks((all) => all.map((x) => (x.id === b.id ? { ...x, marks: b.marks } : x))), () => {});
+      // the open book keeps its place: the reader has a newer one than any file
+      if (s.s === 'reader') api.book(s.id).then((b) => setBooks((all) => all.map((x) => (x.id === b.id ? { ...x, marks: b.marks, grade: b.grade, liked: b.liked, diary: b.diary } : x))), () => {});
+      else if (s.s === 'library' || s.s === 'diary') api.books().then(setBooks, () => {});
     };
     window.addEventListener('focus', back);
     return () => window.removeEventListener('focus', back);
@@ -206,7 +208,7 @@ function Screens() {
     const backLabel = back.s === 'reader' && bk ? bk.title : T.common.library;
     if (screen.s === 'help') {
       return <>{ready}{toasts}<Help jump={screen} onIntro={() => setScreen({ s: 'intro' })}
-        nav={[{ label: backLabel, onClick: () => setScreen(back) }, ...(isPhone ? [] : [{ label: T.diary.name, onClick: toDiary }]), { label: T.common.settings, onClick: () => setScreen({ s: 'settings', back }) }, { label: T.common.help, on: true }]} /></>;
+        nav={[{ label: backLabel, onClick: () => setScreen(back) }, { label: T.diary.name, onClick: toDiary }, { label: isPhone ? T.phone.settings : T.common.settings, onClick: () => setScreen({ s: 'settings', back }) }, { label: T.common.help, on: true }]} /></>;
     }
     return <>{ready}{toasts}<Settings settings={settings} book={bk} backLabel={backLabel} onSettings={(s) => { setSettings(s); api.books().then(setBooks); }} onBack={() => setScreen(back)} onDiary={toDiary} onHelp={() => setScreen({ s: 'help', back })}
       onDeleted={(s) => { setSettings(s); initLabels(s.labels); setBooks([]); setScreen({ s: 'library' }); }} /></>;

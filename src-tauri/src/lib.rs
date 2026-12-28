@@ -29,6 +29,7 @@ mod reading;
 #[cfg(target_os = "android")]
 mod phone;
 mod place;
+mod said;
 mod scrambled;
 mod media;
 mod more;
@@ -510,14 +511,9 @@ struct BookPatch {
     /// the collection to keep it in; empty takes it out
     collection: Option<String>,
     tags: Option<Vec<String>>,
-    finished: Option<bool>,
-    /// the stars (half ones; 0 = none), the heart, and a line of the diary: a new or changed one, or one that goes
-    grade: Option<u8>,
-    liked: Option<bool>,
-    entry: Option<diary::Entry>,
-    drop_entry: Option<u64>,
-    /// a finished book to read again, from its start
-    read_again: Option<bool>,
+    /// finished or not, the stars, the heart and the diary
+    #[serde(flatten)]
+    said: said::Said,
     opened: Option<bool>,
     retry: Option<bool>,
 }
@@ -539,7 +535,7 @@ impl BookPatch {
         mark_files::put(b, m).map(|_| id)
     }
 
-    /// Only what every device may say, each in files of its own: where the reader is, how fast, and the marks.
+    /// Only what every device may say, each in files of its own: where the reader is, how fast, the marks, and what is said of the book.
     fn for_any_device(&self) -> bool {
         self.voices.is_none()
             && self.show_names.is_none()
@@ -548,12 +544,6 @@ impl BookPatch {
             && self.start_at.is_none()
             && self.collection.is_none()
             && self.tags.is_none()
-            && self.finished.is_none()
-            && self.grade.is_none()
-            && self.liked.is_none()
-            && self.entry.is_none()
-            && self.drop_entry.is_none()
-            && self.read_again.is_none()
             && self.retry.is_none()
     }
 }
@@ -570,9 +560,13 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if dir.join("book.json").exists() {
             let b = library::load_book(&books, &id)?;
+            // before and after the place moves: it may leave the end now, or get there
+            if place::PHONE {
+                let _ = said::keep_end(&books, &b);
+            }
             let (position, read_at) = match patch.stale(&b) {
                 // written as a place too: the old one, at the end, would finish the book again
-                _ if patch.read_again == Some(true) => (Some(0.0), Some(0.0)),
+                _ if patch.said.read_again == Some(true) => (Some(0.0), Some(0.0)),
                 true => (None, None),
                 false => (patch.position, patch.read_at),
             };
@@ -580,6 +574,8 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if place::PHONE {
             let mut b = library::load_book(&books, &id)?;
+            let _ = said::keep_end(&books, &b);
+            said::note(&books, &mut b, patch.said.clone())?;
             if patch.mark.is_some() || patch.unmark.is_some() {
                 let of = patch.change_marks(&mut b)?;
                 mark_files::note(&books, &b, &of)?;
@@ -625,24 +621,7 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         if let Some(v) = patch.tags {
             b.tags = library::tidy_tags(v);
         }
-        if let Some(done) = patch.finished {
-            b.say_finished(done);
-        }
-        if let Some(v) = patch.grade {
-            b.set_grade(v);
-        }
-        if let Some(v) = patch.liked {
-            b.liked = v;
-        }
-        if let Some(e) = patch.entry {
-            b.put_entry(e);
-        }
-        if let Some(id) = patch.drop_entry {
-            b.drop_entry(id);
-        }
-        if patch.read_again == Some(true) {
-            b.read_again();
-        }
+        said::say(b, patch.said);
         b.settle_finished(library::now());
         if patch.opened == Some(true) {
             b.opened_at = library::now();

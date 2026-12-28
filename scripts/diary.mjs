@@ -47,6 +47,9 @@ try {
   await is('Remove takes the line back', `[!!${LAST}.dropEntry, document.querySelector('.s-rev p').textContent.startsWith('Bentinho')]`, [true, true]);
   await press('.s-own .btn'); await type('x'); await key('Escape');
   await is('Esc closes it and nothing is saved', `[${SHUT}, 'dropEntry' in ${LAST}]`, [true, true]);
+  const WORDS = `document.querySelector('.rev-dlg textarea').value`;
+  await press('.s-own .btn'); await is('what was typed is there again', WORDS, 'x'); await press('.rev-dlg .dialog-foot > .btn'); await until(SHUT);
+  await press('.s-own .btn'); await is('Cancel lets go of it', WORDS, ''); await key('Escape');
 
   await p.go('?fresh&shelf&diary&hero=Time', `document.querySelectorAll('.s-bk').length === 12`);
   await is('a finished book has no numbers and no resume', `[!!document.querySelector('.s-read, .s-ruler, .s-resume, .s-rev'), document.querySelectorAll('.s-meta span').length, document.querySelectorAll('.s-own .btn').length]`, [false, 2, 2]);
@@ -112,7 +115,21 @@ try {
     await NAV(0); await until(`!!document.querySelector('.s-own')`);
     await is('it is being read, and the diary keeps the first time', `[document.querySelectorAll('.s-own .btn').length, document.querySelector('.s-rev p').textContent]`, [1, 'bdh 123']);
   }
-  await size(390, 844); await p.go('?fresh&shelf&diary&hero=Alice&phone', `document.querySelectorAll('.s-bk').length === 12`);
-  await is('the phone only shows the stars: the book is written on the PC', `[!!document.querySelector('.s-own, .s-rev'), document.querySelectorAll('.s-bk .stars').length, !!document.querySelector('.s-resume')]`, [false, 4, true]); await shot('15-phone');
+  // the phone: a thumb needs 44 px
+  const SMALL = `[...document.querySelectorAll('.s-own :is(button, .rate-keys > span), .s-rev button, .rev-dlg :is(button, .rate-keys > span, .input), .d-in .btn, .d-rev .btn, .s-top button')].map((e) => [e.textContent.trim() || e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.height < 44 || r.width < 44)).map(([t, r]) => t + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))`;
+  for (const [w, h] of [[390, 844], [360, 780], [844, 390]]) {
+    await size(w, h); await p.go(`?fresh&shelf&diary&hero=Alice&phone&${w}`, `document.querySelectorAll('.s-bk').length === 12`);
+    await is(`phone ${w}: the book's page`, `[${OUT}, ${SMALL}]`, [[], []]); await shot(`15-phone-${w}`);
+    await press('.s-rev .btn'); await is(`phone ${w}: the window, Save in reach`, `[${OUT}, ${SMALL}, (() => { const d = document.querySelector('.rev-dlg'); d.scrollTop = 1e6; const r = document.querySelector('.rev-dlg .btn-primary').getBoundingClientRect(); return r.bottom <= innerHeight; })()]`, [[], [], true]); await shot(`16-phone-window-${w}`);
+    await star(5, 'right', '.rev-dlg'); await press('.rev-dlg .btn-primary'); await until(SHUT);
+    await is(`phone ${w}: saved`, `${LAST}.entry.grade`, 10);
+    await NAV(1); await is(`phone ${w}: the days`, `[${ROWS}.length, ${OUT}, ${SMALL}]`, [7, [], []]); await shot(`17-phone-days-${w}`);
+    await press('.d-head .tab', 1); await is(`phone ${w}: the reviews`, `[document.querySelectorAll('.d-rev').length, ${OUT}, ${SMALL}]`, [5, [], []]); await shot(`18-phone-reviews-${w}`);
+  }
+  if (real) {
+    await size(390, 844); await p.go(`?fresh&phone&open=${encodeURIComponent(real.id)}`, `!!document.querySelector('.ph-top')`); await until(`document.querySelectorAll('.w').length > 20`);
+    await run(`[...document.querySelectorAll('.ph-top .btn')].at(-1).click()`); await p.item('#i-pen');
+    await is('phone, reading: More has the window', `!!document.querySelector('.rev-dlg[open]')`, true); await shot('19-phone-reader');
+  }
   await p.end();
 } catch (e) { await p.end(e); }

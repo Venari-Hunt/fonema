@@ -176,6 +176,8 @@ fn join(books: &Path, id: &str) -> Result<Joined, String> {
         grade: t.grade,
         liked: t.liked,
         diary: t.diary,
+        said_on: t.said_on,
+        took: t.took,
         edition: t.edition,
         text_file: t.text_file,
         opened_at: t.opened_at,

@@ -1,5 +1,6 @@
 use crate::mark_files::Gone;
 use crate::marks::{self, Mark, OldBookmark};
+use crate::said::{Times, Took};
 use crate::diary::Entry;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -100,6 +101,11 @@ pub struct Book {
     pub liked: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub diary: Vec<Entry>,
+    /// When these were last said, and up to when each device's words are in here (said.rs).
+    #[serde(skip_serializing_if = "Times::is_empty")]
+    pub said_on: Times,
+    #[serde(skip_serializing_if = "Took::is_empty")]
+    pub took: Took,
     /// The title of the other edition read beside it (editions.rs); empty = none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub edition: String,
@@ -192,6 +198,8 @@ impl Default for Book {
             rate: 0.0,
             marks: vec![],
             gone: Gone::new(),
+            said_on: Times::default(),
+            took: Took::new(),
             bookmarks: vec![],
             opened_at: 0,
             created_at: 0,
@@ -274,6 +282,8 @@ pub fn load_book(books: &Path, id: &str) -> Result<Book, String> {
     let mut b = own_book(books, id)?;
     let dir = book_dir(books, id);
     crate::mark_files::apply(&dir, &mut b);
+    // before the place: a book said to be finished gets no second line for being at its end
+    crate::said::apply(&dir, &mut b);
     crate::place::apply(&dir, &mut b);
     Ok(b)
 }

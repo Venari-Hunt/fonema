@@ -21,6 +21,13 @@ pub struct Entry {
     /// Half stars, 1 to 10; 0 = none.
     pub grade: u8,
     pub text: String,
+    /// When it was last said, in ms (said.rs); 0 for a line that came by itself.
+    #[serde(skip_serializing_if = "is_never")]
+    pub edited: u64,
+}
+
+fn is_never(x: &u64) -> bool {
+    *x == 0
 }
 
 const MOST_STARS: u8 = 10;
@@ -36,13 +43,13 @@ impl Book {
         }
     }
 
-    /// Finished, or not, said by hand.
-    pub fn say_finished(&mut self, done: bool) {
+    /// Finished, or not, said by hand at that moment.
+    pub fn say_finished(&mut self, done: bool, at: u64) {
         if !done {
             self.forget_end();
             self.finished = Some(false);
         } else if self.finished != Some(true) {
-            self.finish(now());
+            self.finish(at);
         }
     }
 
@@ -74,8 +81,12 @@ impl Book {
         // a day from another time zone can be ahead of this one, not further
         e.on = if e.on == 0 { now() } else { e.on.min(now() + 86_400) };
         (e.at, e.again) = if e.done { (0, e.again) } else { (e.at.clamp(1, 99), false) };
-        if e.id == 0 {
-            e.id = self.free_id(now());
+        self.name_entry(&mut e, now() * 1000);
+        // the line its end got by itself, as another device had it: its place there was saved at another moment
+        if e.done && self.finished == Some(true) && self.diary.iter().all(|x| x.id != e.id) {
+            if let Some(end) = self.diary.last().filter(|x| x.done && x.text.is_empty() && x.edited == 0 && x.on.abs_diff(e.on) < 86_400) {
+                e.id = end.id;
+            }
         }
         let (id, done) = (e.id, e.done);
         self.diary.retain(|x| x.id != id);
@@ -90,6 +101,16 @@ impl Book {
         } else if self.finished == Some(true) && !self.diary.iter().any(|x| x.done) {
             // its only end was changed to "still reading"
             self.finished = self.at_end().then_some(false);
+        }
+    }
+
+    /// A new line's own id and moment, made at `at` (ms: two devices may each make one within a second).
+    pub fn name_entry(&self, e: &mut Entry, at: u64) {
+        if e.id == 0 {
+            e.id = self.free_id(at);
+        }
+        if e.on == 0 {
+            e.on = at / 1000;
         }
     }
 
@@ -143,12 +164,12 @@ mod tests {
         // started again: read once is read
         b.position = 10.0;
         b.settle_finished(8);
-        b.say_finished(true);
+        b.say_finished(true, 9);
         assert_eq!((b.finished, b.diary.len()), (Some(true), 1));
         // the stars of a line that has only stars are the book's
         b.set_grade(99);
         assert_eq!(days(&b), [(6, true, 0, false, 10)]);
-        b.say_finished(false);
+        b.say_finished(false, 9);
         assert_eq!((b.finished, b.diary.len()), (Some(false), 0));
     }
 
