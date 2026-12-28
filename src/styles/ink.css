@@ -19,4 +19,3 @@ html[data-focus] [data-screen] .page-r[data-ink].page-r { mask-image: none; }
 .mk-inks .icon { display: none; }
 @media (max-width: 1560px) { .mk-inks .icon { display: block; margin: auto; } .mk-inks span { display: none; } }
 .ink-bar { position: absolute; z-index: 20; left: 50%; bottom: 16px; translate: -50% 0; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 32px); padding: 8px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-raised); font: 14px/20px var(--font-family); color: var(--color-text); }
-.ink-bar .segmented button { display: inline-flex; align-items: center; gap: 8px; }

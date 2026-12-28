@@ -80,12 +80,20 @@ fn own_sound(first: &Path) -> Result<Sound, String> {
 
 /// Any audio as bare AAC frames, all alike.
 fn even(from: &Path, to: &Path, (channels, kbps): Sound) -> Result<(), String> {
+    let made = ["-ac", &channels.to_string(), "-ar", &RATE.to_string(), "-c:a", "aac", "-aac_coder", "fast", "-b:a", &format!("{kbps}k")].map(String::from);
+    frames_of(from, to, &made)
+}
+
+/// `how`: what FFmpeg makes of the sound.
+fn frames_of(from: &Path, to: &Path, how: &[String]) -> Result<(), String> {
     let half = to.with_extension("aac.part");
     let out = tool("ffmpeg")
         .args(["-v", "error", "-y", "-i"])
         .arg(from)
         // "fast" takes half the time of the default coder: 300 times playing speed (2026-12-25)
-        .args(["-map", "0:a:0", "-ac", &channels.to_string(), "-ar", &RATE.to_string(), "-c:a", "aac", "-aac_coder", "fast", "-b:a", &format!("{kbps}k"), "-f", "adts"])
+        .args(["-map", "0:a:0"])
+        .args(how)
+        .args(["-f", "adts"])
         .arg(&half)
         .stdin(Stdio::null())
         .output()
@@ -96,6 +104,24 @@ fn even(from: &Path, to: &Path, (channels, kbps): Sound) -> Result<(), String> {
         return Err(format!("the audio can’t be read. Try again to get it anew.\n{}", String::from_utf8_lossy(&out.stderr).trim()).trim().to_string());
     }
     fs::rename(&half, to).map_err(|e| format!("Couldn’t save the audio: {e}"))
+}
+
+/// Two files as one in `dir`, `then` after `first`: its name, and the second `then` starts at. Sound that is AAC already is
+/// copied as it is, so a book that grows part by part is not made anew each time.
+pub fn after(dir: &Path, first: &Path, then: &Path) -> Result<(String, f64), String> {
+    clean(dir);
+    fs::create_dir_all(folder(dir)).map_err(|e| format!("Couldn’t save the audio: {e}"))?;
+    let sound = own_sound(first)?;
+    for (i, from) in [first, then].into_iter().enumerate() {
+        let (p, to) = (probe(from)?, file(dir, i));
+        let same = p.is_aac(RATE) && p.channels() == sound.0 as u64;
+        if !same || frames_of(from, &to, &["-c:a".into(), "copy".into()]).is_err() {
+            even(from, &to, sound)?;
+        }
+    }
+    let (name, starts) = join(dir, 2)?;
+    clean(dir);
+    Ok((name, starts[1]))
 }
 
 /// How many frames an ADTS file has; None when it isn't frames from its first byte to its last.
@@ -245,6 +271,32 @@ mod tests {
         fs::write(d.0.join("bad.mp3"), "not audio at all").unwrap();
         assert!(even(&d.0.join("bad.mp3"), &file(&d.0, 9), MONO).unwrap_err().starts_with("the audio can’t be read"));
         assert!(!file(&d.0, 9).exists());
+    }
+
+    /// A part goes after a book's sound, also when that was put together before; sound that is AAC already is not made anew.
+    #[test]
+    #[ignore = "needs FFmpeg"]
+    fn goes_on_after_a_book() {
+        let d = Folder::new("after");
+        let tone = |name: &str, secs: f64, more: &[&str]| {
+            let to = d.0.join(name);
+            let tone = format!("sine=frequency=440:duration={},adelay=500:all=1", secs - 0.5);
+            assert!(tool("ffmpeg").args(["-v", "error", "-y", "-f", "lavfi", "-i", &tone]).args(more).arg(&to).status().unwrap().success());
+            to
+        };
+        let (one, two, three) = (tone("one.opus", 4.0, &["-ar", "48000"]), tone("two.m4a", 3.0, &["-ar", "44100"]), tone("three.mp3", 2.0, &["-ac", "2"]));
+        let (a, b) = (d.0.join("a"), d.0.join("b"));
+        let (name, at) = after(&a, &one, &two).unwrap();
+        let (whole, last) = after(&b, &a.join(name), &three).unwrap();
+        let out = tool("ffmpeg").args(["-i"]).arg(b.join(&whole)).args(["-af", "silencedetect=noise=-40dB:d=0.3", "-f", "null", "-"]).output().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        let ends: Vec<f64> = said.lines().filter_map(|l| l.split("silence_end: ").nth(1)?.split(' ').next()?.parse().ok()).collect();
+        eprintln!("starts 0 {at} {last}, tones {ends:?}");
+        assert_eq!(ends.len(), 3);
+        for (s, e) in [0.0, at, last].iter().zip(&ends) {
+            assert!((e - s - 0.5).abs() < 0.08, "{at} {last} {ends:?}");
+        }
+        assert!(!folder(&a).exists() && one.exists() && two.exists());
     }
 
     /// Files on this PC are parts like any other, are left as they are, and two channels stay two.

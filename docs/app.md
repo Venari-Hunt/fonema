@@ -39,7 +39,7 @@ Title, author and cover can be changed by hand (`details.rs`, `library/EditDialo
 
 A collection is only a name its books carry (`library/domain/collections.ts`): no list of its own to keep in step, and with its last book it is gone. Which ones are folded is this PC's (`localStorage` `fonema-folded`).
 
-The list's order, what it shows (all, being read, finished) and the tag it is held to are in `library/ListHead.tsx`, over the rules of `library/domain/order.ts` (approved mock: `proto/mock-library.src.html`, version A). The order is this device's (`localStorage` `fonema-sort`); a new start shows every book. With fewer than six books there are no tools. `tags` and `finished` are in `book.json`: a book is finished by itself when its place gets to the last 2 minutes (or 5% of a short one), on the PC or the phone, and stays so when it is started again (`Book::settle_finished`). What is left out, or found, is shown as one list, without the collections.
+The list's order, what it shows (all, being read, finished) and the tag it is held to are in `library/ListHead.tsx`, over the rules of `library/domain/order.ts` (approved mock: `proto/mock-library.src.html`, version A). The order is this device's (`localStorage` `fonema-sort`); a new start shows every book. With fewer than six books there are no tools. `tags` and `finished` are in `book.json`: a book is finished by itself when its place gets to the last 2 minutes (or 5% of a short one), on the PC or the phone, and stays so when it is started again (`Book::settle_finished`). What is left out, or found, is shown as one list, without the collections. Stars, the heart and the diary (`diary.rs`): `grade` (half stars) and `liked` belong to the book, `diary` has its lines. A book that gets to its end gets a line by itself, dated by the place that got there, on the PC or the phone; "Not finished" takes it away again unless it has a review. A line about a book still being read does not finish it. Books finished before 2026-12-28 have no line. The screens wait for the mock's approval (`proto/mock-review.src.html`, branch `mock/review`).
 
 Every write to `book.json` goes through `jobs::update_book` (one lock, read fresh, write atomically, emit a `book` event), so the queue and the UI never overwrite each other.
 
@@ -74,6 +74,16 @@ Add audio… on a book without audio (approved in the plan, 2026-12-26). The aud
 - Audio that doesn't match the text, or has under 60% of it (`LEAST`), is not put in. The library says why and offers to keep it as a book of its own (`keep_apart`) or remove it.
 - Times from the made-up clock mean nothing afterwards. A page still open on it says so with what it saves (`textClock`), and place files carry `text`, so an older place from the phone doesn't win (`place.rs`). The open reader starts anew on the same line, in Read mode, and doesn't play by itself.
 - Checked by `scripts/adding.mjs`, and `real_join` (`joining.rs`, ignored) on a copy of a real library folder: Dune, 204,631 words with 2,110 marks, joined in 0.6 s; 1,830 marks on exactly their words, 56 on some of them, 224 in parts nobody reads (2026-12-27).
+
+## The next part of an audiobook
+
+Add the next part… on a book with audio (Dudu, 2026-12-27: Catch-22 in four videos). The part is a hidden book too (`joins`, without a text file: `more::is_part`), so the queue treats it like any other. The window stays open for the part after it.
+
+- When it is whole, `more::go_on` (`more.rs`) puts it after what the book has: the sound (`parts::after`, AAC copied as it is, anything else made into AAC), the words with their times moved on, new voices, chapters. Every time the book had stays true, so marks and the place are not touched. A book text is then matched again to all of it.
+- Parts go on in the order they were added (`created_at`). One that failed holds back the ones after it, until Try again or Remove.
+- A part starts with the book's voice prints and merges (`begin`), so the same reader stays one voice. How many voices it started with is in `more.json`; the others are new ones.
+- Nothing of the book counts until the last step, saving `book.json`; an unfinished one is done again at the next start (`resume`) without the part going in twice.
+- Checked by `scripts/next-part.mjs` (mock mode, `?coming=next` and `?coming=nextfailed`) and `goes_on_after_a_book` (`parts.rs`, ignored: needs FFmpeg).
 
 ## Transcription queue
 

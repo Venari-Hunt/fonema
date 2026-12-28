@@ -73,7 +73,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         let next = if settings.compress_audio && !busy {
             let mut all = library::list_books(&books);
             all.sort_by_key(|b| b.created_at);
-            all.into_iter().find(|b| b.status == "ready" && !b.compressed && !b.audio.is_empty() && b.joins.is_empty())
+            all.into_iter().find(|b| b.status == "ready" && !b.compressed && !b.audio.is_empty() && b.joins.is_empty() && *crate::more::NOW.lock().unwrap() != b.id)
         } else {
             None
         };
@@ -96,9 +96,9 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     }
 }
 
-/// Stops when the app is about to update or the setting is turned off; the half-made file is removed.
-fn should_stop(s: &Shared) -> bool {
-    UPDATING.load(Ordering::SeqCst) || !s.settings.lock().unwrap().compress_audio
+/// Stops when the app is about to update, the setting is turned off or the book gets more audio (more.rs); the half-made file is removed.
+fn should_stop(s: &Shared, id: &str) -> bool {
+    UPDATING.load(Ordering::SeqCst) || !s.settings.lock().unwrap().compress_audio || *crate::more::NOW.lock().unwrap() == id
 }
 
 fn compress(app: &AppHandle, s: &Shared, b: &Book, kbps: u32) -> Result<(), String> {
@@ -134,7 +134,7 @@ fn compress(app: &AppHandle, s: &Shared, b: &Book, kbps: u32) -> Result<(), Stri
     let out = child.stdout.take().ok_or("no FFmpeg output")?;
     let mut stopped = false;
     for line in BufReader::new(out).lines().map_while(Result::ok) {
-        if should_stop(s) {
+        if should_stop(s, &b.id) {
             let _ = child.kill();
             stopped = true;
             break;
@@ -148,6 +148,8 @@ fn compress(app: &AppHandle, s: &Shared, b: &Book, kbps: u32) -> Result<(), Stri
         }
     }
     let ok = child.wait().map(|st| st.success()).unwrap_or(false);
+    // more audio may have come at its last moment
+    stopped |= *crate::more::NOW.lock().unwrap() == b.id;
     if stopped || !ok {
         let _ = std::fs::remove_file(&part);
         return if stopped { Ok(()) } else { Err("FFmpeg could not make it smaller".into()) };

@@ -8,6 +8,7 @@ mod busy;
 mod compress;
 mod data;
 mod details;
+mod diary;
 mod dictionary;
 mod direct;
 mod editions;
@@ -30,6 +31,7 @@ mod phone;
 mod place;
 mod scrambled;
 mod media;
+mod more;
 mod settings;
 mod setup;
 mod transcribe;
@@ -436,11 +438,17 @@ fn add_book(app: AppHandle, s: S, mut book: NewBook) -> Result<Book, String> {
     let _g = s.book_lock.lock().unwrap();
     if !book.joins.is_empty() {
         let t = library::load_book(&books, &book.joins)?;
-        if !t.text_only || !joining::coming(&books, &t.id).is_empty() {
-            return Err("This book has audio already, or it is on its way.".into());
+        if t.text_only {
+            if !joining::coming(&books, &t.id).is_empty() {
+                return Err("This book’s audio is on its way. Add more once it is in.".into());
+            }
+            book.text_file = library::book_dir(&books, &t.id).join(&t.text_file).to_string_lossy().into_owned();
+            (book.title, book.author) = (t.title, t.author);
+        } else {
+            // its next part (more.rs), heard the way the book was
+            book.text_file.clear();
+            (book.language, book.find_speakers, book.wait_all) = (t.language, t.find_speakers, true);
         }
-        book.text_file = library::book_dir(&books, &t.id).join(&t.text_file).to_string_lossy().into_owned();
-        (book.title, book.author) = (t.title, t.author);
     }
     let id = library::new_id(&books, &book.title);
     let dir = library::book_dir(&books, &id);
@@ -503,6 +511,11 @@ struct BookPatch {
     collection: Option<String>,
     tags: Option<Vec<String>>,
     finished: Option<bool>,
+    /// the stars (half ones; 0 = none), the heart, and a line of the diary: a new or changed one, or one that goes
+    grade: Option<u8>,
+    liked: Option<bool>,
+    entry: Option<diary::Entry>,
+    drop_entry: Option<u64>,
     opened: Option<bool>,
     retry: Option<bool>,
 }
@@ -534,6 +547,10 @@ impl BookPatch {
             && self.collection.is_none()
             && self.tags.is_none()
             && self.finished.is_none()
+            && self.grade.is_none()
+            && self.liked.is_none()
+            && self.entry.is_none()
+            && self.drop_entry.is_none()
             && self.retry.is_none()
     }
 }
@@ -600,10 +617,22 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         if let Some(v) = patch.tags {
             b.tags = library::tidy_tags(v);
         }
-        if patch.finished.is_some() {
-            b.finished = patch.finished;
+        if let Some(done) = patch.finished {
+            b.say_finished(done);
         }
-        b.settle_finished();
+        if let Some(v) = patch.grade {
+            b.set_grade(v);
+        }
+        if let Some(v) = patch.liked {
+            b.liked = v;
+        }
+        if let Some(e) = patch.entry {
+            b.put_entry(e);
+        }
+        if let Some(id) = patch.drop_entry {
+            b.drop_entry(id);
+        }
+        b.settle_finished(library::now());
         if patch.opened == Some(true) {
             b.opened_at = library::now();
         }
@@ -705,6 +734,8 @@ fn set_book_text(app: AppHandle, s: S, id: String, path: String) -> Result<Book,
 fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
     let books = s.books_dir();
     let mut ids = vec![id.clone()];
+    // a part that failed held back the ones after it (more.rs)
+    let into = library::load_book(&books, &id).ok().filter(more::is_part).map(|b| b.joins);
     {
         let _g = s.book_lock.lock().unwrap();
         // audio on its way into it goes along
@@ -718,6 +749,10 @@ fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
         let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
     }
     data::recycle_later(books, ids);
+    if let Some(into) = into {
+        let shared = s.inner().clone();
+        std::thread::spawn(move || more::go_on(&app, &shared, &into));
+    }
     Ok(())
 }
 
@@ -885,11 +920,13 @@ pub fn run() {
             if place::PHONE {
                 return Ok(());
             }
-            let books = shared.books_dir();
+            let (books, cleaning) = (shared.books_dir(), shared.clone());
             std::thread::spawn(move || {
                 for id in library::removed_books(&books) {
                     let _ = library::recycle_book(&books, &id);
                 }
+                // not while a part's sound is in its book's folder and the book doesn't name it yet (more.rs)
+                let _g = cleaning.book_lock.lock().unwrap();
                 compress::clean_leftovers(&books);
             });
             let handle = app.handle().clone();
