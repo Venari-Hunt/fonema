@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { reaches } from './phone-net.mjs';
 
 const [apk, out = mkdtempSync(join(tmpdir(), 'fonema-phone-'))] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -425,6 +426,7 @@ const server = createServer((q, r) => {
   r.end(q.url === '/new.apk' ? pkg : file(q.url === '/bad.json' ? '0'.repeat(64) : sha256));
 });
 await new Promise((r) => server.listen(8123, r));
+if (!await reaches(sh, '10.0.2.2', 8123)) process.exit(1);
 const installed = () => { const s = sh(`dumpsys package ${APP}`); return { at: s.match(/lastUpdateTime=(.+)/)?.[1].trim(), by: s.match(/installerPackageName=(\S+)/)?.[1] }; };
 const changed = async (was, ms = 60_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) if (installed().at !== was) return true; return false; };
 // a debug package is many times a release's size, and the emulator can take half a minute to get it

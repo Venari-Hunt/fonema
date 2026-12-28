@@ -1,6 +1,7 @@
 // The version before this one updates itself from the release on GitHub, as a phone does at night (docs/updates.md, release.yml).
 // node scripts/phone-update.mjs <old.apk> <version it has to become>   (about 1 min, adb on the PATH; an emulator only)
 import { execFileSync } from 'node:child_process';
+import { reaches } from './phone-net.mjs';
 
 const [apk, want] = process.argv.slice(2);
 if (!want) { console.error('node scripts/phone-update.mjs <old.apk> <version>'); process.exit(1); }
@@ -22,6 +23,7 @@ if (!allowed()) { console.log('FAIL Android doesn’t keep “install unknown ap
 sh('input keyevent 3');
 // two installs within 30 s would bring Android's question
 await sleep(25_000);
+if (!await reaches(sh, 'github.com', 443)) process.exit(1);
 for (let i = 0; i < 3 && version() !== want; i++) {
   console.log(sh(`cmd jobscheduler run -f ${APP} 1`));
   for (const end = Date.now() + 60_000; Date.now() < end && version() !== want; await sleep(2000));
