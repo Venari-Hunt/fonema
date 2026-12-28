@@ -195,7 +195,15 @@ for (const dy of [0, 8]) {
 }
 s = await player();
 ok('a finger on the progress line moves nothing', s.position - place0 < 30 && s.position >= place0, `${place0.toFixed(0)} s, then ${s.position.toFixed(0)} s`);
-const toChapter = async (n) => { await tap('.ph-where'); await sleep(500); await run(`[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}')).click(); 1`); await sleep(2000); };
+const toChapter = async (n) => {
+  const row = `[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}'))`;
+  // the controls fade after 4 s, which a slow emulator can take between two steps, and the first touch then only brings them back
+  if (!await run('document.querySelector(".app").classList.contains("awake")')) await tap('.ph-where');
+  await tap('.ph-where');
+  if (await until('the chapters open', row, 5000) < 0) { await picture('fault-chapters'); return; }
+  await run(`${row}.click(); 1`);
+  await sleep(2000);
+};
 await toChapter(13);
 // long enough for the controls to fade: the notice stays, and its button must work at the first tap
 await until('the controls fade', '!document.querySelector(".app").classList.contains("awake")', 8000);

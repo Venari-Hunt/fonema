@@ -6,6 +6,7 @@ Newest first.
 
 - The meaning of a word now reads like a dictionary page: how it is said, its meanings with a sentence for each, where it comes from, and expressions with the word, such as “one-horse town”, with what they mean and where they come from. It needs the new dictionary files: Fonema offers the download at the next word you look up (Portuguese 11 MB, English 59 MB).
 - Fixed: a chapter's heading could stand at the end of the chapter before it, when the engine misheard the heading or the book's list of contents points just after it.
+- Fixed: the name of a part or a story was missing from the chapter list when the reader said it another way (“Adventure one” for “I. A Scandal in Bohemia”). It now stands before its first chapter.
 - Fixed: a chapter was missing from the list when its first page wasn't heard, even with the rest of it there. Books already matched to their text are matched again once, by themselves.
 
 ## 2026-12-27
