@@ -69,14 +69,14 @@ pub fn go_on(app: &AppHandle, s: &Shared, id: &str) {
                 if !next.text_file.is_empty() {
                     jobs::match_book_text(app, s, id);
                 }
-                let old = library::book_dir(&books, id).join(&t.audio);
-                if t.audio != next.audio {
-                    // an open reader moves to the new file within a second
-                    std::thread::spawn(move || {
-                        std::thread::sleep(Duration::from_secs(20));
-                        let _ = std::fs::remove_file(old);
-                    });
-                }
+                let (books, id, old) = (books.clone(), id.to_string(), t.audio.clone());
+                // an open reader moves to the new file within a second
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(20));
+                    if library::load_book(&books, &id).is_ok_and(|b| b.audio != old) {
+                        let _ = std::fs::remove_file(library::book_dir(&books, &id).join(old));
+                    }
+                });
             }
             Err(e) => {
                 let _ = jobs::update_book(app, s, &b.id, |x| {
@@ -173,7 +173,8 @@ fn put(books: &Path, id: &str, part: &str, sound: &Path, at: f64, long: f64) -> 
         }
         next.chapters.extend(b.chapters.iter().map(|c| Chapter { title: c.title.clone(), start: c.start + at }));
     }
-    next.audio = if t.audio == "audio.m4a" { "audio.more.m4a" } else { "audio.m4a" }.into();
+    // never a name that is taken: an older file may still wait to be deleted
+    next.audio = (1..).map(|n| if n == 1 { "audio.m4a".to_string() } else { format!("audio.{n}.m4a") }).find(|n| !to.join(n).exists()).unwrap_or_default();
     next.duration = long;
     next.transcribed_to = (at + b.transcribed_to).min(long);
     next.gaps_to = if t.gaps_to >= t.duration - 0.5 { (at + b.gaps_to).min(long) } else { t.gaps_to };
@@ -301,7 +302,9 @@ mod tests {
         std::fs::write(library::book_dir(&books, "tale-2").join("whole/audio.m4a"), "both").unwrap();
         let again = put_it(&books);
         assert_eq!(said(&books).len(), 5);
-        assert_eq!((again.duration, again.audio, again.chapters.len()), (first.duration, first.audio, first.chapters.len()));
+        assert_eq!((again.duration, again.chapters.len()), (first.duration, first.chapters.len()));
+        // the file of the first try is not written over: it may be another part's, waiting to be deleted
+        assert_eq!((first.audio.as_str(), again.audio.as_str()), ("audio.m4a", "audio.2.m4a"));
         std::fs::remove_dir_all(books).ok();
     }
 }
