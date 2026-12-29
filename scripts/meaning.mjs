@@ -64,7 +64,7 @@ try {
 
   // no dictionary yet: it says what it would download; the download shows, then the meaning
   await select('composure'); await shot('1-bar');
-  await press(ROW); ok('without a dictionary it offers one', (await pop()).includes('39 MB'), await pop());
+  await press(ROW); ok('without a dictionary it offers one', (await pop()).includes('59 MB'), await pop());
   ok('the bar went', !(await run('!!document.querySelector(".mk-bar")')));
   ok('the word stays marked', (await run('document.querySelector(".asked")?.textContent.trim()')) === 'composure');
   await shot('2-get');
@@ -89,6 +89,12 @@ try {
   await select('well', 3); ok('a few words can be asked about', await run(`!!document.querySelector('${ROW}')`)); await key('Escape');
   await select('She', 7); ok('a sentence can’t', !(await run(`!!document.querySelector('${ROW}')`))); await key('Escape');
   await select('Morston'); await press(ROW); ok('a word it doesn’t have', /Morston/.test(await pop()) && !(await run('!!document.querySelector(".mean")'))); await shot('7-none'); await key('Escape');
+
+  // examples under their meaning, the origin, and the sayings with their own meaning
+  await select('small'); await press(ROW);
+  const parts = await run('(() => { const e = document.querySelector(".mean-pop"), n = (s) => e.querySelectorAll(s).length; return { q: n(".mean li q"), o: n(".mean-o"), say: n(".mean dt"), means: [...e.querySelectorAll(".mean dd")].every((d) => d.innerText.trim().length > 3), wide: e.querySelector(".fn-body").scrollWidth <= e.querySelector(".fn-body").clientWidth }; })()');
+  ok('examples, origin and expressions are there', parts.q > 0 && parts.o > 0 && parts.say > 0 && parts.means && parts.wide, parts); await shot('16-parts');
+  await run('document.querySelector(".mean dt").scrollIntoView({ block: "center" })'); await sleep(200); await shot('17-expressions'); await key('Escape');
 
   // the source
   await select('sombre'); await press(ROW); await press('.mean-foot .btn');

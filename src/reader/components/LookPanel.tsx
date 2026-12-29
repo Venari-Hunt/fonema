@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { bedPatch, patchLook, setLook, sizeKey, useLook, wordKey, SHOW, PAGES, LAYOUTS, PAGE_FONTS, TEXT, WORD, type Look } from '../../shared/look';
+import { bedPatch, patchLook, upright, setLook, sizeKey, useLook, wordKey, SHOW, PAGES, LAYOUTS, PAGE_FONTS, TEXT, WORD, type Look } from '../../shared/look';
 import { isPhone } from '../../shared/phone';
 import { Icon, Range, Segmented, Toggle } from '../../shared/ui';
 import { T } from '../../text';
@@ -73,6 +73,7 @@ export function LookPanel({ noPage, many, reading, textOnly, onClose }: { noPage
       <div className="look-layouts" role="group" aria-label={T.panel.layout}>
         {LAYOUTS().filter(([k]) => !textOnly || k !== 'word').map(([k, n]) => <button key={k} className="look-layout" aria-pressed={(textOnly && l.layout === 'word' ? 'lines' : l.layout) === k} onClick={() => setLook('layout', k)}><Picture k={k} />{n}</button>)}
       </div>
+      {upright() && <p className="look-note">{T.phone.onSide(T.look.layouts[upright() || 'lines'])}</p>}
       {l.layout === 'page' && noPage && <p className="look-note">{textOnly ? T.panel.noPages : noPage === 'epub' ? (isPhone ? T.phone.noEpub : T.panel.noEpub) : T.panel.noMatch}</p>}
       {l.layout === 'word' && reading && !textOnly && <p className="look-note">{T.panel.noVoice}</p>}
       <div className="tabs" role="tablist" aria-label={T.panel.settings} onKeyDown={arrows}>

@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { api, type Book, type BookPatch, type Now } from '../shared/api';
+import { api, type Book, type BookPatch, type DiaryEntry, type Now } from '../shared/api';
 import { clock, gpuShort, hms, num } from '../shared/format';
 import { percentAt, whereIn } from '../shared/where';
 import { Cover, useBookColor } from '../shared/cover';
@@ -21,6 +21,11 @@ import { EditDialog } from './EditDialog';
 import { ListHead, useListed } from './ListHead';
 import { TagDialog } from './TagDialog';
 import { tagged } from './domain/order';
+import { Diary } from '../diary/Diary';
+import { ReviewDialog } from '../diary/ReviewDialog';
+import { ReviewKey, Stars, Yours } from '../diary/Stars';
+import { dayName } from '../diary/domain/dates';
+import { lastReview } from '../diary/domain/diary';
 import { T } from '../text';
 
 /** Marks listed at once under the found books. */
@@ -94,20 +99,23 @@ function Ruler({ b }: { b: Book }) {
   );
 }
 
-function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; now: Now; books: Book[]; dir: string; onOpen: (id: string, play?: boolean) => void }) {
+function Hero({ b, audio, now, books, dir, onOpen, onReview, onAgain, onErr }: { b: Book; audio?: Book; now: Now; books: Book[]; dir: string; onOpen: (id: string, play?: boolean) => void; /** no line: a new one */ onReview: (entry?: DiaryEntry) => void; onAgain: () => void; onErr: (text: string) => void }) {
   const s = statusOf(b, now, books);
   const n = liveVoices(b);
   const len = b.title.length;
   // long titles step down so they still fit in two lines at the hero size
   const scale = len <= 10 ? 1 : len <= 18 ? 0.72 : len <= 32 ? 0.5 : 0.38;
-  const meta = [b.finished ? T.order.done : b.openedAt ? T.library.nowReading : T.library.newest, b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? T.library.audioK(statusOf(audio, now, books).text) : ''];
+  const over = !!b.finished;
+  const day = over && b.diary?.findLast((e) => e.done)?.on;
+  const review = lastReview(b);
+  const meta = [b.finished ? T.order.done : b.openedAt ? T.library.nowReading : T.library.newest, over ? day && dayName(day) : b.chapters.length > 1 ? `${chapName(b)} · ${T.library.chapters(b.chapters.length)}` : '', s.kind === 'done' ? '' : s.text, audio && !isPhone && !unfit(audio) ? (b.textOnly ? T.library.audioK : T.library.nextK)(statusOf(audio, now, books).text) : ''];
   return (
     <section className="s-hero">
       <Cover b={b} dir={dir} className="s-big" />
       <div className="s-meta s-k">{meta.filter(Boolean).map((m, i) => <span key={i}>{m}</span>)}</div>
       <h1 className="s-title" style={{ '--scale': scale } as React.CSSProperties}>{b.title}</h1>
       <div className="s-by">{[b.author || b.site, n > 1 ? T.library.voices(n) : '', b.textShare > 0 ? T.library.matched : ''].filter(Boolean).join(' · ')}</div>
-      {b.textOnly ? <div className="s-read">
+      {over ? null : b.textOnly ? <div className="s-read">
         <span className="s-k">{T.library.readK}</span><span className="s-k">{T.library.chapterK}</span><span className="s-k">{T.read.words}</span><span className="s-k">{T.library.fileK}</span>
         <b>{percentAt(b, b.position)}<small>%</small></b><b>{b.chapters.length > 1 ? <>{chapIndex(b) + 1}<small> / {b.chapters.length}</small></> : '—'}</b><b>{num(wordsOf(b))}</b><b>{b.textFile.split('.').pop()?.toUpperCase()}</b>
       </div> : <div className="s-read">
@@ -115,24 +123,34 @@ function Hero({ b, audio, now, books, dir, onOpen }: { b: Book; audio?: Book; no
         <b>{hms(b.position)}</b><b>{hms(Math.max(0, b.duration - b.position))}</b><b>{n || '—'}</b>
         <b>{b.textShare > 0 ? <>{Math.round(b.textShare * 100)}<small>%</small></> : '—'}</b>
       </div>}
-      <Ruler b={b} />
+      {!over && <Ruler b={b} />}
       {s.kind === 'fail' && !isPhone && <FailNote b={b} />}
       {audio && !isPhone && <ComingNote b={audio} />}
-      <div className="s-go">
+      {!over && <div className="s-go">
         <button className="s-resume" onClick={() => onOpen(b.id, true)}>
           <span className="dot"><Icon n={b.textOnly ? 'book-open-text' : 'play'} /></span>
           <span>{b.position > 30 ? T.library.resume : T.library.start}{b.chapters.length > 1 ? ` ${chapName(b)}` : ''}</span>
         </button>
         {b.chapters.length > 1 && <button className="s-alt" onClick={() => onOpen(b.id)}>{T.library.pick}</button>}
+      </div>}
+      <div className="s-own">
+        <Yours book={b} onErr={onErr} /><span className="rule"></span>
+        <ReviewKey onClick={() => onReview()} />
+        {over && <button className="btn btn-ghost btn-sm" onClick={onAgain}><Icon n="undo-2" c="icon-sm" /> {T.diary.again}</button>}
       </div>
+      {review && <div className="s-rev">
+        <div className="s-k"><span>{T.diary.yourReview}</span><span>{dayName(review.on)}{!review.done && ` · ${T.diary.at(review.at)}`}</span></div>
+        <p>{review.text}</p>
+        <button className="btn btn-ghost btn-sm" onClick={() => onReview(review)}><Icon n="pencil" c="icon-sm" /> {T.diary.edit}</button>
+      </div>}
     </section>
   );
 }
 
-export function Library(p: { books: Book[]; /** audio on its way into a book without any, by that book */ coming: Map<string, Book>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
+export function Library(p: { books: Book[]; /** the diary in place of the books, under the same top row and player */ diary: boolean; onLibrary: () => void; onDiary: () => void; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book, by that book */ coming: Map<string, Book[]>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, coming, now } = p;
   /** also what the engine works on that is no book yet */
-  const all = useMemo(() => [...books, ...coming.values()], [books, coming]);
+  const all = useMemo(() => [...books, ...[...coming.values()].flat()], [books, coming]);
   const last = [...books].filter((b) => b.openedAt).sort((a, b) => b.openedAt - a.openedAt)[0];
   const hero = last ?? [...books].sort((a, b) => b.createdAt - a.createdAt)[0];
   const color = useBookColor(p.booksDir, hero);
@@ -143,6 +161,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
   const [placing, setPlacing] = useState<{ book?: Book; rename?: string } | null>(null);
   const [editing, setEditing] = useState<Book | null>(null);
   const [tagging, setTagging] = useState<Book | null>(null);
+  const [reviewing, setReviewing] = useState<{ book: Book; entry?: DiaryEntry } | null>(null);
   const listed = useListed(books);
   const [groupMenu, setGroupMenu] = useState<{ group: Collection<Book>; x: number; y: number; right: boolean } | null>(null);
   const closeGroupMenu = useCallback(() => setGroupMenu(null), []);
@@ -180,9 +199,13 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
   const bookItems = (b: Book): MenuItem[] => [
     { icon: 'file-text', label: T.common.open, onClick: () => p.onOpen(b.id) },
     b.finished ? { icon: 'undo-2', label: T.order.notDone, onClick: () => change(b, { finished: false }) } : { icon: 'circle-check', label: T.order.markDone, onClick: () => change(b, { finished: true }) },
+    { icon: 'pen', label: T.diary.log, onClick: () => setReviewing({ book: b }) },
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
-    ...(b.textOnly ? [coming.has(b.id) ? { icon: 'x', label: T.library.audioStop, onClick: () => { api.removeBook(coming.get(b.id)!.id).catch((e) => setNote(plain(e).text)); } }
-      : { icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
+    ...(b.textOnly ? coming.has(b.id) ? [] : [{ icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem]
+      : b.status === 'failed' ? [] : [{ icon: 'volume-2', label: T.library.addNext, onClick: () => p.onAddAudio(b) } as MenuItem]),
+    // the last one added goes first: the parts before it stay in order
+    ...(coming.has(b.id) ? [{ icon: 'x', label: b.textOnly ? T.library.audioStop : T.library.nextStop, onClick: () => { api.removeBook(coming.get(b.id)!.at(-1)!.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
+    ...(b.textOnly ? [] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {
       const f = await pickBookText();
       if (f) api.setBookText(b.id, f).then(() => setNote(T.library.textAdded(b.title)), (e) => setNote(plain(e).text));
     } } as MenuItem]),
@@ -200,7 +223,8 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
   // while finding, or with some left out, one list: a folded collection must not hide a book that was found
   const { collections, loose } = q || listed.show !== 'all' || listed.tag ? { collections: [], loose: shown } : collect(shown);
   const row = (b: Book) => {
-    const audio = isPhone ? undefined : coming.get(b.id);
+    // a book still being transcribed itself says that, not what comes after it
+    const audio = isPhone || !(b.textOnly || b.status === 'ready') ? undefined : coming.get(b.id)?.[0];
     const s = audio && !unfit(audio) ? statusOf(audio, now, all) : statusOf(b, now, all);
     const ready = s.kind === 'done';
     const fresh = ready && !b.openedAt;
@@ -210,7 +234,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
     const n = liveVoices(b);
     return (
       <Fragment key={b.id}>
-        <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : `${audio ? T.library.audioK(s.text) : s.text}${s.kind === 'fail' ? `: ${plain(work.error).text}` : ''}`}
+        <button className={`s-bk${b === hero ? ' cur' : ''}`} onClick={() => p.onOpen(b.id)} title={ready ? undefined : `${audio ? (b.textOnly ? T.library.audioK : T.library.nextK)(s.text) : s.text}${s.kind === 'fail' ? `: ${plain(work.error).text}` : ''}`}
           onContextMenu={(e) => { e.preventDefault(); if (!isPhone) setMenu({ book: b, x: e.clientX, y: e.clientY, right: false }); }}>
           <Cover b={b} dir={p.booksDir} />
           <b>{b.title}</b>
@@ -219,6 +243,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
           {s.kind === 'fail' ? <span className="m bad">{T.library.failed}</span>
             : s.kind === 'run' ? <span className="m y"><Arc sm /> {work.status === 'downloading' ? Math.floor(work.progress * 100) : pct}%</span>
               : s.kind === 'wait' ? <span className="m">{now.phase === 'paused' || now.phase === 'game' ? T.library.pausedK : T.library.queued}</span>
+                : b.finished && b.grade ? <span className="m" title={T.order.done}><Stars grade={b.grade} /></span>
                 : b.finished ? <span className="m" title={T.order.done}><Icon n="check" /> {heard > 0 && heard < 95 ? `${heard}%` : T.order.done}</span>
                 : fresh ? <span className="m y" title={b.textOnly ? T.library.newText : T.library.newLong}>{T.library.new}</span>
                   : <span className={`m${heard > 0 ? ' y' : ''}`}>{heard > 0 ? `${heard}%` : '—'}</span>}
@@ -231,7 +256,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
     <label className="s-find">
       <Icon n="search" c="icon-sm" />
       <input ref={findRef} placeholder={isPhone ? T.phone.find : T.library.find} aria-label={isPhone ? T.phone.find : T.library.findLong} value={find}
-        onChange={(e) => setFind(e.target.value)}
+        onChange={(e) => { setFind(e.target.value); if (p.diary && e.target.value) p.onLibrary(); }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') { setFind(''); e.currentTarget.blur(); }
           if (e.key === 'Enter' && isLink) { p.onAdd(find.trim()); setFind(''); }
@@ -242,11 +267,11 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
   return (
     <div className="app stark s-lib-app" style={{ '--book': color } as React.CSSProperties}>
       <TitleBar />
-      <Top nav={[{ label: T.common.library, on: true }, { label: T.common.settings, onClick: p.onSettings }, { label: T.common.help, onClick: p.onHelp }]}>
+      <Top nav={[{ label: T.common.library, on: !p.diary, onClick: p.diary ? p.onLibrary : undefined }, { label: T.diary.name, on: p.diary, onClick: p.diary ? undefined : p.onDiary }, { label: isPhone ? T.phone.settings : T.common.settings, onClick: p.onSettings }, { label: T.common.help, onClick: p.onHelp }]}>
         {!isPhone && finder}
         {!isPhone && <button className="s-add" onClick={() => p.onAdd()}><Icon n="plus" c="icon-sm" /> {T.library.add}</button>}
       </Top>
-      <div className="s-lib">
+      {p.diary ? <Diary books={books} dir={p.booksDir} onEdit={setReviewing} /> : <div className="s-lib">
         <div className="s-main thin-scroll">
           {now.phase === 'game' && (
             <div className="game-note" role="status">
@@ -256,7 +281,8 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
             </div>
           )}
           {hero && !isPhone && <SetupNote />}
-          {hero ? <Hero b={hero} audio={coming.get(hero.id)} now={now} books={all} dir={p.booksDir} onOpen={p.onOpen} /> : isPhone ? <PhoneEmpty /> : (
+          {hero ? <Hero b={hero} audio={hero.textOnly || hero.status === 'ready' ? coming.get(hero.id)?.[0] : undefined} now={now} books={all} dir={p.booksDir} onOpen={p.onOpen} onReview={(entry) => setReviewing({ book: hero, entry })} onErr={setNote}
+            onAgain={() => { api.updateBook(hero.id, { readAgain: true }).then(() => p.onOpen(hero.id, true), (e) => setNote(plain(e).text)); }} /> : isPhone ? <PhoneEmpty /> : p.lost ? <FolderLost dir={p.booksDir} onLook={p.lost} onSettings={p.onSettings} /> : (
             <div className="empty-lib">
               <span className="s-k">{T.library.empty}</span>
               <h2>{T.library.none}</h2>
@@ -265,7 +291,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
             </div>
           )}
           {/* empty library: its one action comes first, setup under it (at 1440×900 the note pushed the button under the player) */}
-          {!hero && !isPhone && <SetupNote />}
+          {!hero && !isPhone && !p.lost && <SetupNote />}
         </div>
         <aside className="s-books">
           {isPhone && books.length > 0 && finder}
@@ -310,11 +336,11 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
             </div>
           )}
         </aside>
-      </div>
+      </div>}
       {/* the phone resumes from the book itself, and has no engine to tell about */}
       {!isPhone && <footer className="s-player player">
         <div className="who">
-          {hero ? <><b>{hero.title}</b><span className="s-k">{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hero.textOnly ? whereIn(hero, hero.position) : hms(hero.position)}</span></> : <span className="s-k">{T.library.nothing}</span>}
+          {hero ? <><b>{hero.title}</b><span className="s-k">{hero.finished ? `${T.order.done}${hero.textOnly ? '' : ` · ${hms(hero.duration)}`}` : <>{hero.chapters.length > 1 ? `${chapName(hero)} · ` : ''}{hero.textOnly ? whereIn(hero, hero.position) : hms(hero.position)}</>}</span></> : <span className="s-k">{T.library.nothing}</span>}
         </div>
         <div className="s-keys">
           <button className="s-key go" disabled={!hero} aria-label={hero ? T.library.resumeBook(hero.title) : T.library.resume} onClick={() => hero && p.onOpen(hero.id, true)}><Icon n={hero?.textOnly ? 'book-open-text' : 'play'} /><small>{hero?.textOnly ? T.library.readKey : T.library.play}</small></button>
@@ -330,6 +356,7 @@ export function Library(p: { books: Book[]; /** audio on its way into a book wit
       {groupMenu && <Menu x={groupMenu.x} y={groupMenu.y} alignRight={groupMenu.right} label={groupMenu.group.name} onClose={closeGroupMenu} items={groupItems(groupMenu.group)} />}
       {editing && <EditDialog book={editing} dir={p.booksDir} onClose={() => setEditing(null)} />}
       {tagging && <TagDialog books={books} book={tagging} onClose={() => setTagging(null)} />}
+      {reviewing && <ReviewDialog {...reviewing} dir={p.booksDir} onClose={() => setReviewing(null)} />}
       {placing && <CollectionDialog books={books} {...placing} onClose={() => setPlacing(null)} />}
       {removing && <RemoveDialog book={removing} onClose={() => setRemoving(null)} />}
     </div>
@@ -347,6 +374,24 @@ function PhoneEmpty() {
       <ol className="ph-steps">{T.phone.steps.map((x) => <li key={x}>{x}</li>)}</ol>
       <button className="btn" onClick={() => phone.browse('https://syncthing.net/downloads/').catch((e) => setErr(plain(e).text))}><Icon n="external-link" c="icon-sm" /> {T.phone.getSync}</button>
       {err && <p className="set-err" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/** The folder with the books can't be reached, which is not the same as having none. */
+function FolderLost(p: { dir: string; onLook: () => Promise<boolean>; onSettings: () => void }) {
+  const [still, setStill] = useState(false);
+  const look = () => { setStill(false); p.onLook().then((there) => setStill(!there), () => setStill(true)); };
+  return (
+    <div className="empty-lib">
+      <span className="s-k">{T.library.lostK}</span>
+      <h2>{T.library.lost}</h2>
+      <p className="muted">{T.library.lostSub[0]}<span className="path">{p.dir}</span>{T.library.lostSub[1]}</p>
+      <div className="row">
+        <button className="btn btn-primary" onClick={look}><Icon n="refresh-cw" c="icon-sm" /> {T.library.lostLook}</button>
+        <button className="btn" onClick={p.onSettings}><Icon n="folder" c="icon-sm" /> {T.library.lostPick}</button>
+      </div>
+      <p className="muted" role="status">{still ? T.library.lostStill : ''}</p>
     </div>
   );
 }

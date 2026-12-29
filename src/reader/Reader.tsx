@@ -8,11 +8,12 @@ import { findWords, flatten, hitText } from './domain/findBook';
 import { percentAt, whereIn } from '../shared/where';
 import { Cover, useBookColor } from '../shared/cover';
 import { getLabels } from '../shared/labels';
-import { bedPatch, getLook, isBig, patchLook, setLook, sizeKey, stepSize, useLook } from '../shared/look';
+import { bedPatch, getLook, isBig, patchLook, setLook, sizeKey, stepSize, onSide, useLook } from '../shared/look';
 import { Arc, Icon, Nav, TitleBar, Top } from '../shared/ui';
 import { draw, Engine, settle, topIn } from './engine';
 import { audioOnly, shape, type Shaped } from './domain/shape';
 import { useMarks } from './useMarks';
+import { BACK_FOR } from './components/MarkToast';
 import { sectionsOf, type Group } from './domain/markList';
 import { fileName, marksMarkdown } from './domain/markdown';
 import { bookCss } from './bookCss';
@@ -37,7 +38,7 @@ import { cast, mainVoice } from './domain/characters';
 const CHAR_COLORS = ['violet', 'teal', 'warning', 'positive', 'negative', 'accent', 'info'];
 import { Menu, pickBookText, type MenuItem } from '../shared/Menu';
 import { setPlaying as tellPlaying, setReader, type ReaderPlace } from '../shared/updates';
-import { isPhone, PhoneSound, type Sound } from '../shared/phone';
+import { isPhone, PhoneSound, useLying, type Sound } from '../shared/phone';
 import { phoneSleeping, setSleepPlayer, useSleep } from '../shared/sleep';
 import { SleepPanel, leftText } from './components/SleepPanel';
 import { SleepWarning } from './components/SleepWarning';
@@ -46,6 +47,8 @@ import { SyncPanel } from './components/SyncPanel';
 import { presencePlaying, setPresencePlayer } from '../shared/presence';
 import { plain } from '../shared/errors';
 import { Retry } from '../shared/FailNote';
+import { ReviewDialog } from '../diary/ReviewDialog';
+import { ReviewKey, Yours } from '../diary/Stars';
 import { T } from '../text';
 
 type Props = {
@@ -61,7 +64,7 @@ type Props = {
   /** the whole library: marks can be linked across books */
   books: Book[];
   onOpen: (id: string, at?: number) => void;
-  onLibrary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
+  onLibrary: () => void; onDiary: () => void; onSettings: (playing: boolean) => void; onFirstOpen: () => void;
   /** its audio came in while it was being read: the page stays in Read mode, on the same line */
   turned?: boolean;
 };
@@ -71,14 +74,19 @@ const HITS = 100;
 const PART = 1800;
 /** Read mode's place this far past the audio (seconds) counts as read ahead: Listen offers to go on from it. */
 const AHEAD = 15;
+/** A jump over more than this many seconds says where you were, with the way back: one wrong tap is then no lost place. */
+const FAR = 120;
 
-export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, books, onOpen, onLibrary, onSettings, onFirstOpen, turned }: Props) {
+export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates, books, onOpen, onLibrary, onDiary, onSettings, onFirstOpen, turned }: Props) {
   const color = useBookColor(booksDir, book);
   const findRef = useRef<HTMLInputElement>(null);
   const look = useLook();
   /** a book without audio: always in Read mode, its place kept as the book's own (`position`) */
   const textOnly = !!book.textOnly;
   const [mode, setMode] = useState<'listen' | 'read'>(textOnly || turned ? 'read' : resume?.mode ?? 'listen');
+  // before the first drawing, or the upright layout flashes by
+  const lying = useLying() && mode === 'listen';
+  useLayoutEffect(() => { onSide(lying); return () => onSide(false); }, [lying]);
   const [raw, setRaw] = useState<RawWord[]>([]);
   const [src, setSrc] = useState('');
   const [pop, setPop] = useState<'' | 'look' | 'find' | 'sleep'>('');
@@ -116,6 +124,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const [vEdit, setVEdit] = useState<{ v: number; x: number; y: number } | null>(null);
   const [syncAt, setSyncAt] = useState<{ a: number; b: number; x: number; y: number } | null>(null);
   const [note, setNote] = useState('');
+  /** the review window is open: where the reader was then */
+  const [reviewAt, setReviewAt] = useState<number | null>(null);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 8000); return () => clearTimeout(t); }, [note]);
   const closeMenu = useCallback(() => setMenu(null), []);
   const closeVEdit = useCallback(() => setVEdit(null), []);
@@ -620,6 +630,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   useEffect(() => { if (mode === 'read' && readPlaced.current && shaped.lines[place]) keepRead(placeTime(place)); }, [place, mode, ended]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const heardAt = () => (placed.current === book.id && audioRef.current ? audioRef.current.currentTime : book.position || book.startAt);
+  /** where you are: Read mode's place, or the one heard */
+  const hereAt = () => (mode === 'read' ? shaped.lines[place]?.t0 ?? 0 : heardAt());
   /** Puts the line at time t where Read mode takes its place from (30% down the view). */
   const placing = useRef(0);
   const placeAt = (t: number) => {
@@ -720,7 +732,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     const x = w ? shaped.words[+w.dataset.i!]?.t : g ? +(g.closest<HTMLElement>('.ln')!.dataset.t!) : null;
     if (x == null) return;
     if (mode === 'read') { const li = w ? shaped.words[+w.dataset.i!].line : +(t.closest<HTMLElement>('.ln')?.dataset.l ?? -1); if (li >= 0) setPlace(li); return; }
-    eng.current?.seek(x);
+    leap(x, () => eng.current?.seek(x));
   };
 
   // the Book page's numbers are the book's own elements, not buttons: they take the keys of one here
@@ -729,44 +741,38 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     if (num.matches('[role="button"][data-n]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openNote(num, true); }
   };
 
-  const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    const go = (x: number) => { const r = el.getBoundingClientRect(); eng.current?.seek(((x - r.left) / r.width) * book.duration); };
-    go(e.clientX);
-    el.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => go(m.clientX);
-    el.addEventListener('pointermove', move);
-    // also comes when the drag is cut off (a touch the system takes over)
-    el.addEventListener('lostpointercapture', () => el.removeEventListener('pointermove', move), { once: true });
-  };
-
-  const scrubKey = (e: React.KeyboardEvent) => {
-    const at = audioRef.current?.currentTime ?? 0;
-    const to = { ArrowLeft: at - 5, ArrowDown: at - 5, ArrowRight: at + 5, ArrowUp: at + 5, PageDown: at - 60, PageUp: at + 60, Home: 0, End: book.duration - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    eng.current?.seek(Math.min(book.duration, Math.max(0, to)));
-    tick((x) => x + 1);
-  };
-
   const listenFrom = (t: number) => {
     keepRead(0);
     setMode('listen');
     requestAnimationFrame(() => { eng.current?.seek(t); audioRef.current?.play(); });
   };
 
+  /** Goes to time `to` with `go`. A far one can be undone, to where the first of several in a row began. */
+  const leapt = useRef({ from: 0, until: 0 });
+  const leap = (to: number, go: () => void) => {
+    const now = Date.now(), here = hereAt(), from = now < leapt.current.until ? leapt.current.from : here;
+    go();
+    if (Math.abs(to - here) <= FAR || Math.abs(to - from) <= FAR) return;
+    leapt.current = { from, until: now + BACK_FOR };
+    mk.say({ title: T.read.nowAt(say(to)), sub: T.read.wereAt(say(from)), back: () => { leapt.current.until = 0; jumpNow.current(from); }, stay: BACK_FOR });
+  };
+
   /** Read mode at the top of a new part: the place goes along, also when the page was at its top and nothing scrolls. */
   const toTop = () => requestAnimationFrame(() => { pageRef.current?.scrollTo({ top: 0 }); onScroll(); });
   const goPart = (k: number) => {
-    setPart(k);
-    if (mode === 'listen') eng.current?.seek(parts[k].start);
-    else toTop();
+    leap(parts[k].start, () => {
+      setPart(k);
+      if (mode === 'listen') eng.current?.seek(parts[k].start);
+      else toTop();
+    });
   };
 
   const goChapter = (i: number) => {
-    setPart(Math.max(0, parts.findIndex((x) => x.ci === i)));
-    if (mode === 'listen') eng.current?.seek(chaps[i].start);
-    else toTop();
+    leap(chaps[i].start, () => {
+      setPart(Math.max(0, parts.findIndex((x) => x.ci === i)));
+      if (mode === 'listen') eng.current?.seek(chaps[i].start);
+      else toTop();
+    });
   };
 
   const lineText = (li: number) => { const L = shaped.lines[li]; return L ? shaped.words.slice(L.from, L.to).map((w) => w.w).join(' ') : ''; };
@@ -864,16 +870,17 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   // the way back is clicked some seconds later: by then the part, or the mode, can be another
   const jumpNow = useRef(jump);
   jumpNow.current = jump;
+  const first = () => { if (hits[0]) leap(hits[0].t, () => jump(hits[0].t)); };
   /** To a linked passage: in this book like any jump, else its own book opens there. */
   const openEnd = ({ book: b, mark }: End) => {
     if (b.id !== book.id) { onOpen(b.id, mark.t0); return; }
-    const was = mode === 'read' ? shaped.lines[place]?.t0 ?? 0 : heardAt(), t = mk.timeOf(mark);
+    const was = hereAt(), t = mk.timeOf(mark);
     jump(t);
     mk.say({ title: T.read.atMark(say(t)), sub: T.read.wereAt(say(was)), back: () => jumpNow.current(was) });
   };
   const toPage = (k: number, typed: string) => {
     if (!prints) return;
-    const [word, name] = prints[k], was = mode === 'read' ? shaped.lines[place]?.t0 ?? 0 : heardAt(), wasPage = page;
+    const [word, name] = prints[k], was = hereAt(), wasPage = page;
     // Read mode's place is a line: one the page starts in the middle of still belongs to the page before
     const line = mode === 'read' ? shaped.lines.find((l) => l.from >= word) : undefined;
     jump(line?.t0 ?? raw[word][1]);
@@ -915,7 +922,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       <div className="look-body">
         <div className="hits thin-scroll">
           <p className="muted hit-none" role="status">{places.length ? T.read.foundN(places.length, num(places.length)) : book.status === 'ready' ? T.read.noneAll : T.read.none}</p>
-          {hits.map((h, i) => <button key={i} className="hit" onClick={() => jump(h.t)}><span className="tnum muted">{say(h.t)}</span><span><Lit s={h.text} find={query.replace(/\s+/g, ' ')} /></span></button>)}
+          {hits.map((h, i) => <button key={i} className="hit" onClick={() => leap(h.t, () => jump(h.t))}><span className="tnum muted">{say(h.t)}</span><span><Lit s={h.text} find={query.replace(/\s+/g, ' ')} /></span></button>)}
           {places.length > hitsShown && <button className="btn btn-sm hit-more" onClick={() => setHitsShown(hitsShown + HITS)}><Icon n="chevron-down" c="icon-sm" /> {T.read.foundMore(Math.min(HITS, places.length - hitsShown))}</button>}
         </div>
       </div>
@@ -924,10 +931,12 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   const lookPanel = <LookPanel noPage={doc === null ? (book.textFile.endsWith('.epub') ? 'match' : 'epub') : ''} many={many} reading={mode === 'read'} textOnly={textOnly} onClose={closePop} />;
   const markKey = <button {...mk.markKey} aria-label={T.read.markKey} title={T.read.markKeyLong} disabled={!raw.length}><Icon n="bookmark" /><small>{T.read.MARK}</small></button>;
   const chapterK = `${chaps.length > 1 && !/\d/.test(ch.title) ? `${T.read.chapter(chap + 1)} · ` : ''}${ch.title}`;
+  const review = () => setReviewAt(mode === 'read' ? placeT : audioRef.current?.currentTime || placeT);
   /** the phone's More menu: what the PC has in its top row */
   const moreItems = (): MenuItem[] => [
     { icon: 'list', label: chaps.length === 1 && parts.length > 1 ? T.rail.parts : T.rail.chapters, onClick: () => setChapters(true) },
     { icon: 'bookmark', label: T.marks.h, onClick: () => mk.setPanel({ labels: false }) },
+    { icon: 'pen', label: T.diary.log, onClick: review },
     { icon: look.bed ? 'check' : 'bed', label: T.read.bed, onClick: () => bedKey.onClick() },
     ...(book.edition ? [{ icon: 'columns', label: T.editions.h, disabled: isBig(look), onClick: () => openEdition(!edOn) } satisfies MenuItem] : []),
     ...(mates.length ? ['sep' as const, ...mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) } satisfies MenuItem))] : []),
@@ -940,11 +949,11 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       <TitleBar />
       {isPhone ? (
         <PhoneTop title={textOnly ? book.title : undefined} mode={mode} onListen={toListen} onRead={toRead} onLibrary={onLibrary} finding={pop === 'find'} field={findRef} query={query} onQuery={setQuery}
-          onFind={(on) => { setPop(on ? 'find' : ''); if (!on) setQuery(''); }} onFirst={() => { if (hits[0]) jump(hits[0].t); }}
+          onFind={(on) => { setPop(on ? 'find' : ''); if (!on) setQuery(''); }} onFirst={first}
           look={pop === 'look'} onLook={() => setPop(pop === 'look' ? '' : 'look')}
           onMore={(r) => { setPop(''); setMenu({ x: r.right, y: r.bottom + 4, items: moreItems() }); }}>{found}</PhoneTop>
       ) : (
-        <Top nav={[{ label: T.common.library, onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }]} after={mates.length > 0 && <button className="btn btn-ghost btn-sm btn-icon s-mates" aria-label={T.collections.mates(book.collection!)} title={T.collections.mates(book.collection!)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, items: mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) })) }); }}><Icon n="chevron-down" c="icon-sm" /></button>}>
+        <Top nav={[{ label: T.common.library, onClick: onLibrary }, { label: book.title, on: true, title: [book.author, book.site].filter(Boolean).join(' · ') }, { label: T.diary.name, onClick: onDiary }]} after={mates.length > 0 && <button className="btn btn-ghost btn-sm btn-icon s-mates" aria-label={T.collections.mates(book.collection!)} title={T.collections.mates(book.collection!)} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, items: mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) })) }); }}><Icon n="chevron-down" c="icon-sm" /></button>}>
           {!textOnly && <Nav label={T.read.mode} items={[
             { label: T.read.listen, on: mode === 'listen', onClick: toListen },
             { label: T.read.read, on: mode === 'read', onClick: toRead },
@@ -955,7 +964,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
                 <Icon n="search" c="icon-sm" />
                 <input ref={findRef} placeholder={T.read.find} aria-label={T.read.find} value={query}
                   onFocus={() => setPop('find')} onChange={(e) => { setQuery(e.target.value); setPop('find'); }}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { setPop(''); focusPage(); } if (e.key === 'Enter' && hits[0]) jump(hits[0].t); }} />
+                  onKeyDown={(e) => { if (e.key === 'Escape') { setPop(''); focusPage(); } if (e.key === 'Enter') first(); }} />
                 <kbd>CTRL F</kbd>
               </label>
               {found}
@@ -1006,6 +1015,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
                   {mode === 'listen' && <div className="catch" data-caught hidden><Icon n="sparkles" /><span><b>{T.read.catching}</b><small>{T.read.catchingSub(Math.max(10, Math.round(1200 / speedOf(book) / 6)), chaps.length > 1 ? T.read.chapterIn(chaps.findLastIndex((c) => c.start <= book.transcribedTo) + 1) : clock(book.transcribedTo))}</small></span></div>}
                   {!chapterDone && lineFrom >= 0 && <div className="more muted"><Icon n="ellipsis" /> {T.read.goesOn(chaps.length > 1 ? T.read.chapter(chap + 1) : T.read.wholeBook, span(ch.end - Math.max(ch.start, book.transcribedTo)))}</div>}
                   {chapterDone && pt.k < pt.n - 1 && mode === 'read' && <button className="btn btn-sm part-nav" onClick={() => toPart(part + 1)}><Icon n="chevron-down" c="icon-sm" /> {T.read.nextPart(say(parts[part + 1].start))}</button>}
+                  {/* the end of a chapter leads on to the next one (Dudu, 2026-12-27: the scroll just stopped) */}
+                  {chapterDone && lineFrom >= 0 && pt.k === pt.n - 1 && chaps[chap + 1] && <button className="btn btn-sm part-nav" onClick={() => (mode === 'read' ? toPart(part + 1) : goPart(part + 1))}><Icon n="chevron-down" c="icon-sm" /> <span className="part-t">{T.read.nextChapter(chaps[chap + 1].title)}</span></button>}
                 </>
               )}
             </div>
@@ -1020,6 +1031,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
         </div>
         <aside className="s-side">
           <Cover b={book} dir={booksDir} className="s-side-cover" />
+          <div className="s-mine"><span className="s-k">{T.diary.yours}</span><Yours book={book} onErr={setNote} /><ReviewKey onClick={review}>{T.diary.logShort}</ReviewKey></div>
           {look.statChap && textOnly && chaps.length > 1 && <div><span className="s-k">{ch.title}</span><b className="tnum">{percentAt({ duration: ch.end - ch.start }, placeT - ch.start)}%</b></div>}
           {look.statChap && !textOnly && <div><span className="s-k">{chaps.length > 1 ? ch.title : T.read.book}</span><b className="tnum"><span key={mode} data-cpos={mode === 'listen' || undefined}>{clock(Math.max(0, placeT - ch.start))}</span> / {clock(ch.end - ch.start)}</b></div>}
           {look.statBook && (textOnly || chaps.length > 1) && <div><span className="s-k">{T.read.book}</span><b key={mode} className="tnum" data-bookpct={mode === 'listen' || undefined}>{percentAt(book, placeT)}%</b></div>}
@@ -1042,7 +1054,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
         {edOn && <EditionPanel key={book.id} book={book} raw={raw} paras={guessed?.n === raw.length ? guessed.paras : undefined} part={edPart} page={pageRef} follow={edFollow} at={mode === 'read' ? 0.3 : 0.5} onGo={(i) => { const w = shaped.words[i]; if (w) jump(w.t); }} onClose={() => openEdition(false)} />}
         {mk.panel && (
           <MarksPanel marks={mk.marks} linksOf={mk.linksOf} onOpen={openEnd} sections={sections} labels={mk.panel.labels} fresh={mk.panel.fresh}
-            onLabels={(labels) => mk.setPanel({ labels })} onGo={(m) => jump(mk.timeOf(m))} onEdit={(m, at) => mk.edit(m.id, false, at)}
+            onLabels={(labels) => mk.setPanel({ labels })} onGo={(m) => leap(mk.timeOf(m), () => jump(mk.timeOf(m)))} onEdit={(m, at) => mk.edit(m.id, false, at)}
             onBookmark={raw.length ? () => mk.addBookmark(lineHere()) : null} onRemoveLabel={mk.dropLabel} onExport={exportMarks} say={say} onClose={() => mk.setPanel(null)} />
         )}
       </div>
@@ -1053,6 +1065,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
       {!far && <audio ref={audioTag} src={src || undefined} preload="auto" />}
       {menu && <Menu x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} label={T.read.reader} />}
       {vEdit && <VoiceEdit book={book} v={vEdit.v} x={vEdit.x} y={vEdit.y} names={namesFor(suggested, vEdit.v)} onClose={closeVEdit} />}
+      {reviewAt !== null && <ReviewDialog book={book} dir={booksDir} at={reviewAt} onClose={() => setReviewAt(null)} />}
       {mk.layer}
       {asked && dict && <MeaningPop key={`${asked.from}-${asked.to}`} {...asked} lang={dict} onClose={() => closeNote(true, true)} />}
       {fn && 'n' in fn && doc !== undefined && <NotePop {...fn} doc={doc} picture={picture} onOpen={(n, label, byKey) => setFn({ ...fn, n, label, byKey: fn.byKey || byKey })} onClose={() => closeNote(true, true)} />}
@@ -1079,7 +1092,8 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
         </footer>
       ) : (
         <footer className="player s-player">
-          <div className="scrub s-scrub" onPointerDown={scrub} onKeyDown={scrubKey} tabIndex={0} role="slider" aria-label={T.read.scrub} aria-valuemin={0} aria-valuemax={Math.round(book.duration)} aria-valuenow={Math.round(audioRef.current?.currentTime ?? book.position)} aria-valuetext={T.read.ofAll(clock(audioRef.current?.currentTime ?? book.position), clock(book.duration))} title={T.read.scrubLong}>{mk.ticks}<span className="ready" style={{ width: readyPct + '%' }}></span><span className="done" data-done></span><span className="head" data-head></span></div>
+          {/* only shows the place (owner, 2026-12-27): a thumb on it skipped chapters. Chapters and Find move through the book */}
+          <div className="scrub s-scrub" role="progressbar" aria-label={T.read.scrub} aria-valuemin={0} aria-valuemax={Math.round(book.duration)} aria-valuenow={Math.round(audioRef.current?.currentTime ?? book.position)} aria-valuetext={T.read.ofAll(clock(audioRef.current?.currentTime ?? book.position), clock(book.duration))}>{mk.ticks}<span className="ready" style={{ width: readyPct + '%' }}></span><span className="done" data-done></span></div>
           {isPhone ? <button className="ph-where" onClick={() => setChapters(true)}><Icon n="list" c="icon-sm" /><span>{chapterK}</span><b className="tnum" data-pos>{clock(book.position)}</b></button>
             : <div className="who"><button className="now-voice" data-vi="0" title={T.read.rename} onClick={(e) => editVoiceAt(e.currentTarget)}><span className="vdot" style={{ '--tone': `var(--color-${nowVoice[1]})` } as React.CSSProperties}></span><b data-voice>{nowVoice[0]}</b><Icon n="pencil" c="icon-sm ve-pen" /></button><span className="s-k">{chapterK} · <span className="tnum" data-pos>{clock(book.position)}</span></span></div>}
           <div className="s-keys">

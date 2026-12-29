@@ -3,7 +3,7 @@
  * and checks, never touching the real app or its books. Books are read from /mock-books/ (vite.config.ts); every change
  * (place, look, voices) lives in this page only.
  *
- * URL options: ?open=<book id> opens the reader on it (through the after-update restore), ?screen=settings|help opens Settings or Help (&log=empty|failed is Help's log, &updated shows the after-update toast),
+ * URL options: ?open=<book id> opens the reader on it (through the after-update restore), ?screen=settings|help|diary opens Settings, Help or the diary (&log=empty|failed is Help's log, &updated shows the after-update toast),
  * ?idle=<seconds> is what Windows says about the last input (to see Still listening?),
  * ?fail=<text> makes the first two books failed with that error (the first without audio), ?link=<text> is the error a link
  * look-up gives (?link=ok finds one),
@@ -13,14 +13,14 @@
  * ?dict has the offline dictionaries on the PC (=fail their download fails),
  * ?phone is the phone's app (docs/phone.md; ?nofiles before Android opens the books folder to it, ?from=<seconds> a newer place from the PC, ?new a newer version),
  * ?text=<error> is what a book file on its own answers, instead of a book to read,
- * ?shelf is a made-up library of 12 books (=4 the first four, =Pride those with that in the title) instead of the real one,
+ * ?shelf is a made-up library of 12 books (=4 the first four, =Pride those with that in the title) instead of the real one; &diary gives them stars and reviews (&hero=<word> opened last the one with that in the title),
  * ?many is what many files or a folder hold (=parts one book in 40, =none nothing, =looking still at it, =error too many); picking files picks many, window.mockDrop([paths]) drops them,
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { Book, Mark, Settings, Show } from '../shared/api';
-import { looked, shelf } from './shelf';
+import { diaryPatch, looked, shelf, shelfDiary } from './shelf';
 
 const q = new URLSearchParams(location.search);
 if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
@@ -28,16 +28,23 @@ if (q.has('fresh')) localStorage.removeItem('fonema-mock-look');
 const books: Book[] = q.has('empty') ? [] : q.has('shelf') ? shelf(q.get('shelf')!) : await fetch('/mock-books/_list').then((r) => r.json());
 // a book.json not saved since 2026-12-23 still has bookmarks instead of marks (src-tauri/src/marks.rs turns them)
 for (const b of books as (Book & { bookmarks?: { t: number; text: string }[] })[]) b.marks ??= (b.bookmarks ?? []).map((m, i) => ({ id: `b${i}`, kind: 'bookmark', t0: m.t, t1: m.t, label: '', note: '', text: m.text, made: 0 }));
+if (q.has('diary')) shelfDiary(books);
+const hero = q.get('hero');
+if (hero) books.find((b) => b.title.includes(hero))!.openedAt = Date.now() / 1000;
 const fail = q.get('fail');
 if (fail) books.slice(0, 2).forEach((b, i) => Object.assign(b, { status: 'failed', error: fail, transcribedTo: i ? b.duration / 3 : 0, audio: i ? b.audio : '' }));
-const lone = q.has('coming') && books.find((b) => b.textOnly);
+const lone = q.has('coming') && !q.get('coming')!.startsWith('next') && books.find((b) => b.textOnly);
 if (lone) books.unshift({ ...lone, id: 'mock-audio', textOnly: false, joins: lone.id, marks: [], audio: '', position: 0, openedAt: 0, duration: 3600, waitAll: true, ...(q.get('coming') === 'failed' ? { status: 'failed' as const, error: 'The site didn’t send the whole file. Try again.' } : q.get('coming') === 'unfit' ? { status: 'ready' as const, transcribedTo: 3600, textNote: 'This audio has only 12% of the book’s text, so it wasn’t added to it.' } : { status: 'transcribing' as const, transcribedTo: 1370 }) });
+const whole = q.get('coming')?.startsWith('next') && books.find((b) => b.status === 'ready' && !b.textOnly);
+if (whole) books.unshift({ ...whole, id: 'mock-part', title: `${whole.title}, part 2`, joins: whole.id, marks: [], textFile: '', position: 0, openedAt: 0, duration: 3600, createdAt: whole.createdAt + 1, ...(q.get('coming') === 'nextfailed' ? { status: 'failed' as const, error: 'The site didn’t send the whole file. Try again.', transcribedTo: 0 } : { status: 'transcribing' as const, transcribedTo: 1370 }) });
 let settings: Settings = {
   booksDir: '~/Fonema (mock, read-only)', python: 'python', engine: 'auto', pauseForGames: true, startDefault: 'stream',
   wifiSync: false, cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24, introDone: !q.has('intro'),
   look: JSON.parse(localStorage.getItem('fonema-mock-look') || '{}'),
 } as Settings;
 
+let looks = 0;
+const lost = () => q.has('lost') && !(q.get('lost') === 'back' && looks > 2);
 const words = new Map<string, unknown[]>();
 /** a book whose files are another's by now (mockJoined) */
 const taken = new Map<string, string>();
@@ -59,6 +66,7 @@ let restore: object | null = null;
 const open = q.get('open');
 if (open && books.some((b) => b.id === open)) restore = { at: Date.now(), from: 'mock', screen: { s: 'reader', id: open }, reader: null };
 const screen = q.get('screen');
+if (screen === 'diary') restore = { at: Date.now(), from: 'mock', screen: { s: 'diary' }, reader: null };
 if (screen === 'settings' || screen === 'help') restore = { at: Date.now(), from: 'mock', screen: { s: screen, back: { s: 'library' } }, reader: null };
 if (q.has('updated')) restore = { ...(restore ?? { at: Date.now(), screen: { s: 'library' }, reader: null }), from: '0.0.0' };
 
@@ -86,7 +94,7 @@ const setupMock = () => {
 const events: Record<string, (x: unknown) => void> = {};
 const asked: Record<string, unknown> = {};
 let files = !q.has('nofiles'), sounding: HTMLAudioElement | null = null, sleepAt = 0, may = false;
-const playerState = (more = {}) => ({ position: sounding?.currentTime ?? 0, duration: sounding?.duration || 0, playing: !!sounding && !sounding.paused, moving: !!sounding && !sounding.paused && sounding.readyState > 2, ready: !!sounding, ended: !!sounding?.ended, speed: sounding?.playbackRate ?? 1, sleeping: sleepAt > 0, ...more });
+const playerState = (more = {}) => ({ at: Date.now(), position: sounding?.currentTime ?? 0, duration: sounding?.duration || 0, playing: !!sounding && !sounding.paused, moving: !!sounding && !sounding.paused && sounding.readyState > 2, ready: !!sounding, ended: !!sounding?.ended, speed: sounding?.playbackRate ?? 1, sleeping: sleepAt > 0, ...more });
 const onPhone = async (cmd: string, a: Record<string, unknown>) => {
   asked[cmd] = a;
   switch (cmd) {
@@ -149,7 +157,9 @@ mockIPC(async (cmd, args) => {
     case 'save_text': exported = a.text as string; return null;
     case 'import_settings': return q.has('badfile') ? '{"hello":1}' : exported;
     case 'delete_all_data': books.length = 0; settings = { ...settings, look: {} }; localStorage.removeItem('fonema-mock-look'); return settings;
-    case 'list_books': return books;
+    // ?lost: the books folder can't be reached; ?lost=back: it comes back after a few looks
+    case 'list_books': return lost() ? [] : books;
+    case 'books_folder_there': looks++; return !lost();
     case 'get_book': return book(a.id as string);
     case 'probe_link': case 'probe_file': {
       const w = window as unknown as { mockProbes?: number };
@@ -176,9 +186,9 @@ mockIPC(async (cmd, args) => {
     case 'get_guessed': return fetch(`/mock-books/${folder(a.id as string)}/words.guessed.json`).then((r) => r.json()).catch(() => null);
     case 'get_book_page': return fetch(`/mock-books/${folder(a.id as string)}/page/doc.json`).then((r) => (r.ok ? r.json() : null));
     case 'audio_path': return `/mock-books/${folder(a.id as string)}/${book(a.id as string).audio}`;
-    case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [{ ...mark, made: mark.made || Date.now() / 1000 }] : [])].sort((x, y) => x.t0 - y.t0); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
+    case 'update_book': { const b = book(a.id as string); const { mark, unmark, ...patch } = a.patch as { mark?: Mark; unmark?: string } & Record<string, unknown>; if (mark || unmark) b.marks = [...b.marks.filter((m) => m.id !== (mark?.id ?? unmark)), ...(mark ? [{ ...mark, made: mark.made || Date.now() / 1000 }] : [])].sort((x, y) => x.t0 - y.t0); diaryPatch(b, patch); Object.assign(b, patch, patch.opened ? { openedAt: Date.now() / 1000 } : {}, patch.retry ? { status: b.audio ? 'transcribing' : 'downloading', error: '' } : {}); (window as unknown as { mockCalls: unknown[] }).mockCalls = [...((window as unknown as { mockCalls?: unknown[] }).mockCalls ?? []), a.patch]; void emit('book', { ...b }); return b; }
     case 'edit_details': { const b = book(a.id as string), own = a.cover as string | undefined, e = new Set(b.edited ?? []); if (b.title !== a.title) e.add('title'); if (b.author !== a.author) e.add('author'); if (own !== undefined) { if (own) e.add('cover'); else e.delete('cover'); } Object.assign(b, { title: a.title, author: a.author, edited: [...e], cover: own === undefined ? b.cover : own ? 'mock-own.png' : '' }); void emit('book', { ...b }); return b; }
-    case 'now': return q.get('coming') === '' ? { book: 'mock-audio', phase: 'transcribing', note: '' } : { book: '', phase: 'idle', note: '' };
+    case 'now': return q.get('coming') === '' || q.get('coming') === 'next' ? { book: whole ? 'mock-part' : 'mock-audio', phase: 'transcribing', note: '' } : { book: '', phase: 'idle', note: '' };
     case 'keep_apart': { const b = book(a.id as string); b.joins = ''; void emit('book', { ...b }); return b; }
     case 'remove_book': { books.splice(books.findIndex((b) => b.id === a.id), 1); void emit('book-removed', a.id); return null; }
     // ?setup=running | failed | nogpu shows a new PC's setup (docs/setup.md); default: all here

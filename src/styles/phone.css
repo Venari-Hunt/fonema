@@ -54,6 +54,50 @@ html[data-phone] .stark .empty-lib h2 { font-size: 40px; line-height: 44px; }
 html[data-phone] .stark.ph-start { display: flex; flex-direction: column; padding: 24px 16px; box-sizing: border-box; }
 html[data-phone] .ph-start .empty-lib { margin-top: auto; margin-bottom: 24px; }
 
+/* four screens in one row: the lights and the square give their room to the words */
+html[data-phone] :is(.s-lib-app, .s-set-app) .s-nav button::before { display: none; }
+html[data-phone] :is(.s-lib-app, .s-set-app) .s-nav button.on { color: var(--color-accent-ink); }
+html[data-phone] :is(.s-lib-app, .s-set-app) .s-logo { margin-right: 4px; }
+@media (max-width: 375px) { html[data-phone] :is(.s-lib-app, .s-set-app) .s-logo { display: none; } html[data-phone] :is(.s-lib-app, .s-set-app) .s-nav { margin-left: -12px; } }
+/* stars a thumb can hit, reviews and the diary */
+html[data-phone] .stark .s-own { gap: 8px; margin-top: 20px; }
+html[data-phone] .s-own .rule { display: none; }
+html[data-phone] .s-own .rate { flex: 1 0 100%; justify-content: space-between; }
+html[data-phone] .rate-keys, html[data-phone] .rev-main .rate-keys { --star: 32px; }
+html[data-phone] .rate-keys > span { width: 44px; height: 48px; }
+html[data-phone] .rate-keys .on { inset: 8px 6px; }
+/* the first star stands on the edge of the text, not its empty room */
+html[data-phone] :is(.s-own, .rev-main) .rate-keys { margin-left: -6px; } html[data-phone] .stark .s-own { margin-left: 0; }
+html[data-phone] :is(.s-own, .rev-main) .like { margin-right: -12px; }
+html[data-phone] .stark .like { width: 48px; height: 48px; }
+html[data-phone] .like .icon { width: 24px; height: 24px; }
+html[data-phone] .s-own .btn { min-height: 48px; }
+html[data-phone] .stark .s-diary-wrap { padding-top: 8px; }
+html[data-phone] .s-diary { gap: 40px; padding-bottom: 0; }
+html[data-phone] .s-diary h1 { font-size: 32px; line-height: 40px; }
+html[data-phone] .d-head { margin-bottom: 8px; }
+html[data-phone] .d-row { grid-template-columns: minmax(0, 1fr); }
+html[data-phone] .d-row .mon { padding: 20px 0 4px; } html[data-phone] .d-row .mon br { display: none; }
+html[data-phone] .d-row.same .mon { display: none; }
+/* the stars, the heart and what was read before go under the title */
+html[data-phone] .d-in { grid-template-columns: 28px 40px auto auto minmax(0, 1fr) 40px; gap: 4px 12px; padding: 12px 0; }
+html[data-phone] .d-in > :is(.d-day, .cover, .gen) { grid-row: 1 / 3; }
+html[data-phone] .d-in > .d-t { grid-column: 3 / 6; }
+html[data-phone] .d-in > .d-t ~ span { grid-row: 2; }
+html[data-phone] .d-in > .btn { grid-column: 6; grid-row: 1 / 3; justify-self: end; margin-right: -12px; }
+html[data-phone] .d-rev { grid-template-columns: 56px minmax(0, 1fr) 40px; gap: 0 12px; }
+html[data-phone] .d-rev > :is(.cover, .gen) { width: 56px; height: 84px; font-size: 6px; }
+html[data-phone] .d-rev > .btn { justify-self: end; margin-right: -12px; }
+html[data-phone] .d-rev h2 small { display: block; margin-left: 0; }
+html[data-phone] .d-side { flex-direction: column; gap: 32px; }
+/* the review: a sheet from below, as the other ones */
+html[data-phone] .rev-dlg { inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - 24px); margin: 0; box-sizing: border-box; overflow: auto; border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
+html[data-phone] .rev-body .det-cover { display: none; }
+html[data-phone] .rev-main .segmented button { min-height: 44px; }
+html[data-phone] .rev-main textarea.input { font-size: 16px; line-height: 24px; }
+html[data-phone] .rev-when .input { height: 44px; min-height: 44px; font-size: 16px; width: 160px; }
+html[data-phone] .rev-dlg .dialog-foot .btn { min-height: 48px; }
+
 /* reader: back, Listen or Read, find, look, more */
 html[data-phone] .stark .ph-top { padding: 0 4px; }
 html[data-phone] .ph-top .s-nav button { padding: 0 10px; }
@@ -151,10 +195,7 @@ html[data-phone] .stark .s-keys { grid-column: 1 / -1; grid-row: 2; justify-cont
 html[data-phone] .s-key { width: var(--ph-key); height: var(--ph-key); border-radius: 12px; }
 html[data-phone] .s-key.go { width: 72px; }
 html[data-phone] .s-key small { top: calc(100% + 4px); font-size: 10px; letter-spacing: 0.08em; }
-/* the progress line is thicker, and a finger has 24 px to hold it by */
-html[data-phone] .s-scrub.scrub { height: 4px; top: -2px; touch-action: none; }
-html[data-phone] .s-scrub.scrub::after { content: ""; position: absolute; inset: -12px 0 -8px; }
-html[data-phone] .s-scrub.scrub .head { width: 14px; height: 14px; opacity: 1; }
+html[data-phone] .s-scrub.scrub { height: 4px; top: -2px; }
 html[data-phone] .stark .read-foot { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--color-rule); }
 html[data-phone] .read-foot .pl-side.end { display: none; }
 
@@ -178,6 +219,8 @@ html[data-phone] .list-trail > .segmented button { flex: 1; padding-inline: 4px;
   html[data-phone] .stark .s-player { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; padding: 6px 16px; }
   html[data-phone] .stark .s-keys { grid-column: 2; grid-row: 1; }
   html[data-phone] .s-key small { display: none; }
+  /* above the word of One word, which has the middle to itself */
+  html[data-phone] .s-reader .toast.lib-toast { top: calc(var(--ph-bar) + 4px); bottom: auto; margin-inline: auto; max-width: 560px; padding-block: 4px; flex-wrap: nowrap; }
   html[data-phone] .stark:has(.look-panel) .reader-cell { margin: 0 min(440px, 50vw) 0 0; }
   html[data-phone] .stark .look-panel { left: auto; width: min(440px, 50vw); max-height: calc(100dvh - var(--ph-bar)); border-left: 1px solid var(--color-border); border-radius: 16px 0 0 0; }
   html[data-phone] .stark .work.work:has(.ed-panel) { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }

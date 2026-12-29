@@ -6,7 +6,7 @@ import { Icon } from '../shared/ui';
 import { T } from '../text';
 import { unfit } from './domain/coming';
 
-/** Why the audio added to a book without any is not in it, and what can be done; nothing while it is on its way. */
+/** Why the audio added to a book is not in it, and what can be done; nothing while it is on its way. */
 export function ComingNote({ b, row }: { b: Book; row?: boolean }) {
   const [err, setErr] = useState('');
   const apart = unfit(b);

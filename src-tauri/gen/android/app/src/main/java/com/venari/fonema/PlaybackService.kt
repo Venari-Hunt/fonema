@@ -2,19 +2,23 @@ package com.venari.fonema
 
 import android.app.ActivityManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import java.io.File
-import kotlin.system.exitProcess
 import org.json.JSONObject
 
 /**
@@ -40,14 +44,38 @@ class PlaybackService : MediaSessionService() {
     private const val BACK = 30_000L
     // each writing is one more file for Syncthing to send; a pause writes at once
     private const val WRITE = 30_000L
+    /** What moves far in one touch. Without the first, Android draws its progress bar as a picture. */
+    private val LEAPS = intArrayOf(
+      Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+      Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+    )
 
     /** The voice goes on right now. */
     @Volatile var playing = false
+
+    /** The player itself: what the page's controller says of the place is a copy of it, a little behind or ahead. */
+    val itself: Player? get() = running?.session?.player
+    /** The first sound of a start or a jump is out: from here the place is exact. */
+    var heard: () -> Unit = {}
 
     @Volatile private var running: PlaybackService? = null
 
     /** The window is about to go, and the process may go with it: the place is written now. */
     fun windowGoes() { running?.apply { session?.player?.let { note(it) } } }
+
+    /**
+     * The window was closed for good and no other is open: everything ends here.
+     *
+     * Not with exit(): that takes apart what the drawing and sound threads still use, Android sees one of them crash and also
+     * closes a window opened meanwhile. Tauri ends the process that way, so this has to come before it.
+     */
+    fun end() {
+      // stopped first, or Android starts it again for a player that is gone
+      running?.apply { session?.player?.pause(); stopSelf() }
+      Process.killProcess(Process.myPid())
+    }
+
+    fun otherWindow(of: Context) = of.getSystemService(ActivityManager::class.java).appTasks.isNotEmpty()
 
     /** One writer per file, so a folder kept in step with the PC never has two versions of it (src-tauri/src/place.rs). */
     fun writePlace(ms: Long) {
@@ -62,6 +90,12 @@ class PlaybackService : MediaSessionService() {
       }
     }
   }
+
+  /** The lock screen's two buttons beside Play. */
+  private fun steps() = listOf(
+    CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15).setPlayerCommand(Player.COMMAND_SEEK_BACK).setDisplayName("-15 s").build(),
+    CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_15).setPlayerCommand(Player.COMMAND_SEEK_FORWARD).setDisplayName("+15 s").build(),
+  )
 
   private var session: MediaSession? = null
   private val main = Handler(Looper.getMainLooper())
@@ -116,11 +150,33 @@ class PlaybackService : MediaSessionService() {
         if (reason == Player.DISCONTINUITY_REASON_SEEK && !player.isPlaying) note(player)
       }
     })
+    player.addAnalyticsListener(object : AnalyticsListener {
+      override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) = heard()
+    })
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+    session = MediaSession.Builder(this, player).setSessionActivity(open).setMediaButtonPreferences(steps()).setCallback(object : MediaSession.Callback {
       // items of our own page come with their file; without this they would arrive empty
       override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: MutableList<MediaItem>) =
         com.google.common.util.concurrent.Futures.immediateFuture(items.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() }.toMutableList())
+
+      override fun onConnect(s: MediaSession, c: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+        // our page may go anywhere; the lock screen, a watch or a car only play, pause and take steps of 15 s
+        if (c.packageName == packageName && !s.isMediaNotificationController(c)) return super.onConnect(s, c)
+        val may = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon().removeAll(*LEAPS).build()
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(s).setAvailablePlayerCommands(may).build()
+      }
+
+      // "previous" on earphones meant the start of the book
+      override fun onMediaButtonEvent(s: MediaSession, c: MediaSession.ControllerInfo, intent: Intent): Boolean {
+        @Suppress("DEPRECATION") val key = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+        val step: () -> Unit = when (key.keyCode) {
+          KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> player::seekBack
+          KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> player::seekForward
+          else -> return false
+        }
+        if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) step()
+        return true
+      }
     }).build()
     running = this
     main.post(tick)
@@ -136,13 +192,13 @@ class PlaybackService : MediaSessionService() {
    * to tell it: by then the app may be open again, and that window must stay.
    */
   override fun onTaskRemoved(rootIntent: Intent?) {
-    if (getSystemService(ActivityManager::class.java).appTasks.isNotEmpty()) return
+    if (otherWindow(this)) return
     session?.player?.let { note(it); it.pause() }
     stopSelf()
     // started for this alone: no window was ever here to leave an empty page, and one may be about to open
     if (!MainActivity.opened) return
     // not `main`: onDestroy empties it, and that comes first
-    Handler(Looper.getMainLooper()).postDelayed({ exitProcess(0) }, 300)
+    Handler(Looper.getMainLooper()).postDelayed({ end() }, 300)
   }
 
   override fun onDestroy() {

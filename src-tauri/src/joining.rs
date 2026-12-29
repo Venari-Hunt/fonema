@@ -171,6 +171,13 @@ fn join(books: &Path, id: &str) -> Result<Joined, String> {
         cover: if own_cover { t.cover } else { a.cover.clone() },
         edited: t.edited,
         collection: t.collection,
+        tags: t.tags,
+        finished: t.finished,
+        grade: t.grade,
+        liked: t.liked,
+        diary: t.diary,
+        said_on: t.said_on,
+        took: t.took,
         edition: t.edition,
         text_file: t.text_file,
         opened_at: t.opened_at,
@@ -333,6 +340,9 @@ mod tests {
             Mark { ink: vec!["w0-4:0 10 980 4 -20 1000".into(), "l0-0:-900 400".into()], links: vec!["other/m1".into()], label: "red".into(), ..mark("ink", 98.0 * CLOCK, 103.0 * CLOCK, &words[98..103].join(" ")) },
         ];
         t.collection = "Tales".into();
+        t.tags = vec!["sea".into()];
+        t.liked = true;
+        t.put_entry(crate::diary::Entry { on: 9, done: true, grade: 9, text: "Again!".into(), ..Default::default() });
         library::save_book(&books, &t).unwrap();
         place::note(&library::book_dir(&books, &id), true, Some(200.0 * CLOCK), None, None, true).unwrap();
 
@@ -347,6 +357,7 @@ mod tests {
         let kept = library::load_book(&books, &id).unwrap();
         assert_eq!((kept.position, kept.text_only, kept.audio.as_str(), kept.collection.as_str(), kept.joins.as_str()), (214.0, false, "audio.mp3", "Tales", ""));
         assert_eq!((kept.marks.clone(), kept.created_at), (b.marks, t.created_at));
+        assert_eq!((kept.tags, kept.finished, kept.grade, kept.liked, kept.diary), (t.tags, Some(true), 9, true, t.diary));
         assert_eq!(library::load_words(&books, &id).unwrap()[104].0, words[100]);
         assert!(library::book_dir(&books, &id).join("audio.mp3").exists() && !library::book_dir(&books, "tale-2").join("audio.mp3").exists());
         // what is left of the other one is thrown away, not taken for a book

@@ -15,7 +15,7 @@ import { T } from '../text';
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** What a book is made from (a link or an audio file, and its text), shared by Add book and the first-run intro.
- * into: only audio is wanted, for this book, which has the text. onMany: takes what is more than one book's (Many.tsx). */
+ * into: only audio is wanted, for this book. onMany: takes what is more than one book's (Many.tsx). */
 export function useSource(first = '', into?: Book, onMany?: (paths: string[]) => void) {
   const [kind, setKind] = useState<'link' | 'file'>('link');
   const [link, setLink] = useState(first);
@@ -194,6 +194,8 @@ export function useSource(first = '', into?: Book, onMany?: (paths: string[]) =>
     // the link is looked up again by its effect, the file here
     if (v === 'file' && file) takeFile(file); else clear();
   };
+  /** ready for the next one */
+  const empty = () => { setLink(''); setFile(''); clear(); };
   const pickInstead = () => { pick('file'); pickAudio(); };
   const again = () => { if (kind === 'file') takeFile(file); else if (lookAgain.current) lookAgain.current(); else setRetry(retry + 1); };
   /** episodes are being ticked: nothing else to decide yet */
@@ -201,7 +203,7 @@ export function useSource(first = '', into?: Book, onMany?: (paths: string[]) =>
   /** a podcast is being looked for by its name: there is no audio yet to set anything for */
   const searching = !!name && !show;
   return { reading, read, readErr, kind, pick, link, setLink, file, found, err, why, addFailed, busy, slow, text, setText, pickAudio, pickText, pickInstead, again, add,
-    name, hits, findShows, openShow, closeShow, show, find, setFind, picks, tick, takePicks, whole, takeWhole, unfold, picking, searching, into, takeFiles, many: !!onMany };
+    name, hits, findShows, openShow, closeShow, show, find, setFind, picks, tick, takePicks, whole, takeWhole, unfold, picking, searching, into, takeFiles, empty, many: !!onMany };
 }
 export type Source = ReturnType<typeof useSource>;
 

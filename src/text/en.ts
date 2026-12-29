@@ -3,7 +3,7 @@ const s = (n: number) => (n === 1 ? '' : 's');
 
 export const en = {
   common: {
-    close: 'Close', cancel: 'Cancel', tryAgain: 'Try again', library: 'Library', settings: 'Settings', help: 'Help', open: 'Open',
+    close: 'Close', cancel: 'Cancel', done: 'Done', tryAgain: 'Try again', library: 'Library', settings: 'Settings', help: 'Help', open: 'Open',
     undo: 'Undo', save: 'Save', remove: 'Remove', screens: 'Screens',
   },
   app: {
@@ -90,6 +90,7 @@ export const en = {
     readK: 'Read', chapterK: 'Chapter', fileK: 'File', textK: 'TEXT', readKey: 'READ', newText: 'Not opened yet',
     resume: 'Resume', start: 'Start', pick: 'or pick a chapter', resumeBook: (t: string) => `Resume ${t}`,
     changeText: 'Change book text…', addText: 'Add book text…', removeBook: 'Remove book…',
+    addNext: 'Add the next part…', nextStop: 'Stop adding the last part', nextK: (state: string) => `Next part: ${state}`,
     addAudio: 'Add audio…', audioStop: 'Stop adding audio', audioK: (state: string) => `Audio: ${state}`, unfitK: 'The audio wasn’t added', apart: 'Keep it as its own book', audioDrop: 'Remove the audio',
     textAdded: (t: string) => `Book text added to ${t}. Names and spelling get fixed once it is matched to the transcript.`,
     find: 'Find, or paste a link', findLong: 'Find a book or a mark, or paste a link', enterToAdd: 'ENTER TO ADD', add: 'Add book',
@@ -97,6 +98,9 @@ export const en = {
     empty: 'Library empty', none: 'No books yet',
     noneSub: 'Paste a link to an audiobook (YouTube and most video or podcast sites), type a podcast’s name, or pick an audio file. Add the book’s text too if you have it. A book file on its own (EPUB, Kindle, PDF, Word…) opens to read.',
     first: 'Add your first book',
+    lostK: 'Books folder not found', lost: 'Can’t reach your books',
+    lostSub: ['They are in ', '. If that is on another drive, plug it in and they come back by themselves. Fonema didn’t delete anything.'],
+    lostLook: 'Look again', lostPick: 'Change the folder in Settings', lostStill: 'Still can’t reach it.',
     found: 'Found', all: 'All books',
     noMatch: (q: string) => `No book or mark matches “${q}”.`, noBook: (q: string) => `No book matches “${q}”.`,
     failed: 'FAILED', pausedK: 'PAUSED', queued: 'QUEUED', new: 'NEW', newLong: 'Finished transcribing, not opened yet',
@@ -121,6 +125,9 @@ export const en = {
     drop: 'Drop an audio file or a book, or pick one', dropMany: 'Drop audio, books or a whole folder, or pick files', another: 'Click to pick another', kinds: 'MP3, M4A, M4B (with chapters), WAV, FLAC, OGG · EPUB, PDF, MOBI, AZW3, DOCX, TXT, RTF, FB2, HTML', dropAudio: 'Drop an audio file, or pick one', kindsAudio: 'MP3, M4A, M4B, WAV, FLAC, OGG',
     audioFor: (title: string) => `Add audio to ${title}`, goAudio: 'Add audio', oneAudio: 'A book has one audio. Pick one, or take the whole book.',
     audioSub: 'Read on meanwhile. When the whole audio is transcribed it joins the book, and your place, highlights and notes stay on their words.',
+    nextFor: (title: string) => `Next part of ${title}`, goNext: 'Add this part',
+    nextSub: 'For an audiobook that comes in several links or files. Each part plays on from where the one before ends, as one book. Add them in order. Your place, highlights and notes stay.',
+    partsIn: (n: number) => (n === 1 ? 'Part added. Paste the one after it, or you’re done.' : `${n} parts added, in this order. Paste the one after, or you’re done.`),
     looking: 'Looking it up…', slow: 'This site is slow to answer; still looking', lookingSub: 'Title, length and chapters, or a show’s episodes',
     failAdd: 'Couldn’t add the book', offline: 'You’re offline', failFile: 'Couldn’t read the file', failAudio: 'Couldn’t get the audio',
     offlineSub: 'A link needs the internet; Fonema looks it up again when you’re back. An audio file on this PC works now, and so do the books you already have.',
@@ -277,7 +284,6 @@ export const en = {
       any: ['Everywhere', 'This list', 'Full screen, in and out', 'Close what is on top'],
       reader: ['Reader', 'Play or pause', 'Find in the book', 'Go to the first match', 'Bigger or smaller text', 'Read from bed: big text, on and off', 'Menu of the line you are on', 'Highlight the sentence you hear, or the selected words', 'Pick a label while its bar is open', 'Draw on the page, on and off'],
       library: ['Library', 'Find a book, or paste a link', 'Add the link you pasted'],
-      line: ['On the progress line', 'Back or forward 5 seconds', 'Back or forward 1 minute', 'Start or end of the book'],
       sync: ['In Fix sync', 'Mark the word as you hear it', 'Nudge earlier or later'],
     },
     space: 'Space',
@@ -306,7 +312,7 @@ export const en = {
   read: {
     thisChapter: 'this chapter', theBook: 'the book', chapter: (n: number) => `Chapter ${n}`, partOf: (k: number, n: number) => `part ${k} of ${n}`, wholeBook: 'The book',
     listen: 'Listen', read: 'Read', mode: 'Mode',
-    atMark: (at: string) => `At your mark, ${at}`, wereAt: (at: string) => `You were at ${at}.`, from: { pc: (at: string) => `Where you were on the PC, ${at}`, phone: (at: string) => `Where you were on the phone, ${at}` }, wereAtPage: (p: string) => `You were at page ${p}.`,
+    atMark: (at: string) => `At your mark, ${at}`, nowAt: (at: string) => `Now at ${at}`, wereAt: (at: string) => `You were at ${at}.`, from: { pc: (at: string) => `Where you were on the PC, ${at}`, phone: (at: string) => `Where you were on the phone, ${at}` }, wereAtPage: (p: string) => `You were at page ${p}.`,
     atPage: (p: string) => `At page ${p}`, noPage: (p: string) => `Page ${p} isn’t in the audio. `, noPageText: (p: string) => `There is no page ${p}. `, p: (n: string) => `p. ${n}`,
     bed: 'Read from bed', bedLong: 'Read from bed: big text, on and off (B)', bedShort: 'Bed',
     fromText: (name: string) => `${name} comes from the book text (“said ${name}”). Turn characters off in Settings › Glow.`,
@@ -317,7 +323,7 @@ export const en = {
     fixWords: 'Fix sync of these words…', fixSync: 'Fix sync here…', findIt: (q: string) => `Find “${q}”`, renameIt: (name: string) => `Rename or recolor ${name}…`, look: 'Reading look…',
     find: 'Find in book', found: 'Found in book', none: 'Nothing found in the text so far.', noneAll: 'Nothing found in the book.', foundN: (n: number, said: string) => `${said} place${s(n)}`, foundMore: (n: number) => `Show ${n} more`,
     text: 'Book text', reader: 'Reader', settings: 'Settings',
-    earlier: (at: string) => `Earlier part · from ${at}`, nextPart: (at: string) => `Next part · from ${at}`,
+    earlier: (at: string) => `Earlier part · from ${at}`, nextPart: (at: string) => `Next part · from ${at}`, nextChapter: (title: string) => `Next chapter · ${title}`,
     getting: 'Getting the audio', whole: 'Transcribing the whole book', first: 'Getting the first minutes ready',
     gettingSub: (pct: number) => `${pct}% downloaded. Transcribing starts right after.`, wholeSub: (pct: number, left: string) => `${pct}% done · about ${left} left. It opens when the whole book is ready.`,
     firstSub: 'The text appears in about a minute; the rest keeps going in the background.',
@@ -331,7 +337,7 @@ export const en = {
     voicesHere: 'Voices here', match: 'Match', words: 'Words', addText: 'Add book text',
     ahead: (at: string) => `You read ahead to ${at}`, goThere: 'Continue there', keepHere: 'Keep listening here',
     place: (page: string, est: boolean, line: number, text: string) => `Your place: ${page && `${est ? 'about page' : 'page'} ${page} · `}line ${line}${text && ` · “${text}”`}`,
-    listenHere: 'Listen from here', scrub: 'Place in the book', scrubLong: 'Drag to move through the book', ofAll: (at: string, all: string) => `${at} of ${all}`,
+    listenHere: 'Listen from here', scrub: 'Place in the book', ofAll: (at: string, all: string) => `${at} of ${all}`,
     back15: 'Back 15 seconds', on15: 'Forward 15 seconds', play: 'Play', pause: 'Pause', PLAY: 'PLAY', PAUSE: 'PAUSE',
     MARK: 'MARK', markKey: 'Bookmark this line; hold to highlight the sentence', markKeyLong: 'Tap: bookmark this line. Hold, or press H: highlight the sentence',
     sleep: 'Sleep timer', SLEEP: 'SLEEP', screen: 'Keep screen on while playing', SCREEN: 'SCREEN', BED: 'BED',
@@ -370,11 +376,22 @@ export const en = {
     back: 'Use the book’s own', backSub: 'The book’s own cover comes back when you save.', badPicture: 'This picture can’t be used. Pick a JPG, PNG or WebP.',
   },
   order: {
-    menu: 'Order and tags', order: 'Order', sorts: { opened: 'Last opened', added: 'Newest', title: 'Title', author: 'Author' },
+    menu: 'Order and tags', order: 'Order', sorts: { opened: 'Last opened', grade: 'Grade', added: 'Newest', title: 'Title', author: 'Author' },
     shown: 'Books shown', shows: { all: 'All', reading: 'Reading', finished: 'Finished' }, only: (what: string) => `Only ${what}`, showAll: 'Show all',
     done: 'Finished', markDone: 'Mark as finished', notDone: 'Not finished', none: 'No books here.',
     noneDone: 'No finished books yet. A book gets here by itself at its end, or by right-click › Mark as finished.', noneDonePhone: 'No finished books yet. A book gets here by itself at its end.',
     tags: 'Tags', edit: 'Tags…', fresh: 'New tag, or several with commas',
+  },
+  diary: {
+    name: 'Diary', shown: 'Shown', days: 'Days', reviews: 'Reviews', yours: 'Yours', yourStars: 'Your stars', like: 'Like', log: 'Review or log…', /** beside the text, where there is less room */ logShort: 'Review or log…', again: 'Read it again', yourReview: 'Your review', edit: 'Edit',
+    today: 'Today', at: (n: number) => `at ${n}%`, whileAt: (n: number) => `While reading, at ${n}%`, readAgain: 'Read again',
+    noDays: 'A book you finish gets its line here by itself. To say something about one you are still reading, pick Review or log… on it.', noReviews: 'No reviews yet. Pick Review or log… on a book, also while you read it.',
+    /** n as it is written (4.5); one: it is exactly one */
+    stars: (n: string, one: boolean) => `${n} ${one ? 'star' : 'stars'}`, noStars: 'No stars', ofFive: (n: string) => `${n} of 5 stars`,
+    bar: (n: string, one: boolean, books: number) => `${n} ${one ? 'star' : 'stars'}: ${books} ${books === 1 ? 'book' : 'books'}`, barsAre: (list: string) => (list ? `Books by stars: ${list}` : 'No book has stars yet'),
+    booksDone: 'Books finished', beforeK: 'Read before',
+    h: 'Review or log', editH: 'Edit your review', howFar: 'How far', reading: 'Still reading', on: 'On', before: 'I’ve read it before', goesAt: (n: number) => `Goes in the diary at ${n}% of the book.`,
+    add: 'Add a review… (optional)', review: 'Review', onlyHere: 'Only on your devices',
   },
   collections: {
     h: 'Collections', put: 'Put in a collection…', move: 'Move to another collection…', out: (c: string) => `Take out of ${c}`, rename: 'Rename collection', renameIt: 'Rename…', ungroup: 'Ungroup its books',
@@ -392,7 +409,7 @@ export const en = {
     unlike: 'These two hardly match. Is it the same book?', lone: 'Only in this edition', empty: 'This edition has nothing for this part of the book.', bed: 'Read from bed has no room for it',
   },
   meaning: {
-    h: 'Meaning', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q: string) => `Meaning of “${q}”`, names: { pt: 'Portuguese dictionary', en: 'English dictionary' },
+    h: 'Meaning', origin: 'Origin', sayings: 'Expressions', source: ['Wiktionary', 'CC BY-SA 4.0'], of: (q: string) => `Meaning of “${q}”`, names: { pt: 'Portuguese dictionary', en: 'English dictionary' },
     getSub: (mb: number) => `Fonema can look words up without internet. The dictionary is downloaded once: ${mb} MB.`, get: 'Download', getting: 'Downloading…',
     none: (q: string) => `“${q}” isn’t in the dictionary`, noneSub: 'Some names, made-up words and old spellings are missing.',
     setSub: (mb: number) => `Tells what a word means as you read, without internet · ${mb} MB download`, here: (mb: number) => `On this PC, ${mb} MB`,
@@ -438,12 +455,15 @@ export const en = {
   },
   /** the Android app (docs/phone.md): what it says in other words than the PC */
   phone: {
+    /** in the row of screens, where a longer word doesn't fit */ settings: 'Settings',
     files: 'Let Fonema see your books', filesSub: 'Your books live in a folder the PC and the phone share, and Android keeps that folder closed until you open it to an app.',
     filesHow: 'The next screen is Android’s own. Turn on “Allow access to manage all files”, then come back here.', allow: 'Open the switch',
     find: 'Find a book', more: 'More', noEpub: 'This book has no EPUB, so it shows as Paragraphs. Add one on the PC.', noMarks: 'Hold a word in the text to highlight its sentence or bookmark its line. What you mark on the PC shows up here too, and the other way around.',
     none: 'Books come from Fonema on your PC, through a folder both keep in step.',
     steps: ['Syncthing keeps the folder in step. It has to be on the PC and on this phone; if you have it already, go to step 2.', 'In Syncthing on this phone, add a folder: pick “Fonema” in the main storage, and share it with your PC.', 'On the PC, accept it and pick your books folder (Settings › Sync shows where it is). Your books appear here as they arrive.'], getSync: 'I don’t have Syncthing yet',
+    onSide: (layout: string) => `This is for the phone on its side. Upright it shows ${layout}.`,
     set: {
+      sideways: ['Phone on its side', 'The layout while you listen with the phone turned sideways; Android’s auto-rotate has to be on', 'Same as upright'],
       size: 'Every layout but One word', bedSize: 'Read from bed, in the reader’s More menu, switches to it: big text with the whole screen to itself. Pick it again for your usual size.',
       screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, MARK under the player keys',
       vtext: 'In books with more than one voice, each voice’s words take its color; the colors are picked on the PC',

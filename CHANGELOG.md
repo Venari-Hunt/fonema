@@ -2,14 +2,38 @@
 
 Newest first.
 
+## 2026-12-28
+
+- A calmer look for picking one of a few: settings such as Font sit on a quiet gray track, and what changes a list, such as All, Reading and Finished in the library, has a line under the word. Both slide to what you pick; the round outlined ones are gone.
+- An audiobook that comes in several videos or files is one book now: right-click it in the library and pick Add the next part…, one part after another. Each is transcribed while you go on listening, and then plays on from where the one before ends. Your place, highlights and notes stay, and the book's text is matched again to all of it.
+- The end of a chapter leads on: a button there opens the next one. The page used to just stop.
+- Stars, reviews and a diary for your books, on the PC and the phone. Give a book half a star to five and a heart, on its page in the library or beside the text while you read. Review or log… writes what you think of it, also halfway through; a review from the middle says how far you were. The new Diary page has the day of every book you finish, by itself, your reviews, and how your stars add up. A finished book shows its stars in the list, the list can be sorted by Grade, and Read it again starts it over and keeps the first time in the diary.
+- MARK in the phone's player: tap it to bookmark the line you hear, hold it to highlight its sentence. BED moved to the reader's More menu.
+- Fixed: a book lost its tags, and forgot it was finished, when audio was added to it.
+- The meaning of a word now reads like a dictionary page: how it is said, its meanings with a sentence for each, where it comes from, and expressions with the word, such as “one-horse town”, with what they mean and where they come from. It needs the new dictionary files: Fonema offers the download at the next word you look up (Portuguese 11 MB, English 59 MB).
+- Fixed: a chapter's heading could stand at the end of the chapter before it, when the engine misheard the heading or the book's list of contents points just after it.
+- Fixed: the name of a part or a story was missing from the chapter list when the reader said it another way (“Adventure one” for “I. A Scandal in Bohemia”). It now stands before its first chapter.
+- Fixed: a chapter was missing from the list when its first page wasn't heard, even with the rest of it there. Books already matched to their text are matched again once, by themselves.
+
 ## 2026-12-27
 
+- The progress line only shows where you are, on the phone and the PC: a finger or the mouse on it no longer skips chapters. Move through the book with the chapters and Find. After any jump of more than two minutes Fonema says where you were for 20 seconds, with Go back.
+- Turn the phone on its side while you listen and Fonema shows one word at a time; upright, your usual layout is back. Settings › Phone on its side picks another layout for it, or none, and so does Reading look while the phone is on its side.
+- Fixed on the phone: the glow ran a little behind the voice. It now counts the time each message from the player takes, and what the phone takes to draw a word.
+- Glow timing is right at every speed: at 1.5× a setting of 200 ms moved the glow by only 133 ms of the voice's time.
+- On the phone, the lock screen's progress bar can't be dragged any more, and it has buttons for 15 seconds back and on. “Previous” on earphones goes back 15 seconds; it used to go to the start of the book.
+- When the drive with your books is unplugged, the library now says it can't reach them and brings them back by itself once the drive is there. It used to say “No books yet”.
 - Many books at once: drop a folder or many files on the library, or pick them in Add book. Fonema puts the parts of a book in order, pairs the audio with its EPUB, spots the books you already have, and shows the list before adding anything. What it isn't sure of, it asks; you can also join, split or untick. Files it can't open are named, with why.
 - Library in order: sort your books by last opened, newest, title or author, and show all of them, the ones you are reading or the ones you finished. A book is finished by itself when you get to its end, on the PC or the phone; right-click › Mark as finished does it by hand. The tools show up once you have six books.
 - Tags: right-click a book › Tags. Pick one in the menu over the list to see only its books, or type it in Find.
 - More kinds of book files: MOBI, AZW3, Word (DOCX), RTF, FB2 and HTML open like an EPUB, with their pictures, footnotes, chapters and cover, to read or to go with the audio. A copy-protected Kindle book, a KFX and a Word file with a password say so.
 - Add audio to a book you read without it: right-click it in the library and pick Add audio…, from a link or a file. Read on meanwhile: once the whole audio is transcribed it joins the book, and your place, highlights, notes, drawings and links stay on their words. Audio of another book, or of less than 60% of this one, changes nothing; you can keep it as a book of its own.
-- Marks on the phone: the new MARK key in the player bookmarks the line you hear, and highlights its sentence when held. BED moved to the More menu. Or hold a word to highlight its sentence or bookmark its line, add a note, change the label, or take it away. They show up on the PC, and yours from the PC on the phone; when both changed one, the newest wins.
+- Fixed: a book file or a podcast feed with a few damaged letters no longer loses every accent, and EPUBs from before UTF‑8 keep theirs.
+- Fixed: a numbered list restarted in Word starts at 1 again instead of counting on from the list before, and old RTF files no longer show the code of their links.
+- Fixed: a footnote with a picture could grow over the player when the picture came late.
+- Marks on the phone: hold a word to highlight its sentence or bookmark its line, add a note, change the label, or take it away. They show up on the PC, and yours from the PC on the phone; when both changed one, the newest wins.
+- Fixed: a mark removed on the PC could come back months later, from a phone that had made it and marked nothing in that book since. Undo right after marking now says so when it couldn't be done.
+- Fixed on Android: opened again right after being swiped away, Fonema could close by itself.
 
 ## 2026-12-26
 

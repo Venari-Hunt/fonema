@@ -162,7 +162,7 @@ try {
 
   // the panel lists drawings, and hiding them keeps them
   await press('[aria-label="Marks"]');
-  await run('[...document.querySelectorAll(".mk-panel .segmented button")].find((b) => b.textContent === "Drawings").click()'); await sleep(200);
+  await run('[...document.querySelectorAll(".mk-panel .tab")].find((b) => b.textContent === "Drawings").click()'); await sleep(200);
   ok('the Marks panel shows the drawings', (await run('document.querySelectorAll(".mk-row").length')) === had + 5);
   await shot('11-panel');
   await set({ mkInk: false });

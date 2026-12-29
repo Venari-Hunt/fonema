@@ -193,19 +193,27 @@ fn esc(s: &str) -> String {
 }
 
 /// A file's text: by its first bytes, else as UTF-8, else in the encoding it names, else in Windows' own.
-fn decode(bytes: &[u8], named: Option<&str>) -> String {
+pub fn decode(bytes: &[u8], named: Option<&str>) -> String {
     let known = |e: &'static Encoding| e.decode(bytes).0.into_owned();
     if let Some((e, _)) = Encoding::for_bom(bytes) {
         return known(e);
     }
     match std::str::from_utf8(bytes) {
         Ok(s) => s.to_string(),
+        // a few bad bytes in a book of good ones: only those letters are lost, not every accent
+        Err(_) if mostly_utf8(bytes) => String::from_utf8_lossy(bytes).into_owned(),
         Err(_) => known(named.and_then(|n| Encoding::for_label(n.trim().as_bytes())).filter(|e| *e != encoding_rs::UTF_8).unwrap_or(encoding_rs::WINDOWS_1252)),
     }
 }
 
+/// Letters of more than one byte that UTF-8 can read, many times those it can't: in another encoding hardly any come out right.
+fn mostly_utf8(bytes: &[u8]) -> bool {
+    let (good, bad) = bytes.utf8_chunks().fold((0, 0), |(g, b), c| (g + c.valid().chars().filter(|c| !c.is_ascii()).count(), b + usize::from(!c.invalid().is_empty())));
+    good > 4 * bad
+}
+
 /// The encoding named near the start of a file, after one of these words: `charset=x`, `encoding="x"`.
-fn named_encoding(bytes: &[u8]) -> Option<String> {
+pub fn named_encoding(bytes: &[u8]) -> Option<String> {
     let head = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).to_lowercase();
     let at = ["encoding=", "charset="].iter().filter_map(|k| Some(head.find(k)? + k.len())).min()?;
     let name: String = head[at..].trim_start_matches(['"', '\'', ' ']).chars().take_while(|c| c.is_ascii_alphanumeric() || "-_:".contains(*c)).collect();
@@ -316,8 +324,8 @@ impl Line {
 #[derive(Default)]
 struct Blocks {
     html: String,
-    /// The list that is open: its tag and how deep it is.
-    list: Option<(&'static str, usize)>,
+    /// The list that is open: its tag, how deep it is and the number that comes next.
+    list: Option<(&'static str, usize, Option<i64>)>,
 }
 
 /// What a paragraph is, besides its words.
@@ -333,7 +341,7 @@ enum Is {
 
 impl Blocks {
     fn end_list(&mut self) {
-        if let Some((tag, _)) = self.list.take() {
+        if let Some((tag, ..)) = self.list.take() {
             self.html.push_str(&format!("</{tag}>"));
         }
     }
@@ -358,13 +366,13 @@ impl Blocks {
         match is {
             Is::Item(n, deep) => {
                 let tag = if n.is_some() { "ol" } else { "ul" };
-                if self.list != Some((tag, deep)) {
+                if self.list != Some((tag, deep, n)) {
                     self.end_list();
                     let class = if deep > 0 { format!(" class=\"lv{}\"", deep.min(2)) } else { String::new() };
                     let start = n.filter(|&n| n != 1).map(|n| format!(" start=\"{n}\"")).unwrap_or_default();
                     self.html.push_str(&format!("<{tag}{class}{start}>"));
-                    self.list = Some((tag, deep));
                 }
+                self.list = Some((tag, deep, n.map(|n| n + 1)));
                 self.html.push_str(&format!("<li>{html}</li>"));
             }
             Is::Head(level) if !title.is_empty() => {
@@ -459,6 +467,11 @@ mod tests {
         assert_eq!(decode(b"caf\xe9 \x93x\x94", None), "café “x”");
         assert_eq!(decode(b"\xff\xfea\0b\0", Some("utf-8")), "ab");
         assert_eq!(unbase64("Zm9v\n Yg=="), b"foob");
+        // one bad byte among good letters, in a file that says it is UTF-8 and in one that says nothing
+        let mut cut = "não é só você, irmão".as_bytes().to_vec();
+        cut.push(0xE9);
+        assert_eq!((decode(&cut, Some("utf-8")), decode(&cut, None)), ("não é só você, irmão\u{fffd}".into(), "não é só você, irmão\u{fffd}".into()));
+        assert_eq!(decode(b"caf\xe9 s\xf3", Some("utf-8")), "café só");
     }
 
     /// FONEMA_TEXTS=<folder> cargo test the_same_words -- --ignored --nocapture   (each file against the EPUB of the same name in it)

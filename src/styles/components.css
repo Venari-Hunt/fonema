@@ -172,22 +172,50 @@ body {
 .btn-primary, .btn-key { border-color: var(--color-selected-edge); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent-ink); transition: transform var(--motion-fast) var(--motion-ease-out), background var(--motion-fast) var(--motion-ease-out); }
 .btn-primary .icon, .btn-key .icon { color: var(--color-accent-ink); }
 /* Selected states share the main button face (owner, 2026-11-27, replaces the graphite key of 2026-11-02): soft yellow fill, thin yellow ring, yellow label, knob or check. */
-.segmented button[aria-pressed="true"], .chip[aria-pressed="true"], .toggle input:checked + .track, .check input[type="checkbox"]:checked, .tree-check[data-state="on"], .tree-check[data-state="some"], .date.today b { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
+.chip[aria-pressed="true"], .toggle input:checked + .track, .check input[type="checkbox"]:checked, .tree-check[data-state="on"], .tree-check[data-state="some"], .date.today b { background: var(--color-accent-soft); border-color: var(--color-selected-edge); color: var(--color-accent-ink); }
 .btn-primary:hover, .btn-key:hover { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-accent-soft)); }
 .btn-primary:active, .btn-key:active { transform: scale(0.96); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-accent-soft)); }
 @media (prefers-reduced-motion: reduce) { .btn-primary, .btn-key { transition: none; } .btn-primary:active, .btn-key:active { transform: none; } }
 
-/* ---------- Segmented toggle: <div class="segmented" role="group"><button aria-pressed="true">A</button>… ---------- */
-.segmented { display: inline-flex; padding: var(--comp-segment-pad); gap: var(--comp-segment-pad); background: var(--color-sunken); border: var(--comp-border-hair) solid var(--color-border); border-radius: var(--radius-pill); }
+/* ---------- Pick one of a few (owner, 2026-12-28, option C of mock-segmented-options; the pill in a pill was "starting to not like it")
+   Two kinds, by what a pick does:
+   - it sets a value (font, layout, a source): .segmented, a quiet track without outlines, as high as a button;
+   - it changes what the page or a list shows: .tabs, below, with a line under the word.
+   <div class="segmented" role="group"><button aria-pressed="true">A</button>… ---------- */
+:root { --seg-track: color-mix(in srgb, var(--color-text) 7%, transparent); --seg-face: color-mix(in srgb, var(--color-text) 16%, transparent); }
+/* on a light page a darker gray face reads as pressed down */
+:root[data-theme="light"] { --seg-face: var(--color-surface); }
+.segmented {
+  position: relative; isolation: isolate; display: inline-flex; box-sizing: border-box; min-height: var(--btn-h); padding: var(--comp-segment-pad);
+  background: var(--seg-track); border-radius: var(--btn-r);
+}
 .segmented button {
-  min-height: calc(var(--size-control-sm) - 6px); padding-inline: var(--space-md);
-  background: transparent; color: var(--color-text-muted); border: var(--comp-border-hair) solid transparent; border-radius: var(--radius-pill);
-  font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); box-sizing: border-box;
+  min-height: calc(var(--btn-h) - 2 * var(--comp-segment-pad)); padding: 0 var(--space-md);
+  background: transparent; color: var(--color-text-muted); border: 0; border-radius: calc(var(--btn-r) - var(--comp-segment-pad));
+  font: 500 var(--type-label-size) / var(--type-label-line) var(--font-family); white-space: nowrap; cursor: pointer;
   transition: background var(--motion-fast) var(--motion-ease-out), color var(--motion-fast) var(--motion-ease-out);
 }
-.segmented button:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), transparent); }
-.segmented button[aria-pressed="true"] { color: var(--color-accent-ink); }
-.segmented button:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+@media not (pointer: coarse) { .segmented button { font-size: 14px; line-height: 20px; } }
+.segmented button:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+.segmented button:active:not(:disabled):not([aria-pressed="true"]) { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), transparent); }
+.segmented button[aria-pressed="true"] { color: var(--color-text); background: var(--seg-face); }
+.segmented button:disabled { background: transparent; color: var(--color-text-muted); opacity: var(--state-disabled-content); cursor: not-allowed; }
+.segmented button:focus-visible { outline-offset: 0; }
+/* As wide as its place, in even shares */
+.segmented.block { display: flex; width: 100%; }
+.segmented.block button { flex: 1; padding-inline: var(--space-sm); }
+/* The face is one piece that slides to the picked word. Where the browser can't, the word itself carries it (above). */
+@supports (anchor-scope: --picked) {
+  .segmented, .tabs { anchor-scope: --picked; }
+  .segmented button[aria-pressed="true"], .tab:is([aria-selected="true"], [aria-pressed="true"]) { anchor-name: --picked; }
+  .segmented button[aria-pressed="true"] { background: transparent; }
+  .segmented::before, .tabs::before {
+    content: ''; position: absolute; position-anchor: --picked; left: anchor(left); right: anchor(right); bottom: anchor(bottom);
+    transition: left 180ms var(--motion-ease-out), right 180ms var(--motion-ease-out);
+  }
+  .segmented::before { z-index: -1; top: anchor(top); border-radius: calc(var(--btn-r) - var(--comp-segment-pad)); background: var(--seg-face); }
+}
 
 /* ---------- Form controls ---------- */
 .field { display: flex; flex-direction: column; gap: var(--space-xs); }
@@ -243,18 +271,29 @@ body {
 .select-wrap select { appearance: none; width: 100%; padding-right: calc(var(--space-md) * 2 + var(--size-icon)); cursor: pointer; }
 .select-wrap .icon { position: absolute; right: var(--space-md); top: 50%; translate: 0 -50%; pointer-events: none; color: var(--color-text-muted); }
 
-/* Tabs: role="tablist" with role="tab" buttons (aria-selected) and role="tabpanel" */
-.tabs { display: flex; gap: var(--space-xs); border-bottom: var(--comp-border-hair) solid var(--color-border); overflow-x: auto; overflow-y: hidden; }
+/* Tabs, for a pick that changes what the page or a list shows: role="tablist" with role="tab" buttons (aria-selected) and
+   role="tabpanel", or for a filter a role="group" with aria-pressed. .bare = no line under the row, beside a title. */
+.tabs { position: relative; display: flex; gap: var(--space-lg); overflow-x: auto; overflow-y: hidden; }
+/* drawn inside, so the picked word's line covers it */
+.tabs:not(.bare)::after { content: ''; position: absolute; inset: auto 0 0; border-bottom: var(--comp-border-hair) solid var(--color-border); pointer-events: none; }
 .tab {
-  display: inline-flex; align-items: center; gap: var(--space-sm);
-  min-height: var(--size-control); padding-inline: var(--space-md);
-  background: transparent; color: var(--color-text-muted); border: 0; border-bottom: var(--comp-border-strong) solid transparent;
-  font: 600 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer; white-space: nowrap;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-sm); box-sizing: border-box;
+  min-width: 24px; min-height: calc(var(--btn-h) + 4px); padding: 0 var(--space-xs);
+  background: transparent; color: var(--color-text-muted); border: 0; border-block: var(--comp-border-strong) solid transparent;
+  font: 500 var(--type-label-size) / var(--type-label-line) var(--font-family); cursor: pointer; white-space: nowrap;
   transition: color var(--motion-fast) var(--motion-ease-out);
 }
-.tab:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) calc(var(--state-hover) * 100%), transparent); }
-.tab[aria-selected="true"] { color: var(--color-text); border-bottom-color: var(--color-accent-ink); }
+@media not (pointer: coarse) { .tab { font-size: 14px; line-height: 20px; } }
+.tab:hover, .tab:is([aria-selected="true"], [aria-pressed="true"]) { color: var(--color-text); }
+.tab:is([aria-selected="true"], [aria-pressed="true"]) { border-bottom-color: var(--color-accent-ink); }
 .tab:disabled { opacity: var(--state-disabled-content); cursor: not-allowed; }
+/* the row cuts off what stands outside it */
+.tab:focus-visible { outline-offset: -2px; border-radius: 4px; }
+@supports (anchor-scope: --picked) {
+  .tab:is([aria-selected="true"], [aria-pressed="true"]) { border-bottom-color: transparent; }
+  .tabs::before { z-index: 1; height: var(--comp-border-strong); border-radius: 1px; background: var(--color-accent-ink); pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) { .segmented::before, .tabs::before { transition: none; } }
 .tabpanel { padding-top: var(--space-lg); }
 
 /* List rows and table */
@@ -336,7 +375,7 @@ body {
 :root:not([data-style="flat"]) :is(.card, .list, .table-wrap, .dialog, .toast) { border-color: transparent; box-shadow: var(--color-shadow-soft); }
 :root:not([data-style="flat"]) .toast { border-left-color: var(--tone, var(--color-neutral)); }
 :root:not([data-style="flat"]) .appbar { border-bottom-color: var(--color-rule); }
-:root:not([data-style="flat"]) .tabs { border-bottom-color: var(--color-rule); }
+:root:not([data-style="flat"]) .tabs::after { border-bottom-color: var(--color-rule); }
 :root:not([data-style="flat"]) .alert { border-color: color-mix(in srgb, var(--tone, var(--color-neutral)) 28%, transparent); }
 
 
@@ -401,13 +440,6 @@ button.list-row { width: 100%; margin: 0; background: transparent; color: inheri
 /* Danger row: one red centered action in its own group */
 .list-row.list-danger { display: flex; justify-content: center; color: var(--color-negative); font-weight: 600; }
 .list-row.list-danger:disabled, .list-row.list-danger[aria-disabled="true"] { opacity: var(--state-disabled-content); cursor: not-allowed; }
-
-/* Segmented, full width and touch size */
-.segmented.block { display: flex; width: 100%; }
-.segmented.block button { flex: 1; min-height: calc(var(--size-control) - 6px); padding-inline: var(--space-sm); }
-.segmented.block button:active:not(:disabled):not([aria-pressed="true"]) { background: color-mix(in srgb, var(--color-text) calc(var(--state-pressed) * 100%), transparent); }
-.segmented button[aria-pressed="true"]:active:not(:disabled) { filter: brightness(0.92); }
-.segmented button:focus-visible { outline-offset: 0; }
 
 /* Chip: preset choice, one of a wrapped row */
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
@@ -829,6 +861,7 @@ input[type="range"].range:disabled { opacity: var(--state-disabled-content); cur
 @media (forced-colors: active) {
   .btn-primary, .btn-key, .segmented button[aria-pressed="true"], .chip[aria-pressed="true"], .toggle input:checked + .track, .check input[type="checkbox"]:checked, .tree-check[data-state="on"], .tree-check[data-state="some"], .date.today b { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
   .btn-primary .icon, .btn-key .icon, .tree-check[data-state] .icon { color: HighlightText; }
+  .tabs::before { forced-color-adjust: none; background: Highlight; }
   .toggle input:checked + .track::after, .check input:checked::after { forced-color-adjust: none; background: HighlightText; }
   .check input[type="radio"]:checked::after { forced-color-adjust: none; background: Highlight; }
 }

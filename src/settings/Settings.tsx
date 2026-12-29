@@ -24,7 +24,7 @@ import { T } from '../text';
 const ACCENTS = ['yellow', 'amber', 'green', 'cyan', 'violet', 'red', 'white', 'custom'] as const;
 const STATS = ['statChap', 'statBook', 'statPage', 'statVoices', 'statMatch'] as const;
 
-export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onHelp: () => void; onDeleted: (s: S) => void }) {
+export function Settings(p: { settings: S; book?: Book; backLabel: string; onSettings: (s: S) => void; onBack: () => void; onDiary: () => void; onHelp: () => void; onDeleted: (s: S) => void }) {
   const full = useFullscreen();
   const l = useLook();
   const [gpu, setGpu] = useState('');
@@ -55,11 +55,14 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   return (
     <div className="app lib-app set-app stark s-set-app">
       <TitleBar />
-      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: T.common.settings, on: true }, { label: T.common.help, onClick: p.onHelp }]} />
+      <Top nav={[{ label: p.backLabel, onClick: p.onBack }, { label: T.diary.name, onClick: p.onDiary }, { label: isPhone ? T.phone.settings : T.common.settings, on: true }, { label: T.common.help, onClick: p.onHelp }]} />
       <div className="lib thin-scroll"><div className="set-col">
         {head('reading', T.set.h.reading)}
         <div className="list">
           <Row title={T.set.layout[0]} sub={T.set.layout[1]}><Segmented label={T.set.layout[0]} value={l.layout} options={LAYOUTS()} onChange={(v) => setLook('layout', v)} /></Row>
+          {isPhone && <Row title={T.phone.set.sideways[0]} sub={T.phone.set.sideways[1]}>
+            <span className="select-wrap"><select className="input" aria-label={T.phone.set.sideways[0]} value={l.sideways} onChange={(e) => setLook('sideways', e.target.value as typeof l.sideways)}><option value="same">{T.phone.set.sideways[2]}</option>{LAYOUTS().map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><Icon n="chevron-down" c="icon-sm" /></span>
+          </Row>}
           <Row title={T.set.size[0]} sub={isPhone ? T.phone.set.size : T.set.size[1]}><Range label={T.set.size[0]} min={TEXT[0]} max={TEXT[1]} value={l.size} show={SHOW.size} onChange={(v) => setLook('size', v)} /></Row>
           <Row title={T.set.bedSize[0]} sub={isPhone ? T.phone.set.bedSize : T.set.bedSize[1]}><Range label={T.set.bedSize[0]} min={TEXT[0]} max={TEXT[1]} value={l.bedSize} show={SHOW.bedSize} onChange={(v) => setLook('bedSize', v)} /></Row>
           <Row title={T.set.font}><Segmented label={T.set.font} value={l.font} options={[['sans', T.look.fonts.sans], ['serif', T.look.fonts.serif], ['mono', T.look.fonts.mono]]} onChange={(v) => setLook('font', v)} /></Row>

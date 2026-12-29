@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { reaches } from './phone-net.mjs';
 
 const [apk, out = mkdtempSync(join(tmpdir(), 'fonema-phone-'))] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -103,6 +104,18 @@ const glow = async () => {
   return off.sort((a, b) => a - b)[6];
 };
 
+/** How many ms after its time a word lights up, by the page's own clock. The emulator's player wobbles by some 90 ms around its
+ * own time, so a short look says little: over 14 s, 6 looks on 2026-12-28 stood within 65 ms of each other. */
+const late = () => run(`(async () => {
+  const lit = [], asked = [], from = Date.now(), end = from + 14000;
+  const seen = new MutationObserver((all) => { for (const { target: e } of all) if (e.classList.contains('cw') && lit.at(-1)?.[0] !== +e.dataset.i) lit.push([+e.dataset.i, Date.now()]); });
+  seen.observe(document.querySelector('.page-r'), { subtree: true, attributeFilter: ['class'] });
+  while (Date.now() < end) { const a = Date.now(), s = await window.__TAURI_INTERNALS__.invoke('plugin:phone|state'), b = Date.now(); asked.push([b - a, s.position * 1000 - (a + b) / 2]); await new Promise((r) => setTimeout(r, 90)); }
+  seen.disconnect();
+  const mean = (x) => Math.round(x.reduce((p, q) => p + q, 0) / x.length), zero = asked.reduce((p, q) => p + q[1], 0) / asked.length;
+  return { late: mean(lit.map(([k, at]) => at + zero - k * ${EACH * 1000})), words: lit.length, answers: mean(asked.map((x) => x[0])) };
+})()`, 40_000);
+
 console.time('book'); const dir = make(); console.timeEnd('book');
 // the slow emulator's own launcher can stop answering, and Android's dialog about it would lie over the app
 sh('settings put global hide_error_dialogs 1');
@@ -142,6 +155,11 @@ let s = await player();
 ok('it plays', s.playing && s.position > 0.5, s);
 let off = await glow();
 ok('the glow is on the word being said', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
+// 153 to 259 ms at every look before the way from the player was counted, -23 to 42 since; a slow emulator can be this late for
+// a while on its own (117 and 162 on 2026-12-28, 34 for the same code on a faster one), so it gets three looks
+const looks = [];
+while (looks.length < 3 && !looks.some((x) => Math.abs(x.late) < 110)) looks.push(await late());
+ok('words light in time', Math.abs(looks.at(-1).late) < 110, looks);
 await picture('4-playing');
 // the page's own work while the glow moves (its processor time, as in frames.mjs), at this PC's speed: a loop of known length tells
 // how much slower the emulator is. For a second of playing, not for a frame: with few frames each one carries more (about 55 ms on
@@ -166,13 +184,51 @@ let frames = await draws();
 if (frames.worst >= 1000) frames = await draws();
 ok('it keeps drawing', frames.worst < 1000, { ms: frames });
 
-// ---- a jump by the progress line, 60% into the book
-await run(`(() => { const e = document.querySelector('.s-scrub'), r = e.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.x + r.width * 0.6, clientY: r.y + 2, pointerId: 1, isPrimary: true, button: 0 })); return 1; })()`);
-await sleep(2500);
+// ---- the progress line only shows the place; a chapter moves it, 60% into the book, and the way back is one tap
+const place0 = (await player()).position;
+await run(`(() => { const r = document.querySelector('.s-scrub').getBoundingClientRect(); window.lineAt = [r.x + r.width * 0.6, r.y + 2]; return 1; })()`);
+const [lx, ly] = await run('window.lineAt');
+for (const dy of [0, 8]) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lx, y: ly + dy }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: lx + 60, y: ly + dy }] });
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(600);
+}
 s = await player();
-ok('the progress line jumps', Math.abs(s.position / (WORDS * EACH) - 0.6) < 0.02, `${s.position.toFixed(0)} s`);
+ok('a finger on the progress line moves nothing', s.position - place0 < 30 && s.position >= place0, `${place0.toFixed(0)} s, then ${s.position.toFixed(0)} s`);
+const toChapter = async (n) => {
+  const row = `[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}'))`;
+  // the controls fade after 4 s, which a slow emulator can take between two steps, and the first touch then only brings them back
+  if (!await run('document.querySelector(".app").classList.contains("awake")')) await tap('.ph-where');
+  await tap('.ph-where');
+  if (await until('the chapters open', row, 5000) < 0) { await picture('fault-chapters'); return; }
+  await run(`${row}.click(); 1`);
+  await sleep(2000);
+};
+await toChapter(13);
+// long enough for the controls to fade: the notice stays, and its button must work at the first tap
+await until('the controls fade', '!document.querySelector(".app").classList.contains("awake")', 8000);
+s = await player();
+ok('a chapter jumps', Math.abs(s.position / (WORDS * EACH) - 0.6) < 0.02, `${s.position.toFixed(0)} s`);
+await picture('4b-way-back');
+await tap('.lib-toast .toast-side .btn');
+await sleep(1500);
+s = await player();
+ok('Go back returns to the place before it', Math.abs(s.position - place0) < 30, `${s.position.toFixed(0)} s`);
+await toChapter(13);
 off = await glow();
 ok('and the glow is there with it', Math.abs(off) < 0.35, `${off.toFixed(2)} s from it`);
+
+// ---- turned on its side while it plays: one word at a time, and upright again the lines are back
+const layout = 'document.documentElement.dataset.layout';
+sh('wm user-rotation lock 1');
+await until('on its side it shows one word', `${layout} === "word" && innerWidth > innerHeight`, 8000);
+await sleep(1200);
+await picture('4c-side');
+ok('the page was not started again by turning', (await player()).playing && await run('!!document.querySelector(".s-reader .rsvp-word").textContent.trim()'));
+sh('wm user-rotation lock 0');
+await until('upright again, the lines', `${layout} === "lines" && innerWidth < innerHeight`, 8000);
+await sleep(1200);
 
 // ---- screen off: the voice and the place go on
 const before = (await player()).position;
@@ -180,6 +236,17 @@ sh('input keyevent 223');
 await sleep(9000);
 const session = sh('dumpsys media_session');
 ok('it plays with the screen off', new RegExp(`${APP}[\\s\\S]*?state=(PLAYING|3|PlaybackState \\{state=(PLAYING|3))`).test(session));
+// 256 is Android's ACTION_SEEK_TO, 16 "previous": with either the lock screen can throw the place away
+const may = +(session.slice(session.indexOf(APP)).match(/actions=(\d+)/)?.[1] ?? -1);
+ok('the lock screen can\'t drag the place', may > 0 && !(may & (256 | 16)), `actions ${may}`);
+let at = (await player()).position;
+// as earphones send it: `input keyevent` waits for a window, and there is none with the screen off
+sh('cmd media_session dispatch previous');
+await sleep(1500);
+s = await player();
+ok('"previous" on earphones goes back 15 s', at - s.position > 8 && at - s.position < 16, `${(at - s.position).toFixed(1)} s back`);
+sh('cmd media_session dispatch next');
+await sleep(500);
 ok('the lock screen knows the book', /A long test book/.test(session));
 sh('input keyevent 224');
 sh('wm dismiss-keyguard');
@@ -259,7 +326,8 @@ if (seen) {
   await until('the sentence is highlighted', 'document.querySelector(".mk-h")');
   await tap('.lib-toast .toast-side .btn');
   await until('the sheet opens on its note', 'document.activeElement?.closest(".mk-bar")');
-  for (let i = 0; i < 20 && !/mInputShown=true/.test(sh('dumpsys input_method')); i++) await sleep(250);
+  const keyboard = () => { try { return /mInputShown=true/.test(sh('dumpsys input_method')); } catch { return false; } }; // a busy machine doesn't always answer
+  for (let i = 0; i < 20 && !keyboard(); i++) await sleep(250);
   sh('input text fromthebus');
   await sleep(1200);
   await picture('6b-note');
@@ -358,6 +426,7 @@ const server = createServer((q, r) => {
   r.end(q.url === '/new.apk' ? pkg : file(q.url === '/bad.json' ? '0'.repeat(64) : sha256));
 });
 await new Promise((r) => server.listen(8123, r));
+if (!await reaches('10.0.2.2', 8123)) process.exit(1);
 const installed = () => { const s = sh(`dumpsys package ${APP}`); return { at: s.match(/lastUpdateTime=(.+)/)?.[1].trim(), by: s.match(/installerPackageName=(\S+)/)?.[1] }; };
 const changed = async (was, ms = 60_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) if (installed().at !== was) return true; return false; };
 // a debug package is many times a release's size, and the emulator can take half a minute to get it
@@ -401,8 +470,9 @@ sh(`cmd jobscheduler run -f ${APP} 1`);
 ok('while the phone rests it updates by itself', await changed(was.at), installed());
 server.close();
 
-const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E');
-ok('no crash in the log', !/FATAL EXCEPTION/.test(crash), /FATAL/.test(crash) ? crash.slice(0, 1500) : '');
+// Java's crashes, and those of the parts below it (a thread of the drawing or the sound)
+const crash = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'libc:F').split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal.*venari\.fonema/.test(l));
+ok('no crash in the log', !crash.length, crash.join(' | ').slice(0, 1500));
 ws.close();
 console.log(failed ? `${failed} failed · pictures in ${out}` : `all ok · pictures in ${out}`);
 process.exit(failed ? 1 : 0);

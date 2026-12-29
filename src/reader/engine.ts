@@ -120,9 +120,9 @@ export class Engine {
       this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : app.classList.remove('awake')), isPhone ? 4000 : 1500);
     };
     if (isPhone) {
-      // no mouse to move: a tap brings the edges back, and does nothing else that time
+      // no mouse to move: a tap brings the edges back, and does nothing else that time; a notice stays in sight, so its buttons work
       let slept = false;
-      on(app, 'pointerdown', () => { const l = getLook(); slept = l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
+      on(app, 'pointerdown', (e) => { const l = getLook(); slept = !(e.target as Element).closest('.lib-toast') && l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
       on(app, 'click', (e) => { if (slept) { slept = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
     }
     on(app, 'pointermove', () => { wake(); this.mouseForWord(); });
@@ -143,6 +143,7 @@ export class Engine {
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.fadeRaf);
     clearTimeout(this.sleepT);
+    this.after?.port1.close();
     this.off.forEach((f) => f());
   }
 
@@ -177,13 +178,38 @@ export class Engine {
   }
 
   get t() { return this.audio.currentTime; }
-  /** where the glow is: later than the audio by Glow timing, for headphones that play late (owner, 2026-12-22) */
-  get gt() { return this.audio.currentTime - getLook().syncms / 1000; }
+  /** where the glow is: later than the audio by Glow timing, for headphones that play late (owner, 2026-12-22), and earlier by
+   * what the phone takes to show it. Both are times by the clock, so at another speed they are more or less of the book. */
+  get gt() { return this.audio.currentTime + ((this.audio.paused ? 0 : this.lead) - getLook().syncms) / 1000 * this.audio.playbackRate; }
+
+  /** The phone: ms from lighting a word until it is seen, which is the work of that frame and about two more frames on their way
+   * to the screen. Measured while it plays, as phones differ; a PC's screen is fast enough to do without. */
+  private lead = 0;
+  private frameAt = 0;
+  private work = 0;
+  private every = 0;
+  private after = isPhone ? new MessageChannel() : null;
+  private time(frame: number, begun: number, lit: boolean) {
+    if (!this.after) return;
+    const gap = frame - this.frameAt;
+    this.frameAt = frame;
+    if (gap > 0 && gap < 250) this.every += (gap - this.every) * (this.every ? 0.05 : 1);
+    // most frames light nothing and cost nothing
+    if (!lit) return;
+    // told once the frame's own drawing is done
+    this.after.port1.onmessage = () => {
+      this.work += (performance.now() - begun - this.work) * (this.work ? 0.2 : 1);
+      this.lead = Math.min(120, this.work + 2 * this.every);
+    };
+    this.after.port2.postMessage(0);
+  }
 
   private loop = () => {
     cancelAnimationFrame(this.raf);
-    const step = () => {
+    const step = (frame: number) => {
+      const begun = performance.now(), was = this.cur;
       this.paint(false);
+      this.time(frame, begun, this.cur !== was);
       if (!this.audio.paused) {
         if (this.saves && performance.now() - this.saveT > 5000) { this.saveT = performance.now(); this.onSave(this.t); }
         this.raf = requestAnimationFrame(step);
@@ -375,9 +401,8 @@ export class Engine {
     const p = (this.duration ? (t / this.duration) * 100 : 0).toFixed(2) + '%';
     if (p !== this.shown.p) {
       this.shown.p = p;
-      const done = this.app.querySelector<HTMLElement>('[data-done]'), head = this.app.querySelector<HTMLElement>('[data-head]');
+      const done = this.app.querySelector<HTMLElement>('[data-done]');
       if (done) done.style.width = p;
-      if (head) head.style.left = p;
     }
   }
 

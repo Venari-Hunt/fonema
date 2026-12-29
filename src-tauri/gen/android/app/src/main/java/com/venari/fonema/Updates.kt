@@ -80,7 +80,8 @@ object Updates {
       val file = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { files.optJSONObject(it) } ?: return null
       return if (newer(version, BuildConfig.VERSION_NAME)) New(version, file.getString("url"), file.getString("sha256")) else null
     } catch (e: Exception) {
-      Log.w("Fonema", "looking for a new version", e)
+      // Android prints nothing of an unknown host by itself
+      Log.w("Fonema", "looking for a new version: $e", e)
       throw Said("Couldn’t look for a new version. Check the internet connection.")
     }
   }
@@ -102,7 +103,7 @@ object Updates {
     try {
       reach(v.url).inputStream.use { from -> part.outputStream().use { from.copyTo(it) } }
     } catch (e: Exception) {
-      Log.w("Fonema", "downloading ${v.version}", e)
+      Log.w("Fonema", "downloading ${v.version}: $e", e)
       throw Said("Couldn’t download the new version. Check the internet connection.")
     }
     if (hash(part) != v.sha256 || !part.renameTo(file)) throw Said("The download was damaged. Try again.")

@@ -250,7 +250,7 @@ try {
       await size(w0, h0); await drawing(`panel ${w0}`); await sleep(400);
       const pn = await rect('document.querySelector(".mk-panel")'), cut = await run('(() => { const r = document.querySelector(".mk-panel").getBoundingClientRect(); return [...document.querySelectorAll(".lines .w")].filter((w) => { const x = w.getBoundingClientRect(); return x.left < r.right - 1 && x.right > r.left + 1; }).length; })()');
       ok(`${w0}: the panel covers no word`, cut === 0, [cut, pn]);
-      const TEXT = '[...document.querySelectorAll(".mk-panel :is(h2, h3, .mk-q, .mk-m, .chip, .segmented button, .mk-foot .btn), .ch-title")]';
+      const TEXT = '[...document.querySelectorAll(".mk-panel :is(h2, h3, .mk-q, .mk-m, .chip, .tab, .mk-foot .btn), .ch-title")]';
       ok(`${w0}: no text is cut off`, await run(`${TEXT}.every((e) => e.scrollWidth <= e.clientWidth + 1)`), await run(`${TEXT}.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className + " " + e.textContent.slice(0, 20))`));
       ok(`${w0}: the chapter’s name shows whole`, await run('(() => { const h = document.querySelector(".ch-title"), r = document.createRange(), p = document.querySelector(".mk-panel").getBoundingClientRect(); r.selectNodeContents(h); const t = r.getBoundingClientRect(); return t.right <= p.left || t.left >= p.right; })()'));
       await shot(`p4-${w0}`);

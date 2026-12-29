@@ -8,6 +8,7 @@ mod busy;
 mod compress;
 mod data;
 mod details;
+mod diary;
 mod dictionary;
 mod direct;
 mod editions;
@@ -28,8 +29,10 @@ mod reading;
 #[cfg(target_os = "android")]
 mod phone;
 mod place;
+mod said;
 mod scrambled;
 mod media;
+mod more;
 mod settings;
 mod setup;
 mod transcribe;
@@ -103,6 +106,13 @@ fn set_labels(s: S, labels: serde_json::Value) -> Result<(), String> {
 #[tauri::command]
 fn list_books(s: S) -> Vec<Book> {
     library::list_books(&s.books_dir())
+}
+
+/// False when the folder with the books can't be reached (its drive is unplugged, say): an empty list then doesn't mean
+/// there are no books.
+#[tauri::command]
+fn books_folder_there(s: S) -> bool {
+    s.books_dir().is_dir()
 }
 
 #[tauri::command]
@@ -429,11 +439,17 @@ fn add_book(app: AppHandle, s: S, mut book: NewBook) -> Result<Book, String> {
     let _g = s.book_lock.lock().unwrap();
     if !book.joins.is_empty() {
         let t = library::load_book(&books, &book.joins)?;
-        if !t.text_only || !joining::coming(&books, &t.id).is_empty() {
-            return Err("This book has audio already, or it is on its way.".into());
+        if t.text_only {
+            if !joining::coming(&books, &t.id).is_empty() {
+                return Err("This book’s audio is on its way. Add more once it is in.".into());
+            }
+            book.text_file = library::book_dir(&books, &t.id).join(&t.text_file).to_string_lossy().into_owned();
+            (book.title, book.author) = (t.title, t.author);
+        } else {
+            // its next part (more.rs), heard the way the book was
+            book.text_file.clear();
+            (book.language, book.find_speakers, book.wait_all) = (t.language, t.find_speakers, true);
         }
-        book.text_file = library::book_dir(&books, &t.id).join(&t.text_file).to_string_lossy().into_owned();
-        (book.title, book.author) = (t.title, t.author);
     }
     let id = library::new_id(&books, &book.title);
     let dir = library::book_dir(&books, &id);
@@ -495,7 +511,9 @@ struct BookPatch {
     /// the collection to keep it in; empty takes it out
     collection: Option<String>,
     tags: Option<Vec<String>>,
-    finished: Option<bool>,
+    /// finished or not, the stars, the heart and the diary
+    #[serde(flatten)]
+    said: said::Said,
     opened: Option<bool>,
     retry: Option<bool>,
 }
@@ -517,7 +535,7 @@ impl BookPatch {
         mark_files::put(b, m).map(|_| id)
     }
 
-    /// Only what every device may say, each in files of its own: where the reader is, how fast, and the marks.
+    /// Only what every device may say, each in files of its own: where the reader is, how fast, the marks, and what is said of the book.
     fn for_any_device(&self) -> bool {
         self.voices.is_none()
             && self.show_names.is_none()
@@ -526,7 +544,6 @@ impl BookPatch {
             && self.start_at.is_none()
             && self.collection.is_none()
             && self.tags.is_none()
-            && self.finished.is_none()
             && self.retry.is_none()
     }
 }
@@ -543,11 +560,22 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         }
         if dir.join("book.json").exists() {
             let b = library::load_book(&books, &id)?;
-            let (position, read_at) = if patch.stale(&b) { (None, None) } else { (patch.position, patch.read_at) };
+            // before and after the place moves: it may leave the end now, or get there
+            if place::PHONE {
+                let _ = said::keep_end(&books, &b);
+            }
+            let (position, read_at) = match patch.stale(&b) {
+                // written as a place too: the old one, at the end, would finish the book again
+                _ if patch.said.read_again == Some(true) => (Some(0.0), Some(0.0)),
+                true => (None, None),
+                false => (patch.position, patch.read_at),
+            };
             place::note(&dir, b.text_only, position, read_at, patch.rate, opened)?;
         }
         if place::PHONE {
             let mut b = library::load_book(&books, &id)?;
+            let _ = said::keep_end(&books, &b);
+            said::note(&books, &mut b, patch.said.clone())?;
             if patch.mark.is_some() || patch.unmark.is_some() {
                 let of = patch.change_marks(&mut b)?;
                 mark_files::note(&books, &b, &of)?;
@@ -593,10 +621,8 @@ fn update_book(app: AppHandle, s: S, id: String, patch: BookPatch) -> Result<Boo
         if let Some(v) = patch.tags {
             b.tags = library::tidy_tags(v);
         }
-        if patch.finished.is_some() {
-            b.finished = patch.finished;
-        }
-        b.settle_finished();
+        said::say(b, patch.said);
+        b.settle_finished(library::now());
         if patch.opened == Some(true) {
             b.opened_at = library::now();
         }
@@ -698,6 +724,8 @@ fn set_book_text(app: AppHandle, s: S, id: String, path: String) -> Result<Book,
 fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
     let books = s.books_dir();
     let mut ids = vec![id.clone()];
+    // a part that failed held back the ones after it (more.rs)
+    let into = library::load_book(&books, &id).ok().filter(more::is_part).map(|b| b.joins);
     {
         let _g = s.book_lock.lock().unwrap();
         // audio on its way into it goes along
@@ -711,6 +739,10 @@ fn remove_book(app: AppHandle, s: S, id: String) -> Result<(), String> {
         let _ = tauri::Emitter::emit(&app, "book-removed", id.clone());
     }
     data::recycle_later(books, ids);
+    if let Some(into) = into {
+        let shared = s.inner().clone();
+        std::thread::spawn(move || more::go_on(&app, &shared, &into));
+    }
     Ok(())
 }
 
@@ -769,6 +801,7 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         editions::get_edition_pairs,
         editions::save_edition_pairs,
         list_books,
+        books_folder_there,
         get_book,
         audio_path,
         player_file,
@@ -877,11 +910,13 @@ pub fn run() {
             if place::PHONE {
                 return Ok(());
             }
-            let books = shared.books_dir();
+            let (books, cleaning) = (shared.books_dir(), shared.clone());
             std::thread::spawn(move || {
                 for id in library::removed_books(&books) {
                     let _ = library::recycle_book(&books, &id);
                 }
+                // not while a part's sound is in its book's folder and the book doesn't name it yet (more.rs)
+                let _g = cleaning.book_lock.lock().unwrap();
                 compress::clean_leftovers(&books);
             });
             let handle = app.handle().clone();

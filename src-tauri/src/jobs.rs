@@ -169,6 +169,16 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     let books = s.books_dir();
     let dir = library::book_dir(&books, &b.id);
     let start = b.transcribed_to;
+    if crate::more::is_part(b) {
+        if start == 0.0 {
+            crate::more::begin(app, s, b)?;
+        } else if start >= b.duration - 0.5 {
+            // all heard before; only putting it into its book failed, and is tried again
+            update_book(app, s, &b.id, |x| x.status = "ready".into())?;
+            crate::more::go_on(app, s, &b.joins);
+            return Ok(());
+        }
+    }
     let len = transcribe::piece_len(start).min((b.duration - start).max(0.5));
     let began = Instant::now();
     let wav = std::env::temp_dir().join(format!("fonema-{}.wav", b.id));
@@ -235,8 +245,15 @@ fn transcribe_piece(app: &AppHandle, s: &Shared, b: &Book, worker: &mut Worker) 
     if done && !b.text_file.is_empty() {
         match_book_text(app, s, &b.id);
     }
-    if done && !b.joins.is_empty() {
-        crate::joining::finish(app, s, &b.id);
+    if done {
+        if crate::more::is_part(b) {
+            crate::more::go_on(app, s, &b.joins);
+        } else if !b.joins.is_empty() {
+            crate::joining::finish(app, s, &b.id);
+        } else {
+            // a part added while this book was still being heard, or after it failed
+            crate::more::go_on(app, s, &b.id);
+        }
     }
     Ok(())
 }
@@ -380,16 +397,21 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
         Err(e) => return crate::log::book(&b, &format!("book text not matched, the transcript can't be read: {e}")),
     };
     let real = crate::align::without_loops(&heard);
+    let grown = |x: &Book| (x.duration - b.duration).abs() > 0.01;
     let result = crate::align::book_text(&dir.join(&b.text_file)).and_then(|book| {
         let m = crate::align::align(&real, &book.words, &book.marks, &book.paras, &book.notes).ok_or_else(|| "The book text didn’t match the audio; the transcript is kept.".to_string())?;
         Ok((m, book))
     });
-    let mut chapters = vec![];
+    let (mut chapters, mut marks) = (vec![], vec![]);
     let (share, note) = match result {
         Ok((m, book)) => {
             let known = crate::align::known(&m, &book).to_string();
-            chapters = m.chapters;
+            (chapters, marks) = (m.chapters, book.marks);
             let _g = s.book_lock.lock().unwrap();
+            // more audio came in meanwhile (more.rs): these words are the old, shorter ones, and it is matched again after it
+            if library::load_book(&books, id).map_or(true, |x| grown(&x)) {
+                return;
+            }
             let saved = (|| {
                 if !heard_file.exists() {
                     let json = serde_json::to_string(&heard).map_err(|e| e.to_string())?;
@@ -417,10 +439,14 @@ pub fn match_book_text(app: &AppHandle, s: &Shared, id: &str) {
     };
     crate::log::book(&b, &if note.is_empty() { format!("book text matched {:.0}%", share * 100.0) } else { format!("book text: {note}") });
     let _ = update_book(app, s, id, |x| {
+        if grown(x) {
+            return;
+        }
         x.text_share = share;
         x.text_note = note;
-        // the book's own chapters, timed on the audio, unless the audio file brings as many of its own
-        if chapters.len() > x.chapters.len() {
+        // the book's own chapters, timed on the audio, unless the audio file brings as many of its own; ones an earlier match
+        // made are always replaced
+        if chapters.len() > x.chapters.len() || !chapters.is_empty() && crate::align::from_marks(&x.chapters, &marks) {
             x.chapters = chapters;
         }
     });
@@ -472,6 +498,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
     let mut skip_gaps: Vec<String> = vec![];
     // before a book is laid out or matched again: a join goes by the words as they were
     crate::joining::resume(&app, &s);
+    crate::more::resume(&app, &s);
     take_loops_out(&app, &s);
     match_old_books(&app, &s);
     loop {

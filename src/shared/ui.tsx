@@ -1,5 +1,5 @@
 import { toggleFullscreen, useFullscreen } from './fullscreen';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isPhone } from './phone';
 import { T } from '../text';
@@ -8,13 +8,14 @@ export const Icon = ({ n, c = '' }: { n: string; c?: string }) => (
   <svg className={`icon ${c}`} aria-hidden="true"><use href={`#i-${n}`} /></svg>
 );
 
+/** One of a few. tabs: for a pick that changes what a list shows, not one that sets something (a line under the word). */
 export function Segmented<T extends string>(p: {
-  label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void; /** as wide as its place */ block?: boolean;
+  label: string; value: T; options: [T, ReactNode][]; onChange: (v: T) => void; /** as wide as its place */ block?: boolean; /** bare: beside a title, with no line under the row */ tabs?: boolean | 'bare';
 }) {
   return (
-    <div className={`segmented${p.block ? ' block' : ''}`} role="group" aria-label={p.label}>
+    <div className={p.tabs ? `tabs${p.tabs === 'bare' ? ' bare' : ''}` : `segmented${p.block ? ' block' : ''}`} role="group" aria-label={p.label}>
       {p.options.map(([v, n]) => (
-        <button key={v} aria-pressed={v === p.value} onClick={() => p.onChange(v)}>{n}</button>
+        <button key={v} type="button" className={p.tabs ? 'tab' : undefined} aria-pressed={v === p.value} onClick={() => p.onChange(v)}>{n}</button>
       ))}
     </div>
   );
@@ -101,12 +102,11 @@ function WindowBar() {
 export type NavItem = { label: ReactNode; on?: boolean; onClick?: () => void; title?: string };
 
 /** Stark nav: words with a small light, lit on the current one. */
-export const Nav = ({ items, label, after }: { items: NavItem[]; label: string; /** right after the last word */ after?: ReactNode }) => (
+export const Nav = ({ items, label, after }: { items: NavItem[]; label: string; /** right after the current one */ after?: ReactNode }) => (
   <nav className="s-nav" aria-label={label}>
     {items.map((it, i) => (
-      <button key={i} className={(it.on ? 'on' : '') + (typeof it.label === 'string' && it.label.length > 14 ? ' long' : '')} aria-current={it.on ? 'page' : undefined} title={it.title ?? (typeof it.label === 'string' ? it.label : undefined)} onClick={it.onClick}><span className="s-nav-t">{it.label}</span></button>
+      <Fragment key={i}><button className={(it.on ? 'on' : '') + (typeof it.label === 'string' && it.label.length > 14 ? ' long' : '')} aria-current={it.on ? 'page' : undefined} title={it.title ?? (typeof it.label === 'string' ? it.label : undefined)} onClick={it.onClick}><span className="s-nav-t">{it.label}</span></button>{it.on && after}</Fragment>
     ))}
-    {after}
   </nav>
 );
 
