@@ -1,6 +1,8 @@
 /** Who made what Fonema is built on. THIRD_PARTY_NOTICES.md is the full list; a new part goes in both. */
 import type { Text } from '../../text/en';
 
+export const REPO = 'https://github.com/Venari-Hunt/fonema';
+
 export type Credit = { name: string; url: string; use: keyof Text['help']['uses']; license: string };
 
 export const MODELS: Credit[] = [

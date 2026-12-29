@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getVersion, onBackButtonPress } from '@tauri-apps/api/app';
 import { ReadyToast } from './shared/ReadyToast';
 import { UpdateToast, UpdatedToast } from './shared/UpdateToast';
+import { setBugPlace } from './shared/bug';
 import { setScreenSource, type ReaderPlace, type Restore } from './shared/updates';
 import { whereIn } from './shared/where';
 import { api, on, type Book, type Now, type Settings as S } from './shared/api';
@@ -58,7 +59,7 @@ function Screens() {
   // the screen an update comes back to
   const screenRef = useRef(screen);
   screenRef.current = screen;
-  useEffect(() => setScreenSource(() => screenRef.current), []);
+  useEffect(() => { setScreenSource(() => screenRef.current); setBugPlace(() => screenRef.current.s); }, []);
 
   // the phone (docs/phone.md): whether it lets Fonema into the books folder, and its Back button
   const [files, setFiles] = useState<boolean | null>(isPhone ? null : true);

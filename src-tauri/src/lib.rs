@@ -28,6 +28,7 @@ mod parts;
 mod reading;
 #[cfg(target_os = "android")]
 mod phone;
+mod picture;
 mod place;
 mod said;
 mod scrambled;
@@ -70,6 +71,12 @@ impl Shared {
 }
 
 type S<'a> = State<'a, Arc<Shared>>;
+
+/// For a bug report: raw bytes, so the picture is not turned into text on its way to the form.
+#[tauri::command]
+async fn window_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response, String> {
+    picture::take(window).await.map(tauri::ipc::Response::new)
+}
 
 #[tauri::command]
 fn get_settings(s: S) -> Settings {
@@ -787,6 +794,7 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         data::import_settings,
         data::delete_all_data,
         log::recent_log,
+        window_picture,
         log::open_logs_folder,
         log::log_screen_error,
         log::windows_version,

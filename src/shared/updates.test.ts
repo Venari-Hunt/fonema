@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 // the phone's updates (Updates.kt, docs/updates.md): what the page asks of it, and when the toast may come
 const calls: string[] = [];
+let own = '0.1.1', autoUpdate = false;
 let may: boolean, version: string, alone: boolean, later: boolean, install: () => Promise<void>;
 const back: ((x: { files: boolean }) => void)[] = [];
 let restore: { reader: { playing: boolean } | null } | null;
@@ -17,11 +18,11 @@ vi.mock('@tauri-apps/api/core', () => ({
   addPluginListener: async (_: string, event: string, f: (x: { files: boolean }) => void) => { if (event === 'back') back.push(f); return { unregister: async () => {} }; },
   invoke: (cmd: string) => phoneSide(cmd.split('|')[1]),
 }));
-vi.mock('@tauri-apps/api/app', () => ({ getVersion: async () => '0.1.1' }));
+vi.mock('@tauri-apps/api/app', () => ({ getVersion: async () => own }));
 vi.mock('./look', () => ({ flushLook: async () => {} }));
 vi.mock('./api', () => ({ api: {
   saveRestore: async (r: typeof restore) => { restore = r; }, takeRestore: async () => { restore = null; },
-  prepareUpdate: async () => { calls.push('prepareUpdate'); }, settings: async () => ({ autoUpdate: false }),
+  prepareUpdate: async () => { calls.push('prepareUpdate'); }, settings: async () => ({ autoUpdate }),
 } }));
 
 const open = async () => {
@@ -37,6 +38,7 @@ beforeEach(() => {
   vi.stubGlobal('location', { search: '' });
   vi.stubGlobal('document', { hidden: false });
   calls.length = 0; back.length = 0; restore = null;
+  own = '0.1.1'; autoUpdate = false;
   may = true; version = '0.1.2'; alone = false; later = false; install = () => new Promise(() => {});
 });
 
@@ -48,6 +50,22 @@ test('one that the night installs brings no toast, one that can’t does', async
   expect(see()).toMatchObject({ phase: 'ready', offer: false });
   u.setAuto(false);
   expect(see()).toMatchObject({ offer: true, countdown: false });
+});
+
+test('a release looks by itself, a copy built by hand never does', async () => {
+  vi.stubEnv('DEV', false);
+  vi.useFakeTimers();
+  autoUpdate = true;
+  try {
+    await open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toContain('update_look');
+    calls.length = 0;
+    own = '0.1.0';
+    await open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).not.toContain('update_look');
+  } finally { vi.useRealTimers(); vi.unstubAllEnvs(); }
 });
 
 test('it never counts down on the phone: Android would not open Fonema again', async () => {

@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
+import { BugButton } from '../../shared/bug';
 import { Icon, Nav } from '../../shared/ui';
 import { T } from '../../text';
 
@@ -28,6 +29,8 @@ export function PhoneTop(p: {
   }
   return (
     <header className="s-top bar ph-top">
+      {/* no room for it here: it is in the menu, and this is where Back finds the open form */}
+      <span hidden><BugButton /></span>
       <button className="btn btn-ghost btn-icon" aria-label={T.common.library} onClick={p.onLibrary}><Icon n="arrow-left" /></button>
       {p.title ? <b className="ph-title grow">{p.title}</b> : <><Nav label={T.read.mode} items={[
         { label: T.read.listen, on: p.mode === 'listen', onClick: p.onListen },

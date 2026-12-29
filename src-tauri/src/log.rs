@@ -1,4 +1,4 @@
-//! Help › Tell us: a small log of what Fonema did, for bug reports. It can end up in a public GitHub issue, so no book
+//! A small log of what Fonema did. Its end goes with a bug report (src/shared/bug.tsx), so no book
 //! title, link, file path or Windows user name is ever written: books go by a short code, and `scrub` takes the rest out.
 
 use crate::library::Book;
@@ -199,7 +199,7 @@ pub fn catch_panics() {
     }));
 }
 
-/// For the message in Help › Tell us.
+/// For a bug report (src/shared/bug.tsx).
 #[tauri::command]
 pub fn recent_log(n: usize) -> Result<Vec<String>, String> {
     let dir = dir().ok_or("There is no log yet.")?;

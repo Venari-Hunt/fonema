@@ -1,6 +1,7 @@
 import { toggleFullscreen, useFullscreen } from './fullscreen';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { BugButton } from './bug';
 import { isPhone } from './phone';
 import { T } from '../text';
 
@@ -77,6 +78,7 @@ export const TitleBar = () => (isPhone ? null : <WindowBar />);
 
 function WindowBar() {
   const w = getCurrentWindow();
+  const full = useFullscreen();
   const [max, setMax] = useState(false);
   useEffect(() => {
     const sync = () => { w.isMaximized().then(setMax); };
@@ -89,6 +91,7 @@ function WindowBar() {
       <div className="title-bar-start" data-tauri-drag-region><Icon n="file-text" c="title-bar-icon" /><span className="title-bar-name" data-tauri-drag-region>Fonema</span></div>
       <span data-tauri-drag-region></span>
       <div className="title-bar-end">
+        {!full && <BugButton />}
         <span className="caps">
           <button className="cap" aria-label={T.window.minimize} onClick={() => w.minimize()}>{'\uE921'}</button>
           <button className="cap" aria-label={max ? T.window.restore : T.window.maximize} onClick={() => w.toggleMaximize()}>{max ? '\uE923' : '\uE922'}</button>
@@ -117,16 +120,20 @@ function FullButton() {
   return <button className="btn btn-ghost btn-sm btn-icon" aria-label={name} title={`${name} (F11)`} onClick={toggleFullscreen}><Icon n={full ? 'corners-in' : 'corners-out'} /></button>;
 }
 
-/** The Stark top row: logo, nav, whatever the screen puts on the right, and full screen. */
-export const Top = ({ nav, after, children }: { nav: NavItem[]; /** right after the screen's name */ after?: ReactNode; children?: ReactNode }) => (
+/** The Stark top row: logo, nav, whatever the screen puts on the right, and full screen. The bug button stands here where there is no title bar. */
+export const Top = ({ nav, after, children }: { nav: NavItem[]; /** right after the screen's name */ after?: ReactNode; children?: ReactNode }) => {
+  const full = useFullscreen();
+  return (
   <header className="s-top bar">
     <span className="s-logo" aria-hidden="true"><i></i>FONEMA</span>
     <Nav items={nav} label={T.common.screens} after={after} />
     <span className="grow"></span>
     {children}
+    {(isPhone || full) && <BugButton />}
     {!isPhone && <FullButton />}
   </header>
-);
+  );
+};
 
 /** A color well: the swatch and its hex; the whole control opens the system color picker. */
 export function ColorPick(p: { label: string; value: string; onChange: (hex: string) => void }) {

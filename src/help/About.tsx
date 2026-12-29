@@ -3,8 +3,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { api } from '../shared/api';
 import { plain } from '../shared/errors';
 import { Icon } from '../shared/ui';
-import { MODELS, PARTS, type Credit } from './domain/credits';
-import { REPO } from './domain/message';
+import { MODELS, PARTS, REPO, type Credit } from './domain/credits';
 import { LANG, T } from '../text';
 
 const built = () => new Date(`${__BUILT__}T12:00`).toLocaleDateString(LANG === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' });

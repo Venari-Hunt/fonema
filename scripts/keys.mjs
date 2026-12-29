@@ -432,23 +432,23 @@ const runs = {
   settings: async (page) => { const p = await page('settings', '?fresh&screen=settings'); await p.walk(220); },
   help: async (page) => {
     const p = await page('help', '?fresh&screen=help');
-    const note = () => p.run(`document.getElementById('fb-note').textContent`);
-    const press = (text) => p.run(`[...document.querySelectorAll('.hp-tell .btn, .hp-foot .btn')].find((b) => b.textContent.includes('${text}')).click()`);
+    const press = (text) => p.run(`[...document.querySelectorAll('.hp-foot .btn')].find((b) => b.textContent.includes('${text}')).click()`);
     await p.walk(160);
     await p.run(`document.querySelector('.hp-tab').focus()`);
     for (const k of ['ArrowDown', 'End', 'ArrowDown', 'ArrowUp']) await p.key(k);
     p.ok('the arrows go around the How to tabs', await p.run(`document.activeElement.getAttribute('aria-selected') === 'true' && document.activeElement.textContent === 'Name the voices' && document.querySelector('.hp-say').textContent.includes('rename')`), await p.here());
     await p.shot('help');
-    await press('Open on GitHub');
-    await sleep(100);
-    p.ok('an empty message asks for a line and opens nothing', (await note()).startsWith('Write a line first') && (await p.run(`document.activeElement.id === 'fb' && !window.mockLink`)));
+    const form = `[...document.querySelectorAll('body > div')].map((d) => d.shadowRoot?.querySelector('.bug-report')).find(Boolean)`;
+    await p.run(`[...document.querySelectorAll('.list-row .btn')].find((b) => b.textContent.includes('Report a problem')).click()`);
+    p.ok('Report a problem opens the form, ready to type', await p.until(`!!${form} && !${form}.hidden && ${form}.getRootNode().activeElement === ${form}.querySelector('.words')`, 3000));
     await p.type('Why?');
     await p.key('?');
     p.ok('? while typing opens nothing', await p.run(`!document.querySelector('dialog[open]')`));
-    await press('Open on GitHub');
-    p.ok('the issue has the words, the PC and the log', await p.until(`(() => { const u = window.mockLink && new URL(window.mockLink).searchParams; return !!u && u.get('title') === 'Why?' && u.get('body').includes('Windows 11 (26300)') && u.get('body').includes('403'); })()`, 2000), await p.run('window.mockLink ?? "no link"'));
-    await p.run(`document.querySelector('.hp-tell input').click()`);
-    p.ok('the log can be left out', await p.run(`!document.querySelector('.hp-msg pre').textContent.includes('Last log lines')`));
+    p.ok('it lists the version, the PC, the screen and the log', await p.until(`['0.0.0-mock', 'Windows 11 (26300)', 'Help', 'The last'].every((t) => ${form}.querySelector('dl').textContent.includes(t))`, 2000), await p.run(`${form}.querySelector('dl').textContent`));
+    await sleep(300);
+    await p.shot('help-report');
+    await p.key('Escape');
+    p.ok('Esc closes it, the words stay', await p.run(`${form}.hidden && ${form}.querySelector('.words').value.startsWith('Why?')`));
     const url = await p.run('location.href');
     await p.run(`document.querySelector('.hp-cred a').click()`);
     p.ok('a credit opens in the browser, never in the app', (await p.run('location.href')) === url && (await p.run('window.mockLink')).includes('huggingface.co'));
@@ -492,11 +492,8 @@ const runs = {
     await sleep(300);
     u.ok('What’s new opens Help there', await u.run(`(() => { const h = [...document.querySelectorAll('.sec-h')].find((x) => x.textContent === 'What’s new'); return !document.querySelector('.ready-toast') && !!h && h.getBoundingClientRect().top < 250; })()`));
     await u.shot('help-news');
-    for (const log of ['empty', 'failed']) {
-      const l = await page(`help, log ${log}`, `?fresh&screen=help&log=${log}`, [960, 1032]);
-      l.ok('says the message goes without it', await l.run(`document.getElementById('fb-note').textContent.includes('goes without it') && document.querySelector('.hp-tell input').disabled`));
-      await l.shot(`help-960-${log}`);
-    }
+    const l = await page('help, small', '?fresh&screen=help', [960, 1032]);
+    await l.shot('help-960');
   },
 };
 

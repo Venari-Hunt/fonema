@@ -80,6 +80,12 @@ const showMock = (): Show => {
   return v === 'book' ? { url: 'https://a.example/rss/52', title: 'Letters of Two Brides by Honoré de Balzac (1799 - 1850)', author: 'LibriVox', art: '', serial: true, find: '', episodes } : { url: 'https://a.example/feed', title: 'Planet Money', author: 'NPR', art: '', serial: false, find: '', episodes };
 };
 
+/** Stands for the window's picture: a page can't take one of itself. */
+const mockPicture = async () => {
+  const c = Object.assign(document.createElement('canvas'), { width: innerWidth, height: innerHeight }), g = c.getContext('2d')!;
+  g.fillStyle = '#17171b'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#ffcf33'; g.font = '48px sans-serif'; g.fillText('Fonema (mock)', 80, 160);
+  return (await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg'))).arrayBuffer();
+};
 const setupMock = () => {
   const v = q.get('setup');
   const all = { gpu: 'Mock GPU', ytdlp: true, ffmpeg: true, engine: true, models: true, running: false };
@@ -196,6 +202,7 @@ mockIPC(async (cmd, args) => {
     case 'ytdlp_status': return { version: '2026.12.12', own: true };
     case 'run_setup': return q.get('setup') === 'running' ? new Promise(() => {}) : setupMock();
     case 'gpu_name': return 'Mock GPU';
+    case 'window_picture': return mockPicture();
     case 'idle_seconds': return +(q.get('idle') ?? 0);
     case 'alike_voices': return [];
     case 'sync_info': return [1, true];

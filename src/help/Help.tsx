@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Icon, Row, TitleBar, Top, type NavItem } from '../shared/ui';
 import { About } from './About';
-import { Feedback } from './Feedback';
 import { HowTo } from './HowTo';
 import { openShortcuts } from './Shortcuts';
 import { WhatsNew } from './WhatsNew';
+import { api } from '../shared/api';
+import { reportProblem } from '../shared/bug';
 import { isPhone } from '../shared/phone';
 import { T } from '../text';
 
@@ -34,7 +35,10 @@ export function Help(p: { nav: NavItem[]; jump?: { at?: 'news' }; onIntro: () =>
         </div>
         </>}
         <h2 className="sec-h">{T.help.tell}</h2>
-        <Feedback />
+        <div className="list">
+          <Row title={T.help.question} sub={T.help.hint}><button className="btn btn-sm" onClick={reportProblem}><Icon n="bug" c="icon-sm" /> {T.bug.name}</button></Row>
+          {!isPhone && <Row title={T.help.logs[0]} sub={T.help.logs[1]}><button className="btn btn-sm" onClick={() => { api.openLogsFolder().catch(() => {}); }}><Icon n="folder" c="icon-sm" /> {T.help.openLogs}</button></Row>}
+        </div>
         {!isPhone && <>
         <h2 className="sec-h hp-at" ref={news} tabIndex={-1}>{T.help.news}</h2>
         <WhatsNew />

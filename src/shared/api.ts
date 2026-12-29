@@ -141,6 +141,8 @@ export const api = {
   openBooksFolder: () => invoke<void>('open_books_folder'),
   /** the log's last lines, without titles, links, paths or the Windows user name (src-tauri/src/log.rs) */
   recentLog: (n: number) => invoke<string[]>('recent_log', { n }),
+  /** Fonema's window as it looks now, a JPEG */
+  windowPicture: () => invoke<ArrayBuffer>('window_picture'),
   openLogsFolder: () => invoke<void>('open_logs_folder'),
   logScreenError: (text: string) => invoke<void>('log_screen_error', { text }),
   /** "Windows 11 (26300)" */

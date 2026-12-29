@@ -135,9 +135,9 @@ The GPU pauses while a game from `busy.rs` runs (Settings › Transcribing › G
 - a new library, tool or model goes in `domain/credits.ts` and THIRD_PARTY_NOTICES.md (a test compares the links);
 - a CHANGELOG.md line is read by users under What's new: write it for them, or start it with `Internal: ` to leave it out. What stands before the first ": " or ". " is its title. The file is built into the app.
 
-**Tell us** makes a message (the words, version, Windows, graphics card, last 50 log lines) to copy or to open as a prefilled GitHub issue; Fonema never sends it. Someone without a GitHub account is pointed to the owner's Discord name (`DISCORD` in `domain/message.ts`). A link holds about 2,000 characters, so the issue gets the newest log lines that fit (`domain/message.ts`).
+**Report a problem** is the bug in the title bar, in the top row in full screen and on the phone, in the phone reader's More menu, and in Help (`src/shared/bug.tsx`). The form is the design system's (`src/shared/bug-report.js`, a copy: change it in Global Management and copy it again). It sends the words, a picture of Fonema's own window (`src-tauri/src/picture.rs`, PC only), the versions, the screen, the last clicks and 50 log lines to our bug mailbox when Send is pressed, never before. One button moves from screen to screen, so an open form and its words stay.
 
-**The log** (`src-tauri/src/log.rs`) is `logs\fonema.log` in Fonema's local folder, 256 KB plus one older file. It can end up in a public issue, so it never holds a book title, link, file path or Windows user name: write a book's line with `log::book` (a short code stands for the title) and anything else with `log::line`; both clean raw errors.
+**The log** (`src-tauri/src/log.rs`) is `logs\fonema.log` in Fonema's local folder, 256 KB plus one older file. Its end goes with a bug report, so it never holds a book title, link, file path or Windows user name: write a book's line with `log::book` (a short code stands for the title) and anything else with `log::line`; both clean raw errors.
 
 Links open in the browser through `open_link` (https only). A plain `<a href>` would load the site inside Fonema's window.
 

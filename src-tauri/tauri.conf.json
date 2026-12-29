@@ -29,7 +29,7 @@
         "img-src": "'self' data: asset: http://asset.localhost",
         "media-src": "'self' data: asset: http://asset.localhost",
         "font-src": "'self' data: asset: http://asset.localhost",
-        "connect-src": "ipc: http://ipc.localhost",
+        "connect-src": "ipc: http://ipc.localhost https://bug-mailbox.noctivago-community.workers.dev",
         "base-uri": "'none'",
         "form-action": "'none'"
       },
