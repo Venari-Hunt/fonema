@@ -149,15 +149,16 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
   /** the words that are there have come: only then does an empty page mean that there are none */
   const [arrived, setArrived] = useState(false);
   useEffect(() => {
-    let live = true;
+    let live = true, text = 0;
     count.current = 0;
     setRaw([]);
     setGuessed(null);
     setArrived(false);
     const pull = async () => {
-      const from = count.current, first = from === 0;
+      const from = count.current, first = from === 0, asked = text;
       const [got, g] = await Promise.all([api.words(book.id, from), first ? api.guessed(book.id).catch(() => null) : null]);
-      if (!live) return;
+      // the text was replaced while this answer was on its way: its words are the old ones
+      if (!live || asked !== text) return;
       setArrived(true);
       // another piece can arrive while the first ones are read: both answers start at the same word
       const more = count.current < from ? [] : got.slice(count.current - from);
@@ -168,7 +169,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     };
     pull();
     const un = on.words((id) => { if (id === book.id) pull(); });
-    const unReset = on.wordsReset((id) => { if (id === book.id) { count.current = 0; setRaw([]); setArrived(false); pull(); } });
+    const unReset = on.wordsReset((id) => { if (id === book.id) { text++; count.current = 0; setRaw([]); setArrived(false); pull(); } });
     // the phone hears nothing from the folder: it looks again when you come back to a book whose text was still on its way
     const late = () => { if (isPhone && !document.hidden && !count.current) pull(); };
     document.addEventListener('visibilitychange', late);
