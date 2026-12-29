@@ -8,6 +8,8 @@ Newest first.
 - When a book stops transcribing or a link or file fails, there is a Report button right there: it opens the same form with the error already written. Closing the form puts you back where you were.
 - Fixed: after changing the language in Settings, the bug button and its form stayed in the old one until a restart.
 - Fixed: opening a book in the very moment its text was replaced (its last pass ended, or a book text was added) could show the old words with some of the new ones after them.
+- Fixed: taking back a sync fix after merging two voices gave its words the old voice again.
+- Books without audio: when an update lays a book out in a new way, your marks and your place stay on their words, also when the new way has a few words more or fewer.
 - Internal: a copy built by hand never updates itself.
 
 ## 2026-12-28
