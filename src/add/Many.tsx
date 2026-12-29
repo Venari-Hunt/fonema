@@ -3,7 +3,8 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { api, on, type LeftOut } from '../shared/api';
 import { AUDIO_FILES, BOOK_FILES } from '../shared/files';
 import { initials, span, speedOf } from '../shared/format';
-import { plain } from '../shared/errors';
+import { plain, type Plain } from '../shared/errors';
+import { ReportError } from '../shared/FailNote';
 import { Menu, type MenuItem } from '../shared/Menu';
 import { Icon, Segmented } from '../shared/ui';
 import { apart, asNew, hadAlready, join, length, put, sortFiles, type NewOne } from './domain/many';
@@ -33,7 +34,7 @@ export function ManyBooks(p: { paths: string[]; dlg: RefObject<HTMLDivElement | 
   const closeMenu = useCallback(() => setMenu(null), []);
   const [lang, setLang] = useState('auto');
   const [voices, setVoices] = useState<'find' | 'one'>('find');
-  const [err, setErr] = useState<{ title: string; text: string; detail: string } | null>(null);
+  const [err, setErr] = useState<{ title: string; what: string; why: Plain } | null>(null);
   /** which one is being added, of how many */
   const [adding, setAdding] = useState<[number, number] | null>(null);
   const [speed, setSpeed] = useState(speedOf());
@@ -52,7 +53,7 @@ export function ManyBooks(p: { paths: string[]; dlg: RefObject<HTMLDivElement | 
       setBooks(s.books); setLeft(s.left); setFiles(l.files.length + l.left.length); setSpeed(speedOf(undefined, library));
       // nothing is added twice unless it is asked for
       setOff(hadAlready(s.books));
-    }, (e) => { if (mine) { const x = plain(e); setBooks([]); setLeft([]); setFiles(0); setErr({ title: T.many.failLook, text: x.text, detail: x.detail }); } });
+    }, (e) => { if (mine) { const x = plain(e); setBooks([]); setLeft([]); setFiles(0); setErr({ title: T.many.failLook, what: T.many.failLook, why: x }); } });
     return () => { mine = false; un.then((f) => f()); };
   }, [paths]);
 
@@ -105,7 +106,7 @@ export function ManyBooks(p: { paths: string[]; dlg: RefObject<HTMLDivElement | 
       } catch (e) {
         const x = plain(e);
         // those that went in leave the list: adding again goes on with the rest
-        if (live.current) { setBooks((all) => all!.filter((x) => !done.includes(x.id))); setErr({ title: T.many.failAdd(b.title), text: x.text, detail: x.detail }); setAdding(null); }
+        if (live.current) { setBooks((all) => all!.filter((x) => !done.includes(x.id))); setErr({ title: T.many.failAdd(b.title), what: T.add.failAdd, why: x }); setAdding(null); }
         return;
       }
     }
@@ -162,7 +163,8 @@ export function ManyBooks(p: { paths: string[]; dlg: RefObject<HTMLDivElement | 
         <div className="dlg-body thin-scroll" inert={!!adding}>
           {err && (
             <div className="alert" role="alert" style={{ '--tone': 'var(--color-negative)', '--tone-soft': 'var(--color-negative-soft)' } as React.CSSProperties}>
-              <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{err.title}</p><p className="alert-body" title={err.detail || undefined}>{err.text}</p></div>
+              <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{err.title}</p><p className="alert-body" title={err.why.detail || undefined}>{err.why.text}</p>
+                <div className="alert-actions"><ReportError title={err.what} why={err.why} /></div></div>
             </div>
           )}
           {!books ? (

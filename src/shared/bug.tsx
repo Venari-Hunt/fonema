@@ -47,4 +47,4 @@ function bug() {
 
 /** The bug button every one of our apps has (design system, bug-report.js). */
 export const BugButton = () => <span className="bug-spot" ref={(spot) => { spot?.append(bug().button); }} />;
-export const reportProblem = () => { void bug().form.open(); };
+export const reportProblem = (words = '') => { void bug().form.open(words); };

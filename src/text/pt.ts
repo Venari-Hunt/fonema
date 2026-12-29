@@ -264,7 +264,7 @@ export const pt: Text = {
     },
   },
   bug: {
-    name: 'Relatar um problema',
+    name: 'Relatar um problema', short: 'Relatar',
     where: { intro: 'Apresentação', library: 'Biblioteca', diary: 'Diário', settings: 'Configurações', help: 'Ajuda', listen: 'Leitor, Ouvir', read: 'Leitor, Ler', other: 'Fonema' },
     form: {
       title: 'O que deu errado?', hint: 'Uma linha basta. Ideias também são bem-vindas.', close: 'Fechar', send: 'Enviar', sending: 'Enviando…', keys: 'Ctrl + Enter',

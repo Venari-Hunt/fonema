@@ -943,7 +943,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     ...(mates.length ? ['sep' as const, ...mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) } satisfies MenuItem))] : []),
     'sep',
     { icon: 'settings', label: T.common.settings, onClick: () => onSettings(playing) },
-    { icon: 'bug', label: T.bug.name, onClick: reportProblem },
+    { icon: 'bug', label: T.bug.name, onClick: () => reportProblem() },
   ];
 
   return (

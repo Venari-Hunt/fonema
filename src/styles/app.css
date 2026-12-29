@@ -227,6 +227,7 @@ html[data-v="A"] .w.lit:not(.cw) { animation: none; }
 /* A book that failed: what happened, then Try again (shared/FailNote.tsx); in the library list it sits under its row */
 .fail-note { display: flex; align-items: center; gap: var(--space-md); margin-top: var(--space-xl); padding: var(--space-md) var(--space-lg); border: 1px solid var(--color-rule); border-radius: 6px; }
 .fail-note > .icon { flex: none; color: var(--color-negative); }
+.fail-do { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
 .fail-note .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .fail-note b { display: block; }
 .fail-go { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
