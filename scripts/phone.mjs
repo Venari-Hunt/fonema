@@ -198,9 +198,9 @@ s = await player();
 ok('a finger on the progress line moves nothing', s.position - place0 < 30 && s.position >= place0, `${place0.toFixed(0)} s, then ${s.position.toFixed(0)} s`);
 const toChapter = async (n) => {
   const row = `[...document.querySelectorAll('.chap')].find((b) => b.textContent.includes('Chapter ${n}'))`;
-  // the controls fade after 4 s, which a slow emulator can take between two steps, and the first touch then only brings them back
-  if (!await run('document.querySelector(".app").classList.contains("awake")')) await tap('.ph-where');
-  await tap('.ph-where');
+  // the controls fade after 4 s, which a slow emulator can take between two steps (or between looking and touching),
+  // and a touch then only brings them back
+  for (let i = 0; i < 3 && !await run(`!!(${row})`); i++) { await tap('.ph-where'); await sleep(900); }
   if (await until('the chapters open', row, 5000) < 0) { await picture('fault-chapters'); return; }
   await run(`${row}.click(); 1`);
   await sleep(2000);

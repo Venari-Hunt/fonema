@@ -15,10 +15,10 @@ const LEAST: f64 = 0.6;
 const OLD_WORDS: &str = "text.words.json";
 const OLD_KNOWN: &str = "text.guessed.json";
 
-type Runs = Vec<(usize, usize, usize)>;
+pub type Runs = Vec<(usize, usize, usize)>;
 
 /// From a word of the text to the same word in the audio.
-struct Way {
+pub struct Way {
     old: Vec<Word>,
     new: Vec<Word>,
     old_runs: Runs,
@@ -27,15 +27,15 @@ struct Way {
 }
 
 impl Way {
-    fn new(old: Vec<Word>, old_runs: Runs, new: Vec<Word>, new_runs: &Runs) -> Option<Way> {
+    pub fn new(old: Vec<Word>, old_runs: Runs, new: Vec<Word>, new_runs: &Runs) -> Option<Way> {
         let mut heard: Runs = new_runs.iter().filter(|r| r.0 + r.2 <= new.len()).map(|&(a, b, n)| (b, a, n)).collect();
         heard.sort_unstable();
         (!old.is_empty() && !heard.is_empty()).then_some(Way { old, new, old_runs, heard })
     }
 
-    /// The word of the book that word `i` of the text is.
+    /// The word of the book that word `i` of the text is; for one the book no longer has (reading.rs, `lay`), the next it has.
     fn book(&self, i: usize) -> usize {
-        self.old_runs.iter().find(|r| r.0 <= i && i < r.0 + r.2).map_or(i, |r| r.1 + i - r.0)
+        self.old_runs.iter().find(|r| i < r.0 + r.2).map_or_else(|| self.old_runs.last().map_or(i, |r| r.1 + r.2), |r| r.1 + i.saturating_sub(r.0))
     }
 
     /// The first word heard of the book's words from `y` on, and which of them it is.
@@ -66,7 +66,7 @@ impl Way {
         self.old.partition_point(|w| w.1 < t - 0.01).saturating_sub(1)
     }
 
-    fn time(&self, t: f64) -> f64 {
+    pub fn time(&self, t: f64) -> f64 {
         self.new[self.at(self.first(t))].1
     }
 
@@ -86,6 +86,13 @@ impl Way {
         };
         let ink = m.ink.iter().map(|s| self.stroke(s, i0, a).unwrap_or_else(|| s.clone())).collect();
         Mark { t0: self.new[a].1, t1: self.new[b].2.max(self.new[a].1), ink, ..m.clone() }
+    }
+
+    /// All of a book's marks, in its order.
+    pub fn marks(&self, marks: &[Mark]) -> Vec<Mark> {
+        let mut out: Vec<Mark> = marks.iter().map(|m| self.mark(m)).collect();
+        crate::marks::sort(&mut out);
+        out
     }
 
     /// A stroke counts words from its mark's first one (src/reader/domain/ink.ts): `i0` in the text, `a` in the audio, where
@@ -160,8 +167,7 @@ fn join(books: &Path, id: &str) -> Result<Joined, String> {
         return Err(format!("This audio has only {}% of the book’s text, so it wasn’t added to it.", (share * 100.0).floor()));
     }
 
-    let mut marks: Vec<Mark> = t.marks.iter().map(|m| way.mark(m)).collect();
-    marks.sort_by(|a, b| a.t0.total_cmp(&b.t0));
+    let marks = way.marks(&t.marks);
     let position = way.time(t.position);
     let own_cover = !t.cover.is_empty() || a.cover.is_empty() || t.edited.iter().any(|e| e == "cover");
     let next = Book {

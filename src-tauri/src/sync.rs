@@ -3,7 +3,7 @@
 //! transcript heard. Fixes are kept in sync.fixes.json, applied to words.json at once, and applied again after every book
 //! text match (which rewrites words.json), so a re-match never loses them. Each keeps what it replaced, for Undo.
 
-use crate::library::{self, Word};
+use crate::library::{self, Voice, Word};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -120,12 +120,16 @@ pub fn apply(words: &mut Vec<Word>, heard: &[Word], fix: &mut Fix) -> Option<()>
     Some(())
 }
 
-/// Takes the last fix back out. False when the words changed under it (then nothing changes).
-pub fn undo(words: &mut Vec<Word>, fix: &Fix) -> bool {
+/// Takes the last fix back out. False when the words changed under it (then nothing changes). Voices can have been merged or
+/// split since: who says the words stays as it is now, and words that were not shown go to the voice theirs is merged into.
+pub fn undo(words: &mut Vec<Word>, fix: &Fix, voices: &[Voice]) -> bool {
     if fix.at + fix.len > words.len() || fix.before.is_empty() {
         return false;
     }
-    words.splice(fix.at..fix.at + fix.len, fix.before.iter().cloned());
+    let now: Vec<usize> = words[fix.at..fix.at + fix.len].iter().map(|w| w.3).collect();
+    let shown = !matches!(fix.kind, Kind::Heard) && now.len() == fix.before.len();
+    let back = fix.before.iter().enumerate().map(|(i, w)| (w.0.clone(), w.1, w.2, if shown { now[i] } else { crate::voices::root(voices, w.3) }));
+    words.splice(fix.at..fix.at + fix.len, back);
     true
 }
 
@@ -227,7 +231,7 @@ mod tests {
         apply(&mut w, &[], &mut f).unwrap();
         assert_eq!(w[1].1, 1.2);
         assert!(w[2].2 <= w[3].1, "never runs into the next word");
-        assert!(undo(&mut w, &f));
+        assert!(undo(&mut w, &f, &[]));
         assert_eq!(w, orig);
     }
 
@@ -262,8 +266,23 @@ mod tests {
         apply(&mut w, &heard, &mut f).unwrap();
         assert_eq!(w[1].0, "quik");
         assert_eq!(w[2].0, "bown");
-        assert!(undo(&mut w, &f));
+        assert!(undo(&mut w, &f, &[]));
         assert_eq!(w, orig);
+    }
+
+    #[test]
+    fn undo_leaves_voices_as_they_were_merged_since() {
+        let voices = [None, Some(0), None].map(|merged_into| Voice { merged_into, ..Default::default() });
+        let said_by = |w: &[Word]| w.iter().map(|x| x.3).collect::<Vec<_>>();
+        for kind in [Kind::Nudge { d: 0.1 }, Kind::Heard] {
+            let mut w: Vec<Word> = words("one two three").into_iter().map(|x| (x.0, x.1, x.2, 1)).collect();
+            let heard: Vec<Word> = vec![("too".into(), 1.0, 1.4, 1)];
+            let mut f = Fix { t0: 1.0, t1: 1.0, kind, at: 0, len: 0, before: vec![] };
+            apply(&mut w, &heard, &mut f).unwrap();
+            w.iter_mut().for_each(|x| x.3 = 0);
+            assert!(undo(&mut w, &f, &voices));
+            assert_eq!((w[1].0.as_str(), said_by(&w)), ("two", vec![0, 0, 0]));
+        }
     }
 
     #[test]

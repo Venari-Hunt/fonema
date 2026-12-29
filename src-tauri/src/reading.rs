@@ -4,7 +4,8 @@
 
 use crate::align::{self, BookText};
 use crate::library::{self, Book, Chapter};
-use crate::{jobs, Shared};
+use crate::joining::Way;
+use crate::Shared;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
@@ -129,22 +130,46 @@ fn save(books: &Path, id: &str, text: &BookText) -> Result<(f64, Vec<Chapter>), 
 /// Lays the book out again from its file, after a change in how that is done (`MATCH_V`, `LOOK_V`).
 pub fn again(app: &AppHandle, s: &Shared, b: &Book) {
     let books = s.books_dir();
-    let laid = text_of(&library::book_dir(&books, &b.id).join(&b.text_file)).and_then(|text| {
+    let laid = {
         let _g = s.book_lock.lock().unwrap();
-        save(&books, &b.id, &text)
-    });
+        lay(&books, &b.id)
+    };
     match laid {
-        Ok((duration, chapters)) => {
-            let _ = jobs::update_book(app, s, &b.id, |x| {
-                (x.duration, x.transcribed_to, x.gaps_to) = (duration, duration, duration);
-                x.chapters = chapters;
-            });
-            crate::log::book(b, "laid out again");
+        Ok(b) => {
+            crate::log::book(&b, "laid out again");
             let _ = app.emit("words-reset", b.id.clone());
+            let _ = app.emit("book", b);
         }
         // what was there stays
         Err(e) => crate::log::book(b, &format!("not laid out again: {e}")),
     }
+}
+
+/// A word more or fewer than before moves the clock of all that follow it, so the marks and the place go along with their words.
+fn lay(books: &Path, id: &str) -> Result<Book, String> {
+    let dir = library::book_dir(books, id);
+    let mut b = library::load_book(books, id)?;
+    let text = text_of(&dir.join(&b.text_file))?;
+    let old = library::load_words(books, id)?;
+    let new = align::lay_out(&text, secs);
+    let same = old.iter().map(|w| &w.0).eq(new.words.iter().map(|w| &w.0));
+    // the old words on the new text, as if they had been heard at their times
+    let way = if same { None } else { align::align(&old, &text.words, &[], &text.paras, &text.notes).and_then(|m| Way::new(m.words, m.runs, new.words, &new.runs)) };
+    let (duration, chapters) = save(books, id, &text)?;
+    (b.duration, b.transcribed_to, b.gaps_to, b.chapters) = (duration, duration, duration, chapters);
+    if let Some(way) = &way {
+        b.marks = way.marks(&b.marks);
+        b.position = way.time(b.position);
+        if b.read_at > 0.0 {
+            b.read_at = way.time(b.read_at);
+        }
+    }
+    library::save_book(books, &b)?;
+    if way.is_some() {
+        // the newest place of all, so one another device made on the old clock doesn't win
+        crate::place::note(&dir, true, Some(b.position), (b.read_at > 0.0).then_some(b.read_at), None, false)?;
+    }
+    Ok(b)
 }
 
 /// Saves the EPUB's cover beside the book as cover.<ext>; returns its file name, or nothing without one.
@@ -218,6 +243,38 @@ mod tests {
         assert!(!books.join("moby-dick-2").exists());
         std::fs::write(&file, " \n* * *\n").unwrap();
         assert_eq!(named(&file).map(|_| ()).unwrap_err(), "No text was found in this file.");
+        std::fs::remove_dir_all(books).ok();
+    }
+
+    #[test]
+    fn laid_out_again_marks_and_the_place_keep_their_words() {
+        let books = std::env::temp_dir().join(format!("fonema-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&books);
+        std::fs::create_dir_all(&books).unwrap();
+        let file = books.join("tale.txt");
+        let story: Vec<String> = (0..300).map(|i| format!("w{i}x{}", i * 7)).collect();
+        std::fs::write(&file, story.join(" ")).unwrap();
+        // an older Fonema took ten numbers in the margin for words of the book
+        let mut old = story.clone();
+        (0..10).for_each(|i| old.insert(50 + i, format!("{}", 1000 + i)));
+        let b = add(&books, &file, &BookText { title: "Tale".into(), words: old.clone(), paras: vec![0], ..Default::default() }).unwrap();
+        let mark = |id: &str, kind: &str, i: usize, n: usize| crate::marks::Mark { id: id.into(), kind: kind.into(), t0: secs(i), t1: secs(i + n), text: old[i..i + n.max(1)].join(" "), ..Default::default() };
+        let marks = vec![mark("a", "highlight", 20, 5), mark("margin", "bookmark", 52, 0), mark("b", "highlight", 110, 4), mark("c", "bookmark", 200, 0)];
+        library::save_book(&books, &Book { marks, read_at: secs(150), ..b.clone() }).unwrap();
+        crate::place::note(&library::book_dir(&books, &b.id), true, Some(secs(260)), None, None, false).unwrap();
+
+        let again = lay(&books, &b.id).unwrap();
+        assert_eq!(again.duration, secs(300));
+        let words = library::load_words(&books, &b.id).unwrap();
+        let at = |t: f64| words.iter().find(|w| (w.1 - t).abs() < 0.001).map(|w| w.0.clone()).unwrap_or_default();
+        let got = library::load_book(&books, &b.id).unwrap();
+        // the one in the margin goes to the word after it
+        assert_eq!(got.marks.iter().map(|m| (m.id.as_str(), at(m.t0))).collect::<Vec<_>>(), [("a", story[20].clone()), ("margin", story[50].clone()), ("b", story[100].clone()), ("c", story[190].clone())]);
+        assert_eq!((got.marks[0].t1, got.marks[2].t1), (secs(25), secs(104)));
+        assert_eq!((at(got.position), at(got.read_at)), (story[250].clone(), story[140].clone()));
+        // with nothing changed in the text, nothing moves
+        let same = lay(&books, &b.id).unwrap();
+        assert_eq!((same.marks, same.position, same.read_at), (got.marks, got.position, got.read_at));
         std::fs::remove_dir_all(books).ok();
     }
 

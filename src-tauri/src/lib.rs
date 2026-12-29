@@ -281,7 +281,7 @@ fn sync_undo(app: AppHandle, s: S, id: String) -> Result<usize, String> {
         let mut fixes = sync::load(&dir)?;
         let Some(last) = fixes.pop() else { return Ok(0) };
         let mut words = library::load_words(&books, &id)?;
-        if !sync::undo(&mut words, &last) {
+        if !sync::undo(&mut words, &last, &library::load_book(&books, &id)?.voices) {
             return Err("The words changed since that fix, so it can't be taken back.".into());
         }
         library::save_words(&books, &id, &words)?;
