@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-29
+
+- Report a problem from any screen: the little bug in the title bar (on the phone in the top row, and in the menu while you read) opens a short form. Write one line, click the spot in the picture of the window if you like, and send it. It lists what goes with it, nothing leaves before you press Send, and without internet it waits and goes later. It replaces the message to copy or post on GitHub.
+- Internal: a copy built by hand never updates itself.
+
 ## 2026-12-28
 
 - A calmer look for picking one of a few: settings such as Font sit on a quiet gray track, and what changes a list, such as All, Reading and Finished in the library, has a line under the word. Both slide to what you pick; the round outlined ones are gone.

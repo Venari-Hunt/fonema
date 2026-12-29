@@ -26,7 +26,7 @@ import { isPhone } from './shared/phone';
 // mock mode only (npm run mock); the line is dropped from real builds
 if (import.meta.env.MODE === 'mock') await import('./dev/mock');
 
-// a crash on this side goes to the log too (Help › Tell us), so a report can say what broke
+// a crash on this side goes to the log too (it goes with a bug report), so a report can say what broke
 // (the page's own address is cut from it: the log hides links, and with them the line numbers)
 const crash = (e: unknown) => { api.logScreenError((e instanceof Error ? e.stack ?? e.message : String(e)).replaceAll(location.origin, '')).catch(() => {}); };
 window.addEventListener('error', (e) => crash(e.error ?? e.message));

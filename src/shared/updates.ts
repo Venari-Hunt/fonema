@@ -35,6 +35,9 @@ export type UpdateState = {
 export type ReaderPlace = { book: string; position: number; playing: boolean; mode: 'listen' | 'read'; speed: number; vol: number };
 export type Restore = { at: number; from: string; screen: unknown; reader: ReaderPlace | null };
 
+/** The version of a copy built by hand (tauri.conf.json); a release gets its number from release.yml. */
+const BY_HAND = '0.1.0';
+
 let st: UpdateState = { phase: 'idle', note: '', version: '', checkedAt: 0, offer: false, countdown: false, ask: false };
 let pending: Update | NewVersion | null = null;
 /** Update now was tapped, and Android's switch is open */
@@ -140,9 +143,15 @@ export function startUpdates() {
     if (await phone.mayInstall()) { put({ ask: false }); installUpdate(); }
   }).catch(() => {});
   if (import.meta.env.DEV) return;
-  const run = () => api.settings().then((s) => { setAuto(s.autoUpdate); if (s.autoUpdate && !document.hidden) checkForUpdate(false); }).catch(() => {});
-  run();
-  setInterval(run, 60 * 60 * 1000);
+  const run = async () => {
+    const s = await api.settings();
+    setAuto(s.autoUpdate);
+    // a test copy that updates by itself puts the release over the installed Fonema and opens that one
+    if (s.autoUpdate && !document.hidden && (await getVersion()) !== BY_HAND) checkForUpdate(false);
+  };
+  const quietly = () => { run().catch(() => {}); };
+  quietly();
+  setInterval(quietly, 60 * 60 * 1000);
 }
 
 export const now = () => st;

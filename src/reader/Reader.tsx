@@ -29,6 +29,7 @@ import { MeaningPop, type OpenMeaning } from './components/MeaningPop';
 import { bare, dictOf, MOST_WORDS } from './domain/meaning';
 import { LookPanel } from './components/LookPanel';
 import { PhoneTop } from './components/PhoneTop';
+import { reportProblem } from '../shared/bug';
 import { Rail, type Chap, type Part } from './components/Rail';
 import { VoiceEdit } from './components/VoiceEdit';
 import { namesFor, suggestNames } from './domain/names';
@@ -942,6 +943,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     ...(mates.length ? ['sep' as const, ...mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) } satisfies MenuItem))] : []),
     'sep',
     { icon: 'settings', label: T.common.settings, onClick: () => onSettings(playing) },
+    { icon: 'bug', label: T.bug.name, onClick: reportProblem },
   ];
 
   return (

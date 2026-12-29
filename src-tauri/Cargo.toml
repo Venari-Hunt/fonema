@@ -29,6 +29,12 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-window-state = "2"
 
+# the versions wry already uses: the window's picture is asked of its webview
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+tokio = { version = "1", default-features = false, features = ["sync"] }
+
 [profile.release]
 strip = true
 lto = "thin"

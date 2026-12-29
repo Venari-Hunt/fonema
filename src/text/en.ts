@@ -254,7 +254,7 @@ export const en = {
       saved: (f: string) => `Saved to ${f}`, imported: 'Imported. Every setting in the file is on now', undone: 'Your settings are back as they were',
       /** folder paths go between the parts */
       here: ['On this PC.', ' Your books, their words, voices, marks, notes and places are in ', '. Your settings are in ', '. The transcription engine and voice models Fonema downloaded are in ', ', with a small log of what Fonema did, for bug reports (no book titles or links in it). Transcribing happens here, on your graphics card.'],
-      online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. It goes online only to download: the links you add (audio files and podcasts directly, other links through yt-dlp), new versions of Fonema (GitHub), the dictionaries, when you ask for one (GitHub), and the parts it sets up (GitHub, gyan.dev, PyPI and Hugging Face). Words you look up stay on this PC. When you look for a podcast by its name, or paste an Apple Podcasts link, that name or link’s number goes to Apple’s podcast list, and nothing else does. With YouTube login on, yt-dlp reads your browser’s login on this PC and uses it only with the site that asks for it. Help › Tell us sends nothing: you copy the message, or open it on GitHub in your browser.'],
+      online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. It goes online only to download: the links you add (audio files and podcasts directly, other links through yt-dlp), new versions of Fonema (GitHub), the dictionaries, when you ask for one (GitHub), and the parts it sets up (GitHub, gyan.dev, PyPI and Hugging Face). Words you look up stay on this PC. When you look for a podcast by its name, or paste an Apple Podcasts link, that name or link’s number goes to Apple’s podcast list, and nothing else does. With YouTube login on, yt-dlp reads your browser’s login on this PC and uses it only with the site that asks for it. A problem you report goes to the people who make Fonema (through Cloudflare), and only when you press Send: your words, the picture of the window unless you leave it out, the versions of Fonema and Windows, your graphics card, your last clicks and the end of the log. The form lists it all; it is deleted after 180 days at the latest.'],
       settings: ['Settings file', 'Your look, choices and labels for marks, for a backup or another PC. Folders and the YouTube login stay out'], undoImport: 'Undo import', import: 'Import…', export: 'Export…',
       all: 'Delete all my data', allSub: 'Every book and setting, to the Recycle Bin', allSize: (books: string, sz: string) => `${books} (${sz}) and every setting, to the Recycle Bin`, delete: 'Delete…',
       q: 'Delete all your data?', go: 'These go to the Recycle Bin:', everyBook: 'Every book', bookParts: ': audio, book text, transcript, voice names, sync fixes, bookmarks, highlights, notes and your place',
@@ -263,6 +263,12 @@ export const en = {
       stays: 'The transcription engine, the voice models and your folder choices stay: nothing in them is about you.', deleting: 'Deleting…',
       notOurs: 'This isn’t a Fonema settings file.', newer: 'This file comes from a newer Fonema. Update Fonema, then import it.',
     },
+  },
+  /** the bug button's form (bug-report.js has the English) */
+  bug: {
+    name: 'Report a problem',
+    where: { intro: 'First-run intro', library: 'Library', diary: 'Diary', settings: 'Settings', help: 'Help', listen: 'Reader, Listen', read: 'Reader, Read', other: 'Fonema' },
+    form: {} as Record<string, unknown>,
   },
   help: {
     howTo: 'How to', more: 'More help', keys: ['Keyboard shortcuts', 'Every key, from any screen: press ? or Ctrl /'], show: 'Show',
@@ -273,12 +279,7 @@ export const en = {
       words: 'Words and their timing', apart: 'Telling voices apart', run: 'Running the models', links: 'Getting audio from links', scripts: 'Runs the scripts yt-dlp needs for YouTube', cut: 'Reading and cutting audio', engine: 'Setting up the engine', gpu: 'Using the graphics card',
       window: 'App window, dialogs, updates', ui: 'Interface', saving: 'Saving books and settings', game: 'Seeing when a game runs', epub: 'Reading EPUB and Kindle files', letters: 'Reading old text files', pdf: 'Reading PDF book text', meaning: 'What words mean', sample: 'The intro’s sample',
     },
-    hint: 'Nothing is sent by itself. The log has no book titles or Windows user name. What you post on GitHub is public.', emptyLog: 'The log is empty so far, so the message goes without it.', noLog: 'Couldn’t read the log, so the message goes without it. Open logs shows the folder.',
-    write: 'Write a line first, so we know what to look at.', copied: (who: string) => `Copied. Paste it in a Discord message to ${who}, or anywhere else.`, noCopy: 'Couldn’t copy it. Open “See the whole message”, select the text and press Ctrl C.',
-    ghPaste: 'Your browser opens a new GitHub issue. The message is too long to fill in, so it is copied: paste it there, then press Submit.', ghCut: (n: number) => `Your browser opens a new GitHub issue with your words and the newest ${n} log lines, all a link can hold. You press Submit there.`, ghAll: 'Your browser opens a new GitHub issue with the message filled in. You press Submit there.',
-    noBrowser: (at: string) => `Couldn’t open your browser. Copy the message and paste it at ${at}`,
-    question: 'What went wrong, or what would make Fonema better?', placeholder: 'What you did, what happened, what you expected', whole: 'See the whole message', wholeName: 'The whole message', yourWords: '(your words go here)', pasteHere: 'Paste the message here (Ctrl V): it is copied already.',
-    addLog: (n: number) => `Add the last ${n} log lines`, openLogs: 'Open logs', copy: 'Copy message', github: 'Open on GitHub', noAccount: ['No GitHub account? Copy the message and send it to ', ' on Discord.'],
+    question: 'What went wrong, or what would make Fonema better?', hint: 'The bug at the top opens the same form from any screen', logs: ['Log files', 'What Fonema did, day by day. No book titles or Windows user name in them'], openLogs: 'Open logs',
     or: 'or', shortcuts: 'Shortcuts', showDay: (n: number, day: string) => `Show ${n ? `all ${n} from ` : ''}${day}`, inEnglish: '',
     sheet: {
       any: ['Everywhere', 'This list', 'Full screen, in and out', 'Close what is on top'],
@@ -471,7 +472,7 @@ export const en = {
     },
     /** the books folder goes between the parts */
     here: ['On this phone.', ' Your books and your place in each are in ', ', which your PC and this phone share. Your look and choices stay in the app.'],
-    online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. On the phone it goes online only for new versions of Fonema (GitHub) and for a dictionary, when you ask for one (GitHub). Words you look up stay on this phone.'],
+    online: ['Online.', ' Fonema has no account and no tracking, and never uploads your books. On the phone it goes online only for new versions of Fonema (GitHub) and for a dictionary, when you ask for one (GitHub). Words you look up stay on this phone. A problem you report goes to the people who make Fonema (through Cloudflare), and only when you press Send: your words, the versions of Fonema and Android, your last taps and the end of the log. It is deleted after 180 days at the latest.'],
     update: {
       auto: 'New versions install while the phone rests: on Wi‑Fi, with nobody using it and nothing playing. It takes Android 12 or newer; before that, Fonema offers them',
       seconds: 'Fonema closes for a few seconds. Open it again and you are right where you were.',

@@ -8,7 +8,7 @@ Installed Fonema updates itself from GitHub releases (the repo is public since 2
 - The app (`src/shared/updates.ts`, Tauri updater plugin) reads `releases/latest/download/latest.json`, checks the signature against the public key in `tauri.conf.json`, and installs in passive mode (a small progress window), then reopens.
 - At start: a new version installs at once. While open: checked every hour; a new one downloads and waits for **Restart to update** in Settings › Updates, or the next start.
 - Settings › Updates: version, **Update by itself** (`autoUpdate` in settings.json; off = no automatic checks), **Check now**.
-- Hand builds (`npm run tauri dev`) never check.
+- Hand builds never check by themselves: not `npm run tauri dev`, and not `npx tauri build` either (version 0.1.0). On 2026-12-29 such a test copy put the release over the installed Fonema.
 
 ## The phone
 

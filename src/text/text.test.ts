@@ -1,3 +1,4 @@
+import bugForm from '../shared/bug-report.js?raw';
 import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LANG, langOf, setLang, T } from '.';
@@ -29,7 +30,10 @@ describe('tables', () => {
     typeof o === 'string' ? [[at, o]]
     : typeof o === 'function' ? flat((o as (...a: unknown[]) => unknown)(...at.endsWith('noPages') ? [['1', '9']] : Array(o.length).fill('2')), at)
     : Object.entries(o as object).flatMap(([k, v]) => flat(v, at ? `${at}.${k}` : k));
-  const a = new Map(flat(en)), b = new Map(flat(pt));
+  // the bug form has its own English
+  const noForm = (t: typeof en) => ({ ...t, bug: { ...t.bug, form: {} } });
+  const a = new Map(flat(noForm(en))), b = new Map(flat(noForm(pt)));
+  it('translate only words the bug form has', () => expect(Object.keys(pt.bug.form).filter((k) => !new RegExp(`[ {]${k}: `).test(bugForm.slice(bugForm.indexOf('const TEXT'), bugForm.indexOf('const PATHS'))))).toEqual([]));
   it('have the same texts', () => expect([...b.keys()]).toEqual([...a.keys()]));
   // empty in one and not in the other: only where a language has nothing to add
   it('leave none empty', () => expect([...a].filter(([k, v]) => !v !== !b.get(k)).map(([k]) => k)).toEqual(['help.inEnglish', 'intro.inPt', 'intro.inEn']));
