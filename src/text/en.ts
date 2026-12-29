@@ -464,8 +464,8 @@ export const en = {
     onSide: (layout: string) => `This is for the phone on its side. Upright it shows ${layout}.`,
     set: {
       sideways: ['Phone on its side', 'The layout while you listen with the phone turned sideways; Android’s auto-rotate has to be on', 'Same as upright'],
-      size: 'Every layout but One word', bedSize: 'The BED key on the player switches to it: big text with the whole screen to itself. Tap it again for your usual size.',
-      screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, SLEEP under the player keys',
+      size: 'Every layout but One word', bedSize: 'Read from bed, in the reader’s More menu, switches to it: big text with the whole screen to itself. Pick it again for your usual size.',
+      screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, MARK under the player keys',
       vtext: 'In books with more than one voice, each voice’s words take its color; the colors are picked on the PC',
       chrome: 'What stands above and below the text fades out; a tap brings it back', language: 'The phone’s own, or the one you pick; it changes at once', langAuto: 'Like the phone',
     },

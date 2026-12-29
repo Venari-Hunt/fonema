@@ -76,6 +76,23 @@ try {
   await is('Back closes the sheet and leaves the list', `[!!document.querySelector('.mk-bar'), !!document.querySelector('.mk-panel')]`, [false, true]);
   await key('Escape');
 
+  // the MARK key: a tap bookmarks the line being heard, holding it highlights its sentence
+  const hold = async (ms) => { const [x, y] = await run(`(() => { const r = document.querySelector('.mk-key').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await until('false', ms); await p.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); await until('false', 400); };
+  let had = await marks();
+  await hold(700);
+  let now = await marks();
+  ok('MARK held highlights the sentence', now.length === had.length + 1 && now.some((m) => m.kind === 'highlight' && !had.some((h) => h.id === m.id)));
+  await menuOf('.mk-key');
+  await is('and Android\'s long press opens no menu over it', `!!document.querySelector('.menu')`, false);
+  await shot('9-key');
+  await press('.lib-toast .toast-side .btn', 1); await until('false', 300);
+  had = await marks(); await hold(60); now = await marks();
+  ok('a tap bookmarks the line', now.length === had.length + 1 && now.some((m) => m.kind === 'bookmark' && !had.some((h) => h.id === m.id)));
+  await press('.ph-top [aria-haspopup="menu"]'); await shot('10-more'); await item('bed');
+  await is('Read from bed is in More', `document.documentElement.dataset.big`, 'on');
+  await shot('11-bed'); await press('.ph-top [aria-haspopup="menu"]'); await item('check');
+  await is('and turns off there', `document.documentElement.dataset.big ?? 'off'`, 'off');
+
   await size(844, 390); await press('.mk-note');
   await is('on its side it fits', OUT, []);
   await shot('7-side'); await key('Escape');
