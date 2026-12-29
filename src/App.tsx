@@ -45,6 +45,12 @@ function Screens() {
   const [now, setNow] = useState<Now>({ book: '', phase: 'idle', note: '' });
   const [screen, setScreen] = useState<Screen>({ s: 'library' });
   const [aloud, setAloud] = useState<Book | null>(null);
+  // MOCK: ?aloud opens the window by itself, so its link needs no hunting for the book's menu
+  const showAloud = useRef(new URLSearchParams(location.search).has('aloud'));
+  useEffect(() => {
+    const text = books.find((b) => b.textOnly);
+    if (showAloud.current && text) { showAloud.current = false; setAloud(text); }
+  }, [books]);
   const [adding, setAdding] = useState<{ link?: string; into?: Book; files?: string[] } | null>(null);
   // files dropped on the library open Add book; once it is open, they are its own to take
   const dropped = useCallback((files: string[]) => setAdding((a) => a ?? { files }), []);
