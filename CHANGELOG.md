@@ -5,6 +5,7 @@ Newest first.
 ## 2026-12-29
 
 - Report a problem from any screen: the little bug in the title bar (on the phone in the top row, and in the menu while you read) opens a short form. Write one line, click the spot in the picture of the window if you like, and send it. It lists what goes with it, nothing leaves before you press Send, and without internet it waits and goes later. It replaces the message to copy or post on GitHub.
+- When a book stops transcribing or a link or file fails, there is a Report button right there: it opens the same form with the error already written. Closing the form puts you back where you were.
 - Internal: a copy built by hand never updates itself.
 
 ## 2026-12-28

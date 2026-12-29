@@ -5,6 +5,7 @@ import { api, type Book, type Episode, type Found, type FoundText, type NewBook,
 import { AUDIO_FILES, BOOK_FILES, kindOf } from '../shared/files';
 import { initials, num, span } from '../shared/format';
 import { plain } from '../shared/errors';
+import { ReportError } from '../shared/FailNote';
 import { Arc, Icon, Segmented } from '../shared/ui';
 import { isYtdlpMissing, useYtdlp } from '../shared/ytdlp';
 import { isMany } from './domain/many';
@@ -212,6 +213,7 @@ export function SourceFields({ s, autoFocus, onAddAgain, named }: { s: Source; a
   const { kind, link, file, found, err, why, addFailed, busy, slow } = s;
   const yt = useYtdlp();
   const about = showError(why.said);
+  const failed = addFailed ? T.add.failAdd : why.offline ? T.add.offline : about ? about.title : kind === 'file' ? T.add.failFile : T.add.failAudio;
   const title = named?.title ?? found?.title ?? '';
   return (
     <>
@@ -230,12 +232,13 @@ export function SourceFields({ s, autoFocus, onAddAgain, named }: { s: Source; a
       {busy && <div className="found"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">{T.add.looking}</span><span className="list-sub">{slow ? T.add.slow : T.add.lookingSub}</span></span></div>}
       {err && (
         <div className="alert" role="alert" id="add-err" style={{ '--tone': 'var(--color-negative)', '--tone-soft': 'var(--color-negative-soft)' } as React.CSSProperties}>
-          <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{addFailed ? T.add.failAdd : why.offline ? T.add.offline : about ? about.title : kind === 'file' ? T.add.failFile : T.add.failAudio}</p>
+          <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{failed}</p>
             <p className="alert-body" title={why.detail || undefined}>{about && !addFailed ? about.text : why.offline ? T.add.offlineSub : yt.err || why.text}</p>
             <div className="alert-actions">
               {isYtdlpMissing(err) ? <button className="btn btn-sm btn-primary" disabled={yt.busy} onClick={() => yt.get().then((ok) => { if (ok) s.again(); })}><Icon n="download" c="icon-sm" /> {yt.busy ? T.add.downloading : T.add.getYt}</button>
                 : <button className="btn btn-sm" onClick={addFailed ? onAddAgain : s.again}><Icon n="refresh-cw" c="icon-sm" /> {T.common.tryAgain}</button>}
               {kind === 'link' && !addFailed && <button className="btn btn-sm" onClick={s.pickInstead}><Icon n="upload" c="icon-sm" /> {T.add.pickFile}</button>}
+              {!about && !isYtdlpMissing(err) && <ReportError title={failed} why={why} />}
             </div>
           </div>
         </div>
@@ -257,7 +260,7 @@ export function ReadCard({ s }: { s: Source }) {
   if (!reading) return null;
   if (readErr) return (
     <div className="alert" role="alert" style={{ '--tone': 'var(--color-negative)', '--tone-soft': 'var(--color-negative-soft)' } as React.CSSProperties}>
-      <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{T.add.failFile}</p><p className="alert-body">{plain(readErr).text}</p></div>
+      <Icon n="circle-x" /><div className="alert-content"><p className="alert-title">{T.add.failFile}</p><p className="alert-body">{plain(readErr).text}</p><div className="alert-actions"><ReportError title={T.add.failFile} why={plain(readErr)} /></div></div>
     </div>
   );
   if (!read) return <div className="found alone" role="status"><span className="cover look-up"><Arc /></span><span className="fd-main"><span className="list-title">{T.read.opening}</span><span className="list-sub">{base(s.text)}</span></span></div>;

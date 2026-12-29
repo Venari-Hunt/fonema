@@ -36,7 +36,7 @@ export function Help(p: { nav: NavItem[]; jump?: { at?: 'news' }; onIntro: () =>
         </>}
         <h2 className="sec-h">{T.help.tell}</h2>
         <div className="list">
-          <Row title={T.help.question} sub={T.help.hint}><button className="btn btn-sm" onClick={reportProblem}><Icon n="bug" c="icon-sm" /> {T.bug.name}</button></Row>
+          <Row title={T.help.question} sub={T.help.hint}><button className="btn btn-sm" onClick={() => reportProblem()}><Icon n="bug" c="icon-sm" /> {T.bug.name}</button></Row>
           {!isPhone && <Row title={T.help.logs[0]} sub={T.help.logs[1]}><button className="btn btn-sm" onClick={() => { api.openLogsFolder().catch(() => {}); }}><Icon n="folder" c="icon-sm" /> {T.help.openLogs}</button></Row>}
         </div>
         {!isPhone && <>

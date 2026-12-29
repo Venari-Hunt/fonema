@@ -266,7 +266,7 @@ export const en = {
   },
   /** the bug button's form (bug-report.js has the English) */
   bug: {
-    name: 'Report a problem',
+    name: 'Report a problem', short: 'Report',
     where: { intro: 'First-run intro', library: 'Library', diary: 'Diary', settings: 'Settings', help: 'Help', listen: 'Reader, Listen', read: 'Reader, Read', other: 'Fonema' },
     form: {} as Record<string, unknown>,
   },

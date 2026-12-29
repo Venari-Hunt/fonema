@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, type Book } from './api';
-import { plain } from './errors';
+import { reportProblem } from './bug';
+import { asReport, plain, type Plain } from './errors';
 import { Icon } from './ui';
 import { T } from '../text';
 
@@ -17,14 +18,20 @@ export function Retry({ id }: { id: string }) {
   );
 }
 
+/** Beside an error: opens the report form with the error already written. A book's title never goes along. */
+export const ReportError = ({ title, why }: { title: string; why: Plain }) => why.yours ? null : (
+  <button className="btn btn-sm" onClick={() => reportProblem(asReport(title, why))}><Icon n="bug" c="icon-sm" /> {T.bug.short}</button>
+);
+
 /** Why a book stopped and Try again, on the library's big book or under its row in the list. */
 export function FailNote({ b, row }: { b: Book; row?: boolean }) {
   const why = plain(b.error);
+  const title = b.audio ? T.fail.stopped : T.fail.noAudio;
   return (
     <div className={`fail-note${row ? ' row' : ''}`} role="status" title={why.detail || undefined}>
       {!row && <Icon n="triangle-alert" />}
-      <span className="grow">{!row && <b>{b.audio ? T.fail.stopped : T.fail.noAudio}</b>}<small>{why.text}</small></span>
-      <Retry id={b.id} />
+      <span className="grow">{!row && <b>{title}</b>}<small>{why.text}</small></span>
+      <span className="fail-do"><Retry id={b.id} /><ReportError title={title} why={why} /></span>
     </div>
   );
 }
