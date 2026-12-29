@@ -27,10 +27,12 @@ const icon = (n: string) => {
   return `<svg class="icon" aria-hidden="true" viewBox="${s?.getAttribute('viewBox') ?? '0 0 256 256'}" fill="currentColor">${s?.innerHTML ?? ''}</svg>`;
 };
 
-/** One button that moves along from screen to screen, so what was typed, and the open form, outlive a change of screen. */
-let made: { button: HTMLButtonElement; form: BugReportForm } | null = null;
+/** One button that moves along from screen to screen, so what was typed, and the open form, outlive a change of screen. A new language builds it again. */
+let made: { button: HTMLButtonElement; form: BugReportForm; words: typeof T } | null = null;
 function bug() {
-  if (made) return made;
+  if (made?.words === T) return made;
+  made?.form.destroy();
+  made?.button.remove();
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn btn-ghost btn-icon bug-btn';
@@ -42,7 +44,7 @@ function bug() {
     log: () => api.recentLog(LOG_LINES).then((l) => l.join('\n'), () => ''),
     capture: isPhone ? null : async () => new Blob([await api.windowPicture()], { type: 'image/jpeg' }),
   });
-  return (made = { button, form });
+  return (made = { button, form, words: T });
 }
 
 /** The bug button every one of our apps has (design system, bug-report.js). */

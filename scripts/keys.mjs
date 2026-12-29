@@ -429,7 +429,40 @@ const runs = {
     const e = await page('empty library later', '?fresh&empty');
     e.ok('no intro once it was done', await e.run(`!document.querySelector('.in-step') && !!document.querySelector('.empty-lib')`));
   },
-  settings: async (page) => { const p = await page('settings', '?fresh&screen=settings'); await p.walk(220); },
+  settings: async (page) => {
+    const p = await page('settings', '?fresh&screen=settings');
+    await p.walk(220);
+    const bug = async (lang) => {
+      await p.run(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '${lang}').click()`);
+      await sleep(200);
+      return p.run(`document.querySelector('.bug-btn').title + ' / ' + [...document.querySelectorAll('body > div')].map((d) => d.shadowRoot?.querySelector('.bug-report h2')?.textContent).filter(Boolean).join()`);
+    };
+    const said = [await bug('Português'), await bug('English')];
+    p.ok('the bug button and its form follow the language', said.join('|') === 'Relatar um problema / O que deu errado?|Report a problem / What went wrong?', said.join('|'));
+  },
+  replaced: async (page) => {
+    // the book Resume opens; the made-up words stand at its place
+    const [b] = (await (await fetch(BASE + 'mock-books/_list')).json()).sort((x, y) => (y.openedAt ?? 0) - (x.openedAt ?? 0));
+    const p = await page('words replaced while they load', '?fresh');
+    await p.until(`!!document.querySelector('.s-resume')`);
+    // the first answer is the old text and comes after the news that it was replaced, before the new one
+    await p.run(`(() => {
+      const I = window.__TAURI_INTERNALS__, real = I.invoke, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      let n = 0;
+      I.invoke = async (cmd, a, o) => {
+        if (cmd !== 'get_words') return real(cmd, a, o);
+        const words = (w, k) => Array.from({ length: k }, (_, i) => [w + i, ${b.position ?? 0} + i * 0.4, ${b.position ?? 0} + i * 0.4 + 0.3, 0]).slice(a.from);
+        if (n++) { await wait(700); return words('new', 90); }
+        setTimeout(() => real('plugin:event|emit', { event: 'words-reset', payload: a.id }), 100);
+        await wait(400);
+        return words('old', 60);
+      };
+      document.querySelector('.s-resume').click();
+    })()`);
+    p.ok('the new text comes', await p.until(`document.querySelector('.ln')?.textContent.includes('new')`));
+    const left = await p.run(`[...document.querySelectorAll('.w[data-i]')].filter((w) => w.textContent.startsWith('old')).length`);
+    p.ok('no word of the old text stays', left === 0, `${left} old words`);
+  },
   help: async (page) => {
     const p = await page('help', '?fresh&screen=help');
     const press = (text) => p.run(`[...document.querySelectorAll('.hp-foot .btn')].find((b) => b.textContent.includes('${text}')).click()`);
