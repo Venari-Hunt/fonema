@@ -147,7 +147,7 @@ function Hero({ b, audio, now, books, dir, onOpen, onReview, onAgain, onErr }: {
   );
 }
 
-export function Library(p: { books: Book[]; /** the diary in place of the books, under the same top row and player */ diary: boolean; onLibrary: () => void; onDiary: () => void; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book, by that book */ coming: Map<string, Book[]>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
+export function Library(p: { books: Book[]; /** the diary in place of the books, under the same top row and player */ diary: boolean; onLibrary: () => void; onDiary: () => void; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book, by that book */ coming: Map<string, Book[]>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onReadAloud: (b: Book) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, coming, now } = p;
   /** also what the engine works on that is no book yet */
   const all = useMemo(() => [...books, ...[...coming.values()].flat()], [books, coming]);
@@ -201,7 +201,7 @@ export function Library(p: { books: Book[]; /** the diary in place of the books,
     b.finished ? { icon: 'undo-2', label: T.order.notDone, onClick: () => change(b, { finished: false }) } : { icon: 'circle-check', label: T.order.markDone, onClick: () => change(b, { finished: true }) },
     { icon: 'pen', label: T.diary.log, onClick: () => setReviewing({ book: b }) },
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
-    ...(b.textOnly ? coming.has(b.id) ? [] : [{ icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem]
+    ...(b.textOnly ? coming.has(b.id) ? [] : [{ icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem, { icon: 'sparkles', label: T.aloud.menu, onClick: () => p.onReadAloud(b) } as MenuItem]
       : b.status === 'failed' ? [] : [{ icon: 'volume-2', label: T.library.addNext, onClick: () => p.onAddAudio(b) } as MenuItem]),
     // the last one added goes first: the parts before it stay in order
     ...(coming.has(b.id) ? [{ icon: 'x', label: b.textOnly ? T.library.audioStop : T.library.nextStop, onClick: () => { api.removeBook(coming.get(b.id)!.at(-1)!.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),

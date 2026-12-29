@@ -71,6 +71,14 @@ export const pt: Text = {
     now: 'Atualizar agora', later: 'Depois', updated: (v) => `Atualizado para a ${v}`, news: 'Novidades',
     savingPlace: 'Salvando seu lugar…', finishing: 'Terminando o trecho atual…', upToDate: 'Está atualizado',
   },
+  aloud: {
+    menu: 'Ler em voz alta…', title: (t) => `Ler ${t} em voz alta`,
+    sub: (time) => `Uma voz de computador lê o livro, cerca de ${time} de áudio. Depois ele toca como qualquer audiolivro, também no celular. Seu lugar, destaques e notas ficam nas suas palavras.`,
+    voice: 'Voz', natural: 'Vozes naturais', windows: 'Vozes do Windows', takes: (time) => `${time} para fazer este livro, na sua placa de vídeo`, get: 'Um download de 4,5 GB, para todos os livros', noCard: 'Precisam de uma placa NVIDIA com 6 GB ou mais',
+    quick: '1 min para fazer este livro, soa como máquina', man: 'Homem', woman: 'Mulher', hear: (v) => `Ouvir ${v}`, stop: (v) => `Parar ${v}`,
+    now: 'Tocar enquanto é feito', nowSub: 'Começa em cerca de 1 min; o resto continua em segundo plano', nowGet: 'Começa cerca de 1 min depois do download; o resto continua em segundo plano',
+    wholeSub: (time) => `Abre quando todos os capítulos estiverem feitos, em cerca de ${time}`, go: 'Ler em voz alta', goGet: 'Baixar e ler em voz alta',
+  },
   library: {
     unfinished: 'Não terminou',
     readyMatched: 'Pronto · combinado com o texto do livro', readySpeakers: (n) => `Pronto · ${n} vozes`, ready: 'Pronto',

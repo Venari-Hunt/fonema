@@ -70,6 +70,14 @@ export const en = {
     now: 'Update now', later: 'Later', updated: (v: string) => `Updated to ${v}`, news: 'What’s new',
     savingPlace: 'Saving your place…', finishing: 'Finishing the current piece…', upToDate: 'Up to date',
   },
+  aloud: {
+    menu: 'Read aloud…', title: (t: string) => `Read ${t} aloud`,
+    sub: (time: string) => `A computer voice reads the book, about ${time} of audio. It then plays like any audiobook, on your phone too. Your place, highlights and notes stay on their words.`,
+    voice: 'Voice', natural: 'Natural voices', windows: 'Windows voices', takes: (time: string) => `${time} to make this book, on your graphics card`, get: 'One download of 4.5 GB, for every book', noCard: 'Needs an NVIDIA card with 6 GB or more',
+    quick: '1 min to make this book, sounds like a machine', man: 'Man', woman: 'Woman', hear: (v: string) => `Hear ${v}`, stop: (v: string) => `Stop ${v}`,
+    now: 'Play while it is made', nowSub: 'Starts in about 1 min; the rest keeps going in the background', nowGet: 'Starts about 1 min after the download; the rest keeps going in the background',
+    wholeSub: (time: string) => `Opens when every chapter is made, in about ${time}`, go: 'Read aloud', goGet: 'Download and read aloud',
+  },
   library: {
     unfinished: 'Couldn’t finish',
     readyMatched: 'Ready · matched to the book text', readySpeakers: (n: number) => `Ready · ${n} speakers`, ready: 'Ready',
