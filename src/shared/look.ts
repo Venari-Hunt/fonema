@@ -10,6 +10,8 @@ export const LOOK_DEFAULTS = {
   layout: 'lines' as 'lines' | 'word' | 'book' | 'page',
   // the layout while you listen with the phone on its side (owner, 2026-12-27); 'same' is the one above
   sideways: 'word' as 'same' | 'lines' | 'word' | 'book' | 'page',
+  // the phone's screen turns by its sensor, also with Android's auto-rotate off (owner, 2026-12-30)
+  turn: true,
   bright: 'sentence' as 'line' | 'sentence' | 'spoken' | 'all',
   dim: 60,
   v: 'A' as 'A' | 'C',
@@ -189,7 +191,7 @@ export function apply(l: Look) {
   r.style.setProperty('--c-muted', l.cMuted);
   r.style.setProperty('--c-accent', l.cAccent);
   r.style.setProperty('--c-on-accent', onColor(l.cAccent));
-  if (isPhone) bars();
+  if (isPhone) { bars(); turn(l.turn); }
 }
 
 let barsNow = '';
@@ -199,6 +201,13 @@ function bars() {
   if (barsNow === color + light || !/^#[0-9a-f]{6}$/i.test(color)) return;
   barsNow = color + light;
   phone.bars(light, color).catch(() => {});
+}
+
+let turnNow: boolean | undefined;
+function turn(on: boolean) {
+  if (turnNow === on) return;
+  turnNow = on;
+  phone.turn(on).catch(() => {});
 }
 
 export function initLook(saved: Record<string, unknown>, save: (l: Look) => unknown) {

@@ -396,6 +396,9 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     return () => { e.onSave(audio.currentTime); e.destroy(); eng.current = null; };
   }, [book.id]);
 
+  // a panel that closes, or Focus mode switched, can leave only the text on screen
+  useEffect(() => { eng.current?.hush(); }, [pop, look.focus, look.chrome]);
+
   useLayoutEffect(() => {
     const e = eng.current;
     if (!e) return;
@@ -940,6 +943,7 @@ export function Reader({ book, now, ahead, booksDir, autoplay, at, resume, mates
     { icon: 'bookmark', label: T.marks.h, onClick: () => mk.setPanel({ labels: false }) },
     { icon: 'pen', label: T.diary.log, onClick: review },
     { icon: look.bed ? 'check' : 'bed', label: T.read.bed, onClick: () => bedKey.onClick() },
+    { icon: look.turn ? 'check' : 'refresh-cw', label: T.phone.set.turn[0], onClick: () => setLook('turn', !look.turn) },
     ...(book.edition ? [{ icon: 'columns', label: T.editions.h, disabled: isBig(look), onClick: () => openEdition(!edOn) } satisfies MenuItem] : []),
     ...(mates.length ? ['sep' as const, ...mates.map((b) => ({ icon: 'file-text', label: b.title, onClick: () => onOpen(b.id) } satisfies MenuItem))] : []),
     'sep',

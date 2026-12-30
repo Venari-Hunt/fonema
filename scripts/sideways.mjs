@@ -65,6 +65,32 @@ await turn(false);
 ok('upright again, the usual layout', (await layout()) === 'lines');
 ok('with the glow in sight', await inSight());
 
+// the phone's own bar at the top goes with the controls while it plays, and comes back with them
+const press = async (x, y) => { for (const type of ['touchStart', 'touchEnd']) await send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x, y }] : [] }); await sleep(200); };
+const asked = (cmd) => run(`window.mockPhone.${cmd}?.on ?? null`);
+ok('the screen turns by the phone itself', (await asked('turn')) === true);
+// a real touch: a click made by script wakes no controls
+const go = await run('(() => { const r = document.querySelector(".s-key.go").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()');
+await press(...go);
+ok('while the controls show, so does the bar at the top', (await asked('hush')) !== true && await run('document.querySelector(".app").matches(".playing.awake")'));
+await until('window.mockPhone.hush?.on === true');
+ok('it goes with the controls', await run('document.querySelector(".app").matches(".playing:not(.awake)")'));
+await picture('1c-hushed');
+await press(195, 420);
+ok('a tap brings it back, and the voice goes on', (await asked('hush')) === false && await run('document.querySelector(".app").matches(".playing.awake")'));
+await click('[aria-label="Reading look"]');
+await sleep(4600);
+ok('it stays while a panel is open', (await asked('hush')) === false);
+await click('[aria-label="Close Reading look"]');
+await until('window.mockPhone.hush.on === true');
+await click('.s-key.go');
+ok('a pause brings it back', (await asked('hush')) === false);
+await run("document.querySelector('.ph-top [aria-label=More]').click(); 1");
+await sleep(300);
+await picture('1d-menu');
+await click('.menu button, [role=menuitem]', 'Turn with the phone');
+ok('the reader\'s menu switches turning off', (await asked('turn')) === false && (await saved()).turn === false);
+
 // the layouts on the side are for the side
 await turn(true);
 await click('[aria-label="Reading look"]');
@@ -106,6 +132,7 @@ await send('Page.navigate', { url: `${BASE}?phone&screen=settings` });
 await until('!!document.querySelector("[aria-label=\'Phone on its side\']")');
 ok('Settings has it, with the choice made', (await run('document.querySelector("[aria-label=\'Phone on its side\']").value')) === 'book');
 await picture('4-settings');
+ok('and turning, switched off', await run('document.querySelector("[aria-label=\'Turn with the phone\']").checked ?? document.querySelector("[aria-label=\'Turn with the phone\']").getAttribute("aria-checked") === "true"') === false);
 await run(`(() => { const e = document.querySelector("[aria-label='Phone on its side']"); e.value = 'same'; e.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`);
 await saved();
 await send('Page.navigate', { url: `${BASE}?phone&open=${encodeURIComponent(book)}` });

@@ -221,12 +221,33 @@ ok('and the glow is there with it', Math.abs(off) < 0.35, `${off.toFixed(2)} s f
 
 // ---- turned on its side while it plays: one word at a time, and upright again the lines are back
 const layout = 'document.documentElement.dataset.layout';
-sh('wm user-rotation lock 1');
+// Android's auto-rotate is off: only the phone's sensor says it was turned
+const lie = (side) => adb('emu', 'sensor', 'set', 'acceleration', side ? '9.77:0:0.81' : '0:9.77:0.81');
+sh('wm user-rotation lock 0');
+lie(true);
 await until('on its side it shows one word', `${layout} === "word" && innerWidth > innerHeight`, 8000);
 await sleep(1200);
 await picture('4c-side');
 ok('the page was not started again by turning', (await player()).playing && await run('!!document.querySelector(".s-reader .rsvp-word").textContent.trim()'));
-sh('wm user-rotation lock 0');
+// the bar at the top (clock, notifications) goes with the controls, and the text keeps its place
+const barHidden = () => /type=statusBars[^\n]*visible=false/i.test(sh('dumpsys window'));
+await tap('.rsvp');
+ok('the bar at the top is there with the controls', !barHidden());
+await until('the controls fade on its side', '!document.querySelector(".app").classList.contains("awake")', 8000);
+await sleep(1000);
+ok('and goes with them', barHidden());
+const low = await run('innerHeight');
+await picture('4d-side-hushed');
+writeFileSync(join(out, 'windows.txt'), sh('dumpsys window'));
+await tap('.rsvp');
+await sleep(700);
+ok('a tap brings it back', !barHidden());
+ok('the text does not jump when the bar comes and goes', (await run('innerHeight')) === low, `${low}, then ${await run('innerHeight')}`);
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|turn", { on: false })');
+await until('with the switch off it does what Android says: upright', 'innerWidth < innerHeight', 8000);
+await run('window.__TAURI_INTERNALS__.invoke("plugin:phone|turn", { on: true })');
+await until('with it on, on its side again', 'innerWidth > innerHeight', 8000);
+lie(false);
 await until('upright again, the lines', `${layout} === "lines" && innerWidth < innerHeight`, 8000);
 await sleep(1200);
 

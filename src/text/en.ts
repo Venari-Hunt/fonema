@@ -464,11 +464,12 @@ export const en = {
     steps: ['Syncthing keeps the folder in step. It has to be on the PC and on this phone; if you have it already, go to step 2.', 'In Syncthing on this phone, add a folder: pick “Fonema” in the main storage, and share it with your PC.', 'On the PC, accept it and pick your books folder (Settings › Sync shows where it is). Your books appear here as they arrive.'], getSync: 'I don’t have Syncthing yet',
     onSide: (layout: string) => `This is for the phone on its side. Upright it shows ${layout}.`,
     set: {
-      sideways: ['Phone on its side', 'The layout while you listen with the phone turned sideways; Android’s auto-rotate has to be on', 'Same as upright'],
+      turn: ['Turn with the phone', 'The screen turns when you turn the phone, even with Android’s auto-rotate off. Switched off, Android decides'],
+      sideways: ['Phone on its side', 'The layout while you listen with the phone turned sideways', 'Same as upright'],
       size: 'Every layout but One word', bedSize: 'Read from bed, in the reader’s More menu, switches to it: big text with the whole screen to itself. Pick it again for your usual size.',
       screenon: 'The voice goes on with the screen off too', covers: 'On the library; books without one get a generated cover', keylabels: 'PLAY, -15S, MARK under the player keys',
       vtext: 'In books with more than one voice, each voice’s words take its color; the colors are picked on the PC',
-      chrome: 'What stands above and below the text fades out; a tap brings it back', language: 'The phone’s own, or the one you pick; it changes at once', langAuto: 'Like the phone',
+      chrome: 'What stands above and below the text fades out, with Android’s own bar at the top; a tap brings it back', language: 'The phone’s own, or the one you pick; it changes at once', langAuto: 'Like the phone',
     },
     /** the books folder goes between the parts */
     here: ['On this phone.', ' Your books and your place in each are in ', ', which your PC and this phone share. Your look and choices stay in the app.'],

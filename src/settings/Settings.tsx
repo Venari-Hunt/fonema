@@ -60,6 +60,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
         {head('reading', T.set.h.reading)}
         <div className="list">
           <Row title={T.set.layout[0]} sub={T.set.layout[1]}><Segmented label={T.set.layout[0]} value={l.layout} options={LAYOUTS()} onChange={(v) => setLook('layout', v)} /></Row>
+          {isPhone && <Row title={T.phone.set.turn[0]} sub={T.phone.set.turn[1]}><Toggle label={T.phone.set.turn[0]} on={l.turn} onChange={(v) => setLook('turn', v)} /></Row>}
           {isPhone && <Row title={T.phone.set.sideways[0]} sub={T.phone.set.sideways[1]}>
             <span className="select-wrap"><select className="input" aria-label={T.phone.set.sideways[0]} value={l.sideways} onChange={(e) => setLook('sideways', e.target.value as typeof l.sideways)}><option value="same">{T.phone.set.sideways[2]}</option>{LAYOUTS().map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><Icon n="chevron-down" c="icon-sm" /></span>
           </Row>}
