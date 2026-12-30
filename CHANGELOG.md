@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-30
+
+- The phone's screen turns when you turn the phone, also with Android's auto-rotate off: lay it on its side while you listen and One word is there. Turn with the phone, in the reader's More menu and in Settings, switches it off; then Android decides, as before.
+- On the phone, once the controls fade while a book plays, Android's bar at the top (clock, notifications) goes with them, and a tap brings all of it back. The text stays where it is.
+
 ## 2026-12-29
 
 - Report a problem from any screen: the little bug in the title bar (on the phone in the top row, and in the menu while you read) opens a short form. Write one line, click the spot in the picture of the window if you like, and send it. It lists what goes with it, nothing leaves before you press Send, and without internet it waits and goes later. It replaces the message to copy or post on GitHub.

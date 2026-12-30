@@ -1,6 +1,6 @@
 import { clock, hms } from '../shared/format';
 import { getLook } from '../shared/look';
-import { isPhone, type Sound } from '../shared/phone';
+import { isPhone, phone, type Sound } from '../shared/phone';
 import { noteName } from './domain/page';
 import { orp, wordAt, type Line, type W } from './domain/shape';
 import { T } from '../text';
@@ -79,6 +79,7 @@ export class Engine {
   }
   sleepT: ReturnType<typeof setTimeout> | undefined;
   saveT = 0;
+  private hushed = false;
   /** the phone's player writes the place down itself while it plays (PlaybackService.kt) */
   saves = true;
   duration = 0;
@@ -117,18 +118,19 @@ export class Engine {
     const wake = () => {
       app.classList.add('awake');
       clearTimeout(this.sleepT);
-      this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : app.classList.remove('awake')), isPhone ? 4000 : 1500);
+      this.sleepT = setTimeout(() => (app.querySelector(':is(.rail, .bar, .player, .s-side) :focus-visible') ? wake() : (app.classList.remove('awake'), this.hush())), isPhone ? 4000 : 1500);
+      this.hush();
     };
     if (isPhone) {
       // no mouse to move: a tap brings the edges back, and does nothing else that time; a notice stays in sight, so its buttons work
       let slept = false;
-      on(app, 'pointerdown', (e) => { const l = getLook(); slept = !(e.target as Element).closest('.lib-toast') && l.focus && l.chrome && app.matches('.playing:not(.awake):not(:has(.look))'); wake(); }, { capture: true });
+      on(app, 'pointerdown', (e) => { slept = !(e.target as Element).closest('.lib-toast') && this.asleep(); wake(); }, { capture: true });
       on(app, 'click', (e) => { if (slept) { slept = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
     }
     on(app, 'pointermove', () => { wake(); this.mouseForWord(); });
     on(document, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Tab') wake(); });
-    on(audio, 'play', () => { app.classList.add('playing'); this.onPlaying(true); this.loop(); });
-    on(audio, 'pause', () => { app.classList.remove('playing'); this.onPlaying(false); this.onSave(audio.currentTime); });
+    on(audio, 'play', () => { app.classList.add('playing'); this.hush(); this.onPlaying(true); this.loop(); });
+    on(audio, 'pause', () => { app.classList.remove('playing'); this.hush(); this.onPlaying(false); this.onSave(audio.currentTime); });
     on(audio, 'seeked', () => this.paint(true));
     const recap = app.querySelector('.recap');
     if (recap) {
@@ -137,7 +139,18 @@ export class Engine {
     }
   }
 
+  /** only the text is on screen: the same as "Asleep" in app.css */
+  private asleep() { const l = getLook(); return l.focus && l.chrome && this.app.matches('.playing:not(.awake):not(:has(.look:not([hidden])))'); }
+
+  /** The phone's own bar at the top goes with the controls, and comes back with them. */
+  hush(on = isPhone && this.asleep()) {
+    if (on === this.hushed) return;
+    this.hushed = on;
+    phone.hush(on).catch(() => {});
+  }
+
   destroy() {
+    this.hush(false);
     // a pause by the mouse would count down and play on without a reader
     this.autoP = false;
     cancelAnimationFrame(this.raf);

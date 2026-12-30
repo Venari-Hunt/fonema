@@ -3,6 +3,7 @@ package com.venari.fonema
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -16,9 +17,11 @@ import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -182,6 +185,29 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /** On: the screen turns by the phone's own sensor, also with Android's auto-rotate off. Off: as Android has it. */
+  @Command
+  fun turn(invoke: Invoke) {
+    val a = invoke.parseArgs(OnArgs::class.java)
+    activity.runOnUiThread {
+      activity.requestedOrientation = if (a.on) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      invoke.resolve()
+    }
+  }
+
+  /** The bar at the top (clock, notifications) goes while only the text is on screen; a swipe from the edge shows it for a moment. */
+  @Command
+  fun hush(invoke: Invoke) {
+    val a = invoke.parseArgs(OnArgs::class.java)
+    activity.runOnUiThread {
+      WindowCompat.getInsetsController(activity.window, activity.window.decorView).run {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (a.on) hide(WindowInsetsCompat.Type.statusBars()) else show(WindowInsetsCompat.Type.statusBars())
+      }
+      invoke.resolve()
+    }
+  }
+
   /** Back on the library: Fonema goes behind the other apps, as it is, and playing goes on. */
   @Command
   fun leave(invoke: Invoke) = activity.runOnUiThread { activity.moveTaskToBack(true); invoke.resolve() }
@@ -262,7 +288,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     // the page starts under the phone's own bars and camera, and ends over the keyboard: older WebViews don't tell a page about them
     activity.runOnUiThread {
       ViewCompat.setOnApplyWindowInsetsListener(frame()) { v, all ->
-        val i = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+        // a hidden bar keeps its room (hush), or the text would jump each time it comes and goes
+        val bars = all.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val i = Insets.max(bars, all.getInsets(WindowInsetsCompat.Type.ime()))
         v.setPadding(i.left, i.top, i.right, i.bottom)
         WindowInsetsCompat.CONSUMED
       }

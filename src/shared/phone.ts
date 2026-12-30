@@ -39,6 +39,10 @@ export const phone = {
   keepScreen: (on: boolean) => call('keep_screen', { on }),
   /** the bars at the top and bottom of the screen, in the page's color */
   bars: (light: boolean, color: string) => call('bars', { light, color }),
+  /** the screen turns with the phone, whatever Android's auto-rotate says; off = as Android has it */
+  turn: (on: boolean) => call('turn', { on }),
+  /** Android's bar at the top goes away */
+  hush: (on: boolean) => call('hush', { on }),
   /** goes behind the other apps */
   leave: () => call('leave'),
   /** whether the books folder can be read */
