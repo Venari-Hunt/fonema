@@ -285,6 +285,8 @@ body > svg { position: absolute; }
 .eps-say { margin: 12px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
 .eps-none { margin: 0; padding: 24px 12px; color: var(--color-text-muted); overflow-wrap: anywhere; }
 .dialog-foot > .foot-say { margin: auto auto auto 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+/* a sentence beside them gives way, not the buttons */
+.dialog-foot > .foot-say ~ .btn { flex: none; }
 /* while picking, only the episodes scroll, and the window keeps its size as the find box narrows them */
 .overlay .dlg.picking { height: calc(100vh - 2 * clamp(24px, 10vh, 96px)); }
 .overlay .dlg.picking .dlg-body { flex: 1; min-height: 0; overflow: hidden; }
