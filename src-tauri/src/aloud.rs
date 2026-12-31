@@ -420,8 +420,8 @@ fn look(path: &Path, most: f64, on: &dyn Fn(f64) -> bool) -> Result<Look, String
         .map(|i| {
             let n = BARS.min(db.len());
             let part = &db[i * db.len() / n..((i + 1) * db.len() / n).max(i * db.len() / n + 1)];
-            let loud = part.iter().fold(-100f32, |m, v| m.max(*v));
-            ((loud - level + 45.0) / 48.0 * 100.0).clamp(0.0, 100.0) as u8
+            // the average: of two minutes of talk the loudest moment is always the same
+            (part.iter().map(|v| ((v - level + 45.0) / 48.0 * 100.0).clamp(0.0, 100.0)).sum::<f32>() / part.len() as f32) as u8
         })
         .collect();
     Ok(Look { secs: db.len() as f64 / 50.0, peaks, parts: clearest(&db, most) })
@@ -1101,7 +1101,7 @@ mod tests {
     fn real_look() {
         let from = std::time::Instant::now();
         let l = look(Path::new(&std::env::var("FONEMA_SOUND").unwrap()), 15.0, &|_| true).unwrap();
-        println!("{:.0} s heard in {:?}: {:?}", l.secs, from.elapsed(), l.parts);
+        println!("{:.0} s heard in {:?}: {:?} {:?}", l.secs, from.elapsed(), l.parts, l.peaks);
     }
 
     #[test]
