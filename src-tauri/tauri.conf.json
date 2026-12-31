@@ -51,7 +51,8 @@
       "icons/icon.png"
     ],
     "resources": [
-      "worker/worker.py"
+      "worker/worker.py",
+      "worker/voice.py"
     ],
     "createUpdaterArtifacts": true
   },

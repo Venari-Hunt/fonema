@@ -40,6 +40,16 @@ Downloaded when the reader asks for a word's meaning, from this repository's `di
 |---|---|---|
 | Portuguese and English dictionaries | [Wiktionary](https://www.wiktionary.org), by its contributors, as extracted by [Wiktextract](https://kaikki.org) (Tatu Ylonen) | CC BY-SA 4.0 |
 
+## Reading aloud
+
+Downloaded when a book is first read aloud, or when the reader asks for the free voices (see [docs/aloud.md](docs/aloud.md)).
+
+| Part | From | License |
+|---|---|---|
+| [faster-qwen3-tts](https://pypi.org/project/faster-qwen3-tts/) and [PyTorch](https://pytorch.org) | PyPI, pytorch.org | MIT; BSD-3-Clause, with NVIDIA's CUDA libraries under NVIDIA's own license |
+| [Qwen3-TTS 1.7B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) | Hugging Face | Apache-2.0, © Alibaba Cloud |
+| Free voices | this repository's `voices-*` releases, made from [Nabu Casa's voice datasets](https://github.com/OHF-Voice/voice-datasets) | CC0 1.0 |
+
 ## Models
 
 Downloaded from Hugging Face on the first transcription.

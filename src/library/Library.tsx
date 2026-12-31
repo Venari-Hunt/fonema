@@ -9,6 +9,7 @@ import { Arc, Icon, TitleBar, Top } from '../shared/ui';
 import { plain } from '../shared/errors';
 import { isPhone, phone } from '../shared/phone';
 import { FailNote, retryBook } from '../shared/FailNote';
+import { isAloud } from '../aloud/domain/voices';
 import { ComingNote } from './ComingNote';
 import { unfit } from './domain/coming';
 import { SetupList, setupDone, useSetup } from '../shared/setup';
@@ -36,7 +37,7 @@ const readFolded = (): string[] => { try { const v = JSON.parse(localStorage.get
 
 /** The badge text for a book's state, like the mock's ("Transcribing · 38% · playable to 3:41:00"). */
 export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'done' | 'wait' | 'fail'; text: string } {
-  const pct = b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
+  const pct = isAloud(b) ? Math.floor(b.progress * 100) : b.duration ? Math.floor((b.transcribedTo / b.duration) * 100) : 0;
   if (b.status === 'failed') return { kind: 'fail', text: T.library.unfinished };
   if (b.status === 'ready') {
     const n = b.voices.length;
@@ -44,6 +45,8 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
   }
   if (now.phase === 'setup' && now.book === b.id) return { kind: 'wait', text: T.library.waitSetup };
   if (b.status === 'downloading') {
+    if (now.book === b.id && now.phase === 'voice') return { kind: 'run', text: T.library.engineComing(now.note) };
+    if (now.book === b.id && isAloud(b)) return { kind: 'run', text: T.library.aloud(pct) };
     if (now.book === b.id) return { kind: 'run', text: T.library.getting(Math.floor(b.progress * 100)) };
   } else if (now.book === b.id && now.phase !== 'paused') {
     return { kind: 'run', text: b.waitAll ? T.library.doing(pct) : T.library.playableTo(pct, clock(b.transcribedTo)) };
@@ -68,6 +71,8 @@ export function engineState(now: Now, books: Book[]): { text: string; tone: 'ok'
   const pct = b?.duration ? Math.floor(((b.status === 'downloading' ? b.progress * b.duration : b.transcribedTo) / b.duration) * 100) : 0;
   switch (now.phase) {
     case 'downloading': return { text: T.library.eng.download(pct), tone: 'run', title: b ? T.library.eng.downloadOf(b.title) : '' };
+    case 'voice': return { text: T.library.eng.voice(now.note), tone: 'run', title: T.library.eng.voiceLong };
+    case 'reading': return { text: T.library.eng.aloud(pct), tone: 'run', title: b ? T.library.eng.aloudOf(b.title) : '' };
     case 'loading': return { text: T.library.eng.starting, tone: 'run', title: T.library.eng.startingLong };
     case 'transcribing': return { text: `${pct}%`, tone: 'run', title: b ? T.library.eng.of(b.title) : '' };
     case 'gaps': return { text: T.library.eng.checking, tone: 'run', title: b ? T.library.eng.checkingOf(b.title) : '' };
@@ -147,7 +152,7 @@ function Hero({ b, audio, now, books, dir, onOpen, onReview, onAgain, onErr }: {
   );
 }
 
-export function Library(p: { books: Book[]; /** the diary in place of the books, under the same top row and player */ diary: boolean; onLibrary: () => void; onDiary: () => void; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book, by that book */ coming: Map<string, Book[]>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
+export function Library(p: { books: Book[]; /** the diary in place of the books, under the same top row and player */ diary: boolean; onLibrary: () => void; onDiary: () => void; /** the books folder can't be reached: looks for it again */ lost?: () => Promise<boolean>; /** audio on its way into a book, by that book */ coming: Map<string, Book[]>; now: Now; booksDir: string; onOpen: (id: string, play?: boolean, at?: number) => void; onAdd: (link?: string) => void; onAddAudio: (into: Book) => void; onReadAloud: (b: Book) => void; onDrop: (paths: string[]) => void; onSettings: () => void; onHelp: () => void }) {
   const { books, coming, now } = p;
   /** also what the engine works on that is no book yet */
   const all = useMemo(() => [...books, ...[...coming.values()].flat()], [books, coming]);
@@ -201,7 +206,7 @@ export function Library(p: { books: Book[]; /** the diary in place of the books,
     b.finished ? { icon: 'undo-2', label: T.order.notDone, onClick: () => change(b, { finished: false }) } : { icon: 'circle-check', label: T.order.markDone, onClick: () => change(b, { finished: true }) },
     { icon: 'pen', label: T.diary.log, onClick: () => setReviewing({ book: b }) },
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
-    ...(b.textOnly ? coming.has(b.id) ? [] : [{ icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem]
+    ...(b.textOnly ? coming.has(b.id) ? [] : [{ icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem, { icon: 'sparkles', label: T.aloud.menu, onClick: () => p.onReadAloud(b) } as MenuItem]
       : b.status === 'failed' ? [] : [{ icon: 'volume-2', label: T.library.addNext, onClick: () => p.onAddAudio(b) } as MenuItem]),
     // the last one added goes first: the parts before it stay in order
     ...(coming.has(b.id) ? [{ icon: 'x', label: b.textOnly ? T.library.audioStop : T.library.nextStop, onClick: () => { api.removeBook(coming.get(b.id)!.at(-1)!.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),

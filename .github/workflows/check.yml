@@ -52,3 +52,5 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       # the dictionary the app downloads is really there, and can be read
       - run: cargo test --manifest-path src-tauri/Cargo.toml -- --ignored dictionary_release
+      # and so are the free voices
+      - run: cargo test --manifest-path src-tauri/Cargo.toml -- --ignored voices_release

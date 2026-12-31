@@ -107,6 +107,8 @@ pub async fn delete_all_data(app: AppHandle, s: State<'_, Arc<Shared>>) -> Resul
         *s.settings.lock().unwrap() = fresh.clone();
         crate::settings::share_labels(&fresh);
         let _ = std::fs::remove_file(s.config_dir.join("restore.json"));
+        // the recordings are the owner's own voice, or someone's they know
+        let _ = library::recycle(&crate::aloud::folder());
         if let Some(logs) = crate::log::dir() {
             let _ = library::recycle(&logs);
         }

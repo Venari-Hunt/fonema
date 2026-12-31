@@ -45,6 +45,10 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
     const f = await open({ directory: true, defaultPath: p.settings.modelsDir || undefined });
     if (typeof f === 'string') set({ modelsDir: f });
   };
+  const pickAloud = async () => {
+    const f = await open({ directory: true, defaultPath: p.settings.aloudDir || undefined });
+    if (typeof f === 'string') set({ aloudDir: f });
+  };
   const pickPython = async () => {
     const f = await open({ multiple: false, filters: [{ name: 'Python', extensions: ['exe'] }] });
     if (typeof f === 'string') set({ python: f });
@@ -147,6 +151,10 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
           <Row title={T.set.models[0]} sub={p.settings.modelsDir ? <span className="path">{p.settings.modelsDir}</span> : T.set.models[1]}>
             {p.settings.modelsDir && <button className="btn btn-ghost btn-sm" onClick={() => set({ modelsDir: '' })}>{T.set.own}</button>}
             <button className="btn btn-sm" onClick={pickModels}><Icon n="folder" c="icon-sm" /> {T.set.change}</button>
+          </Row>
+          <Row title={T.set.aloud[0]} sub={p.settings.aloudDir ? <span className="path">{p.settings.aloudDir}</span> : T.set.aloud[1]}>
+            {p.settings.aloudDir && <button className="btn btn-ghost btn-sm" onClick={() => set({ aloudDir: '' })}>{T.set.own}</button>}
+            <button className="btn btn-sm" onClick={pickAloud}><Icon n="folder" c="icon-sm" /> {T.set.change}</button>
           </Row>
           <Row title={T.set.games[0]} sub={T.set.games[1]}><Toggle label={T.set.games[0]} on={p.settings.pauseForGames} onChange={(v) => set({ pauseForGames: v })} /></Row>
         </div>

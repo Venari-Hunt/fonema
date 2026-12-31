@@ -15,6 +15,7 @@ Conventions and build/run: `CONTRIBUTING.md`. App checklist (Must rows: first ru
 - `docs/README.md` — index.
 - `docs/transcription.md` — transcription engine, speed, Brazilian Portuguese result.
 - `docs/app.md` — the PC app: books folder, queue, reader engine, how to check it (always muted).
+- `docs/aloud.md` — reading a book aloud in a natural voice: voices (none is shipped), the engine, how it joins the book.
 - `docs/setup.md` — a new PC: what Fonema gets by itself on first start, and how to check it.
 - `docs/dictionary.md` — the offline dictionaries: how they are built on GitHub, downloaded and looked up.
 - `docs/editions.md` — another edition (a translation, the original) beside the text: how passages are paired without a model.

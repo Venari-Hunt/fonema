@@ -5,7 +5,7 @@ import { defaultsOf, isDefault, SECTIONS, valuesOf } from './sections';
 import { exportText, readTransfer } from './transfer';
 
 const defaults = {
-  booksDir: 'C:/Users/a/Fonema', python: '', modelsDir: '', engine: 'auto', pauseForGames: true, startDefault: 'stream', wifiSync: false,
+  booksDir: 'C:/Users/a/Fonema', python: '', modelsDir: '', aloudDir: '', engine: 'auto', pauseForGames: true, startDefault: 'stream', wifiSync: false,
   cookiesFrom: '', autoUpdate: true, rememberWindow: true, compressAudio: true, compressKbps: 24, look: {},
 } as Settings;
 const mine = { ...defaults, booksDir: 'D:/Books', python: 'G:/py.exe', cookiesFrom: 'firefox', compressKbps: 64, startDefault: 'all' } as Settings;
@@ -26,7 +26,7 @@ describe('Reset per section', () => {
     const keys = Object.values(SECTIONS).flatMap((s) => s.set as readonly string[]);
     expect(keys).not.toEqual(expect.arrayContaining(['booksDir']));
     expect(keys).not.toEqual(expect.arrayContaining(['python']));
-    expect(keys).not.toEqual(expect.arrayContaining(['modelsDir']));
+    expect(keys).not.toEqual(expect.arrayContaining(['modelsDir', 'aloudDir']));
   });
   it('ignores custom colors nobody sees', () => {
     expect(isDefault('look', { ...LOOK_DEFAULTS, cPage: '#123456' }, defaults, defaults)).toBe(true);

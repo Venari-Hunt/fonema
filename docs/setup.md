@@ -12,6 +12,7 @@ Fonema works on a PC that has never seen it. Nothing to install by hand: on firs
 | Engine | `engine\` (a Python environment) | dialogrs + NVIDIA CUDA libraries, pinned to the versions tested in `transcription.md` | ~2.1 GB |
 | Voice models | `models\` (`HF_HOME`) | Hugging Face, on the engine's first load | ~4.8 GB |
 
+- One part waits until it is asked for: the engine that reads books aloud, about 10 GB on the disk ([aloud.md](aloud.md)).
 - Fonema's own copy of a tool comes first, then one on the PC's PATH.
 - Settings › Transcribing can point the engine program and the models folder somewhere else (the owner's are on `G:\AI`). Empty means Fonema's own.
 - Transcribing needs an NVIDIA graphics card. Without one, setup says so and skips the engine; books can't be transcribed on that PC.

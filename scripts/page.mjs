@@ -10,9 +10,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const KEYS = { Enter: 13, Escape: 27, Tab: 9, ArrowDown: 40, ArrowUp: 38, ' ': 32 };
 
-export async function openPage(name, out = mkdtempSync(join(tmpdir(), `fonema-${name}-`))) {
+/** flags: more of Edge's own. */
+export async function openPage(name, out = mkdtempSync(join(tmpdir(), `fonema-${name}-`)), flags = []) {
   mkdirSync(out, { recursive: true });
-  const { port } = openEdge(name);
+  const { port } = openEdge(name, flags);
   let t;
   for (let i = 0; i < 50 && !t; i++) { await sleep(200); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page'); } catch { /* starting */ } }
   const ws = new WebSocket(t.webSocketDebuggerUrl);

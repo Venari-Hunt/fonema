@@ -82,9 +82,14 @@ export type Show = { url: string; title: string; author: string; art: string; se
 /** A show in Apple's podcast list; url is its feed. */
 export type ShowHit = { title: string; author: string; count: number; art: string; url: string };
 /** In phase 'game', note is the game's name. */
-export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'gaps' | 'paused' | 'game' | 'setup'; note: string };
+export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'gaps' | 'paused' | 'game' | 'setup' | /** the voice engine downloads; note is how much of it, in % */ 'voice' | /** a book is read aloud */ 'reading'; note: string };
+/** A voice that reads books aloud, made from a short recording (src-tauri/src/aloud.rs). given: one of the free ones; note: what would make
+ * it sound better; path: the recording. */
+export type SpokenVoice = { id: string; name: string; lang: '' | 'en' | 'pt'; given: boolean; note: '' | 'noise' | 'loud'; path: string };
+/** gpu '' = the PC has no NVIDIA card; ready: the voice engine is here; lang: the book's, '' when it is another one. */
+export type AloudStatus = { gpu: string; ready: boolean; lang: '' | 'en' | 'pt' };
 export type Settings = {
-  booksDir: string; python: string; modelsDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
+  booksDir: string; python: string; modelsDir: string; aloudDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
   wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; introDone: boolean; look: Record<string, unknown>;
   /** the reader's labels for marks (shared/labels.ts); only saveLabels changes them */
   labels: unknown;
@@ -211,6 +216,18 @@ export const api = {
   /** a book to read without audio (src-tauri/src/reading.rs): what a file holds, and the book made from it */
   probeText: (path: string) => invoke<FoundText>('probe_text', { path }),
   addTextBook: (path: string) => invoke<Book>('add_text_book', { path }),
+  /** reading a book aloud (src-tauri/src/aloud.rs) */
+  voices: () => invoke<SpokenVoice[]>('voice_list'),
+  aloudStatus: (id: string) => invoke<AloudStatus>('aloud_status', { id }),
+  addVoice: (path: string, name: string) => invoke<SpokenVoice>('add_voice', { path, name }),
+  /** what the microphone recorded, as WebM */
+  addRecording: (sound: number[], name: string) => invoke<SpokenVoice>('add_recording', { sound, name }),
+  renameVoice: (id: string, name: string) => invoke<SpokenVoice>('rename_voice', { id, name }),
+  /** to the Recycle Bin; gives back what is left */
+  removeVoice: (id: string) => invoke<SpokenVoice[]>('remove_voice', { id }),
+  /** downloads the free ones; gives back all there are now */
+  getVoices: () => invoke<SpokenVoice[]>('get_voices'),
+  readAloud: (id: string, voice: string) => invoke<Book>('read_aloud', { id, voice }),
   /** audio that didn't fit the book it was added to becomes a book of its own */
   keepApart: (id: string) => invoke<Book>('keep_apart', { id }),
   updateBook: (id: string, patch: BookPatch) => invoke<Book>('update_book', { id, patch }),

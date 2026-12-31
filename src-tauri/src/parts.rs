@@ -106,6 +106,12 @@ fn frames_of(from: &Path, to: &Path, how: &[String]) -> Result<(), String> {
     fs::rename(&half, to).map_err(|e| format!("Couldn’t save the audio: {e}"))
 }
 
+/// Keeps a sound made here as part `i` (aloud.rs).
+pub fn put(dir: &Path, i: usize, made: &Path) -> Result<(), String> {
+    fs::create_dir_all(folder(dir)).map_err(|e| format!("Couldn’t save the audio: {e}"))?;
+    even(made, &file(dir, i), MONO)
+}
+
 /// Two files as one in `dir`, `then` after `first`: its name, and the second `then` starts at. Sound that is AAC already is
 /// copied as it is, so a book that grows part by part is not made anew each time.
 pub fn after(dir: &Path, first: &Path, then: &Path) -> Result<(String, f64), String> {

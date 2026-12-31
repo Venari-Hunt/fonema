@@ -9,6 +9,8 @@ pub struct Settings {
     pub python: String,
     /// Where the voice models live (HF_HOME); empty = Fonema's own folder.
     pub models_dir: String,
+    /// The voice engine that reads books aloud (aloud.rs); empty = Fonema's own.
+    pub aloud_dir: String,
     pub engine: String,
     pub pause_for_games: bool,
     pub start_default: String,
@@ -45,6 +47,7 @@ impl Default for Settings {
             books_dir: PathBuf::from(home).join("Fonema").to_string_lossy().into_owned(),
             python: String::new(),
             models_dir: String::new(),
+            aloud_dir: String::new(),
             engine: "auto".into(),
             pause_for_games: true,
             start_default: "stream".into(),
@@ -69,6 +72,7 @@ impl Settings {
             books_dir: self.books_dir.clone(),
             python: self.python.clone(),
             models_dir: self.models_dir.clone(),
+            aloud_dir: self.aloud_dir.clone(),
             ..Default::default()
         }
     }
@@ -141,12 +145,13 @@ mod tests {
             books_dir: "D:/Books".into(),
             python: "p".into(),
             models_dir: "m".into(),
+            aloud_dir: "a".into(),
             cookies_from: "firefox".into(),
             look: serde_json::json!({ "size": 40 }),
             ..Default::default()
         };
         let c = s.cleared();
-        assert_eq!((c.books_dir.as_str(), c.python.as_str(), c.models_dir.as_str()), ("D:/Books", "p", "m"));
+        assert_eq!((c.books_dir.as_str(), c.python.as_str(), c.models_dir.as_str(), c.aloud_dir.as_str()), ("D:/Books", "p", "m", "a"));
         assert_eq!(c.cookies_from, "");
         assert_eq!(c.look, serde_json::json!({}));
     }
