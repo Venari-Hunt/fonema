@@ -15,7 +15,7 @@
  * ?text=<error> is what a book file on its own answers, instead of a book to read,
  * ?shelf is a made-up library of 12 books (=4 the first four, =Pride those with that in the title) instead of the real one; &diary gives them stars and reviews (&hero=<word> opened last the one with that in the title),
  * ?many is what many files or a folder hold (=parts one book in 40, =none nothing, =looking still at it, =error too many); picking files picks many, window.mockDrop([paths]) drops them,
- * ?voices is reading aloud with the free voices and one of one's own here (=none none yet, which is the default; =new the engine still to download; =nogpu no NVIDIA card; =fail nothing works); what was asked for is kept in window.mockAloud,
+ * ?voices is reading aloud with the free voices and one of one's own here (=none none yet, which is the default; =new the engine still to download; =nogpu no NVIDIA card; =small one with 6 GB; =fail nothing works); what was asked for is kept in window.mockAloud,
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
@@ -60,7 +60,7 @@ const kept = new Map<string, unknown>();
 const aloudAs = q.get('voices');
 /** two seconds of silence: 8-bit, 8 kHz */
 const HUSH = `data:audio/wav;base64,${btoa(String.fromCharCode(...[0x52, 0x49, 0x46, 0x46, 0xa4, 0x3e, 0, 0, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20, 16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x40, 0x1f, 0, 0, 1, 0, 8, 0, 0x64, 0x61, 0x74, 0x61, 0x80, 0x3e, 0, 0]) + String.fromCharCode(128).repeat(16000))}`;
-const spoken = (id: string, name: string, more: Partial<SpokenVoice> = {}): SpokenVoice => ({ id, name, lang: '', given: false, note: '', path: HUSH, ...more });
+const spoken = (id: string, name: string, more: Partial<SpokenVoice> = {}): SpokenVoice => ({ id, name, lang: '', given: false, note: '', path: HUSH, style: '', pauses: '', ...more });
 const FREE = [spoken('en_US-joe', 'Joe', { lang: 'en', given: true }), spoken('en_US-kathleen', 'Kathleen', { lang: 'en', given: true }), spoken('en_US-mike', 'Mike', { lang: 'en', given: true }), spoken('pt_BR-cadu', 'Cadu', { lang: 'pt', given: true }), spoken('pt_BR-faber', 'Faber', { lang: 'pt', given: true }), spoken('pt_BR-jeff', 'Jeff', { lang: 'pt', given: true })];
 let spokenBy: SpokenVoice[] = aloudAs && aloudAs !== 'none' || aloudAs === '' ? [spoken('own-1', 'Aunt Rosa', { note: 'noise' }), ...FREE] : [];
 const aloudFails = (why: string) => { if (aloudAs === 'fail') throw why; };
@@ -238,7 +238,16 @@ mockIPC(async (cmd, args) => {
     case 'drop_dictionary': dicts.delete(a.lang as string); return dictList();
     case 'look_up': { const all = (await import('./dictionary.json')).default as Record<string, unknown>; return (a.words as string[]).filter((w) => `${a.lang}:${w}` in all).map((w) => [w, all[`${a.lang}:${w}`]]); }
     case 'voice_list': return spokenBy;
-    case 'aloud_status': return { gpu: aloudAs === 'nogpu' ? '' : 'NVIDIA GeForce RTX 4060 Ti', ready: aloudAs !== 'new', lang: 'en' };
+    case 'aloud_status': return { gpu: aloudAs === 'nogpu' ? '' : 'NVIDIA GeForce RTX 4060 Ti', memory: aloudAs === 'nogpu' ? 0 : aloudAs === 'small' ? 6144 : 8188, engine: aloudAs !== 'new', models: aloudAs === 'new' ? [] : ['full'], model: settings.aloudModel ?? '', best: aloudAs === 'small' ? 'light' : 'full', lang: 'en' };
+    case 'look_at_sound': {
+      const on = a.on as { onmessage: (p: number) => void }, long = /long/.test(a.path as string);
+      for (const p of long ? [0.2, 0.5, 0.8] : []) { on.onmessage(p); await new Promise((r) => setTimeout(r, 250)); }
+      return { secs: long ? 29700 : 14, peaks: Array.from({ length: 240 }, (_, i) => Math.round(45 + 40 * Math.sin(i / 3) * Math.cos(i / 17))), parts: long ? [[1294, 19.2], [8040, 18], [15120, 20], [22380, 17.5], [27000, 19]] : [[0, 14]] };
+    }
+    case 'hear_part': aloudAsked(cmd, a); return (await fetch(HUSH)).arrayBuffer();
+    case 'try_voice': aloudAsked(cmd, a); await new Promise((r) => setTimeout(r, 600)); aloudFails('The graphics card is busy. Close games and other heavy apps, or pick the light model, then try again.'); return (await fetch(HUSH)).arrayBuffer();
+    case 'tune_voice': aloudAsked(cmd, a); aloudFails('A book is being read in this voice, so how it reads can’t change now.'); spokenBy = spokenBy.map((v) => (v.id === a.id ? { ...v, style: a.style as SpokenVoice['style'], pauses: a.pauses as SpokenVoice['pauses'] } : v)); return spokenBy.find((v) => v.id === a.id);
+    case 'engine_folder': return /qwen|engine/.test(a.path as string) ? a.path : null;
     case 'add_voice': case 'add_recording': {
       aloudAsked(cmd, a);
       await new Promise((r) => setTimeout(r, 400));

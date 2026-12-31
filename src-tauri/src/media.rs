@@ -181,15 +181,19 @@ pub fn cut_wav(audio: &Path, start: f64, len: f64, out: &Path) -> Result<(), Str
 }
 
 pub fn gpu_name() -> String {
-    cmd("nvidia-smi")
-        .args(["--query-gpu=name", "--format=csv,noheader"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .and_then(|s| s.lines().next().map(|l| l.trim().replace("NVIDIA ", "")))
-        .filter(|s| !s.is_empty())
-        .unwrap_or_default()
+    gpu("name").map(|s| s.replace("NVIDIA ", "")).unwrap_or_default()
+}
+
+/// The graphics card's memory in MB; 0 when it doesn't say.
+pub fn gpu_memory() -> u64 {
+    static KEPT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *KEPT.get_or_init(|| gpu("memory.total").and_then(|s| s.parse().ok()).unwrap_or(0))
+}
+
+/// One thing nvidia-smi knows about the first card.
+pub fn gpu(what: &str) -> Option<String> {
+    let out = cmd("nvidia-smi").args([&format!("--query-gpu={what}"), "--format=csv,noheader,nounits"]).output().ok().filter(|o| o.status.success())?;
+    String::from_utf8(out.stdout).ok()?.lines().next().map(|l| l.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 #[cfg(test)]

@@ -75,6 +75,7 @@ button.drop:not(.has) { grid-template-columns: 24px minmax(0, 1fr); }
 .add-parts svg { flex: none; color: var(--color-positive); }
 .add-parts small { display: block; color: var(--color-text-muted); font-weight: 400; }
 .set-err { margin: var(--space-md) 0 0; color: var(--color-negative); font-size: var(--type-caption-size); }
+.set-say { color: var(--color-text-muted); }
 .color-pick { position: relative; width: 136px; display: inline-flex; align-items: center; }
 .color-pick > .vdot { position: absolute; left: 12px; pointer-events: none; }
 .color-pick select { padding-inline-start: 28px; }
@@ -346,4 +347,16 @@ body > svg { position: absolute; }
 .vo-meter { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: var(--space-md); text-align: right; } .vo-meter .many-bar { height: 8px; border-radius: 4px; } .vo-meter .many-bar i { transition-duration: 80ms; transition-timing-function: linear; }
 .vo-tips { margin: 0; padding-left: 20px; color: var(--color-text-muted); } .vo-tips li + li { margin-top: var(--space-xs); }
 .vo-heard { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-md); }
+.vo-hearing { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-sm); padding: var(--space-lg) 0; } .vo-hearing .many-bar { grid-column: 1 / -1; }
+.vo-wave { position: relative; display: flex; align-items: center; gap: 1px; height: 72px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+.vo-wave > i { flex: 1; min-width: 0; background: var(--color-text-muted); opacity: 0.55; }
+.vo-box { position: absolute; inset-block: 0; box-sizing: border-box; min-width: 4px; border: 2px solid var(--color-accent); border-radius: 4px; background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
+.vo-wave > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.vo-wave:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.vo-at { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-top: var(--space-sm); } .vo-at .input { width: 88px; height: 40px; min-height: 0; text-align: center; } .vo-at label { margin: 0; }
+.vo-parts { display: flex; flex-wrap: wrap; gap: var(--space-sm); } .vo-parts .btn[aria-pressed="true"] { border-color: var(--color-accent-ink); color: var(--color-accent-ink); }
+.vo-tip { margin: 0; color: var(--color-text-muted); } .vo-tip b { color: var(--color-text); font-weight: 600; }
+.vo-model summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); min-height: 32px; cursor: pointer; list-style: none; font-weight: 600; } .vo-model summary::-webkit-details-marker { display: none; }
+.vo-model summary small { color: var(--color-text-muted); font-size: 13px; font-weight: 400; } .vo-model[open] > summary .icon { rotate: 180deg; }
+.vo-model .tag { margin-left: var(--space-sm); color: var(--color-text-muted); font-size: 13px; font-weight: 400; }
 .vo-first { display: block; margin-top: var(--space-sm); color: var(--color-text); font-weight: 600; }

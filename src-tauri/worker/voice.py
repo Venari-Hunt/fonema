@@ -1,6 +1,6 @@
 """Reads text aloud in the voice of a short recording (src-tauri/src/aloud.rs, docs/aloud.md).
 
-  voice.py get <model folder>    downloads the model
+  voice.py get <model folder> <full|light>    downloads the model
   voice.py run <model folder>    one JSON request per line on stdin, one JSON answer per line on stdout
 """
 import json
@@ -9,9 +9,12 @@ import sys
 
 import numpy as np
 
-REPO = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
-# always the model this was tested with; its files are named because Hugging Face refuses to list them when it is busy (429)
-VERSION = "fd4b254389122332181a7c3db7f27e918eec64e3"
+# always the versions this was tested with; their files are named because Hugging Face refuses to list them when it is busy (429)
+MODELS = {
+    "full": ("Qwen/Qwen3-TTS-12Hz-1.7B-Base", "fd4b254389122332181a7c3db7f27e918eec64e3"),
+    "light": ("Qwen/Qwen3-TTS-12Hz-0.6B-Base", "5d83992436eae1d760afd27aff78a71d676296fc"),
+}
+# the big one last: it is there = all of it is there
 FILES = [
     "config.json", "generation_config.json", "merges.txt", "preprocessor_config.json", "tokenizer_config.json", "vocab.json",
     "speech_tokenizer/config.json", "speech_tokenizer/configuration.json", "speech_tokenizer/preprocessor_config.json",
@@ -64,11 +67,12 @@ def say_all(lines, say, rate):
     return np.concatenate(out) if out else np.zeros(0, dtype="float32")
 
 
-def get(folder):
+def get(folder, model):
     from huggingface_hub import hf_hub_download
 
+    repo, version = MODELS[model]
     for name in FILES:
-        hf_hub_download(REPO, name, revision=VERSION, local_dir=folder)
+        hf_hub_download(repo, name, revision=version, local_dir=folder)
 
 
 def run(folder):
@@ -103,7 +107,7 @@ def run(folder):
 
             def say(text, seed):
                 torch.manual_seed(7 + seed)
-                waves, _ = model.generate_voice_clone(text=text, language=req["lang"], ref_audio=req["voice"], ref_text=req["words"], max_new_tokens=limit(text))
+                waves, _ = model.generate_voice_clone(text=text, language=req["lang"], ref_audio=req["voice"], ref_text=req["words"], temperature=req.get("warmth", 0.9), max_new_tokens=limit(text))
                 return waves[0]
 
             x = say_all(req["lines"], say, rate)
@@ -114,4 +118,4 @@ def run(folder):
 
 
 if __name__ == "__main__":
-    {"get": get, "run": run}[sys.argv[1]](sys.argv[2])
+    {"get": get, "run": run}[sys.argv[1]](*sys.argv[2:])

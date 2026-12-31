@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, State};
@@ -22,11 +22,40 @@ const SOURCE: &str = "voice:";
 /// The versions tested on the owner's PC (docs/aloud.md).
 const ENGINE: &[&str] = &["faster-qwen3-tts==0.5.4", "qwen-tts-hf==0.1.1.post1", "transformers==5.15.1", "torch==2.11.0+cu128", "torchaudio==2.11.0+cu128", "numpy==2.5.5", "soundfile==0.14.0", "huggingface-hub==1.33.0"];
 const TORCH: &str = "https://download.pytorch.org/whl/cu128";
-/// The engine and its model, unpacked, in GB.
-const ENGINE_GB: f64 = 10.0;
-/// Free graphics memory it needs, in MB: it peaks at 5.4 GB (2026-12-28). With less it doesn't fail, it crawls: beside a game
-/// it made nothing in 4 min (2026-12-31).
-const NEEDS_MB: u64 = 5600;
+/// The engine without a model, unpacked, in GB.
+const ENGINE_GB: f64 = 5.1;
+
+/// The two sizes of the voice model (measured in docs/aloud.md): the light one copies a voice about as well.
+pub const FULL: &str = "full";
+pub const LIGHT: &str = "light";
+
+/// Graphics memory in MB a card must have, all in all, for the full model to be picked by itself.
+const ROOMY: u64 = 7500;
+
+/// The model to use: the one chosen in the window, else what fits the card. A card that doesn't tell its memory gets the full one.
+fn model_for(chosen: &str, memory: u64) -> &'static str {
+    match chosen {
+        FULL => FULL,
+        LIGHT => LIGHT,
+        _ if memory == 0 || memory >= ROOMY => FULL,
+        _ => LIGHT,
+    }
+}
+
+fn model_dir(home: &Path, model: &str) -> PathBuf {
+    home.join(if model == LIGHT { "model-small" } else { "model" })
+}
+
+/// Its size on the disk, in GB.
+fn model_gb(model: &str) -> f64 {
+    if model == LIGHT { 2.5 } else { 4.5 }
+}
+
+/// Free graphics memory a model needs, in MB. With less it doesn't fail, it crawls: beside a game the full one made nothing in
+/// 4 min (2026-12-31).
+fn needs_mb(model: &str) -> u64 {
+    if model == LIGHT { 4000 } else { 6000 }
+}
 /// Voices whose readers gave them away (CC0), as one small download.
 const GIVEN: &str = "https://github.com/Venari-Hunt/fonema/releases/download/voices-1/voices.zip";
 
@@ -50,6 +79,10 @@ pub struct Voice {
     /// What would make it sound better: noise | loud, or nothing.
     pub note: String,
     pub made: u64,
+    /// How it reads: steady | lively, empty = as the engine does by itself.
+    pub style: String,
+    /// The silences between sentences: short | long, empty = as they are.
+    pub pauses: String,
     /// The recording's path, for playing it; never kept.
     #[serde(skip_deserializing)]
     pub path: String,
@@ -99,8 +132,15 @@ fn tidy(name: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect()
 }
 
-fn add(dir: &Path, from: &Path, name: &str) -> Result<Voice, String> {
-    let (sound, note) = clip(&samples(from)?)?;
+/// Seconds of speech taken from a recording when nobody picked a part of it.
+const USUAL: usize = 20;
+
+fn add(dir: &Path, from: &Path, name: &str, part: Option<(f64, f64)>) -> Result<Voice, String> {
+    let (sound, note) = match part {
+        Some((start, secs)) => clip(&samples(from, start, secs)?, secs.ceil() as usize)?,
+        // two minutes: speech may come after an intro
+        None => clip(&samples(from, 0.0, 120.0)?, USUAL)?,
+    };
     let made = library::now();
     let id = (0..).map(|n| format!("own-{made}-{n}")).find(|id| !dir.join(id).exists()).unwrap();
     std::fs::create_dir_all(dir.join(&id)).map_err(|e| format!("Couldn’t save the voice: {e}"))?;
@@ -114,10 +154,10 @@ fn add(dir: &Path, from: &Path, name: &str) -> Result<Voice, String> {
     load(dir, &id)
 }
 
-/// A recording the user picked: its first 15 seconds of speech are taken, and the file is left as it is.
+/// The part of a recording the user picked (start and length in seconds). The file is left as it is.
 #[tauri::command]
-pub async fn add_voice(path: String, name: String) -> Result<Voice, String> {
-    tauri::async_runtime::spawn_blocking(move || add(&folder(), Path::new(&path), &name)).await.map_err(|e| e.to_string())?
+pub async fn add_voice(path: String, name: String, part: (f64, f64)) -> Result<Voice, String> {
+    tauri::async_runtime::spawn_blocking(move || add(&folder(), Path::new(&path), &name, Some(part))).await.map_err(|e| e.to_string())?
 }
 
 /// What the microphone just recorded in the window, as the web view made it (WebM).
@@ -126,7 +166,7 @@ pub async fn add_recording(sound: Vec<u8>, name: String) -> Result<Voice, String
     tauri::async_runtime::spawn_blocking(move || {
         let file = std::env::temp_dir().join(format!("fonema-voice-{}.webm", std::process::id()));
         std::fs::write(&file, sound).map_err(|e| format!("Couldn’t save the voice: {e}"))?;
-        let v = add(&folder(), &file, &name);
+        let v = add(&folder(), &file, &name, None);
         let _ = std::fs::remove_file(&file);
         v
     })
@@ -149,8 +189,7 @@ pub fn rename_voice(id: String, name: String) -> Result<Voice, String> {
 #[tauri::command]
 pub fn remove_voice(s: S, id: String) -> Result<Vec<Voice>, String> {
     known_id(&id)?;
-    let source = format!("{SOURCE}{id}");
-    if library::list_books(&s.books_dir()).iter().any(|b| b.source == source && !b.joins.is_empty() && b.status == "downloading") {
+    if being_read(&s, &id) {
         return Err("A book is being read in this voice. Stop that first.".into());
     }
     let dir = folder();
@@ -209,10 +248,10 @@ const RATE: usize = 24000;
 /// Loudness is looked at in steps of 20 ms.
 const STEP: usize = RATE / 50;
 
-/// The start of any audio or video file as samples. Two minutes: speech may come after an intro.
-fn samples(from: &Path) -> Result<Vec<f32>, String> {
+/// A stretch of any audio or video file as samples.
+fn samples(from: &Path, start: f64, secs: f64) -> Result<Vec<f32>, String> {
     let out = media::tool("ffmpeg")
-        .args(["-v", "error", "-t", "120", "-i"])
+        .args(["-v", "error", "-ss", &format!("{start:.3}"), "-t", &format!("{secs:.3}"), "-i"])
         .arg(from)
         .args(["-vn", "-ac", "1", "-ar", &RATE.to_string(), "-f", "f32le", "-"])
         .stdin(Stdio::null())
@@ -224,15 +263,22 @@ fn samples(from: &Path) -> Result<Vec<f32>, String> {
     Ok(out.stdout.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
 }
 
-/// The part of a recording a voice is copied from: from its first word on, at most 15 seconds, cut in a pause; and what is
-/// wrong with it, if anything ("noise", "loud").
-fn clip(x: &[f32]) -> Result<(Vec<f32>, &'static str), String> {
-    let db: Vec<f32> = x.chunks_exact(STEP).map(|c| 10.0 * (c.iter().map(|v| v * v).sum::<f32>() / STEP as f32 + 1e-10).log10()).collect();
-    let at = |all: &[f32], share: f32| {
-        let mut v = all.to_vec();
-        v.sort_by(f32::total_cmp);
-        v.get(((v.len() as f32 - 1.0) * share).max(0.0) as usize).copied().unwrap_or(-100.0)
-    };
+/// How loud each step is, in dB.
+fn loudness(x: &[f32], step: usize) -> Vec<f32> {
+    x.chunks_exact(step).map(|c| 10.0 * (c.iter().map(|v| v * v).sum::<f32>() / step as f32 + 1e-10).log10()).collect()
+}
+
+/// The loudness that `share` of the steps stay under.
+fn at(all: &[f32], share: f32) -> f32 {
+    let mut v = all.to_vec();
+    v.sort_by(f32::total_cmp);
+    v.get(((v.len() as f32 - 1.0) * share).max(0.0) as usize).copied().unwrap_or(-100.0)
+}
+
+/// The part of a recording a voice is copied from: from its first word on, at most `most` seconds, cut in a pause; and what
+/// is wrong with it, if anything ("noise", "loud").
+fn clip(x: &[f32], most: usize) -> Result<(Vec<f32>, &'static str), String> {
+    let db = loudness(x, STEP);
     let level = at(&db, 0.95);
     if level < -50.0 {
         return Err("This recording is almost silent. Check that the right microphone is on, then try again.".into());
@@ -241,16 +287,16 @@ fn clip(x: &[f32]) -> Result<(Vec<f32>, &'static str), String> {
     let from = db.iter().position(said).unwrap_or(0).saturating_sub(5);
     let secs = |s: usize| s * 50;
     let last = db.iter().rposition(said).unwrap_or(0);
-    let to = if last <= from + secs(15) {
+    let to = if last <= from + secs(most) {
         (last + 8).min(db.len())
     } else {
         // the quietest fifth of a second, so that no word is cut
         let quiet = |i: usize| db[i..(i + 10).min(db.len())].iter().sum::<f32>();
-        (from + secs(8)..from + secs(15) - 10).min_by(|a, b| quiet(*a).total_cmp(&quiet(*b))).unwrap_or(from + secs(14)) + 5
+        (from + secs(most) / 2..from + secs(most) - 10).min_by(|a, b| quiet(*a).total_cmp(&quiet(*b))).unwrap_or(from + secs(most) - 50) + 5
     };
     let part = &db[from..to];
     if part.iter().filter(|d| said(d)).count() < secs(4) {
-        return Err("This recording has less than 4 seconds of speech. Read for 10 to 15 seconds.".into());
+        return Err("This recording has less than 4 seconds of speech. About 20 seconds are best.".into());
     }
     let cut = &x[from * STEP..to * STEP];
     let peak = cut.iter().fold(0f32, |m, v| m.max(v.abs()));
@@ -258,6 +304,133 @@ fn clip(x: &[f32]) -> Result<(Vec<f32>, &'static str), String> {
     // between words a quiet room is far below the voice; one without any pause has none to look at
     let noise = level - at(part, 0.03) < 28.0;
     Ok((cut.iter().map(|v| v * 0.7 / peak).collect(), if loud { "loud" } else if noise { "noise" } else { "" }))
+}
+
+/// What the picker shows of a long recording.
+#[derive(Serialize, Debug, Default)]
+pub struct Look {
+    pub secs: f64,
+    /// how loud it is from start to end, 0 to 100
+    pub peaks: Vec<u8>,
+    /// where the clearest speech is, the best first: start and length in seconds
+    pub parts: Vec<(f64, f64)>,
+}
+
+/// Bars of the drawing.
+const BARS: usize = 240;
+
+/// The clearest stretches of at most `most` seconds: whole phrases between two pauses, a voice far above what is behind it, as
+/// loud as the rest of the recording, and little silence. Music or a crowd under the voice leaves no quiet between the words.
+/// It can't tell one voice from two: the user listens.
+fn clearest(db: &[f32], most: f64) -> Vec<(f64, f64)> {
+    let level = at(db, 0.95);
+    if level < -50.0 {
+        return vec![];
+    }
+    // phrases: speech with no pause over 0.3 s in it
+    let mut phrases: Vec<(usize, usize)> = vec![];
+    for (i, _) in db.iter().enumerate().filter(|(_, d)| **d > level - 25.0) {
+        match phrases.last_mut() {
+            Some(p) if i - p.1 <= 15 => p.1 = i + 1,
+            _ => phrases.push((i, i + 1)),
+        }
+    }
+    let long = (most * 50.0) as usize;
+    let mut found: Vec<(f32, usize, usize)> = phrases
+        .iter()
+        .enumerate()
+        .filter_map(|(k, &(a, _))| {
+            let b = phrases[k..].iter().map(|p| p.1).take_while(|b| b - a <= long).last()?;
+            let part = &db[a..b];
+            let (loud, floor) = (at(part, 0.9), at(part, 0.05));
+            let said = part.iter().filter(|d| **d > level - 25.0).count() as f32 / part.len() as f32;
+            let full = part.len() as f32 / long as f32;
+            (full >= 0.6).then_some(((loud - floor).min(50.0) - 2.0 * (loud - level).abs() - 60.0 * (0.7 - said).max(0.0) + 10.0 * full, a, b))
+        })
+        .collect();
+    found.sort_by(|x, y| y.0.total_cmp(&x.0));
+    // from all over the recording: next to each other they would sound alike
+    let apart = (db.len() / 12).max(long);
+    let mut kept: Vec<(usize, usize)> = vec![];
+    for (_, a, b) in found {
+        if kept.len() < 5 && kept.iter().all(|k| k.0.abs_diff(a) >= apart) {
+            kept.push((a, b));
+        }
+    }
+    kept.iter().map(|&(a, b)| (a.saturating_sub(5) as f64 / 50.0, (b - a + 13) as f64 / 50.0)).collect()
+}
+
+/// Goes up with each look and when the picker closes: the one before it stops reading its file.
+static LOOKING: AtomicU64 = AtomicU64::new(0);
+
+/// Hears a whole recording, however long, for the picker; `on` is told how far it is (0 to 1).
+#[tauri::command]
+pub async fn look_at_sound(path: String, most: f64, on: tauri::ipc::Channel<f64>) -> Result<Look, String> {
+    let mine = LOOKING.fetch_add(1, Ordering::SeqCst) + 1;
+    tauri::async_runtime::spawn_blocking(move || look(Path::new(&path), most, &|p| on.send(p).is_ok() && LOOKING.load(Ordering::SeqCst) == mine)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn stop_looking() {
+    LOOKING.fetch_add(1, Ordering::SeqCst);
+}
+
+fn look(path: &Path, most: f64, on: &dyn Fn(f64) -> bool) -> Result<Look, String> {
+    const RATE: usize = 8000;
+    let none = "This file has no audio Fonema can read.";
+    let long = media::probe_file(path).map_err(|_| none)?.duration;
+    let mut child = media::tool("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(path)
+        .args(["-vn", "-ac", "1", "-ar", &RATE.to_string(), "-f", "f32le", "-"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| "FFmpeg is missing. Settings › Setup gets it.".to_string())?;
+    let mut out = child.stdout.take().unwrap();
+    let mut db: Vec<f32> = vec![];
+    // ten seconds of sound at a time, so a day of it takes no memory
+    let mut bytes = vec![0u8; RATE * 4 * 10];
+    loop {
+        let mut n = 0;
+        while n < bytes.len() {
+            match std::io::Read::read(&mut out, &mut bytes[n..]) {
+                Ok(0) | Err(_) => break,
+                Ok(k) => n += k,
+            }
+        }
+        let x: Vec<f32> = bytes[..n].chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        db.extend(loudness(&x, RATE / 50));
+        if n < bytes.len() {
+            break;
+        }
+        if !on((db.len() as f64 / 50.0 / long.max(1.0)).min(1.0)) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("stopped".into());
+        }
+    }
+    let _ = child.wait();
+    if db.is_empty() {
+        return Err(none.into());
+    }
+    let level = at(&db, 0.95);
+    let peaks = (0..BARS.min(db.len()))
+        .map(|i| {
+            let n = BARS.min(db.len());
+            let part = &db[i * db.len() / n..((i + 1) * db.len() / n).max(i * db.len() / n + 1)];
+            let loud = part.iter().fold(-100f32, |m, v| m.max(*v));
+            ((loud - level + 45.0) / 48.0 * 100.0).clamp(0.0, 100.0) as u8
+        })
+        .collect();
+    Ok(Look { secs: db.len() as f64 / 50.0, peaks, parts: clearest(&db, most) })
+}
+
+/// A part of a file to listen to, as a WAV: the web view can't play every kind of file.
+#[tauri::command]
+pub async fn hear_part(path: String, start: f64, secs: f64) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || samples(Path::new(&path), start, secs.min(60.0)).map(|x| tauri::ipc::Response::new(wav(&x)))).await.map_err(|e| e.to_string())?
 }
 
 fn wav(x: &[f32]) -> Vec<u8> {
@@ -401,9 +574,25 @@ fn python(home: &Path) -> PathBuf {
 /// Written last, so a half-done install never counts as ready. A chosen folder was made by hand and has none.
 const DONE: &str = ".fonema-ready";
 
-fn ready(chosen: &str) -> bool {
+fn has_engine(chosen: &str) -> bool {
     let home = home(chosen);
-    if chosen.is_empty() { home.join(DONE).exists() } else { python(&home).exists() && home.join("model").join("model.safetensors").exists() }
+    if chosen.is_empty() { home.join(DONE).exists() } else { python(&home).exists() }
+}
+
+/// The big file is downloaded last (voice.py), under another name until it is whole.
+fn has_model(chosen: &str, model: &str) -> bool {
+    model_dir(&home(chosen), model).join("model.safetensors").exists()
+}
+
+fn ready(settings: &Settings, memory: u64) -> bool {
+    has_engine(&settings.aloud_dir) && has_model(&settings.aloud_dir, model_for(&settings.aloud_model, memory))
+}
+
+/// The voice engine's folder in or around a picked one: its `model` or `venv` may have been picked instead of itself.
+#[tauri::command]
+pub fn engine_folder(path: String) -> Option<String> {
+    let p = Path::new(&path);
+    [Some(p), p.parent()].into_iter().flatten().find(|d| python(d).exists() && (d.join("model").exists() || d.join("model-small").exists())).map(|d| d.to_string_lossy().into_owned())
 }
 
 #[derive(Serialize)]
@@ -411,7 +600,15 @@ fn ready(chosen: &str) -> bool {
 pub struct Status {
     /// empty when the PC has no NVIDIA card
     gpu: String,
-    ready: bool,
+    /// its memory in MB, 0 when it doesn't say
+    memory: u64,
+    /// the engine is here, and which models
+    engine: bool,
+    models: Vec<&'static str>,
+    /// what is chosen in the window, empty = `best`
+    model: String,
+    /// what fits this card
+    best: &'static str,
     /// the book's language, en or pt; empty when it is neither
     lang: &'static str,
 }
@@ -419,24 +616,31 @@ pub struct Status {
 #[tauri::command]
 pub async fn aloud_status(s: State<'_, std::sync::Arc<Shared>>, id: String) -> Result<Status, String> {
     // the lock is let go before books_dir takes it again: in one statement they would wait for each other forever
-    let chosen = s.settings.lock().unwrap().aloud_dir.clone();
+    let set = s.settings.lock().unwrap().clone();
     let books = s.books_dir();
     tauri::async_runtime::spawn_blocking(move || {
         let words = library::load_words(&books, &id).unwrap_or_default();
-        Status { gpu: media::gpu_name(), ready: ready(&chosen), lang: language(words.iter().map(|w| w.0.as_str())) }
+        let (dir, memory) = (&set.aloud_dir, media::gpu_memory());
+        let models = [FULL, LIGHT].into_iter().filter(|m| has_model(dir, m)).collect();
+        Status { gpu: media::gpu_name(), memory, engine: has_engine(dir), models, best: model_for("", memory), model: set.aloud_model.clone(), lang: language(words.iter().map(|w| w.0.as_str())) }
     })
     .await
     .map_err(|e| e.to_string())
 }
 
-fn install(script: &Path, home: &Path, on: &(dyn Fn(f64) + Sync)) -> Result<(), String> {
+/// Gets what is missing: the engine (never into a folder the user chose, which has its own), and the model.
+fn install(script: &Path, chosen: &str, model: &str, on: &(dyn Fn(f64) + Sync)) -> Result<(), String> {
+    let home = &home(chosen);
     std::fs::create_dir_all(home).map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(home.join(DONE));
+    let engine = !has_engine(chosen);
+    // half of one that was stopped is there already
+    let all = if engine { ENGINE_GB } else { 0.0 } + model_gb(model);
+    let had = if engine { 0.0 } else { setup::size(home) as f64 / 1e9 - setup::size(&model_dir(home, model)) as f64 / 1e9 };
     let stop = AtomicBool::new(false);
     std::thread::scope(|sc| {
         sc.spawn(|| {
             while !stop.load(Ordering::SeqCst) {
-                on((setup::size(home) as f64 / 1e9 / ENGINE_GB).min(0.99));
+                on(((setup::size(home) as f64 / 1e9 - had) / all).clamp(0.0, 0.99));
                 for _ in 0..20 {
                     if stop.load(Ordering::SeqCst) {
                         return;
@@ -447,17 +651,20 @@ fn install(script: &Path, home: &Path, on: &(dyn Fn(f64) + Sync)) -> Result<(), 
         });
         let r = (|| {
             let py = python(home);
-            setup::python_env(&home.join("venv"))?;
-            let mut args = vec!["--extra-index-url", TORCH, "--index-strategy", "unsafe-best-match"];
-            args.extend_from_slice(ENGINE);
-            setup::install_into(&py, &args)?;
-            let out = cmd(&py).arg(script).arg("get").arg(home.join("model")).output().map_err(|e| e.to_string())?;
+            if engine {
+                setup::python_env(&home.join("venv"))?;
+                let mut args = vec!["--extra-index-url", TORCH, "--index-strategy", "unsafe-best-match"];
+                args.extend_from_slice(ENGINE);
+                setup::install_into(&py, &args)?;
+                std::fs::write(home.join(DONE), "").map_err(|e| e.to_string())?;
+            }
+            let out = cmd(&py).arg(script).arg("get").arg(model_dir(home, model)).arg(model).output().map_err(|e| e.to_string())?;
             if !out.status.success() {
                 let why = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").to_string();
                 let what = if why.contains("429") { "The site with the voice engine is busy. Try again in an hour; what was downloaded is kept." } else { "The voice engine didn’t download. Check the internet and try again." };
                 return Err(format!("{what}\n{why}"));
             }
-            std::fs::write(home.join(DONE), "").map_err(|e| e.to_string())
+            Ok(())
         })();
         stop.store(true, Ordering::SeqCst);
         r
@@ -473,25 +680,26 @@ struct Reply {
 
 /// The Python process of voice.py, kept loaded between pieces.
 pub struct Speaker {
+    model: &'static str,
     child: Child,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
 }
 
 impl Speaker {
-    fn start(home: &Path, script: &Path) -> Result<Speaker, String> {
+    fn start(home: &Path, script: &Path, model: &'static str) -> Result<Speaker, String> {
         let mut child = cmd(python(home))
             .arg("-u")
             .arg(script)
             .arg("run")
-            .arg(home.join("model"))
+            .arg(model_dir(home, model))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| "The voice engine didn’t start. Try again.".to_string())?;
         let (stdin, stdout) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
-        let mut v = Speaker { child, stdin, stdout };
+        let mut v = Speaker { model, child, stdin, stdout };
         let r = v.read()?;
         match r.error {
             Some(e) => Err(format!("The voice engine didn’t start. Try again.\n{e}")),
@@ -510,7 +718,10 @@ impl Speaker {
 
     fn say(&mut self, v: &Voice, lang: &str, lines: &[Line], out: &Path) -> Result<(), String> {
         let lang = match lang { "en" => "English", "pt" => "Portuguese", _ => "Auto" };
-        let req = serde_json::json!({ "lines": lines, "voice": v.path, "words": v.words, "lang": lang, "out": out });
+        let longer = match v.pauses.as_str() { "short" => 0.6, "long" => 1.6, _ => 1.0 };
+        let lines: Vec<Line> = lines.iter().map(|l| Line { text: l.text.clone(), pause: l.pause * longer }).collect();
+        let warmth = match v.style.as_str() { "steady" => 0.6, "lively" => 1.1, _ => 0.9 };
+        let req = serde_json::json!({ "lines": lines, "voice": v.path, "words": v.words, "lang": lang, "warmth": warmth, "out": out });
         writeln!(self.stdin, "{req}").and_then(|_| self.stdin.flush()).map_err(|e| e.to_string())?;
         self.read()?.error.map_or(Ok(()), Err)
     }
@@ -525,19 +736,18 @@ impl Drop for Speaker {
 
 /// Free graphics memory in MB; None when the card doesn't say.
 fn free_mb() -> Option<u64> {
-    let out = cmd("nvidia-smi").args(["--query-gpu=memory.free", "--format=csv,noheader,nounits"]).output().ok()?;
-    String::from_utf8_lossy(&out.stdout).lines().next()?.trim().parse().ok()
+    media::gpu("memory.free")?.parse().ok()
 }
 
-fn wait_for_room() -> Result<(), String> {
+fn room_for(model: &str) -> bool {
     // the engine that was just closed gives its memory back a moment later
     for _ in 0..20 {
-        if free_mb().is_none_or(|mb| mb >= NEEDS_MB) {
-            return Ok(());
+        if free_mb().is_none_or(|mb| mb >= needs_mb(model)) {
+            return true;
         }
         std::thread::sleep(Duration::from_millis(500));
     }
-    Err("The graphics card is busy: a natural voice needs about 5.6 GB of its memory. Close games and other heavy apps, then try again.".into())
+    false
 }
 
 // ---------- a book ----------
@@ -573,29 +783,18 @@ pub async fn read_aloud(app: AppHandle, s: State<'_, std::sync::Arc<Shared>>, id
     .map_err(|e| e.to_string())?
 }
 
-/// One step of a reading: the engine, the voice's own words, one piece, or all of them put together. True once the audio is
-/// whole. The two engines never share the graphics card: each closes before the other starts.
-pub fn step(app: &AppHandle, s: &Shared, b: &Book, settings: &Settings, script: &Path, worker: &mut Option<Worker>, speaker: &mut Option<Speaker>) -> Result<bool, String> {
-    let script = script.with_file_name("voice.py");
-    let engine = home(&settings.aloud_dir);
-    let say = |phase: &str, note: String| jobs::set_now(app, s, jobs::Now { book: b.id.clone(), phase: phase.into(), note });
-    if !ready(&settings.aloud_dir) {
-        if !settings.aloud_dir.is_empty() {
-            return Err("The voice engine isn’t in the folder chosen in Settings. Choose it again, or use Fonema’s own.".into());
-        }
-        *worker = None;
-        return install(&script, &engine, &|p| say("voice", format!("{}", (p * 100.0) as u32))).map(|_| false);
-    }
+/// A voice with the words said in its recording, which are heard the first time; `busy` is called when that takes a while.
+fn known(settings: &Settings, script: &Path, id: &str, busy: &dyn Fn(), worker: &mut Option<Worker>, speaker: &mut Option<Speaker>) -> Result<Voice, String> {
     let voices = folder();
-    let mut v = load(&voices, b.source.trim_start_matches(SOURCE))?;
+    let mut v = load(&voices, id)?;
     if v.words.is_empty() {
         *speaker = None;
-        say("loading", String::new());
+        busy();
         if worker.is_none() {
             *worker = Some(jobs::start_worker(settings, &script.with_file_name("worker.py"))?);
         }
-        let cut = std::env::temp_dir().join(format!("fonema-{}.wav", b.id));
-        media::cut_wav(Path::new(&v.path), 0.0, 20.0, &cut)?;
+        let cut = std::env::temp_dir().join(format!("fonema-{id}.wav"));
+        media::cut_wav(Path::new(&v.path), 0.0, 60.0, &cut)?;
         let heard = worker.as_mut().unwrap().run(&cut, None, false);
         let _ = std::fs::remove_file(&cut);
         let heard = heard.inspect_err(|_| *worker = None)?;
@@ -604,7 +803,7 @@ pub fn step(app: &AppHandle, s: &Shared, b: &Book, settings: &Settings, script: 
         }
         let mut words = &heard.words[..];
         if let Some((n, end)) = whole(words) {
-            let sound = samples(Path::new(&v.path))?;
+            let sound = samples(Path::new(&v.path), 0.0, 60.0)?;
             let kept = &sound[..((end * RATE as f64) as usize).min(sound.len())];
             std::fs::write(&v.path, wav(kept)).map_err(|e| format!("Couldn’t save the voice: {e}"))?;
             words = &words[..n];
@@ -615,6 +814,121 @@ pub fn step(app: &AppHandle, s: &Shared, b: &Book, settings: &Settings, script: 
         let name = load(&voices, &v.id)?.name;
         save(&voices, &Voice { name, ..v.clone() })?;
     }
+    Ok(v)
+}
+
+/// The voice engine with the model asked for, and the transcriber closed: they don't fit on one card together. None while
+/// something else fills the card.
+fn loaded<'a>(settings: &Settings, script: &Path, busy: &dyn Fn(), worker: &mut Option<Worker>, speaker: &'a mut Option<Speaker>) -> Result<Option<&'a mut Speaker>, String> {
+    let model = model_for(&settings.aloud_model, media::gpu_memory());
+    if speaker.as_ref().is_none_or(|x| x.model != model) {
+        (*worker, *speaker) = (None, None);
+        busy();
+        if !room_for(model) {
+            return Ok(None);
+        }
+        *speaker = Some(Speaker::start(&home(&settings.aloud_dir), script, model)?);
+    }
+    Ok(speaker.as_mut())
+}
+
+/// A few lines of a book in a voice, to hear before hours are spent on all of it (`try_voice`).
+pub struct Sample {
+    book: String,
+    voice: String,
+    style: String,
+    pauses: String,
+    reply: std::sync::mpsc::Sender<Result<Vec<u8>, String>>,
+}
+
+impl Sample {
+    /// Done by the queue's thread, which owns the engines, between two pieces of whatever it is at.
+    pub fn make(self, app: &AppHandle, s: &Shared, settings: &Settings, script: &Path, worker: &mut Option<Worker>, speaker: &mut Option<Speaker>) {
+        let r = (|| {
+            let script = script.with_file_name("voice.py");
+            while !get_ready(app, s, "", settings, &script, worker, speaker)? {}
+            let v = Voice { style: self.style.clone(), pauses: self.pauses.clone(), ..known(settings, &script, &self.voice, &|| (), worker, speaker)? };
+            let books = s.books_dir();
+            let b = library::load_book(&books, &self.book)?;
+            let text = reading::text_of(&library::book_dir(&books, &b.id).join(&b.text_file))?;
+            let lines = some(pieces(&text)).ok_or("No text was found in this file.")?;
+            let lang = language(library::load_words(&books, &b.id)?.iter().map(|w| w.0.as_str()));
+            let out = std::env::temp_dir().join(format!("fonema-sample-{}.wav", std::process::id()));
+            let busy = "The graphics card is busy. Close games and other heavy apps, or pick the light model, then try again.";
+            let r = loaded(settings, &script, &|| (), worker, speaker)?.ok_or(busy)?.say(&v, lang, &lines, &out);
+            let sound = r.inspect_err(|_| *speaker = None).and_then(|_| std::fs::read(&out).map_err(|e| e.to_string()));
+            let _ = std::fs::remove_file(&out);
+            sound
+        })();
+        let _ = self.reply.send(r);
+    }
+}
+
+/// Gets the engine and the model if they are not here. True when nothing was missing.
+fn get_ready(app: &AppHandle, s: &Shared, book: &str, settings: &Settings, script: &Path, worker: &mut Option<Worker>, speaker: &mut Option<Speaker>) -> Result<bool, String> {
+    let memory = media::gpu_memory();
+    if ready(settings, memory) {
+        return Ok(true);
+    }
+    if !settings.aloud_dir.is_empty() && !has_engine(&settings.aloud_dir) {
+        return Err("The voice engine isn’t in the folder chosen in Settings. Choose it again, or use Fonema’s own.".into());
+    }
+    (*worker, *speaker) = (None, None);
+    let on = |p: f64| jobs::set_now(app, s, jobs::Now { book: book.into(), phase: "voice".into(), note: format!("{}", (p * 100.0) as u32) });
+    install(script, &settings.aloud_dir, model_for(&settings.aloud_model, memory), &on).map(|_| false)
+}
+
+/// Two or three lines from inside the book: its first pages are titles and thanks.
+fn some(mut all: Vec<Vec<Line>>) -> Option<Vec<Line>> {
+    if all.is_empty() {
+        return None;
+    }
+    let piece = all.swap_remove(all.len() / 3);
+    let mut letters = 0;
+    Some(piece.into_iter().take_while(|l| { let more = letters < 200; letters += l.text.len(); more }).collect())
+}
+
+/// One sample at a time; asking again while one is made waits for its turn.
+#[tauri::command]
+pub async fn try_voice(s: State<'_, std::sync::Arc<Shared>>, id: String, voice: String, style: String, pauses: String) -> Result<tauri::ipc::Response, String> {
+    load(&folder(), &voice)?;
+    let (reply, answer) = std::sync::mpsc::channel();
+    // one that was asked before and not begun is let go: its window is gone
+    *s.sample.lock().unwrap() = Some(Sample { book: id, voice, style, pauses, reply });
+    let sound = tauri::async_runtime::spawn_blocking(move || answer.recv()).await.map_err(|e| e.to_string())?;
+    sound.map_err(|_| "Another sample was asked for.".to_string())?.map(tauri::ipc::Response::new)
+}
+
+/// How a voice reads: its delivery (steady | "" | lively) and its pauses (short | "" | long).
+#[tauri::command]
+pub fn tune_voice(s: S, id: String, style: String, pauses: String) -> Result<Voice, String> {
+    let dir = folder();
+    let mut v = load(&dir, &id)?;
+    if (&v.style, &v.pauses) != (&style, &pauses) {
+        if being_read(&s, &id) {
+            return Err("A book is being read in this voice, so how it reads can’t change now.".into());
+        }
+        (v.style, v.pauses) = (style, pauses);
+        save(&dir, &v)?;
+    }
+    Ok(v)
+}
+
+/// Whether a book is being made in this voice now, or waits for it.
+fn being_read(s: &Shared, id: &str) -> bool {
+    let source = format!("{SOURCE}{id}");
+    library::list_books(&s.books_dir()).iter().any(|b| b.source == source && !b.joins.is_empty() && b.status == "downloading")
+}
+
+/// One step of a reading: the engine, the voice's own words, one piece, or all of them put together. True once the audio is
+/// whole. The two engines never share the graphics card: each closes before the other starts.
+pub fn step(app: &AppHandle, s: &Shared, b: &Book, settings: &Settings, script: &Path, worker: &mut Option<Worker>, speaker: &mut Option<Speaker>) -> Result<bool, String> {
+    let script = script.with_file_name("voice.py");
+    let say = |phase: &str, note: String| jobs::set_now(app, s, jobs::Now { book: b.id.clone(), phase: phase.into(), note });
+    if !get_ready(app, s, &b.id, settings, &script, worker, speaker)? {
+        return Ok(false);
+    }
+    let v = known(settings, &script, b.source.trim_start_matches(SOURCE), &|| say("loading", String::new()), worker, speaker)?;
     let dir = library::book_dir(&s.books_dir(), &b.id);
     let all = pieces(&reading::text_of(&dir.join(&b.text_file))?);
     if all.is_empty() {
@@ -630,15 +944,15 @@ pub fn step(app: &AppHandle, s: &Shared, b: &Book, settings: &Settings, script: 
         parts::clean(&dir);
         return Ok(true);
     };
-    if speaker.is_none() {
-        *worker = None;
-        say("loading", String::new());
-        wait_for_room()?;
-        *speaker = Some(Speaker::start(&engine, &script)?);
-    }
+    let Some(voice) = loaded(settings, &script, &|| say("loading", String::new()), worker, speaker)? else {
+        // a book takes hours: another heavy app must not end it. The queue comes back here until there is room
+        say("card", String::new());
+        std::thread::sleep(Duration::from_secs(5));
+        return Ok(false);
+    };
     say("reading", String::new());
     let made = std::env::temp_dir().join(format!("fonema-{}-aloud.wav", b.id));
-    let r = speaker.as_mut().unwrap().say(&v, &b.language, &all[i], &made).inspect_err(|_| *speaker = None).and_then(|_| parts::put(&dir, i, &made));
+    let r = voice.say(&v, &b.language, &all[i], &made).inspect_err(|_| *speaker = None).and_then(|_| parts::put(&dir, i, &made));
     let _ = std::fs::remove_file(&made);
     r?;
     let size = |p: &[Vec<Line>]| p.iter().flatten().map(|l| l.text.len()).sum::<usize>() as f64;
@@ -729,15 +1043,16 @@ mod tests {
     fn a_recording_is_cut_in_a_pause_and_made_even() {
         let mut x = vec![0.0; RATE * 3];
         x.extend(speech(40.0, 0.8, 0.4, 0.0002));
-        let (cut, note) = clip(&x).unwrap();
+        let (cut, note) = clip(&x, 15).unwrap();
         let secs = cut.len() as f32 / RATE as f32;
-        assert!((8.0..=15.2).contains(&secs), "{secs}");
+        assert!((7.5..=15.2).contains(&secs), "{secs}");
+        assert!((15.0..=30.2).contains(&(clip(&x, 30).unwrap().0.len() as f32 / RATE as f32)));
         assert_eq!(note, "");
         assert!((cut.iter().fold(0f32, |m, v| m.max(v.abs())) - 0.7).abs() < 0.01);
         // it starts with the first word and ends in silence
         assert!(cut[..RATE / 5].iter().any(|v| v.abs() > 0.1) && cut[cut.len() - STEP..].iter().all(|v| v.abs() < 0.05));
         // one that is short enough is taken whole
-        let (all, _) = clip(&speech(10.0, 0.8, 0.4, 0.0002)).unwrap();
+        let (all, _) = clip(&speech(10.0, 0.8, 0.4, 0.0002), 15).unwrap();
         assert!((all.len() as f32 / RATE as f32 - 10.0).abs() < 0.5);
     }
 
@@ -757,12 +1072,64 @@ mod tests {
 
     #[test]
     fn a_recording_that_is_no_use_says_why() {
-        assert!(clip(&vec![0.0001; RATE * 10]).unwrap_err().contains("almost silent"));
-        assert!(clip(&[]).unwrap_err().contains("almost silent"));
-        assert!(clip(&speech(3.0, 0.8, 0.4, 0.0)).unwrap_err().contains("less than 4 seconds"));
-        assert_eq!(clip(&speech(12.0, 0.8, 0.4, 0.03)).unwrap().1, "noise");
+        assert!(clip(&vec![0.0001; RATE * 10], 15).unwrap_err().contains("almost silent"));
+        assert!(clip(&[], 15).unwrap_err().contains("almost silent"));
+        assert!(clip(&speech(3.0, 0.8, 0.4, 0.0), 15).unwrap_err().contains("less than 4 seconds"));
+        assert_eq!(clip(&speech(12.0, 0.8, 0.4, 0.03), 15).unwrap().1, "noise");
         let shout: Vec<f32> = speech(12.0, 0.8, 0.4, 0.0).iter().map(|v| (v * 5.0).clamp(-1.0, 1.0)).collect();
-        assert_eq!(clip(&shout).unwrap().1, "loud");
+        assert_eq!(clip(&shout, 15).unwrap().1, "loud");
+    }
+
+    #[test]
+    fn the_clearest_part_of_a_long_recording_is_found() {
+        // two minutes over a loud hiss, one clean, one nearly silent, then two over the hiss again
+        let mut x = speech(120.0, 0.8, 0.4, 0.05);
+        x.extend(speech(60.0, 0.8, 0.4, 0.0002));
+        x.extend(vec![0.0; RATE * 60]);
+        x.extend(speech(120.0, 0.8, 0.4, 0.05));
+        let parts = clearest(&loudness(&x, STEP), 15.0);
+        assert!((119.0..166.0).contains(&parts[0].0), "{parts:?}");
+        assert!(parts.iter().all(|p| (9.0..=15.3).contains(&p.1)), "{parts:?}");
+        assert!(clearest(&loudness(&vec![0.0; RATE * 60], STEP), 15.0).is_empty());
+        // shorter than asked for: it is all there is
+        assert!(clearest(&loudness(&speech(5.0, 0.8, 0.4, 0.0002), STEP), 15.0).is_empty());
+    }
+
+    /// FONEMA_SOUND=<a long recording> cargo test real_look -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_look() {
+        let from = std::time::Instant::now();
+        let l = look(Path::new(&std::env::var("FONEMA_SOUND").unwrap()), 15.0, &|_| true).unwrap();
+        println!("{:.0} s heard in {:?}: {:?}", l.secs, from.elapsed(), l.parts);
+    }
+
+    #[test]
+    fn the_model_fits_the_card_unless_one_was_chosen() {
+        assert_eq!([8188, 12000, 6144, 0].map(|mb| model_for("", mb)), [FULL, FULL, LIGHT, FULL]);
+        assert_eq!((model_for("light", 24000), model_for("full", 6144)), (LIGHT, FULL));
+    }
+
+    #[test]
+    fn the_engine_is_found_from_the_folders_in_it() {
+        let dir = std::env::temp_dir().join(format!("fonema-engine-{}", std::process::id()));
+        let path = |p: &Path| p.to_string_lossy().into_owned();
+        std::fs::create_dir_all(dir.join("model")).unwrap();
+        assert_eq!(engine_folder(path(&dir)), None);
+        std::fs::create_dir_all(python(&dir).parent().unwrap()).unwrap();
+        std::fs::write(python(&dir), "").unwrap();
+        assert_eq!([dir.clone(), dir.join("model"), dir.join("venv")].map(|d| engine_folder(path(&d))), [Some(path(&dir)), Some(path(&dir)), Some(path(&dir))]);
+        assert!(has_engine(&path(&dir)) && !has_model(&path(&dir), FULL));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_sample_is_a_few_lines_from_inside_the_book() {
+        let line = |t: &str| Line { text: t.into(), pause: 0.3 };
+        let long = "x".repeat(150);
+        let got = some(vec![vec![line("Title")], vec![line(&long), line(&long), line(&long)], vec![line("End")]]).unwrap();
+        assert_eq!(got.iter().map(|l| l.text.len()).collect::<Vec<_>>(), [150, 150]);
+        assert!(some(vec![]).is_none());
     }
 
     #[test]
@@ -796,13 +1163,14 @@ mod tests {
         setup::init(root.clone());
         let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("worker").join("voice.py");
         let from = std::time::Instant::now();
-        install(&script, &home(""), &|p| eprint!("{:.0}% ", p * 100.0)).unwrap();
+        let model = if std::env::var_os("FONEMA_LIGHT").is_some() { LIGHT } else { FULL };
+        install(&script, "", model, &|p| eprint!("{:.0}% ", p * 100.0)).unwrap();
         eprintln!("installed in {:?}, {:.1} GB", from.elapsed(), setup::size(&home("")) as f64 / 1e9);
-        assert!(ready(""));
+        assert!(has_engine("") && has_model("", model));
         let own = PathBuf::from(std::env::var_os("FONEMA_VOICE").unwrap());
         let v = load(own.parent().unwrap(), &own.file_name().unwrap().to_string_lossy()).unwrap();
         let out = root.join("line.wav");
-        Speaker::start(&home(""), &script).unwrap().say(&v, "en", &[Line { text: "The old keeper watched the fog roll over the harbor.".into(), pause: 0.2 }], &out).unwrap();
+        Speaker::start(&home(""), &script, model).unwrap().say(&v, "en", &[Line { text: "The old keeper watched the fog roll over the harbor.".into(), pause: 0.2 }], &out).unwrap();
         assert!(std::fs::metadata(&out).unwrap().len() > 48000);
     }
 
