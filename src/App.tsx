@@ -12,6 +12,7 @@ import { Library } from './library/Library';
 import { matesOf } from './library/domain/collections';
 import { apart } from './library/domain/coming';
 import { AddBook } from './add/AddBook';
+import { ReadAloud } from './aloud/ReadAloud';
 import { Reader } from './reader/Reader';
 import { LinkBar } from './reader/components/LinkBar';
 import { FirstOpen } from './first/FirstOpen';
@@ -44,8 +45,11 @@ function Screens() {
   const [now, setNow] = useState<Now>({ book: '', phase: 'idle', note: '' });
   const [screen, setScreen] = useState<Screen>({ s: 'library' });
   const [adding, setAdding] = useState<{ link?: string; into?: Book; files?: string[] } | null>(null);
-  // files dropped on the library open Add book; once it is open, they are its own to take
-  const dropped = useCallback((files: string[]) => setAdding((a) => a ?? { files }), []);
+  const [aloud, setAloud] = useState<Book | null>(null);
+  // files dropped on the library open Add book; once a window is open, they are its own to take
+  const aloudOpen = useRef(false);
+  aloudOpen.current = !!aloud;
+  const dropped = useCallback((files: string[]) => { if (!aloudOpen.current) setAdding((a) => a ?? { files }); }, []);
   const [autoplay, setAutoplay] = useState(false);
   const [first, setFirst] = useState(false);
   const [readyId, setReadyId] = useState('');
@@ -230,9 +234,10 @@ function Screens() {
   }
   return (
     <>
-      <Library books={books} diary={screen.s === 'diary'} onLibrary={() => setScreen({ s: 'library' })} onDiary={toDiary} lost={lost ? lookForFolder : undefined} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
+      <Library books={books} diary={screen.s === 'diary'} onLibrary={() => setScreen({ s: 'library' })} onDiary={toDiary} lost={lost ? lookForFolder : undefined} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onReadAloud={setAloud} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
       {ready}
       {toasts}
+      {aloud && <div className="overlay"><ReadAloud b={aloud} onClose={() => setAloud(null)} /></div>}
       {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} into={adding.into} files={adding.files} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>
   );

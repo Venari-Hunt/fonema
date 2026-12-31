@@ -97,6 +97,7 @@ function DeleteDialog(p: { info: DataInfo | null; onClose: () => void; onDeleted
         <p>{T.set.data.go}</p>
         <ul>
           <li><b>{n ? `${T.set.data.books(n)} (${size(p.info!.bookBytes)})` : T.set.data.everyBook}</b>{T.set.data.bookParts}</li>
+          <li><b>{T.set.data.voices[0]}</b>{T.set.data.voices[1]}</li>
           <li><b>{T.set.data.your[0]}</b>{T.set.data.your[1]}</li>
           <li><b>{T.set.data.log[0]}</b>{T.set.data.log[1]}</li>
         </ul>

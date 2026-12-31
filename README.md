@@ -8,6 +8,7 @@ Windows first. Android later, with the same look.
 
 - **Your audio.** A local audio file (M4B chapters are kept), a podcast or a LibriVox book by its name, or a link: archive.org, LibriVox and most audio and video sites (through yt-dlp).
 - **Books without audio.** A book file on its own (EPUB, MOBI, AZW3, PDF, DOCX, RTF, FB2, HTML or TXT, without copy protection) opens to read in seconds, without a graphics card.
+- **Read aloud.** A natural voice reads a book that has no audio, made on your graphics card. Use your own voice, a recording you may use, or one of the free ones Fonema can download.
 - **GPU transcription while you listen.** The first minutes are ready in seconds, and the rest follows in the background (about 289× real time on an RTX 4060 Ti). It pauses while a game runs.
 - **Speakers.** Each voice gets a name and a color. You can merge two voices or split them apart, and Fonema learns from your fixes.
 - **Book text matching.** Add the book's EPUB, PDF or other book file, and the heard words take the book's own spelling, names and punctuation while keeping the timing. It also brings the title, cover and chapters.
@@ -26,6 +27,7 @@ Transcribing needs an NVIDIA GPU (CUDA). On first start Fonema downloads what it
 - **UI:** React + TypeScript (Vite) inside [Tauri 2](https://tauri.app)
 - **Core:** Rust (library, download and probe, transcription queue, book text alignment)
 - **Transcription:** [dialogrs](https://github.com/avencera/dialogrs), with Parakeet-TDT-0.6B-v3 for words and speakrs for speakers, on native CUDA
+- **Read aloud:** [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) through [faster-qwen3-tts](https://pypi.org/project/faster-qwen3-tts/), downloaded when first used
 
 ## Build
 

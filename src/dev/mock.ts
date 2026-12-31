@@ -15,11 +15,12 @@
  * ?text=<error> is what a book file on its own answers, instead of a book to read,
  * ?shelf is a made-up library of 12 books (=4 the first four, =Pride those with that in the title) instead of the real one; &diary gives them stars and reviews (&hero=<word> opened last the one with that in the title),
  * ?many is what many files or a folder hold (=parts one book in 40, =none nothing, =looking still at it, =error too many); picking files picks many, window.mockDrop([paths]) drops them,
+ * ?voices is reading aloud with the free voices and one of one's own here (=none none yet, which is the default; =new the engine still to download; =nogpu no NVIDIA card; =fail nothing works); what was asked for is kept in window.mockAloud,
  * ?fresh drops the look saved in this browser, ?empty shows an empty library, ?intro (with ?empty) shows the first-run intro, ?adds lets add_book work (kept in window.mockAdded).
  */
 import { emit } from '@tauri-apps/api/event';
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import type { Book, Mark, Settings, Show } from '../shared/api';
+import type { Book, Mark, Settings, Show, SpokenVoice } from '../shared/api';
 import { diaryPatch, looked, shelf, shelfDiary } from './shelf';
 
 const q = new URLSearchParams(location.search);
@@ -56,6 +57,14 @@ const wordsOf = async (id: string) => {
 const book = (id: string) => books.find((b) => b.id === id)!;
 
 const kept = new Map<string, unknown>();
+const aloudAs = q.get('voices');
+/** two seconds of silence: 8-bit, 8 kHz */
+const HUSH = `data:audio/wav;base64,${btoa(String.fromCharCode(...[0x52, 0x49, 0x46, 0x46, 0xa4, 0x3e, 0, 0, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d, 0x74, 0x20, 16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x40, 0x1f, 0, 0, 1, 0, 8, 0, 0x64, 0x61, 0x74, 0x61, 0x80, 0x3e, 0, 0]) + String.fromCharCode(128).repeat(16000))}`;
+const spoken = (id: string, name: string, more: Partial<SpokenVoice> = {}): SpokenVoice => ({ id, name, lang: '', given: false, note: '', path: HUSH, ...more });
+const FREE = [spoken('en_US-joe', 'Joe', { lang: 'en', given: true }), spoken('en_US-kathleen', 'Kathleen', { lang: 'en', given: true }), spoken('en_US-mike', 'Mike', { lang: 'en', given: true }), spoken('pt_BR-cadu', 'Cadu', { lang: 'pt', given: true }), spoken('pt_BR-faber', 'Faber', { lang: 'pt', given: true }), spoken('pt_BR-jeff', 'Jeff', { lang: 'pt', given: true })];
+let spokenBy: SpokenVoice[] = aloudAs && aloudAs !== 'none' || aloudAs === '' ? [spoken('own-1', 'Aunt Rosa', { note: 'noise' }), ...FREE] : [];
+const aloudFails = (why: string) => { if (aloudAs === 'fail') throw why; };
+const aloudAsked = (cmd: string, a: Record<string, unknown>) => { const w = window as unknown as { mockAloud?: unknown[] }; (w.mockAloud ??= []).push([cmd, cmd === 'add_recording' ? { ...a, sound: (a.sound as number[]).length } : a]); };
 const editionOf = (id: string) => fetch(`/mock-books/${encodeURIComponent(id)}/edition.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 if (q.has('edition')) for (const b of books) b.edition = (await editionOf(b.id))?.title;
 const dicts = new Set(q.has('dict') && q.get('dict') !== 'fail' ? ['pt', 'en'] : []);
@@ -228,6 +237,27 @@ mockIPC(async (cmd, args) => {
     case 'get_dictionary': await new Promise((r) => setTimeout(r, 1000)); if (q.get('dict') === 'fail') throw 'The download was damaged. Try again.'; dicts.add(a.lang as string); return dictList();
     case 'drop_dictionary': dicts.delete(a.lang as string); return dictList();
     case 'look_up': { const all = (await import('./dictionary.json')).default as Record<string, unknown>; return (a.words as string[]).filter((w) => `${a.lang}:${w}` in all).map((w) => [w, all[`${a.lang}:${w}`]]); }
+    case 'voice_list': return spokenBy;
+    case 'aloud_status': return { gpu: aloudAs === 'nogpu' ? '' : 'NVIDIA GeForce RTX 4060 Ti', ready: aloudAs !== 'new', lang: 'en' };
+    case 'add_voice': case 'add_recording': {
+      aloudAsked(cmd, a);
+      await new Promise((r) => setTimeout(r, 400));
+      aloudFails('This recording is almost silent. Check that the right microphone is on, then try again.');
+      const v = spoken(`own-${Date.now()}`, a.name as string, { note: /noisy/.test(a.name as string) ? 'noise' : '' });
+      spokenBy = [v, ...spokenBy];
+      return v;
+    }
+    case 'rename_voice': spokenBy = spokenBy.map((v) => (v.id === a.id ? { ...v, name: a.name as string } : v)); return spokenBy.find((v) => v.id === a.id);
+    case 'remove_voice': aloudAsked(cmd, a); aloudFails('A book is being read in this voice. Stop that first.'); return (spokenBy = spokenBy.filter((v) => v.id !== a.id));
+    case 'get_voices': await new Promise((r) => setTimeout(r, 400)); aloudFails('The download didn’t finish. Check the internet and try again.'); return (spokenBy = [...spokenBy.filter((v) => !v.given), ...FREE]);
+    case 'read_aloud': {
+      aloudAsked(cmd, a);
+      aloudFails('This book’s audio is on its way. Add more once it is in.');
+      const b: Book = { ...book(a.id as string), id: 'mock-aloud', textOnly: false, joins: a.id as string, source: `voice:${a.voice}`, status: 'downloading', progress: 0.12, transcribedTo: 0, marks: [], audio: '' };
+      books.unshift(b);
+      void emit('book', b); void emit('now', { book: b.id, phase: 'reading', note: '' });
+      return b;
+    }
     case 'compress_status': return { now: null, saved: 0 };
     default: return null;
   }

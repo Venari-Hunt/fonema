@@ -285,6 +285,8 @@ body > svg { position: absolute; }
 .eps-say { margin: 12px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
 .eps-none { margin: 0; padding: 24px 12px; color: var(--color-text-muted); overflow-wrap: anywhere; }
 .dialog-foot > .foot-say { margin: auto auto auto 0; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+/* a sentence beside them gives way, not the buttons */
+.dialog-foot > .foot-say ~ .btn { flex: none; }
 /* while picking, only the episodes scroll, and the window keeps its size as the find box narrows them */
 .overlay .dlg.picking { height: calc(100vh - 2 * clamp(24px, 10vh, 96px)); }
 .overlay .dlg.picking .dlg-body { flex: 1; min-height: 0; overflow: hidden; }
@@ -318,3 +320,30 @@ body > svg { position: absolute; }
 .many-bar { height: 4px; border-radius: 2px; background: var(--color-rule); overflow: hidden; }
 .many-bar i { display: block; height: 100%; background: var(--color-accent); transform-origin: left; transition: transform var(--motion-fast) var(--motion-ease-out); }
 .many-say { margin: 0; }
+
+/* Read aloud (aloud/): each voice has its own play button beside the choice; adding one; the recorder */
+.vo-list { display: flex; flex-direction: column; border-top: 1px solid var(--color-rule); }
+.vo-row { display: flex; align-items: center; gap: var(--space-xs); min-height: 48px; border-bottom: 1px solid var(--color-rule); }
+.vo-row > .btn { flex: none; }
+.vo-row > .input { flex: 1; min-width: 0; margin: 0 var(--space-sm); }
+.vo-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-md); min-height: 48px; padding: var(--space-xs) 2px; border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: left; }
+.vo-pick:hover, .vo-more:hover:not(:disabled) { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+.vo-pick > .radio-dot { flex: none; } .vo-pick > span:last-child { min-width: 0; }
+.vo-pick .list-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-pick small, .vo-more small, .vo-heard small { display: block; color: var(--color-text-muted); font-size: 13px; line-height: 20px; }
+.vo-pick small.vo-warn, .vo-warn { color: var(--color-warning); }
+.vo-warn .icon, .vo-err .icon { vertical-align: -3px; }
+.vo-none { display: flex; flex-direction: column; margin: 0; padding: var(--space-md) 0; border-block: 1px solid var(--color-rule); } .vo-none span { color: var(--color-text-muted); }
+.vo-adds { display: flex; flex-direction: column; margin-inline: calc(var(--space-sm) * -1); }
+.vo-more { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: var(--space-md); min-height: 56px; padding: var(--space-sm); border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vo-more b, .vo-heard b { font-weight: 600; }
+.vo-more:disabled { cursor: default; } .vo-more:disabled > * { opacity: var(--state-disabled-content); }
+.vo-more:focus-visible { outline-offset: -2px; }
+.vo-err { margin: 0; padding: var(--space-sm) var(--space-lg) 0; color: var(--color-negative); }
+.vo-read { display: flex; flex-direction: column; gap: var(--space-md); }
+.vo-read-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.vo-read p { margin: 0; font-size: 22px; line-height: 34px; text-wrap: pretty; }
+.vo-meter { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: var(--space-md); text-align: right; } .vo-meter .many-bar { height: 8px; border-radius: 4px; } .vo-meter .many-bar i { transition-duration: 80ms; transition-timing-function: linear; }
+.vo-tips { margin: 0; padding-left: 20px; color: var(--color-text-muted); } .vo-tips li + li { margin-top: var(--space-xs); }
+.vo-heard { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-md); }
+.vo-first { display: block; margin-top: var(--space-sm); color: var(--color-text); font-weight: 600; }

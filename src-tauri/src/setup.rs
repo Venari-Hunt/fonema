@@ -256,6 +256,25 @@ pub fn unzip(zip: &Path, to: &Path, names: &[&str]) -> Result<(), String> {
 }
 
 fn get_engine() -> Result<(), String> {
+    let engine = root().join("engine");
+    let _ = std::fs::remove_file(engine.join(DONE));
+    python_env(&engine)?;
+    install_into(&python(""), ENGINE)?;
+    std::fs::write(engine.join(DONE), "").map_err(|e| e.to_string())
+}
+
+/// A Python of its own in `dir`; one that is there stays.
+pub fn python_env(dir: &Path) -> Result<(), String> {
+    uv(&["venv", "--allow-existing", "--python-preference", "only-managed", "--python", PYTHON, &dir.to_string_lossy()])
+}
+
+/// Installs packages into the Python `py`; `what` may hold uv's own options.
+pub fn install_into(py: &Path, what: &[&str]) -> Result<(), String> {
+    let py = py.to_string_lossy();
+    uv(&[&["pip", "install", "--python", &py], what].concat())
+}
+
+fn uv(args: &[&str]) -> Result<(), String> {
     let dir = tools()?;
     let uv = dir.join("uv.exe");
     if !uv.exists() {
@@ -265,29 +284,18 @@ fn get_engine() -> Result<(), String> {
         let _ = std::fs::remove_file(&zip);
         r?;
     }
-    let engine = root().join("engine");
-    let _ = std::fs::remove_file(engine.join(DONE));
-    let run = |args: &[&str]| -> Result<(), String> {
-        let out = cmd(&uv)
-            .args(args)
-            .env("UV_PYTHON_INSTALL_DIR", root().join("python"))
-            .env("UV_NO_CACHE", "1")
-            .output()
-            .map_err(|e| format!("uv didn’t start: {e}"))?;
-        if out.status.success() {
-            return Ok(());
-        }
-        let err = String::from_utf8_lossy(&out.stderr);
-        let last: Vec<&str> = err.lines().filter(|l| !l.trim().is_empty()).collect();
-        Err(format!("The engine didn’t install. {}", last[last.len().saturating_sub(2)..].join(" ")).trim().to_string())
-    };
-    let e = engine.to_string_lossy().to_string();
-    run(&["venv", "--allow-existing", "--python-preference", "only-managed", "--python", PYTHON, &e])?;
-    let py = python("").to_string_lossy().to_string();
-    let mut args = vec!["pip", "install", "--python", &py];
-    args.extend_from_slice(ENGINE);
-    run(&args)?;
-    std::fs::write(engine.join(DONE), "").map_err(|e| e.to_string())
+    let out = cmd(&uv)
+        .args(args)
+        .env("UV_PYTHON_INSTALL_DIR", root().join("python"))
+        .env("UV_NO_CACHE", "1")
+        .output()
+        .map_err(|e| format!("uv didn’t start: {e}"))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&out.stderr);
+    let last: Vec<&str> = err.lines().filter(|l| !l.trim().is_empty()).collect();
+    Err(format!("The engine didn’t install. {}", last[last.len().saturating_sub(2)..].join(" ")).trim().to_string())
 }
 
 #[cfg(test)]

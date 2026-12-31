@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-31
+
+- Read aloud: a natural voice reads a book that has no audio, made on your graphics card. Right-click the book and pick Read aloud…. Fonema comes with no voice: record yours in the window, with a text to read and a meter; drop or pick a recording you may use; or download six free ones, three in English and three in Portuguese. Read on meanwhile: when the whole book is made it plays like any audiobook, on the phone too, and your place, highlights and notes stay on their words. The first time, it downloads the voice engine (about 8 GB). It needs an NVIDIA card with 8 GB of memory, and your recordings stay on your PC.
+
 ## 2026-12-30
 
 - The phone's screen turns when you turn the phone, also with Android's auto-rotate off: lay it on its side while you listen and One word is there. Turn with the phone, in the reader's More menu and in Settings, switches it off; then Android decides, as before.

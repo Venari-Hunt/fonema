@@ -14,12 +14,13 @@ use tauri::{AppHandle, Emitter};
 #[serde(rename_all = "camelCase")]
 pub struct Now {
     pub book: String,
-    /// idle | downloading | loading | transcribing | paused | game
+    /// idle | downloading | loading | transcribing | gaps | paused | game | setup | voice (the voice engine downloads, `note` says how
+    /// much of it in %) | reading (a book is read aloud)
     pub phase: String,
     pub note: String,
 }
 
-fn set_now(app: &AppHandle, s: &Shared, now: Now) {
+pub fn set_now(app: &AppHandle, s: &Shared, now: Now) {
     let mut cur = s.now.lock().unwrap();
     if cur.phase != now.phase || cur.book != now.book || cur.note != now.note {
         *cur = now.clone();
@@ -88,11 +89,20 @@ pub fn learned_joins(app: &AppHandle, s: &Shared, id: &str) -> Result<Book, Stri
     Ok(b)
 }
 
-/// The oldest book with work left; without a ready engine only downloads, so they never wait behind setup.
+/// The oldest book with work left; without a ready engine only downloads, so they never wait behind setup. Reading a book aloud
+/// takes hours and needs the engine in the end, so it comes after all else.
 fn next_job(books: &Path, can_transcribe: bool) -> Option<Book> {
-    let mut all = library::list_books(books);
-    all.sort_by_key(|b| b.created_at);
-    all.into_iter().find(|b| b.status == "downloading" || (can_transcribe && matches!(b.status.as_str(), "waiting" | "transcribing")))
+    next_of(library::list_books(books), can_transcribe)
+}
+
+fn next_of(mut all: Vec<Book>, can_transcribe: bool) -> Option<Book> {
+    let aloud = |b: &Book| b.status == "downloading" && crate::aloud::is_voice(b);
+    all.sort_by_key(|b| (aloud(b), b.created_at));
+    all.into_iter().find(|b| match b.status.as_str() {
+        "downloading" => can_transcribe || !aloud(b),
+        "waiting" | "transcribing" => can_transcribe,
+        _ => false,
+    })
 }
 
 /// The oldest finished book that was never searched for speech the engine skipped. `skip`: the ones it failed on since start.
@@ -486,13 +496,15 @@ fn hear_again(s: &Shared, settings: &Settings, script: &Path, worker: &mut Optio
     Ok(piece.words.into_iter().map(|(t, a, e, _)| (t, ask.from + a, ask.from + e, 0)).collect())
 }
 
-fn start_worker(settings: &Settings, script: &Path) -> Result<Worker, String> {
+pub fn start_worker(settings: &Settings, script: &Path) -> Result<Worker, String> {
     Worker::start(&crate::setup::python(&settings.python), script, &crate::setup::models(&settings.models_dir))
 }
 
 pub fn run(app: AppHandle, s: Arc<Shared>) {
     let script = s.worker_script.clone();
     let mut worker: Option<Worker> = None;
+    // never loaded together with the worker: the two don't fit on one graphics card (aloud.rs)
+    let mut speaker: Option<crate::aloud::Speaker> = None;
     let mut idle_since = Instant::now();
     let mut fails = 0;
     let mut skip_gaps: Vec<String> = vec![];
@@ -518,6 +530,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             let r = if updating {
                 Err("Fonema is getting ready to update. Try again after it restarts.".to_string())
             } else {
+                speaker = None;
                 hear_again(&s, &settings, &script, &mut worker, &ask)
             };
             let _ = ask.reply.send(r);
@@ -546,6 +559,7 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             // free the graphics memory for the game, or after a minute with nothing to do
             if game.is_some() || updating || idle_since.elapsed() > Duration::from_secs(60) {
                 worker = None;
+                speaker = None;
             }
             if updating {
                 PARKED.store(true, Ordering::SeqCst);
@@ -556,12 +570,14 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
         idle_since = Instant::now();
 
         let r = if b.status == "downloading" {
-            fetch(&app, &s, &b).map(|whole| {
+            let got = if crate::aloud::is_voice(&b) { crate::aloud::step(&app, &s, &b, &settings, &script, &mut worker, &mut speaker) } else { fetch(&app, &s, &b) };
+            got.map(|whole| {
                 if whole {
                     crate::log::book(&b, "audio is here");
                 }
             })
         } else {
+            speaker = None;
             if worker.is_none() {
                 set_now(&app, &s, Now { book: b.id.clone(), phase: "loading".into(), note: String::new() });
                 worker = match start_worker(&settings, &script) {
@@ -608,5 +624,25 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_book_read_aloud_waits_for_the_others_and_for_setup() {
+        let b = |id: &str, created_at, status: &str, source: &str| Book { id: id.into(), created_at, status: status.into(), source: source.into(), ..Default::default() };
+        let aloud = b("aloud", 1, "downloading", "voice:own-1-0");
+        let next = |all: &[Book], ready| next_of(all.to_vec(), ready).map(|b| b.id).unwrap_or_default();
+        let link = b("link", 2, "downloading", "https://a.example");
+        assert_eq!(next(&[aloud.clone(), link.clone()], true), "link");
+        assert_eq!(next(&[aloud.clone(), b("heard", 3, "transcribing", "a.mp3")], true), "heard");
+        assert_eq!(next(&[aloud.clone()], true), "aloud");
+        assert_eq!(next(&[aloud.clone()], false), "");
+        assert_eq!(next(&[aloud, link], false), "link");
+        // once its audio is whole it is a book like any other
+        assert_eq!(next(&[b("made", 1, "transcribing", "voice:own-1-0"), b("heard", 3, "transcribing", "a.mp3")], true), "made");
     }
 }

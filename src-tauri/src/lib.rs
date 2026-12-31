@@ -2,6 +2,7 @@
 #![cfg_attr(mobile, allow(dead_code))]
 
 mod align;
+mod aloud;
 mod awake;
 mod sync;
 mod busy;
@@ -394,7 +395,7 @@ async fn gpu_name(s: State<'_, Arc<Shared>>) -> Result<String, String> {
     Ok(g)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct NewBook {
     source: String,
@@ -440,7 +441,11 @@ fn text_meta(dir: &std::path::Path, name: &str) -> TextMeta {
 }
 
 #[tauri::command]
-fn add_book(app: AppHandle, s: S, mut book: NewBook) -> Result<Book, String> {
+fn add_book(app: AppHandle, s: S, book: NewBook) -> Result<Book, String> {
+    add_to(&app, &s, book)
+}
+
+fn add_to(app: &AppHandle, s: &Shared, mut book: NewBook) -> Result<Book, String> {
     let books = s.books_dir();
     std::fs::create_dir_all(&books).map_err(|e| e.to_string())?;
     let _g = s.book_lock.lock().unwrap();
@@ -494,8 +499,9 @@ fn add_book(app: AppHandle, s: S, mut book: NewBook) -> Result<Book, String> {
     }
     library::save_book(&books, &b)?;
     drop(_g);
-    log::book(&b, if b.source.starts_with("http") { "added from a link" } else { "added from a file" });
-    let _ = tauri::Emitter::emit(&app, "book", b.clone());
+    let from = if aloud::is_voice(&b) { "to be read aloud" } else if b.source.starts_with("http") { "added from a link" } else { "added from a file" };
+    log::book(&b, from);
+    let _ = tauri::Emitter::emit(app, "book", b.clone());
     Ok(b)
 }
 
@@ -779,7 +785,8 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
 /// delete things on the PC; its screens don't offer them, and this makes sure.
 const PC_ONLY: &[&str] = &[
     "add_book", "add_text_book", "keep_apart", "edit_details", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
-    "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action",
+    "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action", "add_voice", "add_recording",
+    "rename_voice", "remove_voice", "get_voices", "read_aloud",
 ];
 
 fn commands(invoke: tauri::ipc::Invoke) -> bool {
@@ -799,6 +806,14 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         log::log_screen_error,
         log::windows_version,
         log::open_link,
+        aloud::voice_list,
+        aloud::add_voice,
+        aloud::add_recording,
+        aloud::rename_voice,
+        aloud::remove_voice,
+        aloud::get_voices,
+        aloud::aloud_status,
+        aloud::read_aloud,
         dictionary::dictionaries,
         dictionary::get_dictionary,
         dictionary::drop_dictionary,
