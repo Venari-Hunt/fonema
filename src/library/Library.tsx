@@ -46,6 +46,7 @@ export function statusOf(b: Book, now: Now, books: Book[]): { kind: 'run' | 'don
   if (now.phase === 'setup' && now.book === b.id) return { kind: 'wait', text: T.library.waitSetup };
   if (b.status === 'downloading') {
     if (now.book === b.id && now.phase === 'voice') return { kind: 'run', text: T.library.engineComing(now.note) };
+    if (now.book === b.id && now.phase === 'card') return { kind: 'wait', text: T.library.cardBusy(pct) };
     if (now.book === b.id && isAloud(b)) return { kind: 'run', text: T.library.aloud(pct) };
     if (now.book === b.id) return { kind: 'run', text: T.library.getting(Math.floor(b.progress * 100)) };
   } else if (now.book === b.id && now.phase !== 'paused') {
@@ -73,6 +74,7 @@ export function engineState(now: Now, books: Book[]): { text: string; tone: 'ok'
     case 'downloading': return { text: T.library.eng.download(pct), tone: 'run', title: b ? T.library.eng.downloadOf(b.title) : '' };
     case 'voice': return { text: T.library.eng.voice(now.note), tone: 'run', title: T.library.eng.voiceLong };
     case 'reading': return { text: T.library.eng.aloud(pct), tone: 'run', title: b ? T.library.eng.aloudOf(b.title) : '' };
+    case 'card': return { text: T.library.eng.card, tone: 'warn', title: T.library.eng.cardLong };
     case 'loading': return { text: T.library.eng.starting, tone: 'run', title: T.library.eng.startingLong };
     case 'transcribing': return { text: `${pct}%`, tone: 'run', title: b ? T.library.eng.of(b.title) : '' };
     case 'gaps': return { text: T.library.eng.checking, tone: 'run', title: b ? T.library.eng.checkingOf(b.title) : '' };
@@ -208,6 +210,7 @@ export function Library(p: { books: Book[]; /** the diary in place of the books,
     ...(b.status === 'failed' ? [{ icon: 'refresh-cw', label: T.common.tryAgain, onClick: () => { retryBook(b.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     ...(b.textOnly ? coming.has(b.id) ? [] : [{ icon: 'volume-2', label: T.library.addAudio, onClick: () => p.onAddAudio(b) } as MenuItem, { icon: 'sparkles', label: T.aloud.menu, onClick: () => p.onReadAloud(b) } as MenuItem]
       : b.status === 'failed' ? [] : [{ icon: 'volume-2', label: T.library.addNext, onClick: () => p.onAddAudio(b) } as MenuItem]),
+    ...(coming.get(b.id)?.at(-1)?.status === 'failed' ? [{ icon: 'refresh-cw', label: T.library.audioAgain, onClick: () => { retryBook(coming.get(b.id)!.at(-1)!.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     // the last one added goes first: the parts before it stay in order
     ...(coming.has(b.id) ? [{ icon: 'x', label: b.textOnly ? T.library.audioStop : T.library.nextStop, onClick: () => { api.removeBook(coming.get(b.id)!.at(-1)!.id).catch((e) => setNote(plain(e).text)); } } as MenuItem] : []),
     ...(b.textOnly ? [] : [{ icon: 'upload', label: b.textFile ? T.library.changeText : T.library.addText, onClick: async () => {

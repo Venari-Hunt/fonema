@@ -63,6 +63,8 @@ pub struct Shared {
     pub gpu: Mutex<Option<String>>,
     /// Re-time from audio: one stretch for the job loop to hear again (it owns the loaded worker).
     pub retime: Mutex<Option<jobs::RetimeAsk>>,
+    /// A voice to try, for the same loop (it owns the voice engine too).
+    pub sample: Mutex<Option<aloud::Sample>>,
 }
 
 impl Shared {
@@ -786,7 +788,7 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
 const PC_ONLY: &[&str] = &[
     "add_book", "add_text_book", "keep_apart", "edit_details", "remove_book", "delete_all_data", "set_book_text", "set_edition", "drop_edition", "set_labels", "merge_voices",
     "split_voice", "not_alike", "sync_fix", "sync_retime", "sync_undo", "run_setup", "get_ytdlp", "power_action", "add_voice", "add_recording",
-    "rename_voice", "remove_voice", "get_voices", "read_aloud",
+    "rename_voice", "remove_voice", "get_voices", "read_aloud", "look_at_sound", "hear_part", "try_voice", "tune_voice",
 ];
 
 fn commands(invoke: tauri::ipc::Invoke) -> bool {
@@ -808,6 +810,12 @@ fn commands(invoke: tauri::ipc::Invoke) -> bool {
         log::open_link,
         aloud::voice_list,
         aloud::add_voice,
+        aloud::look_at_sound,
+        aloud::stop_looking,
+        aloud::hear_part,
+        aloud::try_voice,
+        aloud::tune_voice,
+        aloud::engine_folder,
         aloud::add_recording,
         aloud::rename_voice,
         aloud::remove_voice,
@@ -927,6 +935,7 @@ pub fn run() {
                 book_lock: Mutex::new(()),
                 gpu: Mutex::new(None),
                 retime: Mutex::new(None),
+                sample: Mutex::new(None),
             });
             app.manage(shared.clone());
             // the phone only plays and reads: the PC does all the work on a book

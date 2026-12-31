@@ -1,4 +1,4 @@
-import type { Book, SpokenVoice } from '../../shared/api';
+import type { AloudStatus, Book, SpokenVoice, VoiceModel } from '../../shared/api';
 
 export type Lang = 'en' | 'pt';
 
@@ -9,6 +9,22 @@ export const isAloud = (b: Book) => b.source.startsWith('voice:') && b.status ==
 const MAKES = 1.4;
 /** How long making a book takes. A text's clock gives a word 0.4 s, which is how fast people read aloud. */
 export const makes = (duration: number) => duration / MAKES;
+
+/** GB each model takes to download and on the disk, and the engine without one (aloud.rs). */
+export const MODEL_GB: Record<VoiceModel, number> = { full: 4.5, light: 2.5 };
+const ENGINE_GB = { get: 3.5, disk: 5.1 };
+/** Less graphics memory than this holds no model beside Windows' own use of the card. */
+const LEAST_MB = 5000;
+
+export const modelOf = (s: AloudStatus) => s.model || s.best;
+export const canRead = (s: AloudStatus) => !!s.gpu && (!s.memory || s.memory >= LEAST_MB);
+/** What a first reading still downloads, and the room it takes, in whole GB; null when all of it is here. */
+export function toGet(s: AloudStatus) {
+  const m = modelOf(s), model = s.models.includes(m) ? 0 : MODEL_GB[m];
+  return s.engine && !model ? null : { get: Math.round(model + (s.engine ? 0 : ENGINE_GB.get)), disk: Math.round(model + (s.engine ? 0 : ENGINE_GB.disk)) };
+}
+/** 8188 MB is sold as 8 GB. */
+export const cardGb = (mb: number) => Math.round(mb / 1024);
 
 /** The order they are listed in: those that speak the book's language first; the PC's own order otherwise. */
 export const inOrder = (all: SpokenVoice[], lang: string) => [...all].sort((a, b) => +far(a, lang) - +far(b, lang));

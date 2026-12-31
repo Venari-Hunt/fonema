@@ -29,9 +29,11 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   const l = useLook();
   const [gpu, setGpu] = useState('');
   const [err, setErr] = useState('');
+  const [say, setSay] = useState('');
   const [defaults, setDefaults] = useState<S | null>(null);
   useEffect(() => { if (!isPhone) api.gpu().then(setGpu); api.defaultSettings().then(setDefaults); }, []);
   const set = (patch: Partial<S>) => {
+    setSay('');
     // the look lives in its own store: p.settings still has the one from the app's start, and saving it would undo look changes
     const s = { ...p.settings, look: getLook(), ...patch };
     if (patch.autoUpdate !== undefined) setAuto(patch.autoUpdate);
@@ -43,11 +45,16 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
   };
   const pickModels = async () => {
     const f = await open({ directory: true, defaultPath: p.settings.modelsDir || undefined });
-    if (typeof f === 'string') set({ modelsDir: f });
+    if (typeof f !== 'string') return;
+    // the two folders are easy to mix up: the read-aloud engine goes where it belongs
+    const engine = await api.engineFolder(f);
+    if (engine) { set({ aloudDir: engine }); setSay(T.set.aloudMoved); } else set({ modelsDir: f });
   };
   const pickAloud = async () => {
     const f = await open({ directory: true, defaultPath: p.settings.aloudDir || undefined });
-    if (typeof f === 'string') set({ aloudDir: f });
+    if (typeof f !== 'string') return;
+    const engine = await api.engineFolder(f);
+    if (engine) set({ aloudDir: engine }); else setErr(T.set.aloudNone);
   };
   const pickPython = async () => {
     const f = await open({ multiple: false, filters: [{ name: 'Python', extensions: ['exe'] }] });
@@ -210,7 +217,7 @@ export function Settings(p: { settings: S; book?: Book; backLabel: string; onSet
             <p><b>{T.phone.online[0]}</b>{T.phone.online[1]}</p>
           </div></div>
         </>}
-        {err && <p className="set-err" role="alert">{err}</p>}
+        {err && <p className="set-err" role="alert">{err}</p>}{say && <p className="set-err set-say" role="status">{say}</p>}
       </div></div>
     </div>
   );

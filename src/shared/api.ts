@@ -1,4 +1,4 @@
-import { invoke, convertFileSrc } from '@tauri-apps/api/core';
+import { Channel, invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { DictLang, Entry } from '../reader/domain/meaning';
 import type { Paired } from '../reader/domain/editions';
@@ -82,14 +82,20 @@ export type Show = { url: string; title: string; author: string; art: string; se
 /** A show in Apple's podcast list; url is its feed. */
 export type ShowHit = { title: string; author: string; count: number; art: string; url: string };
 /** In phase 'game', note is the game's name. */
-export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'gaps' | 'paused' | 'game' | 'setup' | /** the voice engine downloads; note is how much of it, in % */ 'voice' | /** a book is read aloud */ 'reading'; note: string };
+export type Now = { book: string; phase: 'idle' | 'downloading' | 'loading' | 'transcribing' | 'gaps' | 'paused' | 'game' | 'setup' | /** the voice engine downloads; note is how much of it, in % */ 'voice' | /** a book is read aloud */ 'reading' | /** it waits for room on the graphics card */ 'card'; note: string };
 /** A voice that reads books aloud, made from a short recording (src-tauri/src/aloud.rs). given: one of the free ones; note: what would make
- * it sound better; path: the recording. */
-export type SpokenVoice = { id: string; name: string; lang: '' | 'en' | 'pt'; given: boolean; note: '' | 'noise' | 'loud'; path: string };
-/** gpu '' = the PC has no NVIDIA card; ready: the voice engine is here; lang: the book's, '' when it is another one. */
-export type AloudStatus = { gpu: string; ready: boolean; lang: '' | 'en' | 'pt' };
+ * it sound better; path: the recording; style and pauses: how it reads, '' = as the engine does by itself. */
+export type SpokenVoice = { id: string; name: string; lang: '' | 'en' | 'pt'; given: boolean; note: '' | 'noise' | 'loud'; path: string; style: VoiceStyle; pauses: VoicePauses };
+export type VoiceStyle = '' | 'steady' | 'lively';
+export type VoicePauses = '' | 'short' | 'long';
+export type VoiceModel = 'full' | 'light';
+/** gpu '' = the PC has no NVIDIA card; memory: its MB, 0 when unknown; engine, models: what is on this PC; model: the one chosen, '' = `best`,
+ * which fits the card; lang: the book's, '' when it is another one. */
+export type AloudStatus = { gpu: string; memory: number; engine: boolean; models: VoiceModel[]; model: '' | VoiceModel; best: VoiceModel; lang: '' | 'en' | 'pt' };
+/** A long recording: how loud it is from start to end (0 to 100), and where its clearest speech is, the best first (start, length in seconds). */
+export type SoundLook = { secs: number; peaks: number[]; parts: [number, number][] };
 export type Settings = {
-  booksDir: string; python: string; modelsDir: string; aloudDir: string; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
+  booksDir: string; python: string; modelsDir: string; aloudDir: string; aloudModel: '' | VoiceModel; engine: string; pauseForGames: boolean; startDefault: 'stream' | 'all';
   wifiSync: boolean; cookiesFrom: string; autoUpdate: boolean; rememberWindow: boolean; compressAudio: boolean; compressKbps: number; introDone: boolean; look: Record<string, unknown>;
   /** the reader's labels for marks (shared/labels.ts); only saveLabels changes them */
   labels: unknown;
@@ -219,7 +225,18 @@ export const api = {
   /** reading a book aloud (src-tauri/src/aloud.rs) */
   voices: () => invoke<SpokenVoice[]>('voice_list'),
   aloudStatus: (id: string) => invoke<AloudStatus>('aloud_status', { id }),
-  addVoice: (path: string, name: string) => invoke<SpokenVoice>('add_voice', { path, name }),
+  /** part: start and length in seconds */
+  addVoice: (path: string, name: string, part: [number, number]) => invoke<SpokenVoice>('add_voice', { path, name, part }),
+  /** hears a whole recording, however long; `on` gets how far it is (0 to 1), `most` is how long a part may be */
+  lookAtSound: (path: string, most: number, on: (share: number) => void) => { const ch = new Channel<number>(); ch.onmessage = on; return invoke<SoundLook>('look_at_sound', { path, most, on: ch }); },
+  stopLooking: () => invoke<void>('stop_looking'),
+  /** a WAV of a part of any file */
+  hearPart: (path: string, start: number, secs: number) => invoke<ArrayBuffer>('hear_part', { path, start, secs }),
+  /** a WAV of a few lines of book `id` in a voice; gets the voice engine first if it isn't here */
+  tryVoice: (id: string, voice: string, style: VoiceStyle, pauses: VoicePauses) => invoke<ArrayBuffer>('try_voice', { id, voice, style, pauses }),
+  tuneVoice: (id: string, style: VoiceStyle, pauses: VoicePauses) => invoke<SpokenVoice>('tune_voice', { id, style, pauses }),
+  /** the voice engine's folder in or around a picked one, or null */
+  engineFolder: (path: string) => invoke<string | null>('engine_folder', { path }),
   /** what the microphone recorded, as WebM */
   addRecording: (sound: number[], name: string) => invoke<SpokenVoice>('add_recording', { sound, name }),
   renameVoice: (id: string, name: string) => invoke<SpokenVoice>('rename_voice', { id, name }),

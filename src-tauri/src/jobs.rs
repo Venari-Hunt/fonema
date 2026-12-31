@@ -537,6 +537,12 @@ pub fn run(app: AppHandle, s: Arc<Shared>) {
             idle_since = Instant::now();
             continue;
         }
+        let sample = s.sample.lock().unwrap().take();
+        if let Some(sample) = sample.filter(|_| !updating) {
+            sample.make(&app, &s, &settings, &script, &mut worker, &mut speaker);
+            idle_since = Instant::now();
+            continue;
+        }
         let running = if job.is_some() && settings.pause_for_games { crate::busy::game_running() } else { None };
         // "Start anyway" holds until no game runs
         if running.is_none() {

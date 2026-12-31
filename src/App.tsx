@@ -237,7 +237,7 @@ function Screens() {
       <Library books={books} diary={screen.s === 'diary'} onLibrary={() => setScreen({ s: 'library' })} onDiary={toDiary} lost={lost ? lookForFolder : undefined} coming={coming} now={now} booksDir={settings.booksDir} onOpen={open} onAdd={(link) => setAdding({ link })} onAddAudio={(into) => setAdding({ into })} onReadAloud={setAloud} onDrop={dropped} onSettings={() => setScreen({ s: 'settings', back: { s: 'library' } })} onHelp={() => setScreen({ s: 'help', back: { s: 'library' } })} />
       {ready}
       {toasts}
-      {aloud && <div className="overlay"><ReadAloud b={aloud} onClose={() => setAloud(null)} /></div>}
+      {aloud && <div className="overlay"><ReadAloud b={aloud} onModel={async (aloudModel) => { const s = { ...await api.settings(), aloudModel }; await api.saveSettings(s); setSettings(s); }} onClose={() => setAloud(null)} /></div>}
       {adding && <div className="overlay"><AddBook startDefault={settings.startDefault} link={adding.link} into={adding.into} files={adding.files} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); api.books().then(setBooks); }} /></div>}
     </>
   );

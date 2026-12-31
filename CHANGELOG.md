@@ -4,6 +4,11 @@ Newest first.
 
 ## 2026-12-31
 
+- Read aloud: copy a voice from a recording of any length, even hours of video. Fonema listens to all of it, offers its clearest parts, and you hear a part before you use it.
+- Read aloud: hear a sample from your book before it reads all of it, and set how a voice reads: steady, natural or lively, with short, normal or long pauses (the sliders beside each voice).
+- Read aloud: a light voice model, for graphics cards with 6 GB or to leave room for other apps. The window recommends the one that fits your card.
+- Read aloud: when another app fills the graphics card, a book waits and goes on by itself instead of failing. A failed one has Try the audio again in its menu.
+- Settings: the two engine folders have clearer names, and a folder picked in the wrong one goes where it belongs.
 - Read aloud: a natural voice reads a book that has no audio, made on your graphics card. Right-click the book and pick Read aloud…. Fonema comes with no voice: record yours in the window, with a text to read and a meter; drop or pick a recording you may use; or download six free ones, three in English and three in Portuguese. Read on meanwhile: when the whole book is made it plays like any audiobook, on the phone too, and your place, highlights and notes stay on their words. The first time, it downloads the voice engine (about 8 GB). It needs an NVIDIA card with 8 GB of memory, and your recordings stay on your PC.
 
 ## 2026-12-30

@@ -4,10 +4,10 @@ import { Icon } from '../shared/ui';
 import { T } from '../text';
 import { useSound } from './useSound';
 
-type List = { voices: SpokenVoice[]; value: string; onPick: (id: string) => void; onRename: (id: string, name: string) => void; onRemove: (id: string) => void };
+type List = { voices: SpokenVoice[]; value: string; onPick: (id: string) => void; onRename: (id: string, name: string) => void; onRemove: (id: string) => void; onTune: (v: SpokenVoice) => void };
 
 /** The voices to pick from, each with its own play button; the arrow keys move the choice, as in Radios (shared/ui.tsx). */
-export function VoiceList({ voices, value, onPick, onRename, onRemove }: List) {
+export function VoiceList({ voices, value, onPick, onRename, onRemove, onTune }: List) {
   const A = T.aloud;
   const { playing, toggle, stop } = useSound();
   const [naming, setNaming] = useState('');
@@ -19,7 +19,7 @@ export function VoiceList({ voices, value, onPick, onRename, onRemove }: List) {
     onPick(to);
     e.currentTarget.closest('.vo-list')?.querySelector<HTMLElement>(`[data-voice="${to}"]`)?.focus();
   };
-  const about = (v: SpokenVoice) => (v.note ? A.note[v.note] : [v.given ? '' : A.own, v.lang && A.langs[v.lang]].filter(Boolean).join(' · '));
+  const about = (v: SpokenVoice) => (v.note ? A.note[v.note] : [v.given ? '' : A.own, v.lang && A.langs[v.lang], v.style && A.tune.styles[v.style][0]].filter(Boolean).join(' · '));
   return (
     <div className="vo-list" role="radiogroup" aria-label={A.voice}>
       {voices.map((v) => (
@@ -33,6 +33,7 @@ export function VoiceList({ voices, value, onPick, onRename, onRemove }: List) {
               <span className="radio-dot"></span><span><span className="list-title">{v.name}</span><small className={v.note ? 'vo-warn' : undefined}>{about(v)}</small></span>
             </button>
           )}
+          <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={A.tune.of(v.name)} title={A.tune.of(v.name)} onClick={() => { stop(); onTune(v); }}><Icon n="sliders-horizontal" c="icon-sm" /></button>
           {!v.given && <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={A.rename(v.name)} title={A.rename(v.name)} onClick={() => setNaming(v.id)}><Icon n="pencil" c="icon-sm" /></button>}
           {!v.given && <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={A.remove(v.name)} title={A.remove(v.name)} onClick={() => { stop(); onRemove(v.id); }}><Icon n="trash-2" c="icon-sm" /></button>}
           <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={(playing === v.id ? A.stop : A.hear)(v.name)} onClick={() => toggle(v)}><Icon n={playing === v.id ? 'pause' : 'play'} /></button>

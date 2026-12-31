@@ -11,6 +11,8 @@ pub struct Settings {
     pub models_dir: String,
     /// The voice engine that reads books aloud (aloud.rs); empty = Fonema's own.
     pub aloud_dir: String,
+    /// Its model: full | light, empty = what fits the graphics card.
+    pub aloud_model: String,
     pub engine: String,
     pub pause_for_games: bool,
     pub start_default: String,
@@ -48,6 +50,7 @@ impl Default for Settings {
             python: String::new(),
             models_dir: String::new(),
             aloud_dir: String::new(),
+            aloud_model: String::new(),
             engine: "auto".into(),
             pause_for_games: true,
             start_default: "stream".into(),
